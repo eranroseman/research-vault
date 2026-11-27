@@ -165,7 +165,9 @@ Two properties the index must have:
 
 The steps are the register's key domain, closed for this spec's lanes and extended only by an author decision:
 
-`vault-setup`, `capture`, `compile`, `search`, `scoping-review`, `long-form`, `daily-log`, `publish`
+`vault-setup`, `capture`, `compile`, `search`, `scoping-review`, `long-form`, `daily-log`, `publish`, `analysis-reports`, `knowledge-management`
+
+*Amended 2026-11-27 (lanes 2–3 spec, ruling 6): `analysis-reports` and `knowledge-management` join the map; the add-on declaration's workflows column names them.*
 
 §4 seeds it. Each lane appends the components that serve a step and may not invent one. A verb serving a step no lane covers is dispositioned `deferred`, never `serves nothing` (§11).
 
@@ -534,7 +536,7 @@ Zotero runtime rows re-measured 2026-09-05 evening, after the author enabled PMC
 
 08. The glossary and the two suspended ADRs — handed to issue #116 (§2).
 
-09. The remaining 11 of 23 installed addons, undispositioned, including one that copies attachments to a OneDrive path (§7.0).
+09. The remaining 11 of 23 installed addons, undispositioned, including one that copies attachments to a OneDrive path (§7.0). **Closed 2026-11-27: every one of the 23 installed add-ons, and 31 more, is dispositioned in the lanes 2–3 spec §3 and screen A §8.**
 
 10. The `upstream-watch` schedule. `agent-plugins` now ships `bin/upstream-watch`, so the script exists; **the interval still does not** — a watcher with no cadence is a drift detector that fires when someone remembers to run it (§6.3).
 
@@ -542,7 +544,7 @@ Zotero runtime rows re-measured 2026-09-05 evening, after the author enabled PMC
 
 12. The `daily-log` step has no lane, no register row and no issue; `research_vault/appendlog.py` is its only carrier and enters §11's audit named by no verb (§4).
 
-13. Whether either substrate app flushes its files fully only on exit (§3.3). Zotero's `prefs.js` and `extensions.json` were both observed rewritten while it was running, so the cold-read precondition is provisional there. The Obsidian half is unmeasured entirely — `manifest.json` and `community-plugins.json` write cadence is unknown, and its localStorage LevelDB gives evidence on presence but never on absence while the app is live. **The Obsidian half (amended 2026-11-27): screen B §7.37 measured on 1.13.7 that `community-plugins.json` and `core-plugins.json` are rewritten on every toggle while the app runs, and once saw `community-plugins.json` at 0 bytes for at least 5 s; the 1.15.1 cold open saw first open rewrite `app.json`, `core-plugins.json` and `community-plugins.json` only by dropping the final newline. So doctor's `obsidian` row reads the last write, and a file that does not parse, a truncated one included, is UNREACHABLE.**
+13. Whether either substrate app flushes its files fully only on exit (§3.3). Zotero's `prefs.js` and `extensions.json` were both observed rewritten while it was running, so the cold-read precondition is provisional there. The Obsidian half is unmeasured entirely — `manifest.json` and `community-plugins.json` write cadence is unknown, and its localStorage LevelDB gives evidence on presence but never on absence while the app is live. **The Obsidian half (amended 2026-11-27): screen B §7.37 measured on 1.13.7 that `community-plugins.json` and `core-plugins.json` are rewritten on every toggle while the app runs, and once saw `community-plugins.json` at 0 bytes for at least 5 s; the 1.15.1 cold open saw first open rewrite `app.json`, `core-plugins.json` and `community-plugins.json` only by dropping the final newline. So doctor's `obsidian` row reads the last write, and a file that does not parse, a truncated one included, is UNREACHABLE.** **The Zotero half is answered by §9's 2026-11-27 amendment: `prefs.js` is saved 500 ms after a change and `extensions.json` within a second (Plan D Task 4).**
 
 14. ~~A mechanical route to establishing the Zotero pin on a machine that is not the author's.~~ **Closed by decision 12** — the item asked how to establish a hold this design no longer attempts. What replaces it is item 17.
 

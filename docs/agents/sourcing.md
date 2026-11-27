@@ -4,7 +4,7 @@ A **sourcing screen** is how a component gets chosen: a bounded question, a scre
 
 **The exit** is what remains if the component goes away — one line, on every verdict including `adopt`. It is not a rule and carries no linter; it is part of what a screen *is*, because a screen that never asked it has not finished. Adoption is where it bites hardest: a `build` is ours to delete, while an adopted component can leave artifacts nobody can read without it. The good answer is usually short — stop invoking it and what it wrote is ordinary vault content — and an answer that cannot be written in a line is the finding.
 
-This file carries one rule.
+This file carries two rules.
 
 ## The build bar
 
@@ -38,8 +38,14 @@ The rule exists because a prior belief of this repository — that writing our o
 
 *Recorded 2026-09-17:* the client's screen is the paragraph at the head of the ingest spec's §3.7 (`docs/superpowers/specs/2026-09-06-import-redesign-design.md`).
 
+*Recorded 2026-11-27:* the first `build` verdict at the high bar is the lanes 2–3 spec's §3.4 — a research-vault library module for identifier completion and registry checks (#140), mature-tool tier. Assembly decision 19 deferred the component register and its linter, so the `floor_failed` must (screen A's A3 part 1, `docs/superpowers/specs/2026-10-03-substrate-components-design-zotero-screen-evidence.md`) was checked by hand against every candidate named there; the register row is owed when lane 5 opens it.
+
 **It does not forbid building. It makes a build verdict falsifiable.**
 
 ## The higher rung
 
 The rung above this rule is the discipline living in the `software-development` brainstorming skill, so that no repository needs to carry it. **It is not filed — no such issue exists as of 2026-09-06** (checked). Filing it upstream is the right move and this repository cannot wait on it either way, since that is a separate project on its own schedule.
+
+## Quoting a source
+
+A screen or a research record quotes at most one line from a body it cites, and only from a body whose licence is recorded at the pin it reads; an inline fragment from an unlicensed body — a gist with no licence file, a proprietary binary — is paraphrased and cited, never quoted (#172, 2026-11-27). The repository is public, and a record that carries another's text carries their terms.
