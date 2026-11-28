@@ -365,7 +365,11 @@ def test_doctor_reports_the_thirteen_probes_in_order(tmp_vault, tmp_path, monkey
     assert "zoteroshortdoi@wiernik.org active" in by["plugins"].reason
     assert "someone-else@example.org undeclared" in by["plugins"].reason
     assert by["advisory"].result is Result.MATCHED
-    assert by["path-shim"].result is Result.MATCHED
+    assert by["path-shim"] == doctor.Probe(
+        "path-shim",
+        Result.MATCHED,
+        str(tmp_path / "storage" / "D7EJ9FTG" / "a.pdf"),
+    )
     assert by["translator-formats"].result is Result.MATCHED
     assert by["compile-tool"].result is Result.MATCHED
 
@@ -2864,3 +2868,10 @@ def test_a_prefixed_add_ons_setting_is_read_and_named_through_its_prefix(
         Result.UNREACHABLE,
         f"Better BibTeX: prefs.js line naming {key} unreadable",
     )
+
+
+def test_a_push_line_before_any_section_is_no_opt_in():
+    """Only `push = true` under `[zotero "betterbibtex"]` opts in; a line
+    before the first section header belongs to no section."""
+    assert not doctor._bbt_opts_in("\tpush = true\n[core]\n")
+    assert doctor._bbt_opts_in(BBT_OPT_IN)
