@@ -901,8 +901,8 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
         return Probe(
             "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"
         )
-    seed = _OBSIDIAN_SEED.joinpath("core-plugins.json").read_text(encoding="utf-8")
-    seed_core = json.loads(seed)
+    # bytes, not text: json.loads detects the packaged file's UTF-8 itself
+    seed_core = json.loads(_OBSIDIAN_SEED.joinpath("core-plugins.json").read_bytes())
     seeded = (vault / OBSIDIAN_SEED_RECORD).is_file()
     found: list[tuple[str, str, str]] = []  # (component, hashable fact, shown)
     notes_out: list[str] = []
@@ -989,11 +989,12 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
 def _obsidian_held(name: str, notes: list[str], *, seeded: bool, judged: bool) -> Probe:
     """The `obsidian` row when nothing failed: MATCHED with its notes, or, in a
     vault that declined the seed and has no installed plugin judged, SKIPPED
-    (R70)."""
+    (R70). `judged` starts at `seeded` (a seeded vault's Core rows are always
+    read), so only a declined vault can arrive unjudged."""
     if not seeded:
         notes = [*notes, SEED_DECLINED]
-        if not judged:
-            return Probe("obsidian", Result.SKIPPED, f"{name}: {'; '.join(notes)}")
+    if not judged:
+        return Probe("obsidian", Result.SKIPPED, f"{name}: {'; '.join(notes)}")
     detail = (
         "; ".join(notes)
         if notes

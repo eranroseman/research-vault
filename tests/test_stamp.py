@@ -399,7 +399,12 @@ def test_a_typeless_note_in_the_seeded_tasknotes_folders_gets_a_type(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "text", ["\ufeff---\ntitle: x\n---\nbody\n", "\n---\ntitle: x\n---\nbody\n"]
+    "text",
+    [
+        "\ufeff---\ntitle: x\n---\nbody\n",
+        "\n---\ntitle: x\n---\nbody\n",
+        "\r\n---\r\ntitle: x\r\n---\r\nbody\r\n",
+    ],
 )
 @pytest.mark.parametrize("relative", ["a.md", "inbox/a.md"])
 def test_a_fallback_note_whose_block_hides_behind_a_bom_or_blank_line_is_reported(
@@ -408,3 +413,13 @@ def test_a_fallback_note_whose_block_hides_behind_a_bom_or_blank_line_is_reporte
     """The fleeting fallback, at the root or in `inbox/`, never stacks a
     second block on a person's own."""
     assert stamp.stamp_text(relative, text) == (None, "no-type")
+
+
+def test_a_fallback_note_opening_on_other_text_before_a_rule_is_stamped():
+    """Only a BOM and whitespace hide a block: text before a `---` line is
+    the note's own, so the bare capture is stamped."""
+    text = "X---\nbody\n"
+    assert stamp.stamp_text("a.md", text) == (
+        '---\ntype: "fleeting"\n---\n' + text,
+        None,
+    )

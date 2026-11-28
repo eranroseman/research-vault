@@ -104,8 +104,12 @@ def _render_glossary_if_absent(vault: Path, templates, created: list[str]) -> No
     created.append(GLOSSARY_PATH)
 
 
+_SEED_ROOT = resources.files("research_vault").joinpath("templates", OBSIDIAN_TEMPLATE)
+
+
 def _seed_root():
-    return resources.files("research_vault").joinpath("templates", OBSIDIAN_TEMPLATE)
+    """The packaged seed; a function so tests can hand scaffold another one."""
+    return _SEED_ROOT
 
 
 def _copy_obsidian_seed(vault: Path, created: list[str]) -> None:
@@ -142,11 +146,10 @@ def _record_obsidian_seed(vault: Path, created: list[str]) -> None:
     shipped it and the date, so doctor can tell a seeded vault's Core settings
     from Obsidian's own. Written only when the copy happened; a re-seed after
     the person moved `.obsidian/` aside rewrites it."""
-    record = vault / OBSIDIAN_SEED_RECORD
-    record.parent.mkdir(parents=True, exist_ok=True)
+    # `system/` exists: scaffold_vault made `system/templates` before the copy.
     body = {"copied": clock.today(), "version": __version__}
-    record.write_text(
-        json.dumps(body, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    (vault / OBSIDIAN_SEED_RECORD).write_bytes(
+        (json.dumps(body, indent=2) + "\n").encode()
     )
     created.append(OBSIDIAN_SEED_RECORD)
 

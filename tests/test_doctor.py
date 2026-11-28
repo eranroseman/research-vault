@@ -2480,3 +2480,165 @@ def test_cold_rows_carry_the_obsidian_row_capture_files(tmp_path):
     assert row.result is Result.UNMATCHED
     assert row.facts[0][0] == "dataview"
     assert "obsidian" in inbox.COMPONENT_CHECKS
+
+
+def _enable(vault, *, add=(), drop=()):
+    enabled = vault / ".obsidian" / "community-plugins.json"
+    current = json.loads(enabled.read_text()) if enabled.is_file() else []
+    current = [p for p in current if p not in drop] + list(add)
+    enabled.write_text(json.dumps(current))
+
+
+def _install(vault, plugin_id, version, data=None):
+    plugin = vault / ".obsidian" / "plugins" / plugin_id
+    plugin.mkdir(parents=True, exist_ok=True)
+    (plugin / "manifest.json").write_text(
+        json.dumps({"id": plugin_id, "version": version})
+    )
+    if data is not None:
+        (plugin / "data.json").write_text(json.dumps(data))
+
+
+def test_obsidian_probe_reads_every_plugin_past_a_skipped_one(tmp_path):
+    """Each skip in the plugin walk passes over one plugin, never ends the
+    walk: an off seeded plugin (R57), an enabled one without a manifest, a
+    recommended one and an excluded one each come before a plugin still
+    read, and every note joins in declaration order."""
+    vault = _seeded_vault(tmp_path)
+    _enable(vault, add=["deep-sit"], drop=["dataview"])
+    (vault / ".obsidian" / "plugins" / "calendar" / "manifest.json").unlink()
+    _install(vault, "zotero-annotation-to-pandoc", "9.9.9")
+    _install(vault, "zotero-deep-linker", "0.2.0")
+    assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
+        "obsidian",
+        Result.MATCHED,
+        ".obsidian: zotero-annotation-to-pandoc pinned 1.0.3, installed 9.9.9; "
+        "recommended plugin zotero-deep-linker installed; "
+        "excluded plugin deep-sit enabled",
+    )
+
+
+def test_obsidian_probe_reads_every_setting_past_a_skipped_one(tmp_path):
+    """Each skip in the settings walk passes over one setting, never ends the
+    walk: a core plugin that is off (R54), a plugin that is off, and the
+    recommended Citations (off in the seed) each come before a key judged."""
+    vault = _seeded_vault(tmp_path)
+    core = vault / ".obsidian" / "core-plugins.json"
+    core.write_text(json.dumps({**json.loads(core.read_text()), "daily-notes": False}))
+    _enable(vault, drop=["dataview"])
+    mover = vault / ".obsidian" / "plugins" / "auto-note-mover" / "data.json"
+    mover.write_text(
+        json.dumps(
+            {
+                **json.loads(mover.read_text()),
+                "use_regex_to_check_for_excluded_folder": False,
+            }
+        )
+    )
+    probe = doctor._obsidian_probe(vault, {})
+    assert probe.reason == (
+        "Auto Note Mover data.json use_regex_to_check_for_excluded_folder=false "
+        "(accepted true)"
+    )
+    mover.write_text(
+        json.dumps(
+            {
+                **json.loads(mover.read_text()),
+                "use_regex_to_check_for_excluded_folder": True,
+            }
+        )
+    )
+    _enable(vault, add=["tasknotes"])
+    tasknotes = vault / ".obsidian" / "plugins" / "tasknotes" / "data.json"
+    tasknotes.write_text(
+        json.dumps({**json.loads(tasknotes.read_text()), "enableAPI": True})
+    )
+    probe = doctor._obsidian_probe(vault, {})
+    assert probe.reason == "TaskNotes data.json enableAPI=true (accepted false)"
+
+
+def test_obsidian_probe_joins_every_failing_key(tmp_path):
+    vault = _seeded_vault(tmp_path)
+    data = vault / ".obsidian" / "plugins" / "dataview" / "data.json"
+    data.write_text(
+        json.dumps({"enableDataviewJs": True, "enableInlineDataviewJs": True})
+    )
+    assert doctor._obsidian_probe(vault, {}).reason == (
+        "Dataview data.json enableDataviewJs=true (accepted false, unset); "
+        "Dataview data.json enableInlineDataviewJs=true (accepted false, unset)"
+    )
+
+
+def test_obsidian_probe_fails_a_malformed_declaration(tmp_path, monkeypatch):
+    vault = _seeded_vault(tmp_path)
+
+    def malformed():
+        raise ValueError("row 3 has no pin")
+
+    monkeypatch.setattr(doctor.obsidian_plugins, "declared", malformed)
+    assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
+        "obsidian", Result.UNMATCHED, "plugin declaration malformed: row 3 has no pin"
+    )
+
+
+def test_a_declined_seed_is_judged_by_a_manifest_or_a_setting_alone(tmp_path):
+    """R70: in a declined vault, one installed plugin read makes the row
+    MATCHED, whether it was read for its manifest (Calendar declares no key)
+    or for its keys (Dataview with no manifest)."""
+    declined = f".obsidian: {doctor.SEED_DECLINED}"
+    vault = _declined_vault(tmp_path)
+    _enable(vault, add=["calendar"])
+    _install(vault, "calendar", "1.5.10")
+    assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
+        "obsidian", Result.MATCHED, declined
+    )
+    vault = _declined_vault(tmp_path / "second")
+    _enable(vault, add=["dataview"])
+    data = vault / ".obsidian" / "plugins" / "dataview"
+    data.mkdir(parents=True)
+    (data / "data.json").write_text("{}")
+    assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
+        "obsidian", Result.MATCHED, declined
+    )
+
+
+def test_a_declined_seed_with_nothing_judged_is_skipped_with_its_notes(tmp_path):
+    vault = _declined_vault(tmp_path)
+    _enable(vault, add=["deep-sit"])
+    assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
+        "obsidian",
+        Result.SKIPPED,
+        f".obsidian: excluded plugin deep-sit enabled; {doctor.SEED_DECLINED}",
+    )
+
+
+def test_cold_rows_name_a_raising_probe_and_pass_it_the_profile(
+    tmp_vault, tmp_path, monkeypatch
+):
+    profile = _profile(tmp_path)
+    vault = _profiled_vault(tmp_vault, tmp_path, profile)
+    seen = []
+
+    def advisory(profile_facts, vault, config):
+        seen.append(profile_facts)
+        raise RuntimeError("advisory down")
+
+    def obsidian(vault, config):
+        raise RuntimeError("obsidian down")
+
+    monkeypatch.setattr(doctor, "_advisory_probe", advisory)
+    monkeypatch.setattr(doctor, "_obsidian_probe", obsidian)
+    rows = {p.check: p for p in doctor.cold_rows(vault)}
+    assert rows["advisory"].reason == "probe raised RuntimeError: advisory down"
+    assert rows["obsidian"].reason == "probe raised RuntimeError: obsidian down"
+    assert seen == [doctor._profile_facts({"zotero_profile": str(profile)})]
+
+
+def test_compile_tool_shows_a_non_string_mode_as_json(tmp_vault, monkeypatch):
+    meta = tmp_vault / ".vault-meta"
+    meta.mkdir(exist_ok=True)
+    (meta / "mode.json").write_text(json.dumps({"mode": ["lyt"]}))
+    assert doctor._compile_mode(tmp_vault) == (
+        'mode ["lyt"], the vault runs generic (CONTEXT.md\'s paths)',
+        "mode not generic",
+    )
