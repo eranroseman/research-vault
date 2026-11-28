@@ -48,6 +48,10 @@ _DEMOTION_HEADER = ("Plugin", "Version", "Host", "Error", "Measured")
 _ACCEPTED_LITERAL = re.compile(r"`([^`]+)`")
 _NONE = "—"
 _DATA_JSON = "data.json"
+# The compact JSON form `read_key` returns and `_literal` normalises an
+# accepted literal to, so the two compare as strings.
+_COMPACT = json.JSONEncoder(ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+_DECLARATION = resources.files("research_vault").joinpath("templates", _SOURCE)
 
 
 class ConfigUnreadableError(ValueError):
@@ -159,7 +163,7 @@ def _literal(text: str, line: str) -> str:
         value = json.loads(text)
     except ValueError as error:
         raise _fault(line, f"accepted literal {text!r}") from error
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return _COMPACT.encode(value)
 
 
 def _setting_row(line: str) -> Setting | None:
@@ -258,9 +262,9 @@ def parse(text: str) -> Declaration:
 def declared() -> Declaration:
     """The packaged declaration (`templates/obsidian-plugins.md`). Packaged
     beside the code, so a file that will not decode is a broken install."""
-    source = resources.files("research_vault").joinpath(f"templates/{_SOURCE}")
     try:
-        text = source.read_text(encoding="utf-8")
+        # bytes.decode's default is strict UTF-8
+        text = _DECLARATION.read_bytes().decode()
     except UnicodeDecodeError as error:
         raise ValueError(f"{_SOURCE}: not UTF-8: {error}") from error
     return parse(text)
@@ -272,7 +276,9 @@ def read_key(path: Path, dotted: str) -> str:
     these files non-atomically, screen B §7.37). The key splits on `.` only, so
     `homepages.Main Homepage.autoCreate` names three levels."""
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        # bytes.decode's default is strict UTF-8, and json.loads is handed
+        # text, so a BOM or another UTF is refused as unreadable
+        document = json.loads(Path(path).read_bytes().decode())
     except FileNotFoundError:
         return UNSET
     except (OSError, UnicodeError, ValueError) as error:
@@ -282,4 +288,4 @@ def read_key(path: Path, dotted: str) -> str:
         if not isinstance(node, dict) or part not in node:
             return UNSET
         node = node[part]
-    return json.dumps(node, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return _COMPACT.encode(node)
