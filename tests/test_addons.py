@@ -714,3 +714,20 @@ def test_bbt_auto_exports_decode_a_json_string_once_more_and_skip_a_non_string()
         branch + "b": 5,
     }
     assert addons.bbt_auto_exports(prefs) == [{"path": "/v/system/bibliography.json"}]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("'move'", "move"),
+        ("''", ""),
+        ("'a\\\\b'", "'a\\\\b'"),
+        ("'it's'", "'it's'"),
+    ],
+)
+def test_a_single_quoted_string_reads_as_its_text_unless_it_escapes_or_nests(
+    raw, expected
+):
+    """JavaScript's single-quoted string; one carrying a backslash or a quote
+    keeps its token, which no declared literal matches."""
+    assert addons._string_pref(raw) == expected

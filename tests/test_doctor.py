@@ -2575,25 +2575,24 @@ def test_bbt_git_names_a_git_config_it_cannot_read(tmp_path):
     )
 
 
-def _under_ascii_locale(code, *args):
-    import os
-    import sys
+def _ascii_locale(monkeypatch):
+    """A host whose locale codec is ASCII, in process: pathlib resolves an
+    omitted encoding through io.text_encoding, so a reader that names none
+    reads ASCII and a non-ASCII byte raises."""
+    import io
 
-    env = {**os.environ, "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
-    env["LC_ALL"] = "C"
-    child = subprocess.run(
-        [sys.executable, "-c", code, *map(str, args)],
-        env=env,
-        capture_output=True,
-        text=True,
-        check=True,
+    real = io.text_encoding
+    monkeypatch.setattr(
+        io,
+        "text_encoding",
+        lambda encoding, *a: "ascii" if encoding is None else real(encoding),
     )
-    return child.stdout.strip()
 
 
-def test_git_config_and_prefs_js_are_read_as_utf8_under_an_ascii_locale(tmp_path):
-    """Both files are UTF-8 whatever the host locale (LC_ALL=C, as the
-    deny-settings test runs it)."""
+def test_git_config_prefs_js_and_settings_are_read_as_utf8_under_an_ascii_locale(
+    tmp_path, tmp_vault, monkeypatch
+):
+    """Each file is UTF-8 whatever the host locale."""
     profile = _profile_with(tmp_path / "p", [_addon(BBT, "9.0.77")], [])
     (profile / "prefs.js").write_bytes(
         f'// café\nuser_pref("{BBT_GIT}", "config");\n'.encode()
@@ -2601,18 +2600,25 @@ def test_git_config_and_prefs_js_are_read_as_utf8_under_an_ascii_locale(tmp_path
     vault = tmp_path / "v"
     (vault / ".git").mkdir(parents=True)
     (vault / ".git" / "config").write_bytes(f"# café\n{BBT_OPT_IN}".encode())
-    out = _under_ascii_locale(
-        "import sys; from pathlib import Path;"
-        " from research_vault import addons, doctor;"
-        " p = Path(sys.argv[1]);"
-        " f = doctor._ProfileFacts(p, addons.read_prefs(p),"
-        " addons.unreadable_pref_lines(p));"
-        " r = doctor._bbt_git_probe(f, Path(sys.argv[2]));"
-        " print(r.result.name)",
-        profile,
-        vault,
+    settings = tmp_vault / ".claude" / "settings.json"
+    settings.parent.mkdir()
+    roster = doctor.expected_deny_rules()
+    settings.write_bytes(
+        json.dumps(
+            {"permissions": {"deny": [*roster[:-1], "Edit(/café/**)"]}},
+            ensure_ascii=False,
+        ).encode()
     )
-    assert out == "UNMATCHED"
+    _ascii_locale(monkeypatch)
+    facts = doctor._ProfileFacts(
+        profile, addons.read_prefs(profile), addons.unreadable_pref_lines(profile)
+    )
+    assert doctor._bbt_git_probe(facts, vault).result is Result.UNMATCHED
+    assert doctor._deny_rules_probe(tmp_vault) == doctor.Probe(
+        "deny-rules",
+        Result.UNMATCHED,
+        f"missing {roster[-1]}; extra Edit(/café/**)",
+    )
 
 
 def _declaring(monkeypatch, *rows):
@@ -2875,3 +2881,18 @@ def test_a_push_line_before_any_section_is_no_opt_in():
     before the first section header belongs to no section."""
     assert not doctor._bbt_opts_in("\tpush = true\n[core]\n")
     assert doctor._bbt_opts_in(BBT_OPT_IN)
+
+
+def test_plugins_judges_the_next_add_on_after_one_that_is_absent(tmp_path, monkeypatch):
+    _declaring(
+        monkeypatch,
+        ("Other", "other@x", "optional"),
+        ("Better BibTeX", BBT, "required"),
+    )
+    facts = _facts(_profile_with(tmp_path, [], []))
+    assert doctor._plugins_probe(facts, tmp_path) == doctor.Probe(
+        "plugins",
+        Result.UNMATCHED,
+        "Better BibTeX missing",
+        facts=((BBT, ("missing",)),),
+    )
