@@ -847,3 +847,52 @@ def test_doctor_repair_never_seeds_obsidian(tmp_vault):
     probe = doctor._tree_probe(tmp_vault)
     assert probe.result is Result.MATCHED
     assert not (tmp_vault / ".obsidian").exists()
+
+
+def test_the_seed_is_staged_beside_obsidian_under_its_own_prefix(tmp_path, monkeypatch):
+    """§4.6: the staging directory is a sibling of `.obsidian/` (a rename
+    within the vault, never across filesystems) named for the seed."""
+    staged = []
+    copytree = shutil.copytree
+
+    def spy(source, destination, *args, **kwargs):
+        staged.append(Path(destination))
+        monkeypatch.setattr(scaffold.shutil, "copytree", copytree)  # top level only
+        return copytree(source, destination, *args, **kwargs)
+
+    monkeypatch.setattr(scaffold.shutil, "copytree", spy)
+    vault = tmp_path / "vault"
+    scaffold.scaffold_vault(vault, with_obsidian=True)
+    (destination,) = staged
+    assert destination.parent == vault
+    assert destination.name.startswith(".obsidian.research-vault-seed-")
+
+
+def test_a_failed_seed_raises_its_own_error_not_the_cleanups(tmp_path, monkeypatch):
+    """The staging removal never replaces the copy's error: a staging
+    directory already gone when the rename fails is no second error."""
+    rename = Path.rename
+
+    def failing(self, target):
+        if self.name.startswith(".obsidian.research-vault-seed-"):
+            shutil.rmtree(self)
+            raise OSError("rename refused")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", failing)
+    vault = tmp_path / "vault"
+    with pytest.raises(OSError, match="rename refused"):
+        scaffold.scaffold_vault(vault, with_obsidian=True)
+    assert list(vault.glob(".obsidian.research-vault-seed-*")) == []
+
+
+def test_a_tracked_obsidian_on_disk_or_unasked_for_is_no_conflict(tmp_path):
+    """`.obsidian/` is a preflight candidate only when asked for and absent:
+    a tracked one on disk is the person's (skipped), and a tracked-but-deleted
+    one is no conflict for a scaffold that was not asked to seed."""
+    vault = tmp_path / "vault"
+    scaffold.scaffold_vault(vault, with_obsidian=True)
+    assert scaffold.scaffold_vault(vault, with_obsidian=True) == []
+    shutil.rmtree(vault / ".obsidian")
+    git(vault, "add", "-A")
+    assert scaffold.scaffold_vault(vault) == []
