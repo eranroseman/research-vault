@@ -327,13 +327,12 @@ def xpi_defaults(
 
 
 def _literal_token(raw: str) -> str:
-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():
-        return raw
-    if raw.startswith('"'):
-        return literal(_string_pref(raw))
+    """A shipped default's token as prefs.js would spell it. A string the
+    reader decodes, double- or single-quoted, is re-spelled; any other token
+    (true, false, an integer, an expression) or a string the reader cannot
+    decode stays as written, so an undecoded default never reads as a decoded
+    string and never passes `set` (spec §6.1)."""
     decoded = _string_pref(raw)
-    # a single-quoted string is the literal prefs.js would write; any other
-    # token, or one carrying an escape, stays as written and matches nothing
     return raw if decoded == raw else literal(decoded)
 
 

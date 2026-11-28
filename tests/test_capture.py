@@ -2849,3 +2849,113 @@ def test_capture_seals_on_every_early_return(tmp_vault, monkeypatch, stop):
     calls.clear()
     capture.capture(tmp_vault, client, ["jakesch.etal2023a"], seal=False)
     assert calls == []
+
+
+def _standing_then_item():
+    from research_vault.outcome import Outcome
+
+    standing = Outcome(
+        "plugins",
+        "zoplicate@chenglongma.com",
+        Result.UNMATCHED,
+        "mismatch — zoplicate@chenglongma.com: active (excluded on harm grounds)",
+        extra={"component": True, "target_hash": "abcdef0123456789"},
+    )
+    item = Outcome("capture", "E352DFS8", Result.UNMATCHED, "mismatch — item")
+    return standing, item
+
+
+def test_a_standing_component_row_does_not_end_the_print_and_hold_loop(tmp_vault):
+    """R39's skip passes over the standing row only: an outcome after it is
+    still held and still sets the exit."""
+    import research_vault.__main__ as cli
+    from research_vault import inbox
+
+    standing, item = _standing_then_item()
+    assert cli._print_and_hold(tmp_vault, [standing], capture.CHECK) == 1
+    assert cli._print_and_hold(tmp_vault, [standing, item], capture.CHECK) == 1
+    assert [f.target for f in inbox.open_entries(tmp_vault)] == [
+        "zoplicate@chenglongma.com",
+        "E352DFS8",
+    ]
+
+
+def test_a_standing_component_row_does_not_end_propagates_loop(tmp_vault, monkeypatch):
+    import research_vault.__main__ as cli
+    from research_vault import inbox, propagate
+
+    standing, item = _standing_then_item()
+    argv = [
+        "propagate",
+        "--vault",
+        str(tmp_vault),
+        "--plan",
+        "p.json",
+        "--approved-plan-sha256",
+        "0" * 64,
+    ]
+    monkeypatch.setattr(propagate, "apply", lambda *a, **k: [standing])
+    assert cli.main(argv) == 1
+    monkeypatch.setattr(propagate, "apply", lambda *a, **k: [standing, item])
+    assert cli.main(argv) == 1
+    assert "E352DFS8" in {f.target for f in inbox.open_entries(tmp_vault)}
+
+
+def test_a_component_with_two_failing_facts_is_one_row_naming_both(
+    tmp_vault, monkeypatch
+):
+    """§6.4: the reason joins the facts with `; `, the hash covers them
+    joined by newlines."""
+    import hashlib
+
+    from research_vault import doctor
+
+    facts = ("git not accepted", "auto-export targets system/bibliography.json")
+    monkeypatch.setattr(
+        capture.doctor,
+        "cold_rows",
+        lambda vault: [
+            doctor.Probe(
+                "plugins",
+                Result.UNMATCHED,
+                "x",
+                facts=(("better-bibtex@iris-advies.com", facts),),
+            )
+        ],
+    )
+    (row,) = capture._component_findings(tmp_vault)
+    assert row.reason == (
+        "mismatch — better-bibtex@iris-advies.com: git not accepted; "
+        "auto-export targets system/bibliography.json"
+    )
+    assert (
+        row.extra["target_hash"]
+        == (hashlib.sha256("\n".join(facts).encode()).hexdigest()[:16])
+    )
+
+
+def test_component_rows_keep_one_row_per_target_and_per_hash(tmp_vault):
+    """verify replays one row per standing scope: two targets under one check,
+    or one target under two hashes, are two scopes."""
+    from research_vault import inbox
+
+    for target, target_hash in (
+        ("zoplicate@chenglongma.com", "abcdef0123456789"),
+        ("doi-fix@zotero.org", "abcdef0123456789"),
+        ("doi-fix@zotero.org", "0123456789abcdef"),
+    ):
+        inbox.append_entry(
+            tmp_vault,
+            "advisory",
+            target,
+            Result.UNMATCHED,
+            f"mismatch — {target}: active (excluded on harm grounds)",
+            target_hash=target_hash,
+        )
+    assert sorted(
+        (row.target, row.target_hash) for row in inbox.component_rows(tmp_vault)
+    ) == [
+        ("doi-fix@zotero.org", "0123456789abcdef"),
+        ("doi-fix@zotero.org", "abcdef0123456789"),
+        ("zoplicate@chenglongma.com", "abcdef0123456789"),
+    ]

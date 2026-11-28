@@ -2480,3 +2480,387 @@ def test_cold_rows_carry_the_obsidian_row_capture_files(tmp_path):
     assert row.result is Result.UNMATCHED
     assert row.facts[0][0] == "dataview"
     assert "obsidian" in inbox.COMPONENT_CHECKS
+
+
+# Plan D Task 5: the probes' outage rows, ids and joins, read directly.
+
+
+def _facts(profile):
+    return doctor._ProfileFacts(
+        profile, addons.read_prefs(profile), addons.unreadable_pref_lines(profile)
+    )
+
+
+def _bbt_profile(tmp_path, prefs_lines=(), extra="", xpis=()):
+    profile = _profile_with(
+        tmp_path / "bbt", [_addon(BBT, "9.0.77")], list(prefs_lines), xpis
+    )
+    if extra:
+        with (profile / "prefs.js").open("a") as prefs:
+            prefs.write(extra)
+    return _facts(profile)
+
+
+def test_bbt_git_names_an_unreadable_prefs_js_line_naming_the_key(tmp_path):
+    facts = _bbt_profile(tmp_path, extra=f"user_pref({BBT_GIT}, 'off');\n")
+    assert doctor._bbt_git_probe(facts, tmp_path) == doctor.Probe(
+        "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {BBT_GIT} unreadable"
+    )
+    # the key minus Better BibTeX's prefix names it too
+    facts = _bbt_profile(tmp_path / "rel", extra="user_pref(git, 'off');\n")
+    assert doctor._bbt_git_probe(facts, tmp_path) == doctor.Probe(
+        "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {BBT_GIT} unreadable"
+    )
+
+
+def test_bbt_git_reads_past_an_unreadable_line_that_names_no_git_key(tmp_path):
+    facts = _bbt_profile(tmp_path, extra="user_pref(garbage, 1);\n")
+    assert doctor._bbt_git_probe(facts, tmp_path) == doctor.Probe(
+        "bbt-git", Result.MATCHED, "git unset"
+    )
+
+
+def test_bbt_git_reads_a_known_value_beside_an_unreadable_line_naming_it(tmp_path):
+    facts = _bbt_profile(
+        tmp_path, [(BBT_GIT, '"off"')], extra=f"user_pref({BBT_GIT}, 'x');\n"
+    )
+    assert doctor._bbt_git_probe(facts, tmp_path) == doctor.Probe(
+        "bbt-git", Result.MATCHED, "git=off"
+    )
+
+
+def test_bbt_git_reads_the_default_through_the_prefix_and_names_only_its_own_line(
+    tmp_path,
+):
+    """A broken xpi line naming `git` minus the prefix is an outage; a broken
+    line about another key costs nothing."""
+    facts = _bbt_profile(tmp_path, xpis=[(BBT, {"prefs.js": "pref(git, 'off')\n"})])
+    probe = doctor._bbt_git_probe(facts, tmp_path)
+    assert (probe.check, probe.result) == ("bbt-git", Result.UNREACHABLE)
+    assert probe.reason.startswith("Better BibTeX defaults unreadable: ")
+    facts = _bbt_profile(
+        tmp_path / "other",
+        xpis=[(BBT, {"prefs.js": 'pref(other, 1)\npref("git", "off")\n'})],
+    )
+    assert doctor._bbt_git_probe(facts, tmp_path) == doctor.Probe(
+        "bbt-git", Result.MATCHED, "git=off"
+    )
+
+
+def test_bbt_git_config_without_a_git_config_file_passes_and_says_so(tmp_path):
+    facts = _bbt_profile(tmp_path, [(BBT_GIT, '"config"')])
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert doctor._bbt_git_probe(facts, plain) == doctor.Probe(
+        "bbt-git",
+        Result.MATCHED,
+        "git=config, no Better BibTeX opt-in in .git/config",
+    )
+
+
+def test_bbt_git_names_a_git_config_it_cannot_read(tmp_path):
+    facts = _bbt_profile(tmp_path, [(BBT_GIT, '"config"')])
+    vault = tmp_path / "v"
+    (vault / ".git" / "config").mkdir(parents=True)
+    try:
+        (vault / ".git" / "config").read_text(encoding="utf-8")
+    except OSError as error:
+        expected = f".git/config unreadable: {error}"
+    assert doctor._bbt_git_probe(facts, vault) == doctor.Probe(
+        "bbt-git", Result.UNREACHABLE, expected
+    )
+
+
+def _under_ascii_locale(code, *args):
+    import os
+    import sys
+
+    env = {**os.environ, "PYTHONUTF8": "0", "PYTHONCOERCECLOCALE": "0"}
+    env["LC_ALL"] = "C"
+    child = subprocess.run(
+        [sys.executable, "-c", code, *map(str, args)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return child.stdout.strip()
+
+
+def test_git_config_and_prefs_js_are_read_as_utf8_under_an_ascii_locale(tmp_path):
+    """Both files are UTF-8 whatever the host locale (LC_ALL=C, as the
+    deny-settings test runs it)."""
+    profile = _profile_with(tmp_path / "p", [_addon(BBT, "9.0.77")], [])
+    (profile / "prefs.js").write_bytes(
+        f'// café\nuser_pref("{BBT_GIT}", "config");\n'.encode()
+    )
+    vault = tmp_path / "v"
+    (vault / ".git").mkdir(parents=True)
+    (vault / ".git" / "config").write_bytes(f"# café\n{BBT_OPT_IN}".encode())
+    out = _under_ascii_locale(
+        "import sys; from pathlib import Path;"
+        " from research_vault import addons, doctor;"
+        " p = Path(sys.argv[1]);"
+        " f = doctor._ProfileFacts(p, addons.read_prefs(p),"
+        " addons.unreadable_pref_lines(p));"
+        " r = doctor._bbt_git_probe(f, Path(sys.argv[2]));"
+        " print(r.result.name)",
+        profile,
+        vault,
+    )
+    assert out == "UNMATCHED"
+
+
+def _declaring(monkeypatch, *rows):
+    """A declaration with only these (name, id, need) add-ons and no settings."""
+    declaration = addons.Declaration(
+        [
+            addons.Addon(name, addon_id, need, None, None, "w")
+            for name, addon_id, need in rows
+        ],
+        [],
+    )
+    monkeypatch.setattr(addons, "declared", lambda: declaration)
+
+
+def test_plugins_skips_an_excluded_row_wherever_it_sits_in_the_table(
+    tmp_path, monkeypatch
+):
+    _declaring(
+        monkeypatch,
+        ("Gone", "gone@x", "excluded"),
+        ("Better BibTeX", BBT, "required"),
+    )
+    facts = _facts(_profile_with(tmp_path / "a", [_addon(BBT, "9.0.77")], []))
+    assert doctor._plugins_probe(facts, tmp_path) == doctor.Probe(
+        "plugins", Result.MATCHED, f"{BBT} active"
+    )
+    facts = _facts(_profile_with(tmp_path / "b", [], []))
+    assert doctor._plugins_probe(facts, tmp_path) == doctor.Probe(
+        "plugins",
+        Result.UNMATCHED,
+        "Better BibTeX missing",
+        facts=((BBT, ("missing",)),),
+    )
+
+
+def test_plugins_joins_two_failures_and_two_outages_with_a_semicolon(
+    tmp_path, monkeypatch
+):
+    _declaring(
+        monkeypatch,
+        ("Better BibTeX", BBT, "required"),
+        ("Other", "other@x", "required"),
+    )
+    facts = _facts(_profile_with(tmp_path / "a", [], []))
+    assert doctor._plugins_probe(facts, tmp_path).reason == (
+        "Better BibTeX missing; Other missing"
+    )
+    monkeypatch.undo()
+    profile = _profile_with(
+        tmp_path / "b",
+        [_addon(BBT, "9.0.77"), _addon("zoteroshortdoi@wiernik.org", "2.2.0")],
+        [],
+    )
+    with (profile / "prefs.js").open("a") as prefs:
+        prefs.write(
+            "user_pref(extensions.shortdoi.autoretrieve, 'none');\n"
+            "user_pref(extensions.shortdoi.monthly_verify, false);\n"
+        )
+    assert doctor._plugins_probe(_facts(profile), tmp_path) == doctor.Probe(
+        "plugins",
+        Result.UNREACHABLE,
+        "DOI Manager: prefs.js line naming extensions.shortdoi.autoretrieve "
+        "unreadable; DOI Manager: prefs.js line naming "
+        "extensions.shortdoi.monthly_verify unreadable",
+    )
+
+
+def test_a_setting_out_of_reach_does_not_end_the_add_ons_other_settings(tmp_path):
+    """An unreadable line, or a default that will not read, puts that one
+    setting out of reach; the add-on's next setting is still judged."""
+    doi = "zoteroshortdoi@wiernik.org"
+    profile = _profile_with(
+        tmp_path / "a",
+        [_addon(BBT, "9.0.77"), _addon(doi, "2.2.0")],
+        [("extensions.shortdoi.monthly_verify", "true")],
+    )
+    with (profile / "prefs.js").open("a") as prefs:
+        prefs.write("user_pref(extensions.shortdoi.autoretrieve, 'none');\n")
+    assert doctor._plugins_probe(_facts(profile), tmp_path) == doctor.Probe(
+        "plugins",
+        Result.UNMATCHED,
+        "DOI Manager extensions.shortdoi.monthly_verify=true (accepted false)",
+        facts=((doi, ("extensions.shortdoi.monthly_verify not accepted (false)",)),),
+    )
+    pmcid = "zotero-pmcid-fetcher@iris-advies.com"
+    profile = _profile_with(
+        tmp_path / "b",
+        [_addon(BBT, "9.0.77"), _addon(pmcid)],
+        [("extensions.zotero.pmcid.tags", "true")],
+    )
+    (profile / "extensions").mkdir()
+    (profile / "extensions" / f"{pmcid}.xpi").write_bytes(b"not a zip")
+    probe = doctor._plugins_probe(_facts(profile), tmp_path)
+    assert (probe.result, probe.facts) == (
+        Result.UNMATCHED,
+        ((pmcid, ("extensions.zotero.pmcid.tags not accepted (false)",)),),
+    )
+
+
+def test_plugins_names_every_accepted_literal_of_a_failing_setting(tmp_path):
+    counts = "zotero-citation-counts@tangzhao20"
+    profile = _profile_with(
+        tmp_path,
+        [_addon(BBT, "9.0.77"), _addon(counts)],
+        [("extensions.citationcounts.autoretrieve", '"long"')],
+    )
+    assert doctor._plugins_probe(_facts(profile), tmp_path).reason == (
+        'Citation counts extensions.citationcounts.autoretrieve="long" '
+        '(accepted "none", unset)'
+    )
+
+
+def test_plugins_reads_a_default_past_a_broken_line_about_another_key(tmp_path):
+    pmcid = "zotero-pmcid-fetcher@iris-advies.com"
+    profile = _profile_with(
+        tmp_path,
+        [_addon(BBT, "9.0.77"), _addon(pmcid)],
+        [("extensions.zotero.pmcid.tags", "false")],
+        xpis=[
+            (
+                pmcid,
+                {
+                    "prefs.js": "pref(extensions.other.x, 1);\n"
+                    'pref("extensions.zotero.pmcid.auto", false);\n'
+                },
+            )
+        ],
+    )
+    assert doctor._plugins_probe(_facts(profile), tmp_path).result is Result.MATCHED
+
+
+def test_advisory_names_the_plugins_rows_fault_when_extensions_json_is_malformed(
+    tmp_path,
+):
+    profile = _profile(tmp_path)
+    (profile / "extensions.json").write_text("{not json")
+    try:
+        json.loads("{not json")
+    except ValueError as error:
+        expected = f"plugins row carries the fault: {error}"
+    assert doctor._advisory_addons(_facts(profile)) == doctor.Probe(
+        "advisory", Result.SKIPPED, expected
+    )
+
+
+def test_an_export_path_that_is_not_a_string_is_no_hit(tmp_path):
+    assert doctor._export_targets_vault({"path": 5}, tmp_path) is None
+    assert doctor._export_targets_vault({"path": ""}, tmp_path) is None
+
+
+def test_an_unresolvable_export_path_names_the_path(tmp_path, monkeypatch):
+    def refuse(raw, vault):
+        raise paths.PathError("no mapping")
+
+    monkeypatch.setattr(paths, "to_local", refuse)
+    raw = "Q:\\x\\a.bib"
+    with pytest.raises(paths.PathError) as raised:
+        doctor._export_targets_vault({"path": raw}, tmp_path)
+    assert str(raised.value) == f"{raw!r}: no mapping"
+
+
+def test_cold_rows_pass_each_probe_its_inputs_and_name_a_raising_probe(
+    tmp_vault, tmp_path, monkeypatch
+):
+    profile = _profile(tmp_path)
+    vault = _profiled_vault(tmp_vault, tmp_path, profile)
+    seen = {}
+
+    def record(check):
+        def probe(*args):
+            seen[check] = args
+            return doctor.Probe(check, Result.MATCHED, "ok")
+
+        return probe
+
+    for name, check in (
+        ("_fulltext_sync_probe", "fulltext-sync"),
+        ("_bbt_git_probe", "bbt-git"),
+        ("_plugins_probe", "plugins"),
+        ("_advisory_probe", "advisory"),
+        ("_compile_tool_probe", "compile-tool"),
+        ("_obsidian_probe", "obsidian"),
+    ):
+        monkeypatch.setattr(doctor, name, record(check))
+    rows = doctor.cold_rows(vault)
+    assert [row.check for row in rows] == [
+        "fulltext-sync",
+        "bbt-git",
+        "plugins",
+        "advisory",
+        "compile-tool",
+        "obsidian",
+    ]
+    facts = seen["fulltext-sync"][0]
+    assert isinstance(facts, doctor._ProfileFacts)
+    assert facts.path == profile
+    assert seen["bbt-git"] == (facts, vault)
+    assert seen["plugins"] == (facts, vault)
+    assert seen["advisory"][:2] == (facts, vault)
+    assert seen["compile-tool"] == (vault,)
+    assert seen["obsidian"][0] == vault
+
+    def boom(*args):
+        raise RuntimeError("x")
+
+    for name in (
+        "_fulltext_sync_probe",
+        "_bbt_git_probe",
+        "_plugins_probe",
+        "_advisory_probe",
+        "_compile_tool_probe",
+        "_obsidian_probe",
+    ):
+        monkeypatch.setattr(doctor, name, boom)
+    assert [row.check for row in doctor.cold_rows(vault)] == [
+        "fulltext-sync",
+        "bbt-git",
+        "plugins",
+        "advisory",
+        "compile-tool",
+        "obsidian",
+    ]
+
+
+def test_a_prefixed_add_ons_setting_is_read_and_named_through_its_prefix(
+    tmp_path, monkeypatch
+):
+    """Only Better BibTeX carries a key prefix today and the declaration gives
+    it no settings row; the settings walk still reads a prefixed add-on's
+    relative default, and names a broken line in the xpi or prefs.js that
+    spells the key minus the prefix."""
+    key = addons.BBT_PREFIX + "citekeyFormat"
+    bbt = addons.Addon("Better BibTeX", BBT, "required", None, addons.BBT_PREFIX, "w")
+    declaration = addons.Declaration(
+        [bbt], [addons.Setting("Better BibTeX", key, ('"auth"',))]
+    )
+    monkeypatch.setattr(addons, "declared", lambda: declaration)
+
+    def probe(name, xpi_text, extra=""):
+        facts = _bbt_profile(
+            tmp_path / name, extra=extra, xpis=[(BBT, {"prefs.js": xpi_text})]
+        )
+        return doctor._plugins_probe(facts, tmp_path)
+
+    assert probe("default", 'pref("citekeyFormat", "auth")\n').result is Result.MATCHED
+    broken = probe("xpi", "pref(citekeyFormat, 1)\n")
+    assert broken.result is Result.UNREACHABLE
+    assert "citekeyFormat" in broken.reason
+    assert probe(
+        "prefs", 'pref("citekeyFormat", "auth")\n', "user_pref(citekeyFormat, 1);\n"
+    ) == doctor.Probe(
+        "plugins",
+        Result.UNREACHABLE,
+        f"Better BibTeX: prefs.js line naming {key} unreadable",
+    )
