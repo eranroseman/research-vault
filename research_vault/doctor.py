@@ -759,7 +759,7 @@ def _compile_mode(vault: Path) -> tuple[str, str | None]:
     when generic, and never names the mode found (DP34)."""
     path = vault / ".vault-meta" / "mode.json"
     try:
-        mode = json.loads(path.read_text(encoding="utf-8")).get("mode", "generic")
+        mode = json.loads(path.read_bytes().decode()).get("mode", "generic")
     except FileNotFoundError:
         return "mode generic (no .vault-meta/mode.json)", None
     except (OSError, UnicodeError, ValueError, AttributeError):
@@ -829,7 +829,7 @@ def _config_json(folder: Path, relative: str, shape: type):
     `ConfigUnreadableError` and a misshapen one `_ConfigMisshapenError`, each
     naming the file."""
     try:
-        document = json.loads((folder / relative).read_text(encoding="utf-8"))
+        document = json.loads((folder / relative).read_bytes().decode())
     except FileNotFoundError:
         return None
     except (OSError, UnicodeError, ValueError) as error:

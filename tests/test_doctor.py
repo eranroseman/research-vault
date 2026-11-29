@@ -3126,3 +3126,24 @@ def test_compile_tool_shows_a_non_string_mode_as_json(tmp_vault, monkeypatch):
         'mode ["lyt"], the vault runs generic (CONTEXT.md\'s paths)',
         "mode not generic",
     )
+
+
+def test_a_seeded_vault_with_no_plugin_installed_is_still_judged(tmp_path):
+    """A seeded vault's Core rows are read, so its row is MATCHED with no
+    community plugin enabled at all, never SKIPPED (R70)."""
+    vault = _seeded_vault(tmp_path)
+    _enable(
+        vault,
+        drop=json.loads((vault / ".obsidian" / "community-plugins.json").read_text()),
+    )
+    assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
+        "obsidian",
+        Result.MATCHED,
+        ".obsidian: every declared key holds; no drift from the seed",
+    )
+
+
+def test_a_config_file_that_is_not_utf_8_is_unreachable(tmp_path):
+    vault = _seeded_vault(tmp_path)
+    (vault / ".obsidian" / "app.json").write_bytes(b'{"a": "\xff"}')
+    assert doctor._obsidian_probe(vault, {}).result is Result.UNREACHABLE
