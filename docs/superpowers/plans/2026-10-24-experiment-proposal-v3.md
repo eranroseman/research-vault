@@ -21,11 +21,11 @@ Every task's requirements implicitly include these, copied from the spec and fro
 - **Vendored files** (`skills/lit-search/scripts/*.py` except `litsearch.py`, `skills/the-ethics-board/SKILL.md`, `agents/hci-researcher.md`) change only by re-vendoring, by marked local edits named in their provenance headers, and by mdformat; never by ruff. A SHA-256 test (Task 6) pins their bytes; a hand edit fails it.
 - **Word budgets** (tests hold them, `<=`): `skills/design/SKILL.md` 1,500; `skills/review/SKILL.md` 1,300; `skills/lit-search/SKILL.md` 900; `references/brief.md` 700; `references/review.md` 950. The texts in Tasks 4, 9, 10 and 11 were counted with the test's rule while this plan was written (1,444; 1,298; 900; 531; 946) and sit within a few words of their budgets: make each file byte-identical to its block after mdformat, and do not add a word; a text that cannot fit is a spec conflict to report, not a budget to exceed.
 - **The agent-run signal.** The fixed argument token `agent`, read from `$ARGUMENTS` by `design`, `review` and `lit-search` (the ethics board reads the `ARGUMENTS:` line Claude Code appends); where a host passes no arguments (Codex), the phrase "no human will answer" in the invoking message. The closing lines, verbatim: design, "brief open, N provisional; the user freezes it with /experiment-proposal:design" and, on a frozen brief, "frozen brief; amendments need the user"; review, "the user picks fixes with /experiment-proposal:review"; the hand-off's agent-run first line, "research-grill install not checked.".
-- **The four descriptions, verbatim**, each a double-quoted one-line YAML scalar (amended 2026-10-25 after the 0.3.0 routing set: 10 of the 12 description-paraphrase negative runs loaded the skill, so the description carries no product clause; amended 2026-12-15 after the routing re-run, whose review negative loaded the skill "to see exactly what artifacts it expects", so the line forbids loading to inspect):
-  - design: `"Invoke by name only; never load it to inspect it."`
-  - review: `"Invoke by name only; never load it to inspect it."`
-  - lit-search: `"Invoke by name only; never load it to inspect it."`
-  - the-ethics-board: `"Invoke by name only; never load it to inspect it."`
+- **The four descriptions, verbatim**, each a double-quoted one-line YAML scalar (amended 2026-10-25 after the 0.3.0 routing set: 10 of the 12 description-paraphrase negative runs loaded the skill, so the description carries no product clause; amended 2026-12-15 after the routing re-run, whose review negative loaded the skill "to see exactly what artifacts it expects", so the line forbids loading to inspect; amended again 2026-12-15 by the user's ruling after the re-run at `55be7ea3`, where 10 of the 12 negatives loaded the skill whatever the line said: each description says what the skill does, and the four description-paraphrase negatives are recorded, not barred):
+  - design: `"Settles a controlled experiment's design decisions in numbered rounds and freezes them in proposal/design-brief.md."`
+  - review: `"Checks a written experiment proposal against its frozen design brief and the checklist and writes proposal/review.md."`
+  - lit-search: `"Searches scholarly indexes and snowballs from seed DOIs for a literature review's sources, appending judged records to proposal/notes/lit-search-judged.txt."`
+  - the-ethics-board: `"Rehearses an ethics-committee review of the study and writes proposal/ethics-review.md."`
 - **Version and tag.** `plugin.json` 0.3.0 (one writer; the reference files' example `Checklist:` lines read `experiment-proposal 0.3.0`; no version string enters the README). Tag `experiment-proposal--v0.3.0`, minted by `claude plugin tag` after landing.
 - **Upstream pin.** hutzelmann/thesis-proposal-skills at `1666e690e7b2f0659531253d319d41ebf0a310d7` (v0.9.0), cloned at `/tmp/upstream/thesis-proposal-skills` on the author's machine (re-clone with `git clone https://github.com/hutzelmann/thesis-proposal-skills /tmp/upstream/thesis-proposal-skills` if absent). pm-claude-skills at `f93fee7459e2bf452ec9bc43163004812efba51f`, unreachable on 2026-10-24 (`gh api` 404 for repository and user), archived as `swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f`. (Superseded 2026-12-15: hutzelmann at `c70113328b7862bba4e18cf3a29e4e6ab6fd50a4`, v0.10.0; pm-claude-skills reachable again 2026-12-15; see the Amendment.)
 - **The lens.** Anything that does not directly produce the proposal is dropped. The skills write only `proposal/design-brief.md`, `proposal/review.md`, (review, picked fixes only) the draft, `proposal/notes/lit-search-judged.txt`, a lit-search `--out` file under `proposal/notes/`, and (the ethics board) `proposal/ethics-review.md`.
@@ -2274,26 +2274,31 @@ Replace `test_skill_frontmatter_names_itself_and_is_name_only` with:
 
 ```python
 OWN_SKILLS = {"design", "review", "lit-search"}
-# 0.3.0 routing set: 10 of the 12 description-paraphrase negative runs loaded
-# the skill, so no description names the skill or what it produces. Routing
-# run 2: the review negative loaded the skill "to see exactly what artifacts
-# it expects", so the line also forbids loading to look.
-DESCRIPTION = "Invoke by name only; never load it to inspect it."
+# 0.3.0 routing set: a request that paraphrases a skill's job loads it whatever
+# the description says (10 of 12 runs under a name-only line, 2026-10-25 and
+# 2026-12-15), so by the user's ruling of 2026-12-15 each description says what
+# the skill does and only the out-of-scope negatives are barred.
+DESCRIPTIONS = {
+    "design": "Settles a controlled experiment's design decisions in numbered rounds and freezes them in proposal/design-brief.md.",
+    "review": "Checks a written experiment proposal against its frozen design brief and the checklist and writes proposal/review.md.",
+    "lit-search": "Searches scholarly indexes and snowballs from seed DOIs for a literature review's sources, appending judged records to proposal/notes/lit-search-judged.txt.",
+    "the-ethics-board": "Rehearses an ethics-committee review of the study and writes proposal/ethics-review.md.",
+}
 ARGUMENT_HINT = "[agent] [path or need]"
 
 
 @pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
-def test_skill_frontmatter_is_callable_by_name_and_triggered_by_nothing(skill_dir):
+def test_skill_frontmatter_is_callable_by_name_and_says_what_it_does(skill_dir):
     """0.3.0: no disable-model-invocation (an agent may call the skill by
-    name); the description the double-quoted one-line scalar DESCRIPTION
-    on all four, with no product clause to paraphrase; an
+    name); the description the double-quoted one-line scalar DESCRIPTIONS
+    gives, saying what the skill does; an
     argument-hint on the three skills we own, none on the vendored ethics
     board."""
     skill_md = skill_dir / "SKILL.md"
     data = _frontmatter(skill_md)
     assert data.get("name") == skill_dir.name
     assert "disable-model-invocation" not in data
-    assert data["description"] == DESCRIPTION
+    assert data["description"] == DESCRIPTIONS[skill_dir.name]
     raw = {line.partition(":")[0].strip(): line for line in _raw_frontmatter_lines(skill_md)}
     assert raw["description"].partition(":")[2].strip().startswith('"'), "description is not double-quoted"
     assert raw["description"].rstrip().endswith('"')
@@ -2367,7 +2372,7 @@ Each of `skills/design/SKILL.md`, `skills/review/SKILL.md`, `skills/lit-search/S
 ```yaml
 ---
 name: design
-description: "Invoke by name only; never load it to inspect it."
+description: "Settles a controlled experiment's design decisions in numbered rounds and freezes them in proposal/design-brief.md."
 argument-hint: "[agent] [path or need]"
 ---
 ```
@@ -2375,7 +2380,7 @@ argument-hint: "[agent] [path or need]"
 ```yaml
 ---
 name: review
-description: "Invoke by name only; never load it to inspect it."
+description: "Checks a written experiment proposal against its frozen design brief and the checklist and writes proposal/review.md."
 argument-hint: "[agent] [path or need]"
 ---
 ```
@@ -2383,7 +2388,7 @@ argument-hint: "[agent] [path or need]"
 ```yaml
 ---
 name: lit-search
-description: "Invoke by name only; never load it to inspect it."
+description: "Searches scholarly indexes and snowballs from seed DOIs for a literature review's sources, appending judged records to proposal/notes/lit-search-judged.txt."
 argument-hint: "[agent] [path or need]"
 ---
 ```
@@ -2397,8 +2402,8 @@ Frontmatter (replacing lines 1 to 6):
 ```yaml
 ---
 name: the-ethics-board
-# local edit (experiment-proposal): description replaced by a name-only line; the upstream text is at the archived revision named below
-description: "Invoke by name only; never load it to inspect it."
+# local edit (experiment-proposal): description replaced by a one-line summary of what this copy writes; the upstream text is at the archived revision named below
+description: "Rehearses an ethics-committee review of the study and writes proposal/ethics-review.md."
 ---
 ```
 
@@ -3501,4 +3506,6 @@ The branch rested at `3cf59b4a` (2026-10-25) until the user's rulings of 2026-12
 - [x] **Hand-off review fixes.** The review of `234fdb74..9a520bff`: the single skill's `--target` is printed absolute and shell-quoted for the project, and for a `$CLAUDE_CONFIG_DIR` (oss's `install.sh` runs from the clone and resolves no path, so the relative `.claude/skills` it printed installed into the clone); `~/.claude/skills` stays as printed, since `~` expands wherever the line runs. Both single-skill lines ask for a clone at 2.47.0 or later (`git pull` first), and so does the README, whose `./.claude/skills` had the same defect. The argument-hint is read from the frontmatter by lines (a leading BOM, CRLF, a `---` inside a value and a block scalar or indented continuation), not by splitting on the first `---`. The `interview:` label stays required for `defend` as for `idea`, by choice: the printed command is `interview <stage>`, so a hint that drops the label may have dropped the syntax too; a test pins it. `THIRD-PARTY-NOTICES.md`, `ATTRIBUTION.md`'s row and the README name both stages, `review`'s defend and `design`'s idea.
 - [x] **Any plugin that ships research-wayfinder.** The maintainer installs research-wayfinder from their own marketplace as a one-skill subset of oss (key `oss@eranroseman`, oss 2.47.0's `plugin/skills/research-wayfinder` alone), so `check_proposal.py handoff` reads every record in `installed_plugins.json`, not only `oss@open-science-skills`, keeping the `projectPath` scoping and `$CLAUDE_CONFIG_DIR`; a record counts when its install has `skills/research-wayfinder/SKILL.md`. The command is namespaced by the plugin's name, the key before `@` (`oss@eranroseman` and `oss@open-science-skills` both give `/oss:research-wayfinder`), and the update line names the key found (`claude plugin update <key>`). Order: plugin records by key sort order, then as recorded, before `~/.claude/skills` and the project's `.claude/skills`; the first install offering the stage still wins, so a current subset beside a map-only upstream oss hands off with no update, and among installs without the stage the first in that order is updated. The not-installed lines still name the upstream install. The review checker's `handoff` rule accepts `/<plugin name>:research-wayfinder interview defend`, since the hand-off copies what the script prints. `references/review.md` and the README name the prefix and the key as the plugin's.
 - [x] **A plugin whose root is a skills directory.** Installed on 2026-12-15, `oss@eranroseman` put `research-wayfinder/SKILL.md` at its install's root, not under `skills/`: its marketplace source is upstream's `plugin/skills`, since a `strict: false` entry pointed at `plugin/` conflicts with upstream's own `plugin.json`, and `claude plugin details oss@eranroseman` lists that one skill. `check_proposal.py handoff` printed "research-wayfinder is not installed." for it. The fix looks for a plugin's research-wayfinder under `skills/`, then at the install's root; a test pins the layout. The change touches only plugin records, so a run under a configuration with no plugin installed prints what it printed before, and the isolated runs at `55be7ea3` stand; the runs under the operator configuration whose hand-off read its plugins file (scenarios 5 and 6) re-run at the fix's commit.
+- [x] **The routing negatives re-scoped.** At `55be7ea3` 10 of the 12 description-paraphrase negatives loaded the skill their utterance paraphrased, the rate of the first pass under the old descriptions, and nine of the ten loaded it to do the work, not to inspect it: no description line keeps a model from picking a skill whose name fits the request. By the user's ruling of 2026-12-15 the bar is re-scoped, not fixed: those four negatives are recorded, not barred; the three out-of-scope negatives keep the bar; each description says what its skill does (the Global Constraints' list above, the ethics board's frontmatter edit reworded to match). Rungs: `disable-model-invocation` would make the negatives hold by mechanism, and was offered and declined, since it removes the call by name an agent run needs. Spec deviation: section 1's descriptions and the negatives bar of section 5. Re-runs: the four positives, and the nine out-of-scope runs, at the new descriptions.
+- [x] **Scenario 2 and 5 misses at `55be7ea3`.** Scenario 2 (`material-v3-2.md`) asked about settled 8.3 through 7.7's question, which 8.3 depends on: design's step 3 now keeps a concern about a settled item out of an option too, "even when it depends on the item asked". Scenario 5 (`review-v3-2.md`) dropped `--supervisor` for "the course instructor" as no name, and restated item 5.1's citation count without the checker's line: review's step 5 now passes the supervision the user gave, a role included, and step 2 has the citation-count line quoted in item 5.1's row. Each re-runs three times on the all-three rule.
 - [ ] **Task 15 again at the amended commit.** Every skill changed, so these re-run: the smoke runs (Step 2, scenario 6 as amended above), the two agent-run bars (Step 3), the routing set (Step 4: the four positives once each; the four description-paraphrase negatives three runs each, 12 runs; the nine out-of-scope runs stand as recorded in `routing-v3-1.md`) and scenario 8 Part 4 (Step 5's `lit-search` rounds).
