@@ -1684,17 +1684,23 @@ def _wayfinder(directory: Path, hint: str) -> None:
 
 
 def _plugin(
-    home: Path, hint: str | None, key: str = "oss@open-science-skills", **entry: str
+    home: Path,
+    hint: str | None,
+    key: str = "oss@open-science-skills",
+    skills: str = "skills",
+    **entry: str,
 ) -> None:
     """A plugin as `claude plugin install` records it: installed_plugins.json's
     version-2 shape (read 2026-12-15 from the operator's file), added to the records
-    already there; a hint of None installs a plugin without research-wayfinder."""
+    already there; a hint of None installs a plugin without research-wayfinder.
+    `skills` is where its skills sit under the install: "" for an entry whose
+    source is a skills directory itself (oss@eranroseman's, read from its cache)."""
     name, marketplace = key.split("@")
     install = home / ".claude" / "plugins" / "cache" / marketplace / name / "2.47.0"
     if hint is None:
         install.mkdir(parents=True)
     else:
-        _wayfinder(install / "skills" / "research-wayfinder", hint)
+        _wayfinder(install / skills / "research-wayfinder", hint)
     registry = home / ".claude" / "plugins" / "installed_plugins.json"
     record = {
         "scope": "user",
@@ -1887,6 +1893,17 @@ def test_any_plugin_shipping_research_wayfinder_hands_off_under_its_own_name(
     lines = handoff(project, "defend").stdout.splitlines()
     assert "claude plugin update thesis-tools@somewhere" in lines
     assert lines[-1].endswith("/thesis-tools:research-wayfinder interview defend")
+
+
+def test_a_plugin_whose_root_is_a_skills_directory_hands_off(home, project):
+    # oss@eranroseman's source is upstream's plugin/skills (a strict:false entry
+    # pointed at plugin/ conflicts with upstream's plugin.json), so its cache holds
+    # research-wayfinder/SKILL.md at the install's root (read 2026-12-15).
+    _plugin(home, WAYFINDER_HINT, key="oss@eranroseman", skills="")
+    assert (
+        handoff(project, "defend", "proposal/draft.md").stdout
+        == "/oss:research-wayfinder interview defend proposal/draft.md\n"
+    )
 
 
 def test_a_plugin_installed_for_another_project_is_not_this_one(
