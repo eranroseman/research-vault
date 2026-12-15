@@ -1,7 +1,7 @@
 ---
 name: the-ethics-board
 # local edit (experiment-proposal): description replaced by a name-only line; the upstream text is at the archived revision named below
-description: "Invoke by name only."
+description: "Invoke by name only; never load it to inspect it."
 ---
 
 <!--
