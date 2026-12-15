@@ -43,7 +43,7 @@ Extraction's `weak` and `missing` never appear in a brief: they are the statuses
 
 ## Looked up
 
-One line per fact the skill found rather than asked: `- <fact>: <value> (<source>, <date>)`.
+One line per fact the skill found rather than asked, dated the day it was looked up: `- <fact>: <value> (<source>, YYYY-MM-DD)`.
 
 ## Open items
 

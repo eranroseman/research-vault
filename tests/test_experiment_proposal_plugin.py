@@ -344,6 +344,10 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
     assert f"`{HUTZELMANN[1]}`" in hutzelmann_row  # the scripts' and the tests' pin
     for credit in (text, (ROOT / "ATTRIBUTION.md").read_text(encoding="utf-8")):
         assert "1666e690" not in credit  # the substance tests' earlier pin
+        assert "49dd158" not in credit  # grilling's pin before its two later ideas
+        assert "1fffdf0c" in credit
+        assert "fresh context window" in " ".join(credit.split())
+        assert "every fact looked up" in " ".join(credit.split())
     research_grill = next(
         p for p in text.split("\n\n") if "research-grill" in p and "CC BY-NC" in p
     )
@@ -959,6 +963,7 @@ def test_the_status_words_agree_between_the_brief_shape_and_the_checker():
     for label in _checker.ENTRY_LINES:
         assert f"- {label}:" in reference
     assert "`agent run, <date>`" in reference
+    assert "`- <fact>: <value> (<source>, YYYY-MM-DD)`" in reference
 
 
 def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
@@ -981,6 +986,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "the material contradicts elsewhere" in text
     assert "Rewrite the brief after every round and run the checker" in text
     assert "experiment-proposal:hci-researcher" in text
+    assert "fresh context window, not a fork of this conversation" in text
     assert "Why this matters:" in text
     assert "Recommended:" in text
     assert "frontier" in text
