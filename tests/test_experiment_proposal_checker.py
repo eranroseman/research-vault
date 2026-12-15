@@ -7,6 +7,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -1759,21 +1760,39 @@ def test_an_old_plugin_is_told_to_update_then_handed_off(home, project):
     assert lines[-1].endswith(PLUGIN_DEFEND)
 
 
-@pytest.mark.parametrize(
-    ("where", "target"), [("home", "~/.claude/skills"), ("project", ".claude/skills")]
-)
-def test_an_old_single_skill_is_told_to_reinstall_then_handed_off(
-    home, project, where, target
-):
+@pytest.mark.parametrize("where", ["home", "project"])
+def test_an_old_single_skill_is_told_to_reinstall_then_handed_off(home, project, where):
+    """install.sh runs from the clone and resolves no path, so a relative project
+    target would install into the clone: the project's target is absolute."""
+    project = project / "my project"  # a space, which the printed target must quote
+    project.mkdir()
     root = home if where == "home" else project
     _wayfinder(root / ".claude" / "skills" / "research-wayfinder", MAP_ONLY_HINT)
+    target = (
+        "~/.claude/skills"
+        if where == "home"
+        else shlex.quote(str(project.resolve() / ".claude" / "skills"))
+    )
     text = handoff(project, "defend", "proposal/draft.md").stdout
     assert (
-        f"bash plugin/scripts/install.sh --skill research-wayfinder --target {target}"
+        f"bash plugin/scripts/install.sh --skill research-wayfinder --target {target}\n"
         in text
     )
+    assert "--target .claude/skills" not in text
     assert "claude plugin" not in text
     assert text.splitlines()[-1].endswith(SKILL_DEFEND)
+
+
+@pytest.mark.parametrize("installed", [True, False])
+def test_a_single_skill_install_asks_for_a_current_clone(home, project, installed):
+    """A clone not pulled since 2.47.0 installs the map-only skill again."""
+    if installed:
+        _wayfinder(home / ".claude" / "skills" / "research-wayfinder", MAP_ONLY_HINT)
+    text = handoff(project, "defend", "proposal/draft.md").stdout
+    assert (
+        "from a clone of scdenney/open-science-skills at 2.47.0 or later (git pull first)"
+        in text
+    )
 
 
 def test_no_install_prints_both_install_forms_then_the_hand_off(project):
@@ -1841,6 +1860,46 @@ def test_the_idea_stage_is_checked_by_the_same_capability(home, project):
     assert "without the idea stage" in handoff(project, "idea").stdout
 
 
+@pytest.mark.parametrize(
+    "frontmatter",
+    [
+        "---\nargument-hint: '[interview: idea | defend] [x]'\n---\n",
+        '---\nargument-hint: "[interview: idea | defend] [x]"\n---\n',
+        "---\nargument-hint: [interview: idea | defend] [x]\n---\n",
+        "---\r\nname: w\r\nargument-hint: '[interview: idea | defend]'\r\n---\r\n",
+        "\ufeff---\nargument-hint: '[interview: idea | defend]'\n---\n",
+        "---\ndescription: a --- b\nargument-hint: '[interview: idea | defend]'\n---\n",
+        "---\nargument-hint: >-\n  [interview: idea |\n  defend] [x]\nname: w\n---\n",
+    ],
+    ids=["single", "double", "unquoted", "crlf", "bom", "dashes", "block"],
+)
+def test_the_argument_hint_is_read_in_every_yaml_form(tmp_path, frontmatter):
+    skill = tmp_path / "SKILL.md"
+    skill.write_bytes((frontmatter + "\n# Research Wayfinder\n").encode("utf-8"))
+    assert checker.offers_stage(skill, "defend") is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # outside the frontmatter
+        "---\nname: w\n---\nargument-hint: '[interview: defend]'\n",
+        # a later key's continuation is not the hint's
+        "---\nargument-hint: '[map]'\ndescription: >-\n  interview: defend\n---\n",
+        # `defend` without the `interview:` label: the printed command is
+        # `interview defend`, so a hint that drops the label drops the syntax too
+        "---\nargument-hint: '[idea | design | defend | map] [x]'\n---\n",
+        # no closing line
+        "---\nargument-hint: '[interview: defend]'\n",
+    ],
+    ids=["body", "other-key", "no-label", "unclosed"],
+)
+def test_a_hint_that_does_not_offer_the_interview_stage(tmp_path, text):
+    skill = tmp_path / "SKILL.md"
+    skill.write_text(text, encoding="utf-8")
+    assert checker.offers_stage(skill, "defend") is False
+
+
 def test_an_unknown_stage_exits_2(project):
     assert handoff(project, "map").returncode == 2
 
@@ -1875,3 +1934,12 @@ def test_claude_config_dir_moves_where_the_installs_are_read(home, project, tmp_
     _wayfinder(config / "skills" / "research-wayfinder", MAP_ONLY_HINT)
     text = handoff(project, "defend", "proposal/draft.md", env=env).stdout
     assert f"research-wayfinder in {config}/skills is installed without" in text
+
+
+def test_a_relative_claude_config_dir_is_printed_absolute_and_quoted(home, project):
+    """install.sh runs from the clone, so the config directory is resolved here."""
+    (project / "my config").mkdir()
+    env = {"CLAUDE_CONFIG_DIR": "my config"}
+    text = handoff(project, "defend", "proposal/draft.md", env=env).stdout
+    target = shlex.quote(str(project.resolve() / "my config" / "skills"))
+    assert f"--target {target}, then run" in text
