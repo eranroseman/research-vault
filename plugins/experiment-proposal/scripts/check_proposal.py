@@ -21,14 +21,15 @@ The two reports judge nothing, skip the mechanics and exit 0; --json gives
 
 handoff prints the hand-off to research-wayfinder's interview stage, judges
 nothing and exits 0 ({"handoff": [...]} with --json). It reads local files
-only, never the network, and writes none: the oss plugin's install
-(~/.claude/plugins/installed_plugins.json, key oss@open-science-skills, a
-user install or one for this directory), then ~/.claude/skills and
+only, never the network, and writes none: every plugin install that ships
+research-wayfinder (~/.claude/plugins/installed_plugins.json, any key, such as
+oss@open-science-skills or a marketplace's one-skill subset of oss, in key sort
+order; a user install or one for this directory), then ~/.claude/skills and
 ./.claude/skills for the single skill; $CLAUDE_CONFIG_DIR, when set,
 stands for ~/.claude, as it does for Claude Code. The first install whose SKILL.md
-argument-hint offers `interview: ... <stage>` gets the command, namespaced
-for the plugin; an install without the stage gets the update first; none,
-both install forms first.
+argument-hint offers `interview: ... <stage>` gets the command, namespaced by the
+plugin's name for a plugin; an install without the stage gets the update first
+(the first one in search order); none, both install forms first.
 
 --references bounds the citations in the section --review-section names
 (default "Literature review"): a [n] list by the numbers cited there, any
@@ -143,13 +144,15 @@ DEFENDS = (
     f"/oss:{WAYFINDER} interview defend",  # the oss plugin
     f"/{WAYFINDER} interview defend",  # the single skill, oss's install.sh --skill
 )
+# any plugin that ships research-wayfinder namespaces it by its own name
+DEFEND = re.compile(rf"/(?:[\w.-]+:)?{WAYFINDER} interview defend")
 STAGES = ("idea", "defend")
 PLUGIN_KEY = "oss@open-science-skills"
 INSTALL = (
     "claude plugin marketplace add scdenney/open-science-skills",
     f"claude plugin install {PLUGIN_KEY}",
 )
-UPDATE = f"claude plugin update {PLUGIN_KEY}"
+UPDATE = "claude plugin update"  # followed by the installed plugin's key
 SINGLE_INSTALL = f"bash plugin/scripts/install.sh --skill {WAYFINDER} --target "
 # a clone not pulled since 2.47.0 would install the map-only skill again
 CLONE = (
@@ -903,7 +906,7 @@ def check_review(path: Path, items: dict[str, Item]) -> list[Defect]:
                     )
     if "Hand-off" in by_name:
         text = "\n".join(_lines_in(lines, by_name["Hand-off"]))
-        if not any(command in text for command in DEFENDS):
+        if not DEFEND.search(text):
             add(
                 by_name["Hand-off"][0],
                 f"Hand-off: no {WAYFINDER} defend command (`{DEFENDS[0]}` or `{DEFENDS[1]}`)",
@@ -953,38 +956,42 @@ def wayfinder_installs(
     config: Path, shown: str, project: Path
 ) -> tuple[list[str], list[tuple[str, str, Path]]]:
     """Notes for what could not be read, and every research-wayfinder SKILL.md as
-    (skills directory as printed, or "plugin"; install.sh's --target; path), in
-    search order. The project's target is absolute and quoted: install.sh runs from
-    the clone and resolves no path, so a relative target would land in the clone."""
+    (the plugin's key, or the skills directory as printed; install.sh's --target,
+    empty for a plugin; path), in search order: every plugin record, by key sort
+    order and then as recorded, before the two skills directories. A record whose
+    install has no research-wayfinder is dropped later, its SKILL.md missing. The
+    project's target is absolute and quoted: install.sh runs from the clone and
+    resolves no path, so a relative target would land in the clone."""
     notes: list[str] = []
     installs: list[tuple[str, str, Path]] = []
     registry = config / "plugins" / "installed_plugins.json"
     try:
-        records = json.loads(registry.read_text(encoding="utf-8"))["plugins"].get(
-            PLUGIN_KEY, []
+        plugins = sorted(
+            json.loads(registry.read_text(encoding="utf-8"))["plugins"].items()
         )
     except FileNotFoundError:
-        records = []
+        plugins = []
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         notes.append(
             f"{WAYFINDER} plugin install not checked: "
             f"{shown}/plugins/installed_plugins.json: {error!r}."
         )
-        records = []
-    for record in records if isinstance(records, list) else []:
-        if not isinstance(record, dict) or not isinstance(
-            record.get("installPath"), str
-        ):
-            continue
-        scoped = record.get("projectPath")
-        if scoped is None or Path(str(scoped)).resolve() == project.resolve():
-            installs.append(
-                (
-                    "plugin",
-                    "",
-                    Path(record["installPath"]) / "skills" / WAYFINDER / "SKILL.md",
+        plugins = []
+    for key, records in plugins:
+        for record in records if isinstance(records, list) else []:
+            if not isinstance(record, dict) or not isinstance(
+                record.get("installPath"), str
+            ):
+                continue
+            scoped = record.get("projectPath")
+            if scoped is None or Path(str(scoped)).resolve() == project.resolve():
+                installs.append(
+                    (
+                        key,
+                        "",
+                        Path(record["installPath"]) / "skills" / WAYFINDER / "SKILL.md",
+                    )
                 )
-            )
     project_skills = project.resolve() / ".claude" / "skills"
     for where, install_to, skills in (
         (f"{shown}/skills", user_skills_target(config, shown), config / "skills"),
@@ -1008,27 +1015,31 @@ def handoff_lines(
     """The hand-off to research-wayfinder's interview stage, as `review` and
     `design` print it."""
     tail = f" {target}" if target else ""
-    plugin, single = (
-        f"/oss:{WAYFINDER} interview {stage}{tail}",
-        f"/{WAYFINDER} interview {stage}{tail}",
-    )
+    single = f"/{WAYFINDER} interview {stage}{tail}"
+
+    def command(where: str, install_to: str) -> str:
+        """A plugin's command is namespaced by its name, its key before the `@`."""
+        if install_to:
+            return single
+        return f"/{where.split('@')[0]}:{WAYFINDER} interview {stage}{tail}"
+
     notes, candidates = wayfinder_installs(config, shown, project)
     found = [
         (where, install_to, offers)
         for where, install_to, path in candidates
         if (offers := offers_stage(path, stage)) is not None
     ]
-    for where, _, offers in found:
+    for where, install_to, offers in found:
         if offers:
-            return [*notes, plugin if where == "plugin" else single]
+            return [*notes, command(where, install_to)]
     if found:
         where, install_to, _ = found[0]
-        if where == "plugin":
+        if not install_to:
             return [
                 *notes,
                 f"{WAYFINDER} is installed without the {stage} stage. Update it with:",
-                UPDATE,
-                f"Then run, in a new session: {plugin}",
+                f"{UPDATE} {where}",
+                f"Then run, in a new session: {command(where, install_to)}",
             ]
         return [
             *notes,
@@ -1040,7 +1051,7 @@ def handoff_lines(
         *notes,
         f"{WAYFINDER} is not installed. Install it with:",
         *INSTALL,
-        f"Then run, in a new session: {plugin}",
+        f"Then run, in a new session: {command(PLUGIN_KEY, '')}",
         f"Or install the skill alone, {CLONE}: {SINGLE_INSTALL}{user_skills_target(config, shown)}, then run, in a new session: {single}",
     ]
 
