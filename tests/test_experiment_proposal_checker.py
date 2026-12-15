@@ -467,6 +467,7 @@ def test_a_looked_up_line_with_a_source_and_a_date_is_clean(tmp_path, line, stat
         "- a fact: a value (2026-10-20)",  # no source
         "- a fact: a value (a source), 2026-10-20",  # the date outside
         "- a fact: a value (a source, October 2026)",  # not YYYY-MM-DD
+        "- a fact: a value (a source, 2026-13-45)",  # not a calendar day
         "a fact: a value (a source, 2026-10-20)",  # not a list line
     ],
 )

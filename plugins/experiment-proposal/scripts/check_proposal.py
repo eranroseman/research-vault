@@ -47,6 +47,7 @@ import re
 import shlex
 import sys
 from dataclasses import asdict, dataclass
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn, Protocol
 
@@ -64,7 +65,7 @@ ITEM = re.compile(
 SHAPE_VERSION = (0, 2)
 # the first version whose checker holds the Looked up line; a brief frozen earlier keeps its lines
 LOOKED_UP_VERSION = (0, 3)
-LOOKED_UP = re.compile(r"^- \S.*?: \S.* \(\S.*, \d{4}-\d{2}-\d{2}\)$")
+LOOKED_UP = re.compile(r"^- \S.*?: \S.* \(\S.*, (\d{4}-\d{2}-\d{2})\)$")
 STATUSES = ("settled", "pilot settles", "provisional")
 ENTRY_LINES = ("Decision", "Rationale", "Would change if", "Status", "Source")
 AMENDMENT_LINES = ("New decision", "Reason", "Replaces")
@@ -473,12 +474,22 @@ def open_items_defects(
             )
 
 
+def is_day(text: str) -> bool:
+    """Whether a YYYY-MM-DD string names a calendar day."""
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
 def looked_up_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -> None:
     """`## Looked up`: every line a fact with its source and the day it was looked up."""
     start, end = span
     for number in range(start + 1, end + 1):
         line = clean(lines[number - 1])
-        if line and LOOKED_UP.match(line) is None:
+        match = LOOKED_UP.match(line)
+        if line and (match is None or not is_day(match.group(1))):
             add(
                 number,
                 f"Looked up: line must read `- <fact>: <value> (<source>, YYYY-MM-DD)`: {line[:60]}",
