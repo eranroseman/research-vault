@@ -192,7 +192,7 @@ KDENSE = (
 )
 HUTZELMANN = (
     "https://github.com/hutzelmann/thesis-proposal-skills",
-    "1666e690e7b2f0659531253d319d41ebf0a310d7",
+    "c70113328b7862bba4e18cf3a29e4e6ab6fd50a4",
     "Thomas Hutzelmann",
 )
 PM_SKILLS = (
@@ -341,6 +341,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         if "hutzelmann/thesis-proposal-skills" in line and line.startswith("|")
     )
     assert "six substance tests" in hutzelmann_row
+    assert f"`{HUTZELMANN[1]}`" in hutzelmann_row  # the scripts' pin
     research_grill = next(
         p for p in text.split("\n\n") if "research-grill" in p and "CC BY-NC" in p
     )
@@ -367,15 +368,15 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "490c0e596a7bfeb3737ecbd7b3b5d24513fb330dc0050b99f45955ac7c88b212",
     "skills/the-ethics-board/SKILL.md": "e9b647eea8cb8fd2b54de281a34b034832e5663166e76f5508e18f595e9d6add",
-    "skills/lit-search/scripts/arxiv.py": "01c5a1787ef5c6f4cb5b544e854301da3c63ed0d89fd3ff1f6889ed24e1d96a4",
-    "skills/lit-search/scripts/common.py": "b81d648e027d83289c42d97615d60ebef3cac7ca465912482c8fa353250f499d",
-    "skills/lit-search/scripts/crossref.py": "5d160214bfb902e8260947099886720b22e5b8fc2a92acff59c9b8200e4120f8",
-    "skills/lit-search/scripts/dblp.py": "e81866d6eb2b692ee9efa1d62d97ee26492352a6309f301dddcb9490e4028348",
-    "skills/lit-search/scripts/openalex.py": "15e20ec8933e7504d7915d3c62aa3e9aeaeeb75ceb474ca2c230e67ad9520d7b",
-    "skills/lit-search/scripts/opencitations.py": "3c10c180e749e94b401e913d06cc6ef2f04fc4081d60332cbc10d840125a39d6",
-    "skills/lit-search/scripts/search.py": "344b1e67e48268d17ac3d90ce17b07c1a982fcd450da86ed75d09028e1ef84e9",
-    "skills/lit-search/scripts/semantic_scholar.py": "fd86a81a0a3e41f09ba2e8056786f18a4ff79950e2634349043bc17374f11a82",
-    "skills/lit-search/scripts/snowball.py": "6011f67d995d0f6c8530a3ecc77340cb5012d440b081cdfac6b050620f9bc9de",
+    "skills/lit-search/scripts/arxiv.py": "fc75de208f4db405fa6c3c2339b1c0b01afba44134c04cc3f2fb4538f650d58b",
+    "skills/lit-search/scripts/common.py": "fa5d47ce96c4976aa341942466f2c292f90195041fa16d345ecdebc10176a918",
+    "skills/lit-search/scripts/crossref.py": "9f7626b91605b385f748a2457d302a5143610303237a5758ed8f2fa196143189",
+    "skills/lit-search/scripts/dblp.py": "5e2b99d8eadf505060c9b24ed48cbae7c06aeedc43db492e43af08f7617f112c",
+    "skills/lit-search/scripts/openalex.py": "e46fd698312f085824e98ce7e2ec644cc088312240d039fceae70347466a87e6",
+    "skills/lit-search/scripts/opencitations.py": "c40158ac0e42d05f43ca62ddf6a731527d83efbc2e80d7d045caf82490cdc3da",
+    "skills/lit-search/scripts/search.py": "f9d2de1215cb4bc29d04c2534d2ed8e3c2d61681086e7be495d243f71eae6d0b",
+    "skills/lit-search/scripts/semantic_scholar.py": "212081e13d6fa4eeb5524965d930eb0aa01d4af9e7d6ae74df8285e158a52c8d",
+    "skills/lit-search/scripts/snowball.py": "5ce992fd5e181ca89fc0832d8221f8f4bd354113c8171eddd69afa49ecbd2e8f",
 }
 
 
@@ -393,9 +394,12 @@ def test_every_vendored_file_has_a_pinned_hash():
     assert set(VENDORED_SHA256) == set(VENDORED)
 
 
-def test_the_vendored_scripts_are_v0_9_0():
-    """The gains the spec names: the candidates line, the one-seed default,
-    arXiv over https through http_xml, UTF-8 output."""
+def test_the_vendored_scripts_are_v0_10_0():
+    """v0.9.0's gains the spec names: the candidates line, the one-seed
+    default, arXiv over https through http_xml, UTF-8 output; v0.10.0's: the
+    certificate-failure remedy, and the entry points loading their own siblings
+    without a bytecode cache only when run as the program, so the wrapper's
+    in-process imports are untouched."""
     search = (SCRIPTS / "search.py").read_text(encoding="utf-8")
     snowball = (SCRIPTS / "snowball.py").read_text(encoding="utf-8")
     common = (SCRIPTS / "common.py").read_text(encoding="utf-8")
@@ -408,6 +412,14 @@ def test_the_vendored_scripts_are_v0_9_0():
     assert 'BASE_URL = "https://export.arxiv.org/api/query"' in arxiv
     # still unquoted on a newline: the wrapper owns the YAML
     assert "def _yaml_scalar(" in common
+    assert "def _certificate_remedy(" in common
+    guard = (
+        'if __name__ == "__main__":\n'
+        "    sys.dont_write_bytecode = True\n"
+        "    sys.path.insert(0, str(Path(__file__).resolve().parent))\n"
+    )
+    assert guard in search
+    assert guard in snowball
 
 
 # --------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Vendored from https://github.com/hutzelmann/thesis-proposal-skills @ 1666e690e7b2f0659531253d319d41ebf0a310d7
+# Vendored from https://github.com/hutzelmann/thesis-proposal-skills @ c70113328b7862bba4e18cf3a29e4e6ab6fd50a4
 # (skills/proposal-lit-search/scripts/common.py), license MIT (© 2026 Thomas Hutzelmann).
 # Renamed into the experiment-proposal plugin as skills/lit-search/scripts/common.py.
 # Do not hand-edit this file; re-vendor from upstream to update it.
@@ -134,7 +134,8 @@ def http_json(url: str, params: dict | None = None, headers: dict | None = None,
 
     Anything that is not usable JSON raises a classified SourceError whose
     message names only the source, the status and the media type — never the
-    URL, the query, cookies or any text the server chose.
+    URL, the query, cookies or any text the server chose. A certificate failure
+    on Windows also names the source's own host, in the command that repairs it.
     """
     return _request(_Call(_with_params(url, params), headers or {}, source, _JSON), min_interval)
 
@@ -181,12 +182,15 @@ def _request(call: _Call, min_interval: float):
             time.sleep(BACKOFF_SECONDS)
         except (OSError, http.client.HTTPException) as exc:  # URLError, timeouts, resets
             last_error = exc
+            if _certificate_failure(exc):
+                break  # the same certificate fails the same way on every attempt
             if attempt < RETRIES:
                 time.sleep(BACKOFF_SECONDS)
         except ValueError as exc:  # an answer no parser above anticipated
             raise SourceError(f"{source}: API answer could not be processed",
                               kind="unexpected") from exc
-    raise SourceError(f"{source}: network failure ({_network_reason(last_error)})",
+    raise SourceError(f"{source}: network failure ({_network_reason(last_error)})"
+                      + _certificate_remedy(last_error, call.url),
                       kind="network") from last_error
 
 
@@ -208,6 +212,31 @@ def _network_reason(exc: BaseException | None) -> str:
         exc = exc.reason
     return next((text for kind, text in _NETWORK_REASONS if isinstance(exc, kind)),
                 "unclassified error")
+
+
+def _certificate_failure(exc: BaseException | None) -> bool:
+    if isinstance(exc, urllib.error.URLError):
+        exc = exc.reason if isinstance(exc.reason, BaseException) else None
+    return isinstance(exc, ssl.SSLCertVerificationError)
+
+
+# A fresh Windows holds few trusted root certificates and fetches the others from
+# Windows Update only when one of its own programs verifies a chain that needs
+# one. Python's OpenSSL reads that store but never asks it to fetch (CPython
+# issue #80192), so a source whose root no Windows program has needed yet fails
+# here while a browser or curl.exe reaches it. One request through Windows' own
+# curl.exe lets Windows fetch the root; the next search finds it. The scripts
+# start no program themselves (skill-packaging: audit invariants), so the note
+# names the command.
+_WINDOWS = os.name == "nt"
+
+
+def _certificate_remedy(exc: BaseException | None, url: str) -> str:
+    host = urllib.parse.urlsplit(url).hostname
+    if not _WINDOWS or not host or not _certificate_failure(exc):
+        return ""
+    return (f". On Windows, run curl.exe --head https://{host}/ once: it lets Windows "
+            "fetch the root certificate Python is missing. Then try again")
 
 
 # ---------- verification pages ------------------------------------------------

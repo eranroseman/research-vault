@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """litsearch.py: the lit-search skill's one entry point, over the nine scripts
-vendored beside it from hutzelmann/thesis-proposal-skills (MIT, v0.9.0).
+vendored beside it from hutzelmann/thesis-proposal-skills (MIT, v0.10.0).
 
 Usage:
     litsearch.py search "<query>" [--limit N] [--sources a,b,c]

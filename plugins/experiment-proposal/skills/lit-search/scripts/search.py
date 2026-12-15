@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Vendored from https://github.com/hutzelmann/thesis-proposal-skills @ 1666e690e7b2f0659531253d319d41ebf0a310d7
+# Vendored from https://github.com/hutzelmann/thesis-proposal-skills @ c70113328b7862bba4e18cf3a29e4e6ab6fd50a4
 # (skills/proposal-lit-search/scripts/search.py), license MIT (© 2026 Thomas Hutzelmann).
 # Renamed into the experiment-proposal plugin as skills/lit-search/scripts/search.py.
 # Do not hand-edit this file; re-vendor from upstream to update it.
@@ -17,13 +17,32 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
-import arxiv
-import common
-import crossref
-import dblp
-import openalex
-import semantic_scholar
+# Run as the program, write no bytecode cache for the siblings below: the
+# skill's install directory is read-only territory. Load the siblings from this
+# folder however Python was started (-I, -P, PYTHONSAFEPATH and runpy leave it
+# off the path), never a same-named package such as arxiv from PyPI. Imported
+# by the tests or the harness, leave their interpreter's settings alone.
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+try:
+    import arxiv
+    import common
+    import crossref
+    import dblp
+    import openalex
+    import semantic_scholar
+except ModuleNotFoundError as missing:  # a file of this skill, not a package
+    if missing.name not in {"arxiv", "common", "crossref", "dblp", "openalex",
+                            "semantic_scholar"}:
+        raise
+    sys.exit(f"error: {missing.name}.py is missing beside {Path(__file__).name} in "
+             f"{Path(__file__).resolve().parent}. It is a file of this skill, not a "
+             "Python package to install: run the script by its path, and if the file "
+             "is missing there, reinstall the skills.")
 
 # static registry — source selection never loads modules from input strings
 SEARCH_SOURCES = {
