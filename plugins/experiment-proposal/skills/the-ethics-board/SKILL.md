@@ -6,8 +6,8 @@ description: "Invoke by name only."
 
 <!--
 Vendored from https://github.com/mohitagw15856/pm-claude-skills @ f93fee7459e2bf452ec9bc43163004812efba51f
-(skills/the-ethics-board/SKILL.md), license MIT (© 2026 Mohit Aggarwal), licence and copyright as read at that commit when vendored; the repository and the user answered 404 on 2026-10-24 (`gh api`), so the upstream is recorded as unreachable and the revision is archived as swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f.
-Renamed into the experiment-proposal plugin as skills/the-ethics-board/SKILL.md, with two marked local edits: the frontmatter description replaced by a name-only line (the 0.2.0 model-invocation flag edit removed with it), and two sentences under What This Skill Produces that write the review to proposal/ethics-review.md and let an agent run proceed on the inputs given.
+(skills/the-ethics-board/SKILL.md), license MIT (© 2026 Mohit Aggarwal), licence and copyright as read at that commit when vendored; the repository and the user answered 404 on 2026-10-24 (`gh api`), so the upstream is recorded as unreachable and the revision is archived as swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f; it was reachable again on 2026-12-15 (`gh api repos/mohitagw15856/pm-claude-skills`).
+Renamed into the experiment-proposal plugin as skills/the-ethics-board/SKILL.md, with three marked local edits: the frontmatter description replaced by a name-only line (the 0.2.0 model-invocation flag edit removed with it), two sentences under What This Skill Produces that write the review to proposal/ethics-review.md and let an agent run proceed on the inputs given, and a sentence under Required Inputs that has each researcher answer in the transcript quote or paraphrase the inputs, writing [no answer supplied] where they are silent.
 mdformat normalized this file (mdformat --number --wrap keep).
 Do not hand-edit this file; re-vendor from upstream to update it.
 -->
@@ -36,6 +36,10 @@ Ask for these if not provided:
 - **The risk account** — what you consider the risks, what you call minimal and why, and any deception, incentive, or withheld information
 - **The data path** — what is collected, where it lives, who can see it, when it is destroyed, and what happens on withdrawal
 - **The sensitivities** — vulnerable groups, dependent relationships (your own students, patients, employees), incentives that could tip into inducement
+
+<!-- local edit (experiment-proposal): the sentence below is ours -->
+
+In the transcript, every researcher answer quotes or paraphrases the inputs given; where they are silent, the answer is `[no answer supplied]` and its file note records it as unanswered.
 
 ## Framework: The Board's Moves
 
