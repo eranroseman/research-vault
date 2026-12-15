@@ -54,7 +54,7 @@ The skills run under `claude -p` with `--permission-mode acceptEdits --allowedTo
 
 ## Licences and citations
 
-The plugin is MIT licensed (`LICENSE`). It carries vendored and adapted material from four MIT-licensed sources, listed with their copyright lines in `THIRD-PARTY-NOTICES.md`. Two of those projects ask to be cited: K-Dense-AI/scientific-agents (its README and `CITATION.cff`, read at commit `98c7fae4`) and mohitagw15856/pm-claude-skills (its `CITATION.cff`, read at commit `f93fee74`); their citation files give the preferred forms. The pm-claude-skills repository was unreachable on 2026-10-24 (reachable again on 2026-12-15), so cite it by name, by commit `f93fee7459e2bf452ec9bc43163004812efba51f` and by its archived revision `swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f`.
+The plugin is MIT licensed (`LICENSE`). It carries vendored and adapted material from four MIT-licensed sources, listed with their copyright lines in `THIRD-PARTY-NOTICES.md`. Two of those projects ask to be cited: K-Dense-AI/scientific-agents (its README and `CITATION.cff`, read at commit `98c7fae4`) and mohitagw15856/pm-claude-skills (its `CITATION.cff`, read at commit `f93fee74`); their citation files give the preferred forms. Cite pm-claude-skills by name and by commit `f93fee7459e2bf452ec9bc43163004812efba51f`; its archived revision `swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f` stays the fallback, since the repository was unreachable on 2026-10-24 (reachable again on 2026-12-15).
 
 ## Version
 
