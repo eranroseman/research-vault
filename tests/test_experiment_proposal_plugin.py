@@ -366,6 +366,8 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         assert "1fffdf0c" in credit
         assert "fresh context window" in " ".join(credit.split())
         assert "every fact looked up" in " ".join(credit.split())
+        # design carries it as a done condition; the checker reads only lines that exist
+        assert "carried into design's step 3 done condition" in " ".join(credit.split())
     research_grill = next(
         p for p in text.split("\n\n") if "research-grill" in p and "CC BY-NC" in p
     )
@@ -1014,6 +1016,8 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "List the frontier's item IDs above Q1" in text
     assert "the material contradicts elsewhere" in text
     assert "Rewrite the brief after every round and run the checker" in text
+    # mattpocock 1fffdf0: done means every fact looked up
+    assert "and every fact a recommendation needs is looked up" in text
     assert "experiment-proposal:hci-researcher" in text
     assert "fresh context window, not a fork of this conversation" in text
     assert "Why this matters:" in text
