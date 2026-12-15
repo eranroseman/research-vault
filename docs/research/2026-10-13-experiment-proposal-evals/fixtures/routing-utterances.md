@@ -4,7 +4,7 @@ Written before any 0.3.0 run. Each utterance is one `claude -p` session in a fre
 
 ## Positives (one run each; a failure triggers three fresh runs on the all-three rule)
 
-Note, 2026-12-15: every skill now carries `disable-model-invocation: true`, so no model can load one and these word-named prompts no longer apply. The positives that run now, and their bar, are in the README's run rule and row 7; the text below stays as written before the runs.
+Note, 2026-12-15: every skill now carries `disable-model-invocation: true`, so no model can load one, and the routing set is retired (the README's run rule and row 7). The text below stays as written before the runs.
 
 The prompt names the skill in words, never as a slash command; the bar is a Skill call of that skill whose result is not an error, followed by the skill's first decisive line.
 
