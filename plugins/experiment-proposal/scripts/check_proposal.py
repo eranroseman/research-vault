@@ -24,7 +24,7 @@ nothing and exits 0 ({"handoff": [...]} with --json). It reads local files
 only, never the network, and writes none: every plugin install that ships
 research-wayfinder (~/.claude/plugins/installed_plugins.json, any key, such as
 oss@open-science-skills or a marketplace's one-skill subset of oss, in key sort
-order; a user install or one for this directory), then ~/.claude/skills and
+order; a user install or one for this directory; its skills/ or its root), then ~/.claude/skills and
 ./.claude/skills for the single skill; $CLAUDE_CONFIG_DIR, when set,
 stands for ~/.claude, as it does for Claude Code. The first install whose SKILL.md
 argument-hint offers `interview: ... <stage>` gets the command, namespaced by the
@@ -985,12 +985,12 @@ def wayfinder_installs(
                 continue
             scoped = record.get("projectPath")
             if scoped is None or Path(str(scoped)).resolve() == project.resolve():
-                installs.append(
-                    (
-                        key,
-                        "",
-                        Path(record["installPath"]) / "skills" / WAYFINDER / "SKILL.md",
-                    )
+                # A plugin's skills sit under skills/, or at the install's root
+                # when its marketplace source is a skills directory itself.
+                root = Path(record["installPath"])
+                installs.extend(
+                    (key, "", skills / WAYFINDER / "SKILL.md")
+                    for skills in (root / "skills", root)
                 )
     project_skills = project.resolve() / ".claude" / "skills"
     for where, install_to, skills in (
