@@ -5,6 +5,7 @@ mutate it into each defect the checker must name."""
 
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -534,7 +535,7 @@ def valid_review() -> str:
         "## Summary\n\nItems checked: 65. Pass: 65. Fail: 0. Not checked (defend-stage): 2. "
         "Consistency and brief findings: 0. Fixes proposed: 0. Waivers: 0.\n\n"
         "## Waivers\n\n- none\n\n"
-        "## Hand-off\n\n/oss:research-grill defend proposal/draft.md\n\nSeed list: could someone run a session from the Method alone?\n"
+        "## Hand-off\n\n/oss:research-wayfinder interview defend proposal/draft.md\n\nSeed list: could someone run a session from the Method alone?\n"
     )
 
 
@@ -580,9 +581,15 @@ def test_a_valid_review_is_clean(tmp_path):
             "row does not fit",
         ),
         (
-            "/oss:research-grill defend proposal/draft.md",
+            "/oss:research-wayfinder interview defend proposal/draft.md",
             "run the defend step later",
-            "Hand-off: neither the defend command nor both install commands are present",
+            "Hand-off: no research-wayfinder defend command",
+        ),
+        (
+            # research-grill retired into research-wayfinder at oss 2.47.0 (72a3eb16)
+            "/oss:research-wayfinder interview defend proposal/draft.md",
+            "/oss:research-grill defend proposal/draft.md",
+            "Hand-off: no research-wayfinder defend command",
         ),
     ],
 )
@@ -1635,3 +1642,236 @@ def test_the_checker_stops_on_an_old_python_saying_it_needs_3_11(monkeypatch, ca
     monkeypatch.setattr(checker.sys, "version_info", (3, 10, 0))
     assert checker.main(["brief", "proposal/design-brief.md"]) == 2
     assert "Python 3.11 or later" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------
+# The hand-off: which research-wayfinder is installed, and what to print
+# --------------------------------------------------------------------------
+
+# research-wayfinder's argument-hint at oss 2.47.0 (72a3eb16, read 2026-12-15 by gh api)
+# and at 2.37.2, when it was map-only
+WAYFINDER_HINT = "'[interview: idea | design | defend | --plan, or map] [the idea, design, draft, or project, or the ticket to work]'"
+MAP_ONLY_HINT = (
+    "'[describe the research idea or project to chart, or name the ticket to work]'"
+)
+PLUGIN_DEFEND = "/oss:research-wayfinder interview defend proposal/draft.md"
+SKILL_DEFEND = "/research-wayfinder interview defend proposal/draft.md"
+
+
+def _wayfinder(directory: Path, hint: str) -> None:
+    directory.mkdir(parents=True)
+    (directory / "SKILL.md").write_text(
+        f"---\nname: research-wayfinder\nargument-hint: {hint}\n---\n\n# Research Wayfinder\n",
+        encoding="utf-8",
+    )
+
+
+def _plugin(home: Path, hint: str, **entry: str) -> None:
+    """The oss plugin as `claude plugin install` records it: installed_plugins.json's
+    version-2 shape (read 2026-12-15 from the operator's file)."""
+    install = (
+        home
+        / ".claude"
+        / "plugins"
+        / "cache"
+        / "open-science-skills"
+        / "oss"
+        / "2.47.0"
+    )
+    _wayfinder(install / "skills" / "research-wayfinder", hint)
+    registry = home / ".claude" / "plugins" / "installed_plugins.json"
+    record = {
+        "scope": "user",
+        "installPath": str(install),
+        "version": "2.47.0",
+        **entry,
+    }
+    registry.write_text(
+        json.dumps({"version": 2, "plugins": {"oss@open-science-skills": [record]}}),
+        encoding="utf-8",
+    )
+
+
+def handoff(
+    project: Path, *args: str, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(CHECKER), "handoff", *args],
+        cwd=project,
+        env=None if env is None else {**os.environ, **env},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.fixture
+def home(_per_test_home, monkeypatch):
+    """The per-test HOME (tests/conftest.py), seeded by each test, as Claude Code's
+    configuration directory: a CLAUDE_CONFIG_DIR in the runner's environment would move it."""
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    return _per_test_home
+
+
+@pytest.fixture
+def project(home, tmp_path):
+    root = tmp_path / "project"
+    root.mkdir()
+    return root
+
+
+def _tree(*roots: Path) -> dict[str, bytes]:
+    return {
+        str(p): p.read_bytes()
+        for root in roots
+        for p in sorted(root.rglob("*"))
+        if p.is_file()
+    }
+
+
+def test_the_plugin_with_the_defend_stage_hands_off_namespaced(home, project):
+    _plugin(home, WAYFINDER_HINT)
+    before = _tree(home, project)
+    result = handoff(project, "defend", "proposal/draft.md")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == PLUGIN_DEFEND + "\n"
+    assert _tree(home, project) == before  # it writes nothing
+
+
+@pytest.mark.parametrize("where", ["home", "project"])
+def test_the_single_skill_with_the_defend_stage_hands_off_unnamespaced(
+    home, project, where
+):
+    root = home if where == "home" else project
+    _wayfinder(root / ".claude" / "skills" / "research-wayfinder", WAYFINDER_HINT)
+    result = handoff(project, "defend", "proposal/draft.md")
+    assert result.stdout == SKILL_DEFEND + "\n"
+
+
+def test_an_old_plugin_is_told_to_update_then_handed_off(home, project):
+    _plugin(home, MAP_ONLY_HINT)
+    lines = handoff(project, "defend", "proposal/draft.md").stdout.splitlines()
+    assert (
+        lines[0]
+        == "research-wayfinder is installed without the defend stage. Update it with:"
+    )
+    assert "claude plugin update oss@open-science-skills" in lines
+    assert lines[-1].endswith(PLUGIN_DEFEND)
+
+
+@pytest.mark.parametrize(
+    ("where", "target"), [("home", "~/.claude/skills"), ("project", ".claude/skills")]
+)
+def test_an_old_single_skill_is_told_to_reinstall_then_handed_off(
+    home, project, where, target
+):
+    root = home if where == "home" else project
+    _wayfinder(root / ".claude" / "skills" / "research-wayfinder", MAP_ONLY_HINT)
+    text = handoff(project, "defend", "proposal/draft.md").stdout
+    assert (
+        f"bash plugin/scripts/install.sh --skill research-wayfinder --target {target}"
+        in text
+    )
+    assert "claude plugin" not in text
+    assert text.splitlines()[-1].endswith(SKILL_DEFEND)
+
+
+def test_no_install_prints_both_install_forms_then_the_hand_off(project):
+    lines = handoff(project, "defend", "proposal/draft.md").stdout.splitlines()
+    assert lines[0] == "research-wayfinder is not installed. Install it with:"
+    for command in checker.INSTALL:
+        assert command in lines
+    assert f"Then run, in a new session: {PLUGIN_DEFEND}" in lines
+    alternative = lines[-1]  # the single-skill install, in one line
+    assert "--skill research-wayfinder --target ~/.claude/skills" in alternative
+    assert alternative.endswith(SKILL_DEFEND)
+
+
+def test_capability_decides_not_the_search_order(home, project):
+    _plugin(home, MAP_ONLY_HINT)
+    _wayfinder(project / ".claude" / "skills" / "research-wayfinder", WAYFINDER_HINT)
+    assert handoff(project, "defend", "proposal/draft.md").stdout == SKILL_DEFEND + "\n"
+
+
+def test_the_plugin_wins_when_both_forms_offer_the_stage(home, project):
+    _plugin(home, WAYFINDER_HINT)
+    _wayfinder(home / ".claude" / "skills" / "research-wayfinder", WAYFINDER_HINT)
+    assert (
+        handoff(project, "defend", "proposal/draft.md").stdout == PLUGIN_DEFEND + "\n"
+    )
+
+
+def test_a_plugin_installed_for_another_project_is_not_this_one(
+    home, project, tmp_path
+):
+    _plugin(
+        home,
+        WAYFINDER_HINT,
+        scope="project",
+        projectPath=str(tmp_path / "other"),
+    )
+    assert handoff(project, "defend").stdout.startswith(
+        "research-wayfinder is not installed."
+    )
+    _plugin_dir = home / ".claude" / "plugins"
+    shutil.rmtree(_plugin_dir)
+    _plugin(home, WAYFINDER_HINT, scope="local", projectPath=str(project))
+    assert (
+        handoff(project, "defend").stdout
+        == "/oss:research-wayfinder interview defend\n"
+    )
+
+
+def test_an_unreadable_registry_is_said_and_the_search_goes_on(home, project):
+    registry = home / ".claude" / "plugins" / "installed_plugins.json"
+    registry.parent.mkdir(parents=True)
+    registry.write_text("{not json", encoding="utf-8")
+    _wayfinder(home / ".claude" / "skills" / "research-wayfinder", WAYFINDER_HINT)
+    lines = handoff(project, "defend", "proposal/draft.md").stdout.splitlines()
+    assert lines[0].startswith("research-wayfinder plugin install not checked: ")
+    assert lines[1:] == [SKILL_DEFEND]
+
+
+def test_the_idea_stage_is_checked_by_the_same_capability(home, project):
+    _plugin(home, WAYFINDER_HINT)
+    assert handoff(project, "idea").stdout == "/oss:research-wayfinder interview idea\n"
+    shutil.rmtree(home / ".claude" / "plugins")
+    # the map-only hint names an idea, but offers no interview
+    _plugin(home, MAP_ONLY_HINT)
+    assert "without the idea stage" in handoff(project, "idea").stdout
+
+
+def test_an_unknown_stage_exits_2(project):
+    assert handoff(project, "map").returncode == 2
+
+
+@pytest.mark.parametrize("form", ["plugin", "skill", "old plugin", "old skill", "none"])
+def test_every_hand_off_the_script_prints_passes_the_review_checker(
+    home, project, tmp_path, form
+):
+    if form in ("plugin", "old plugin"):
+        _plugin(home, WAYFINDER_HINT if form == "plugin" else MAP_ONLY_HINT)
+    elif form != "none":
+        hint = WAYFINDER_HINT if form == "skill" else MAP_ONLY_HINT
+        _wayfinder(home / ".claude" / "skills" / "research-wayfinder", hint)
+    printed = handoff(project, "defend", "proposal/draft.md").stdout
+    path = tmp_path / "review.md"
+    path.write_text(
+        mutate(valid_review(), PLUGIN_DEFEND + "\n", printed), encoding="utf-8"
+    )
+    result = run("review", str(path))
+    assert result.returncode == 0, result.stdout
+
+
+def test_claude_config_dir_moves_where_the_installs_are_read(home, project, tmp_path):
+    """Claude Code reads its plugins and user skills under CLAUDE_CONFIG_DIR when it
+    is set (the isolated eval runs set it), so the hand-off reads the same place."""
+    _plugin(home, WAYFINDER_HINT)
+    config = tmp_path / "config"
+    env = {"CLAUDE_CONFIG_DIR": str(config)}
+    text = handoff(project, "defend", "proposal/draft.md", env=env).stdout
+    assert text.startswith("research-wayfinder is not installed.")
+    assert f"--target {config}/skills, then run" in text
+    _wayfinder(config / "skills" / "research-wayfinder", MAP_ONLY_HINT)
+    text = handoff(project, "defend", "proposal/draft.md", env=env).stdout
+    assert f"research-wayfinder in {config}/skills is installed without" in text

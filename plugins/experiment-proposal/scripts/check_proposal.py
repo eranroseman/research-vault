@@ -9,6 +9,7 @@ Usage:
         [--supervisor "<name>"]
     check_proposal.py [--json] draft proposal/draft.md --numbers
     check_proposal.py [--json] draft proposal/draft.md --placeholders [--placeholder-list "<heading>"]
+    check_proposal.py [--json] handoff {idea,defend} [proposal/draft.md]
 
 Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 (a JSON list with --json). Exit 2: a file could not be read, the arguments
@@ -17,6 +18,17 @@ were malformed, or the interpreter is older than 3.11.
 The two reports judge nothing, skip the mechanics and exit 0; --json gives
 {"numbers": [...]} and
 {"placeholders": [...], "unlisted": [...], "unused": [...]}.
+
+handoff prints the hand-off to research-wayfinder's interview stage, judges
+nothing and exits 0 ({"handoff": [...]} with --json). It reads local files
+only, never the network, and writes none: the oss plugin's install
+(~/.claude/plugins/installed_plugins.json, key oss@open-science-skills, a
+user install or one for this directory), then ~/.claude/skills and
+./.claude/skills for the single skill; $CLAUDE_CONFIG_DIR, when set,
+stands for ~/.claude, as it does for Claude Code. The first install whose SKILL.md
+argument-hint offers `interview: ... <stage>` gets the command, namespaced
+for the plugin; an install without the stage gets the update first; none,
+both install forms first.
 
 --references bounds the citations in the section --review-section names
 (default "Literature review"): a [n] list by the numbers cited there, any
@@ -43,6 +55,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shlex
 import sys
@@ -124,11 +137,22 @@ SUMMARY_LABELS = (
     "Fixes proposed",
     "Waivers",
 )
-DEFEND = "/oss:research-grill defend"
+# research-grill retired into research-wayfinder's interview mode at oss 2.47.0 (72a3eb16)
+WAYFINDER = "research-wayfinder"
+DEFENDS = (
+    f"/oss:{WAYFINDER} interview defend",  # the oss plugin
+    f"/{WAYFINDER} interview defend",  # the single skill, oss's install.sh --skill
+)
+STAGES = ("idea", "defend")
+PLUGIN_KEY = "oss@open-science-skills"
 INSTALL = (
     "claude plugin marketplace add scdenney/open-science-skills",
-    "claude plugin install oss@open-science-skills",
+    f"claude plugin install {PLUGIN_KEY}",
 )
+UPDATE = f"claude plugin update {PLUGIN_KEY}"
+SINGLE_INSTALL = f"bash plugin/scripts/install.sh --skill {WAYFINDER} --target "
+CLONE = "from a clone of scdenney/open-science-skills"
+ARGUMENT_HINT = re.compile(r"^argument-hint:(.*)$", re.MULTILINE)
 HEADING = re.compile(r"^(#{1,6}) (.+)$")
 LIST_ITEM = re.compile(r"^(?:[-*] |\d+\. |\[\d+\] )")
 NUMBERED_ENTRY = re.compile(r"^\[(\d+)\] ")
@@ -877,13 +901,124 @@ def check_review(path: Path, items: dict[str, Item]) -> list[Defect]:
                     )
     if "Hand-off" in by_name:
         text = "\n".join(_lines_in(lines, by_name["Hand-off"]))
-        if DEFEND not in text and not all(command in text for command in INSTALL):
+        if not any(command in text for command in DEFENDS):
             add(
                 by_name["Hand-off"][0],
-                "Hand-off: neither the defend command nor both install commands are present",
+                f"Hand-off: no {WAYFINDER} defend command (`{DEFENDS[0]}` or `{DEFENDS[1]}`)",
                 "handoff",
             )
     return defects
+
+
+def offers_stage(skill: Path, stage: str) -> bool | None:
+    """None when no SKILL.md is there; else whether its argument-hint offers the
+    interview stage (2.47.0's hint; the map-only one before it offers none)."""
+    try:
+        text = skill.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError):
+        return False
+    parts = text.split("---", 2)
+    hint = (
+        ARGUMENT_HINT.search(parts[1])
+        if text.startswith("---") and len(parts) == 3
+        else None
+    )
+    return bool(hint and re.search(rf"interview:[^\]]*\b{stage}\b", hint.group(1)))
+
+
+def claude_config() -> tuple[Path, str]:
+    """Claude Code's configuration directory, and how the hand-off prints it: "the
+    Claude Code config directory ($CLAUDE_CONFIG_DIR or ~/.claude)", in Claude Code
+    2.1.310's own strings (read from its binary, 2026-12-15)."""
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        return Path(os.environ["CLAUDE_CONFIG_DIR"]), os.environ["CLAUDE_CONFIG_DIR"]
+    return Path.home() / ".claude", "~/.claude"
+
+
+def wayfinder_installs(
+    config: Path, shown: str, project: Path
+) -> tuple[list[str], list[tuple[str, Path]]]:
+    """Notes for what could not be read, and every research-wayfinder SKILL.md as
+    (skills directory as printed, or "plugin"; path), in search order."""
+    notes: list[str] = []
+    installs: list[tuple[str, Path]] = []
+    registry = config / "plugins" / "installed_plugins.json"
+    try:
+        records = json.loads(registry.read_text(encoding="utf-8"))["plugins"].get(
+            PLUGIN_KEY, []
+        )
+    except FileNotFoundError:
+        records = []
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        notes.append(
+            f"{WAYFINDER} plugin install not checked: "
+            f"{shown}/plugins/installed_plugins.json: {error!r}."
+        )
+        records = []
+    for record in records if isinstance(records, list) else []:
+        if not isinstance(record, dict) or not isinstance(
+            record.get("installPath"), str
+        ):
+            continue
+        scoped = record.get("projectPath")
+        if scoped is None or Path(str(scoped)).resolve() == project.resolve():
+            installs.append(
+                (
+                    "plugin",
+                    Path(record["installPath"]) / "skills" / WAYFINDER / "SKILL.md",
+                )
+            )
+    for where, skills in (
+        (f"{shown}/skills", config / "skills"),
+        (".claude/skills", project / ".claude" / "skills"),
+    ):
+        installs.append((where, skills / WAYFINDER / "SKILL.md"))
+    return notes, installs
+
+
+def handoff_lines(
+    stage: str, target: str | None, config: Path, shown: str, project: Path
+) -> list[str]:
+    """The hand-off to research-wayfinder's interview stage, as `review` and
+    `design` print it."""
+    tail = f" {target}" if target else ""
+    plugin, single = (
+        f"/oss:{WAYFINDER} interview {stage}{tail}",
+        f"/{WAYFINDER} interview {stage}{tail}",
+    )
+    notes, candidates = wayfinder_installs(config, shown, project)
+    found = [
+        (where, offers)
+        for where, path in candidates
+        if (offers := offers_stage(path, stage)) is not None
+    ]
+    for where, offers in found:
+        if offers:
+            return [*notes, plugin if where == "plugin" else single]
+    if found:
+        where = found[0][0]
+        if where == "plugin":
+            return [
+                *notes,
+                f"{WAYFINDER} is installed without the {stage} stage. Update it with:",
+                UPDATE,
+                f"Then run, in a new session: {plugin}",
+            ]
+        return [
+            *notes,
+            f"{WAYFINDER} in {where} is installed without the {stage} stage. Update it, {CLONE}, with:",
+            SINGLE_INSTALL + where,
+            f"Then run, in a new session: {single}",
+        ]
+    return [
+        *notes,
+        f"{WAYFINDER} is not installed. Install it with:",
+        *INSTALL,
+        f"Then run, in a new session: {plugin}",
+        f"Or install the skill alone, {CLONE}: {SINGLE_INSTALL}{shown}/skills, then run, in a new session: {single}",
+    ]
 
 
 def cited_numbers(text: str) -> set[int]:
@@ -1358,7 +1493,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     draft.add_argument(
         "--placeholder-list", help="the heading of the draft's own placeholder list"
     )
+    hand_off = commands.add_parser("handoff")
+    hand_off.add_argument("stage", choices=STAGES)
+    hand_off.add_argument("target", nargs="?", help="the draft's path, for defend")
     args = parser.parse_args(argv)
+    if args.command == "handoff":
+        lines = handoff_lines(args.stage, args.target, *claude_config(), Path.cwd())
+        print(
+            json.dumps({"handoff": lines}, indent=2) if args.json else "\n".join(lines)
+        )
+        return 0
     path = Path(args.path)
     try:
         path.read_text(encoding="utf-8")

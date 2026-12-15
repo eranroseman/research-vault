@@ -7,7 +7,7 @@ Derived from the Done-when lists of *How to Write an Experiment Project Proposal
 Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 
 - **ID** is `step.number`; the steps are the guide's: 1 fit and ethics, 2 plan, 3 document, 4 introduction, 5 literature review, 6 questions and hypotheses, 7 design, 8 participants, 9 materials, 10 procedure, 12 appendix, 13 review and defend; step 11, planned analysis, is not checked (see Deviations).
-- **kind** is `draft-checked` (the draft can show it: `review` passes it only with a quoted passage and its location), `attested` (it concerns the process, not the text: `review` records the user's confirmation) or `defend-stage` (research-grill's; `review` never checks it).
+- **kind** is `draft-checked` (the draft can show it: `review` passes it only with a quoted passage and its location), `attested` (it concerns the process, not the text: `review` records the user's confirmation) or `defend-stage` (research-wayfinder's defend stage; `review` never checks it).
 - **scope** is `design-tree` (`design` elicits it, in rounds ordered by `depends on`) or `review-only` (checked against the draft only).
 - **depends on** lists the items that must be settled before this one is asked or checked; `none` when there are none. For `design`'s rounds only `design-tree` dependencies block a question.
 - Cite an item anywhere as `item 7.4`, or several as `items 7.1, 7.2 and 7.5`.
@@ -17,9 +17,9 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 - Step 11, planned analysis, is not checked: the lens's section list has no Planned Analysis section, and the guide's own rule applies, that the template's section list overrides its typical sections. Step 2's "test for each hypothesis" is dropped from item 2.1 with it, and no power analysis is run: item 8.5 takes the guide's alternative, a count justified by similar experiments and a stated reason.
 - The lens's mechanics are items the draft can show: the section list and order (item 3.2), the word bounds (item 13.5), the reference count (item 5.1), the bullet list of contributions (item 4.3) and the consent form's supervision sentence (item 12.3); item 3.1 records the template's values for them, with the course's values as defaults.
 - The plugin's `lit-search` skill replaces step 5's search tips; item 5.2 is attested.
-- research-grill's defend stage replaces "present to a critical listener" (item 13.2), and its written record serves the feedback item (item 13.3); `review` checks neither and hands off to the defend stage.
+- The defend stage of research-wayfinder's interview mode (scdenney/open-science-skills, research-grill before 2.47.0, `72a3eb16`) replaces "present to a critical listener" (item 13.2), and its written record serves the feedback item (item 13.3); `review` checks neither and hands off to the defend stage.
 - Additions: the six substance tests (items 13.6 to 13.11), closely paraphrased, some clauses verbatim, from hutzelmann/thesis-proposal-skills' `shared/guidelines/guidelines.md` (MIT; commit `c70113328b7862bba4e18cf3a29e4e6ab6fd50a4`, v0.10.0), read through proposal-supervise's generated copy of it; `cec14a5`'s claim-scope listing and undecided-scope procedure are not carried.
-- Three ideas restated from scdenney's research-grill (CC BY-NC 4.0, no text copied) shape `design`, not this list: the "why this matters" line, provisional answers, and a written record.
+- Three ideas restated from scdenney's research-grill (CC BY-NC 4.0, no text copied; now research-wayfinder's interview mode) shape `design`, not this list: the "why this matters" line, provisional answers, and a written record.
 
 ## Step 1: fit, ethics and data
 
@@ -113,8 +113,8 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 ## Step 13: review and defend
 
 - **13.1** (attested; review-only; depends on 13.5) The proposal has been reviewed against the seven reader questions (importance, credibility, ethics, novelty, external validity, assumptions, readability) and revised where it fell short.
-- **13.2** (defend-stage; review-only; depends on 13.5) The experiment has been presented at least once to a critical listener; research-grill's defend stage is that listener, and `review` hands off to it instead of checking this item.
-- **13.3** (defend-stage; review-only; depends on 13.2) Each piece of feedback, and each question that could not be answered, is recorded with what was done about it, and every revision is in the draft; research-grill's written record serves this item, and `review` does not check it.
+- **13.2** (defend-stage; review-only; depends on 13.5) The experiment has been presented at least once to a critical listener; research-wayfinder's defend stage is that listener, and `review` hands off to it instead of checking this item.
+- **13.3** (defend-stage; review-only; depends on 13.2) Each piece of feedback, and each question that could not be answered, is recorded with what was done about it, and every revision is in the draft; research-wayfinder's written record serves this item, and `review` does not check it.
 - **13.4** (attested; review-only; depends on 7.1) The reason for every choice in the Design section can be given; the brief's rationale entries are the record.
 - **13.5** (draft-checked; review-only; depends on 3.3) The draft to be submitted satisfies every item of steps 1 to 12, uses the required template with its section list in order, describes the full experiment rather than the pilot, follows the step 3 conventions (item 3.3) throughout, and is within the word bounds excluding references and appendices.
 - **13.6** (draft-checked; review-only; depends on 4.3, 5.3) Delta: the proposal states precisely what the study adds beyond the work it cites, what it confirms, refutes or extends; contributions that read as a feature list or restate the field fail.

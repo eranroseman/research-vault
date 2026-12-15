@@ -33,12 +33,12 @@ rules, how they are discharged and the conformance deviation register are
 
 ## Adopted components
 
-| Component                                                          | Author                          | License      | Adopted as                                                                                                                                                                                                                  |
-| ------------------------------------------------------------------ | ------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian) | AgriciDaniel / AI Marketing Hub | MIT          | The compile step, installed whole and unmodified at pin `32ac5a0` and driven by a wrapper. No fork, no vendored prose — see [.out-of-scope/vendoring-compile-tool-prose.md](.out-of-scope/vendoring-compile-tool-prose.md). |
-| [defuddle](https://github.com/kepano/defuddle)                     | kepano                          | MIT          | Candidate for URL-source acquisition; screened, not adopted.                                                                                                                                                                |
-| Better BibTeX                                                      | Emiliano Heyns (retorquere)     | MIT          | Citation keys and CSL rendering. A Zotero plugin, installed by the person, never by this repository.                                                                                                                        |
-| [research-grill](https://github.com/scdenney/open-science-skills)  | scdenney                        | CC BY-NC 4.0 | The experiment-proposal plugin's defend stage; a separate install, never a declared dependency, read at `cd70e9b4` and not copied. The exit: stop invoking it; what it wrote stays ordinary Markdown.                       |
+| Component                                                             | Author                          | License      | Adopted as                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------- | ------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian)    | AgriciDaniel / AI Marketing Hub | MIT          | The compile step, installed whole and unmodified at pin `32ac5a0` and driven by a wrapper. No fork, no vendored prose — see [.out-of-scope/vendoring-compile-tool-prose.md](.out-of-scope/vendoring-compile-tool-prose.md).                                                                                                       |
+| [defuddle](https://github.com/kepano/defuddle)                        | kepano                          | MIT          | Candidate for URL-source acquisition; screened, not adopted.                                                                                                                                                                                                                                                                      |
+| Better BibTeX                                                         | Emiliano Heyns (retorquere)     | MIT          | Citation keys and CSL rendering. A Zotero plugin, installed by the person, never by this repository.                                                                                                                                                                                                                              |
+| [research-wayfinder](https://github.com/scdenney/open-science-skills) | scdenney                        | CC BY-NC 4.0 | The experiment-proposal plugin's defend stage, its interview mode's `defend`, which replaced research-grill at `72a3eb16` (2.47.0); a separate install, as the oss plugin or the single skill, never a declared dependency, read at `72a3eb16` and not copied. The exit: stop invoking it; what it wrote stays ordinary Markdown. |
 
 **The exit, for the one adoption that writes into the vault:** stop invoking
 `claude-obsidian` and everything under `wiki/` remains ordinary markdown with
@@ -119,7 +119,8 @@ notice text is in the plugin's `THIRD-PARTY-NOTICES.md`.
 | [mattpocock/skills](https://github.com/mattpocock/skills) | Copyright (c) 2026 Matt Pocock |
 
 Ideas only, no text reproduced: scdenney's research-grill (CC BY-NC 4.0; the "why this
-matters" line, provisional answers and a written record) was consulted and not copied.
+matters" line, provisional answers and a written record) was consulted at `cd70e9b4` and not
+copied; it is now research-wayfinder's interview mode.
 
 The guide the plugin's checklist derives from, `docs/guides/experiment-proposal-guide.md`,
 is the author's own, adapted from the Research Methods in HCI course materials
