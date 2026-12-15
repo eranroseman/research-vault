@@ -1,6 +1,6 @@
 ---
 name: lit-search
-description: "Invoke by name only; never load it to inspect it."
+description: "Searches scholarly indexes and snowballs from seed DOIs for a literature review's sources, appending judged records to proposal/notes/lit-search-judged.txt."
 argument-hint: "[agent] [path or need]"
 ---
 

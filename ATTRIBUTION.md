@@ -79,7 +79,7 @@ into the plugin's `references/checklist.md` items 13.6 to 13.11, at the same pin
 **[mohitagw15856/pm-claude-skills](https://github.com/mohitagw15856/pm-claude-skills)**
 — MIT, © 2026 Mohit Aggarwal, vendored at pin `f93fee74` into
 `plugins/experiment-proposal/skills/the-ethics-board/SKILL.md`, with three marked
-local edits (the frontmatter description replaced by a name-only line; two
+local edits (the frontmatter description replaced by a one-line summary of what this copy writes; two
 sentences that write `proposal/ethics-review.md` and let an agent run proceed on
 the inputs given; a sentence that has each researcher answer quote or paraphrase
 the inputs, `[no answer supplied]` where they are silent); the repository was
