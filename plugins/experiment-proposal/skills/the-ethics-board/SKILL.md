@@ -1,13 +1,14 @@
 ---
 name: the-ethics-board
-# local edit (experiment-proposal): description replaced by a one-line summary of what this copy writes; the upstream text is at the archived revision named below
+# local edit (experiment-proposal): description replaced by a one-line summary of what this copy writes, and model invocation disabled; the upstream text is at the archived revision named below
 description: "Rehearses an ethics-committee review of the study and writes proposal/ethics-review.md."
+disable-model-invocation: true
 ---
 
 <!--
 Vendored from https://github.com/mohitagw15856/pm-claude-skills @ f93fee7459e2bf452ec9bc43163004812efba51f
 (skills/the-ethics-board/SKILL.md), license MIT (© 2026 Mohit Aggarwal), licence and copyright as read at that commit when vendored; the repository and the user answered 404 on 2026-10-24 (`gh api`), so the upstream is recorded as unreachable and the revision is archived as swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f; it was reachable again on 2026-12-15 (`gh api repos/mohitagw15856/pm-claude-skills`).
-Renamed into the experiment-proposal plugin as skills/the-ethics-board/SKILL.md, with three marked local edits: the frontmatter description replaced by a one-line summary of what this copy writes (the 0.2.0 model-invocation flag edit removed with it), two sentences under What This Skill Produces that write the review to proposal/ethics-review.md and let an agent run proceed on the inputs given, and a sentence under Required Inputs that has each researcher answer in the transcript quote or paraphrase the inputs, writing [no answer supplied] where they are silent.
+Renamed into the experiment-proposal plugin as skills/the-ethics-board/SKILL.md, with three marked local edits: the frontmatter description replaced by a one-line summary of what this copy writes and model invocation disabled (`disable-model-invocation: true`, as at 0.2.0), two sentences under What This Skill Produces that write the review to proposal/ethics-review.md and let an agent run proceed on the inputs given, and a sentence under Required Inputs that has each researcher answer in the transcript quote or paraphrase the inputs, writing [no answer supplied] where they are silent.
 mdformat normalized this file (mdformat --number --wrap keep).
 Do not hand-edit this file; re-vendor from upstream to update it.
 -->
