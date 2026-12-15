@@ -15,9 +15,7 @@ Infer the repo from `git remote -v` — `gh` does this automatically when run in
 
 ## What belongs here
 
-**The tracker is for findings with no home. An open spec is a better home.** A defect that a spec already owns — or that a spec about to be written will own — belongs in that spec, where the reasoning around it lives and where the reader who must act on it is already looking. Filing it here instead splits the record: the spec says what to build and the tracker says what is wrong with it, and neither reader sees both.
-
-So before opening an issue, name the spec that would carry it. If one exists or is coming, put it there and do not file. File only what no spec will claim.
+**Every finding without a fix in hand is an issue.** Specs are not living documents: a finding is never appended to a written spec. A spec claims issues when it is written: it pulls in the open issues in its scope, so the reasoning and the defects are read together.
 
 A fix that converts one failure mode into another does not close the issue describing the first: comment with the new mode's shape and keep it open (or open a successor and cross-link) — the record tracks the position, not just the outcome.
 
