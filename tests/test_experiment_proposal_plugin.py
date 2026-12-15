@@ -433,7 +433,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "490c0e596a7bfeb3737ecbd7b3b5d24513fb330dc0050b99f45955ac7c88b212",
-    "skills/the-ethics-board/SKILL.md": "55d410157852b8f3b34d81e3c74a56a1f1a738c704ead4eb47cbed0165b388d3",
+    "skills/the-ethics-board/SKILL.md": "0feee82661bc6ecfa8f1464ceaa58b9ee89f44b508b5d11d885ee4c1dde5f8dd",
     "skills/lit-search/scripts/arxiv.py": "fc75de208f4db405fa6c3c2339b1c0b01afba44134c04cc3f2fb4538f650d58b",
     "skills/lit-search/scripts/common.py": "fa5d47ce96c4976aa341942466f2c292f90195041fa16d345ecdebc10176a918",
     "skills/lit-search/scripts/crossref.py": "9f7626b91605b385f748a2457d302a5143610303237a5758ed8f2fa196143189",

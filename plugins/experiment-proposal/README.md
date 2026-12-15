@@ -21,7 +21,7 @@ The checker counts references as the Literature review's citations: a numbered l
 
 ## Commands
 
-Every skill runs only as a slash command; the model never loads one on its own.
+Every skill runs only when invoked explicitly (a slash command in Claude Code, a `$experiment-proposal:<skill>` mention in Codex); the model never loads one on its own.
 
 | Command                                 | What it does                                                                                                                                                                                                                                                                                                                                                                                             | Writes                                                                                                |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
