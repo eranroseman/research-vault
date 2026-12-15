@@ -774,7 +774,7 @@ def test_items_5_1_and_13_8_read_as_the_v3_spec_says():
         "the title is in scope",
         # after hutzelmann cec14a5: a dependence the draft leaves unsaid passes nothing
         "a dependence counts only when the draft states it",
-        "a sentence saying the study uses the name states use, not dependence",
+        "a sentence saying only that the study uses the name states use, not dependence",
     ):
         assert anchor in swap, anchor
 
