@@ -1,6 +1,6 @@
 ---
 name: lit-search
-description: "Invoke by name only."
+description: "Invoke by name only; never load it to inspect it."
 argument-hint: "[agent] [path or need]"
 ---
 

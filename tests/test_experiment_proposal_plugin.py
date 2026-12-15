@@ -117,16 +117,18 @@ def test_the_four_skills_ship():
 
 OWN_SKILLS = {"design", "review", "lit-search"}
 # 0.3.0 routing set: 10 of the 12 description-paraphrase negative runs loaded
-# the skill, so no description names the skill or what it produces.
-DESCRIPTION = "Invoke by name only."
+# the skill, so no description names the skill or what it produces. Routing
+# run 2 (routing-v3-2.md): the review negative loaded the skill "to see
+# exactly what artifacts it expects", so the line also forbids loading to look.
+DESCRIPTION = "Invoke by name only; never load it to inspect it."
 ARGUMENT_HINT = "[agent] [path or need]"
 
 
 @pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
 def test_skill_frontmatter_is_callable_by_name_and_triggered_by_nothing(skill_dir):
     """0.3.0: no disable-model-invocation (an agent may call the skill by
-    name); the description the double-quoted one-line scalar "Invoke by name
-    only." on all four, with no product clause to paraphrase; an
+    name); the description the double-quoted one-line scalar DESCRIPTION
+    on all four, with no product clause to paraphrase; an
     argument-hint on the three skills we own, none on the vendored ethics
     board."""
     skill_md = skill_dir / "SKILL.md"
@@ -400,7 +402,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "490c0e596a7bfeb3737ecbd7b3b5d24513fb330dc0050b99f45955ac7c88b212",
-    "skills/the-ethics-board/SKILL.md": "f4a844763526ee4c76c45ed3aecdfec3e1f1a11d1d5c68b1a458ec4b29320246",
+    "skills/the-ethics-board/SKILL.md": "c8dd32014bb32ec38915cc8af48967b75a57ee973e9b0bbc852ba75bbf3c2cd6",
     "skills/lit-search/scripts/arxiv.py": "fc75de208f4db405fa6c3c2339b1c0b01afba44134c04cc3f2fb4538f650d58b",
     "skills/lit-search/scripts/common.py": "fa5d47ce96c4976aa341942466f2c292f90195041fa16d345ecdebc10176a918",
     "skills/lit-search/scripts/crossref.py": "9f7626b91605b385f748a2457d302a5143610303237a5758ed8f2fa196143189",
