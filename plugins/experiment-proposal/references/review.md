@@ -60,19 +60,9 @@ When `proposal/review.md` exists, the new pass reads it first: waivers kept with
 
 ## Hand-off
 
-The closing text, printed in full at the end of every message that ends a pass and copied here. With research-grill installed (`~/.claude/plugins/installed_plugins.json`, read with the Read tool, has a key beginning `oss@`; ask the user when it cannot be read, never assume absence; an agent run takes the absent form below with its first line replaced by "research-grill install not checked."):
+The closing text, printed in full at the end of every message that ends a pass and copied here: the lines `check_proposal.py handoff defend <draft path>` prints, run each time, then the seed list. The script checks, from local files, whether research-wayfinder offers the defend stage as the oss plugin (`/oss:research-wayfinder interview defend`) or as the single skill (`/research-wayfinder interview defend`), and prints that command; an install without the stage gets its update first (`claude plugin update oss@open-science-skills`, or oss's installer re-run), none gets both install forms.
 
 ```text
-/oss:research-grill defend proposal/draft.md
+/oss:research-wayfinder interview defend proposal/draft.md
 Seed list: <each waiver>; could someone run a session from the Method alone?; <each substance test passed narrowly, with its doubt>.
-```
-
-Without it:
-
-```text
-research-grill is not installed. Install it with:
-claude plugin marketplace add scdenney/open-science-skills
-claude plugin install oss@open-science-skills
-Then run: /oss:research-grill defend proposal/draft.md
-Seed list: <the same list>.
 ```

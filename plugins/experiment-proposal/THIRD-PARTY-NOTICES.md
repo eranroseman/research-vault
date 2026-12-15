@@ -13,7 +13,7 @@ The experiment-proposal plugin is MIT licensed (see `LICENSE`). It carries copie
 
 Text closely paraphrased, credited in `ATTRIBUTION.md` and in `references/checklist.md`: the six substance tests of hutzelmann's `shared/guidelines/guidelines.md` (MIT), some clauses verbatim; the MIT notice above covers them.
 
-Ideas restated without copying text: the "why this matters" line, provisional answers and a written record of scdenney's research-grill (CC BY-NC 4.0), consulted and not copied.
+Ideas restated without copying text: the "why this matters" line, provisional answers and a written record of scdenney's research-grill (CC BY-NC 4.0), consulted and not copied; research-grill is now research-wayfinder's interview mode (open-science-skills 2.47.0, `72a3eb16`), to which `review` hands off and from which this plugin carries nothing.
 
 The scientific-agents repository's README and `CITATION.cff`, and the pm-claude-skills `CITATION.cff`, ask that the projects be cited; the plugin README repeats the request.
 

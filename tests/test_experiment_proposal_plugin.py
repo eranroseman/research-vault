@@ -372,6 +372,17 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         p for p in text.split("\n\n") if "research-grill" in p and "CC BY-NC" in p
     )
     assert "hutzelmann" not in research_grill
+    # research-grill retired into research-wayfinder's interview mode at oss 2.47.0
+    assert "research-wayfinder" in research_grill
+    attribution = (ROOT / "ATTRIBUTION.md").read_text(encoding="utf-8")
+    wayfinder_row = next(
+        line
+        for line in attribution.splitlines()
+        if line.startswith("| [research-wayfinder]")
+    )
+    assert "72a3eb16" in wayfinder_row
+    assert "never a declared dependency" in wayfinder_row
+    assert "cd70e9b4" in attribution  # where research-grill's ideas were read
     hutzelmann_credit = next(
         p for p in text.split("\n\n") if p.startswith("Text closely paraphrased")
     )
@@ -731,7 +742,12 @@ def test_checklist_names_its_provenance_the_lens_and_its_deviations():
     assert (
         "Planned Analysis" in text
     )  # the dropped step is named, so a reader knows why
-    for credit in ("proposal-supervise", "research-grill", "lit-search"):
+    for credit in (
+        "proposal-supervise",
+        "research-grill",
+        "research-wayfinder",
+        "lit-search",
+    ):
         assert credit in text, f"the deviations do not credit {credit}"
     assert "statistical-power" not in text  # its items left with the power analysis
     assert "sphericity" not in text
@@ -895,7 +911,7 @@ def test_readme_states_the_lens_the_mechanics_the_prerequisites_and_the_vendored
         "Research questions or Hypotheses",
     ):
         assert mechanic in text, f"README lacks the mechanic {mechanic}"
-    for prerequisite in ("git", "3.11", "research-grill"):
+    for prerequisite in ("git", "3.11", "research-wayfinder", "handoff defend"):
         assert prerequisite in text, f"README lacks the prerequisite {prerequisite}"
     # Observed 2026-10-14: the-ethics-board wrote proposal/ethics-review.md in the author's
     # own project during the 0.1.0 real-material session (method: the file's listing and date).
@@ -920,7 +936,9 @@ def test_readme_states_the_lens_the_mechanics_the_prerequisites_and_the_vendored
     )
     assert "the user picks fixes with /experiment-proposal:review" in text
     assert "frozen brief; amendments need the user" in text
-    assert "research-grill install not checked." in text
+    # research-grill retired into research-wayfinder at oss 2.47.0 (72a3eb16)
+    assert "research-grill install not checked." not in text
+    assert "install.sh --skill research-wayfinder" in text
     assert "stops with a one-line ask" in text
     assert "saying it needs Python 3.11 or later" in text
     assert "install pointer" not in text
@@ -1049,12 +1067,9 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     )
     assert "frozen brief; amendments need the user" in text
     assert "write no recommended research question" in text
-    assert "/oss:research-grill idea" in text
-    assert "research-grill install not checked." in text
-    assert (
-        'an agent run treats it as absent and prints "research-grill install not checked." first'
-        in text
-    )
+    assert "check_proposal.py handoff idea" in text
+    assert "research-grill" not in text
+    assert "installed_plugins.json" not in text  # the script reads it
     assert "never a direction of your own" in text
     assert "rejoins the frontier as `weak`" in text
     steps = text.split("## Steps", 1)[1]
@@ -1132,10 +1147,9 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
         "the numbers report to step 4",
     ):
         assert note in text, f"review does not map {note}"
-    assert "/oss:research-grill defend" in text
-    assert "~/.claude/plugins/installed_plugins.json" in text
-    assert "claude plugin marketplace add scdenney/open-science-skills" in text
-    assert "claude plugin install oss@open-science-skills" in text
+    assert "check_proposal.py handoff defend <draft path>" in text
+    assert "research-grill" not in text
+    assert "installed_plugins.json" not in text  # the script reads it
     assert "could someone run a session from the Method alone?" in text
     assert "declares no dependency" in text
     assert text.count("Done when") >= 7
@@ -1151,7 +1165,6 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert '"no human will answer"' in text
     assert "`not confirmed`, never `pass`" in text
     assert "the user picks fixes with /experiment-proposal:review" in text
-    assert "research-grill install not checked." in text
     assert "`Checker:`" in text
     assert "--review-section" in text
     assert "--numbers" in text
@@ -1164,7 +1177,8 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
         n: "(an agent run does not wait; see Agent run)" in numbered[n]
         for n in range(1, 8)
     }
-    assert waits == {1: False, 2: True, 3: True, 4: False, 5: False, 6: True, 7: True}
+    # step 7 runs the handoff script, which reads the installs itself; nothing to ask
+    assert waits == {1: False, 2: True, 3: True, 4: False, 5: False, 6: True, 7: False}
     assert "is named, not done here" in text
     agent_run = text.split("## Agent run", 1)[1].split("## Steps", 1)[0]
     assert "step 6 is skipped, so no fix is applied" in agent_run
@@ -1191,13 +1205,20 @@ def test_the_result_words_and_counts_agree_between_the_review_shape_and_the_chec
         assert f"`{result}`" in reference, f"review.md does not define `{result}`"
     for label in _checker.SUMMARY_LABELS:
         assert label in reference
-    assert _checker.DEFEND in reference
-    for command in _checker.INSTALL:
+    for command in (*_checker.DEFENDS, _checker.UPDATE, "handoff defend <draft path>"):
         assert command in reference
     assert "`not confirmed`" in reference
     assert "counted under Fail" in reference
     assert "Checker: draft" in reference
     assert "## Judged" in reference
     assert "placeholder" in reference
-    assert "research-grill install not checked." in reference
+    assert "research-grill" not in reference
     assert "## Carrying an earlier review forward" in reference
+
+
+def test_no_shipped_file_hands_off_to_the_retired_research_grill():
+    """oss 2.47.0 (72a3eb16, 2026-12-15) retired research-grill into
+    research-wayfinder with no alias: `/oss:research-grill` no longer exists."""
+    for path in sorted(PLUGIN.rglob("*")):
+        if path.is_file() and path.suffix in (".md", ".py", ".json"):
+            assert "/oss:research-grill" not in path.read_text(encoding="utf-8"), path
