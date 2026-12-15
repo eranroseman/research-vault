@@ -60,7 +60,7 @@ When `proposal/review.md` exists, the new pass reads it first: waivers kept with
 
 ## Hand-off
 
-The closing text, printed in full at the end of every message that ends a pass and copied here: the lines `check_proposal.py handoff defend <draft path>` prints, run each time, then the seed list. The script checks, from local files, whether research-wayfinder offers the defend stage as the oss plugin (`/oss:research-wayfinder interview defend`) or as the single skill (`/research-wayfinder interview defend`), and prints that command; an install without the stage gets its update first (`claude plugin update oss@open-science-skills`, or oss's installer re-run), none gets both install forms.
+The closing text, printed in full at the end of every message that ends a pass and copied here: the lines `check_proposal.py handoff defend <draft path>` prints, run each time, then the seed list. The script checks, from local files, whether research-wayfinder offers the defend stage as a plugin (`/oss:research-wayfinder interview defend`, prefixed by the plugin's name) or as the single skill (`/research-wayfinder interview defend`), and prints that command; an install without the stage gets its update first (`claude plugin update <its key>`, or oss's installer re-run), none gets both install forms.
 
 ```text
 /oss:research-wayfinder interview defend proposal/draft.md
