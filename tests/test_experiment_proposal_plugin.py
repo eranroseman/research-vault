@@ -118,8 +118,8 @@ def test_the_four_skills_ship():
 OWN_SKILLS = {"design", "review", "lit-search"}
 # 0.3.0 routing set: 10 of the 12 description-paraphrase negative runs loaded
 # the skill, so no description names the skill or what it produces. Routing
-# run 2 (routing-v3-2.md): the review negative loaded the skill "to see
-# exactly what artifacts it expects", so the line also forbids loading to look.
+# run 2: the review negative loaded the skill "to see exactly what artifacts
+# it expects", so the line also forbids loading to look.
 DESCRIPTION = "Invoke by name only; never load it to inspect it."
 ARGUMENT_HINT = "[agent] [path or need]"
 
@@ -938,7 +938,9 @@ def test_readme_states_the_lens_the_mechanics_the_prerequisites_and_the_vendored
     assert "headings, the title block and tables count" in text
     assert "proposal/notes/lit-search-judged.txt" in text
     assert "semantic_scholar: skipped (HTTP 429)" in text
-    assert "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f" in text
+    assert (
+        "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f` stays the fallback" in text
+    )
     assert "unreachable" in text
     assert "[<rule>; item <ID>]" in text
     assert "claude -p" in text  # the headless paragraph stays
