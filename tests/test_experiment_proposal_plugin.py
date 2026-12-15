@@ -284,20 +284,23 @@ ETHICS_BODY_EDIT = (
     "Write this document to proposal/ethics-review.md.",
     "When an input is missing and the arguments carry `agent` or the invoking message says no human will answer, name it and proceed with the study as described.",
 )
+# Issue #229: the board voiced researcher answers the user never gave.
+ETHICS_ANSWER_EDIT = "In the transcript, every researcher answer quotes or paraphrases the inputs given; where they are silent, the answer is `[no answer supplied]` and its file note records it as unanswered."
 
 
-def test_the_ethics_board_carries_exactly_two_marked_edits():
-    """The frontmatter edit (the 0.2.0 flag gone, the description replaced)
-    and the two-sentence body edit, each marked, each named in the header
-    with the upstream's state: unreachable on 2026-10-24, archived at
-    Software Heritage."""
+def test_the_ethics_board_carries_exactly_three_marked_edits():
+    """The frontmatter edit (the 0.2.0 flag gone, the description replaced),
+    the two-sentence body edit and the researcher-answer sentence, each
+    marked, each named in the header with the upstream's state: unreachable
+    on 2026-10-24, reachable again on 2026-12-15, archived at Software
+    Heritage."""
     text = ETHICS_BOARD.read_text(encoding="utf-8")
     raw = "\n".join(_raw_frontmatter_lines(ETHICS_BOARD))
     assert "# local edit (experiment-proposal): description replaced" in raw
     assert "disable-model-invocation" not in text
     assert raw.count("# local edit") == 1
     body = text.split("-->", 1)[1]
-    assert body.count("<!-- local edit (experiment-proposal)") == 1
+    assert body.count("<!-- local edit (experiment-proposal)") == 2
     for sentence in ETHICS_BODY_EDIT:
         assert sentence in body, sentence
     produces = body.index("## What This Skill Produces")
@@ -305,9 +308,11 @@ def test_the_ethics_board_carries_exactly_two_marked_edits():
     assert produces < body.index(ETHICS_BODY_EDIT[0]) < inputs
     header = text[text.index("<!--") : text.index("-->")]
     for fact in (
-        "two marked local edits",
+        "three marked local edits",
         "unreachable",
         "2026-10-24",
+        "reachable again on 2026-12-15",
+        "[no answer supplied]",
         "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f",
         "proposal/ethics-review.md",
         HEADER_CLOSE,
@@ -316,6 +321,17 @@ def test_the_ethics_board_carries_exactly_two_marked_edits():
     assert (
         "## Example Trigger Phrases" in body
     )  # the upstream body is otherwise as vendored
+
+
+def test_the_ethics_board_voices_only_answers_the_inputs_gave():
+    """Issue #229: the transcript put words in the researcher's mouth. The
+    marked sentence sits under Required Inputs, before the board's moves."""
+    body = ETHICS_BOARD.read_text(encoding="utf-8").split("-->", 1)[1]
+    marker = "<!-- local edit (experiment-proposal): the sentence below is ours -->"
+    assert f"{marker}\n\n{ETHICS_ANSWER_EDIT}\n" in body
+    inputs = body.index("## Required Inputs")
+    framework = body.index("## Framework: The Board's Moves")
+    assert inputs < body.index(ETHICS_ANSWER_EDIT) < framework
 
 
 def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
@@ -361,8 +377,19 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         for line in text.splitlines()
         if "pm-claude-skills" in line and line.startswith("|")
     )
-    assert "two marked local edits" in pm_row
+    assert "three marked local edits" in pm_row
+    assert "`[no answer supplied]`" in pm_row
     assert "unreachable on 2026-10-24" in pm_row
+    assert "reachable again on 2026-12-15" in pm_row
+    pm_credit = " ".join(
+        next(
+            p
+            for p in (ROOT / "ATTRIBUTION.md").read_text(encoding="utf-8").split("\n\n")
+            if p.startswith("**[mohitagw15856/pm-claude-skills]")
+        ).split()
+    )
+    assert "three marked local edits" in pm_credit
+    assert "reachable again on 2026-12-15" in pm_credit
     assert "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f" in pm_row
     assert "disable-model-invocation" not in pm_row
 
@@ -373,7 +400,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "490c0e596a7bfeb3737ecbd7b3b5d24513fb330dc0050b99f45955ac7c88b212",
-    "skills/the-ethics-board/SKILL.md": "e9b647eea8cb8fd2b54de281a34b034832e5663166e76f5508e18f595e9d6add",
+    "skills/the-ethics-board/SKILL.md": "f4a844763526ee4c76c45ed3aecdfec3e1f1a11d1d5c68b1a458ec4b29320246",
     "skills/lit-search/scripts/arxiv.py": "fc75de208f4db405fa6c3c2339b1c0b01afba44134c04cc3f2fb4538f650d58b",
     "skills/lit-search/scripts/common.py": "fa5d47ce96c4976aa341942466f2c292f90195041fa16d345ecdebc10176a918",
     "skills/lit-search/scripts/crossref.py": "9f7626b91605b385f748a2457d302a5143610303237a5758ed8f2fa196143189",
