@@ -73,8 +73,8 @@ proposal-lit-search scripts, unchanged apart from their headers, under
 `plugins/experiment-proposal/skills/lit-search/scripts/`. The `lit-search`
 SKILL.md over them is this repository's own. The six substance tests of hutzelmann's
 `shared/guidelines/guidelines.md` are closely paraphrased, some clauses verbatim,
-into the plugin's `references/checklist.md` items 13.6 to 13.11 (read at `1666e690`,
-v0.9.0; text unchanged since `a38b7b1`).
+into the plugin's `references/checklist.md` items 13.6 to 13.11, at the same pin
+(`cec14a5`'s claim-scope listing and undecided-scope procedure are not carried).
 
 **[mohitagw15856/pm-claude-skills](https://github.com/mohitagw15856/pm-claude-skills)**
 — MIT, © 2026 Mohit Aggarwal, vendored at pin `f93fee74` into

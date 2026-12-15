@@ -341,7 +341,9 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         if "hutzelmann/thesis-proposal-skills" in line and line.startswith("|")
     )
     assert "six substance tests" in hutzelmann_row
-    assert f"`{HUTZELMANN[1]}`" in hutzelmann_row  # the scripts' pin
+    assert f"`{HUTZELMANN[1]}`" in hutzelmann_row  # the scripts' and the tests' pin
+    for credit in (text, (ROOT / "ATTRIBUTION.md").read_text(encoding="utf-8")):
+        assert "1666e690" not in credit  # the substance tests' earlier pin
     research_grill = next(
         p for p in text.split("\n\n") if "research-grill" in p and "CC BY-NC" in p
     )
@@ -702,9 +704,9 @@ def test_checklist_names_its_provenance_the_lens_and_its_deviations():
     assert not missing, (
         f"the checklist cites items that do not exist: {sorted(missing)}"
     )
-    assert (
-        "1666e690e7b2f0659531253d319d41ebf0a310d7" in text
-    )  # the substance tests' source commit
+    assert HUTZELMANN[1] in text  # the substance tests' source commit
+    for stale in ("1666e690", "a38b7b1"):  # an earlier pin, a claim it outlived
+        assert stale not in text, stale
     assert "shared/guidelines/guidelines.md" in text
     assert "closely paraphrased" in text
     assert "restated in our own words" not in text
@@ -713,6 +715,9 @@ def test_checklist_names_its_provenance_the_lens_and_its_deviations():
     )
     # the substance tests' text is not from research-grill
     assert "research-grill" not in additions
+    # cec14a5's claim-scope listing and undecided procedure stay upstream
+    assert "`cec14a5`" in additions
+    assert "not carried" in additions
 
 
 def test_items_5_1_and_13_8_read_as_the_v3_spec_says():
@@ -734,6 +739,9 @@ def test_items_5_1_and_13_8_read_as_the_v3_spec_says():
         "compares claims, not nouns",
         "instruments and prior work are not judged",
         "the title is in scope",
+        # after hutzelmann cec14a5: a dependence the draft leaves unsaid passes nothing
+        "a dependence counts only when the draft states it",
+        "a sentence saying the study uses the name states use, not dependence",
     ):
         assert anchor in swap, anchor
 
