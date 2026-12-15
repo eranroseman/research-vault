@@ -105,9 +105,12 @@ repository's LICENSE file.
 The process itself, the nine discussion dimensions, and the remaining text are the author's own. [Imbad0202/academic-research-skills](https://github.com/Imbad0202/academic-research-skills) (CC BY-NC 4.0) was consulted; no text from it is reproduced.
 
 **Adapted into `plugins/experiment-proposal/`** — the frontier-rounds mechanic of
-one MIT-licensed skill, restated in the `design` skill's own words; the copyright
-notice is reproduced here as that licence requires, and the full notice text is in
-the plugin's `THIRD-PARTY-NOTICES.md`.
+one MIT-licensed skill, read at pin `1fffdf0c`, restated in the `design` skill's own
+words, with two later ideas of that skill: the subagent started with a fresh context
+window, not a fork (`7739eae`), and done meaning every fact looked up (`1fffdf0`),
+which the brief checker holds by rejecting a Looked up line without its source and
+date; the copyright notice is reproduced here as that licence requires, and the full
+notice text is in the plugin's `THIRD-PARTY-NOTICES.md`.
 
 | Project                                                   | Copyright                      |
 | --------------------------------------------------------- | ------------------------------ |

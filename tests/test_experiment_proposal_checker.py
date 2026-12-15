@@ -428,6 +428,79 @@ def test_the_shape_version_compares_major_and_minor_as_numbers(
 
 
 # --------------------------------------------------------------------------
+# Looked up: every fact with its source and the day it was looked up
+# --------------------------------------------------------------------------
+
+LOOKED_UP_LINE = "- a fact: a value (a source, 2026-10-20)"
+
+
+def _looked_up(line: str, status: str = "open", version: str = "0.3.0") -> str:
+    text = mutate(valid_brief(status=status), LOOKED_UP_LINE, line)
+    return mutate(
+        text,
+        "Checklist: experiment-proposal 0.2.0",
+        f"Checklist: experiment-proposal {version}",
+    )
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        LOOKED_UP_LINE,
+        "- index of difficulty: log2(A/W + 1) (MacKenzie 1992, 2026-10-10)",
+        "- effect size: d = 0.5 (Cohen, 1988, p. 26, 2026-10-20)",
+    ],
+)
+@pytest.mark.parametrize("status", ["open", "frozen 2026-10-20"])
+def test_a_looked_up_line_with_a_source_and_a_date_is_clean(tmp_path, line, status):
+    path = tmp_path / "brief.md"
+    path.write_text(_looked_up(line, status), encoding="utf-8")
+    result = run("brief", str(path))
+    assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "- a fact: a value",  # neither
+        "- a fact: a value (a source)",  # no date
+        "- a fact: a value (2026-10-20)",  # no source
+        "- a fact: a value (a source), 2026-10-20",  # the date outside
+        "- a fact: a value (a source, October 2026)",  # not YYYY-MM-DD
+        "a fact: a value (a source, 2026-10-20)",  # not a list line
+    ],
+)
+@pytest.mark.parametrize("status", ["open", "frozen 2026-10-20"])
+def test_a_looked_up_line_lacking_a_source_or_a_date_is_a_defect(
+    tmp_path, line, status
+):
+    text = _looked_up(line, status)
+    number = text.splitlines().index(line) + 1
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("brief", str(path))
+    assert result.returncode == 1
+    assert result.stdout.splitlines() == [
+        (
+            f"{path}:{number}: Looked up: line must read "
+            f"`- <fact>: <value> (<source>, YYYY-MM-DD)`: {line}"
+            " [looked-up-line; item none]"
+        )
+    ]
+
+
+def test_a_brief_frozen_before_0_3_keeps_its_looked_up_lines_unchecked(tmp_path):
+    """Frozen entries are never edited, and 0.3 is the first shape whose
+    checker holds the Looked up line; an open brief is rewritten, so it is."""
+    line = "- a fact: a value (a source), 2026-10-20"
+    path = tmp_path / "brief.md"
+    path.write_text(_looked_up(line, "frozen 2026-10-20", "0.2.0"), encoding="utf-8")
+    assert run("brief", str(path)).returncode == 0
+    path.write_text(_looked_up(line, "open", "0.2.0"), encoding="utf-8")
+    assert "[looked-up-line; item none]" in run("brief", str(path)).stdout
+
+
+# --------------------------------------------------------------------------
 # review
 # --------------------------------------------------------------------------
 

@@ -62,6 +62,9 @@ ITEM = re.compile(
 )
 # the first plugin version whose brief shape this checker checks; bump when the shape changes
 SHAPE_VERSION = (0, 2)
+# the first version whose checker holds the Looked up line; a brief frozen earlier keeps its lines
+LOOKED_UP_VERSION = (0, 3)
+LOOKED_UP = re.compile(r"^- \S.*?: \S.* \(\S.*, \d{4}-\d{2}-\d{2}\)$")
 STATUSES = ("settled", "pilot settles", "provisional")
 ENTRY_LINES = ("Decision", "Rationale", "Would change if", "Status", "Source")
 AMENDMENT_LINES = ("New decision", "Reason", "Replaces")
@@ -343,9 +346,9 @@ def _checklist_version(header: Sequence[str]) -> str | None:
     )
 
 
-def _older_than_shape(version: str) -> bool:
+def _older_than_shape(version: str, shape: tuple[int, int] = SHAPE_VERSION) -> bool:
     major, minor, _patch = version.split(".")
-    return (int(major), int(minor)) < SHAPE_VERSION
+    return (int(major), int(minor)) < shape
 
 
 def decisions_of(
@@ -470,6 +473,19 @@ def open_items_defects(
             )
 
 
+def looked_up_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -> None:
+    """`## Looked up`: every line a fact with its source and the day it was looked up."""
+    start, end = span
+    for number in range(start + 1, end + 1):
+        line = clean(lines[number - 1])
+        if line and LOOKED_UP.match(line) is None:
+            add(
+                number,
+                f"Looked up: line must read `- <fact>: <value> (<source>, YYYY-MM-DD)`: {line[:60]}",
+                "looked-up-line",
+            )
+
+
 def amendment_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -> None:
     """`## Amendments`: each block a dated heading and the three labelled lines."""
     start, end = span
@@ -537,6 +553,10 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
     entries: dict[str, str] = {}
     if "Decisions" in by_name:
         entries = decisions_of(add, lines, by_name["Decisions"], design_tree)
+    if "Looked up" in by_name and not (
+        frozen and version is not None and _older_than_shape(version, LOOKED_UP_VERSION)
+    ):
+        looked_up_defects(add, lines, by_name["Looked up"])
     if "Open items" in by_name:
         open_items_defects(add, lines, by_name["Open items"], entries)
     if frozen:
