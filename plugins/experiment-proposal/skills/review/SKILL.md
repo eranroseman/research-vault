@@ -2,6 +2,7 @@
 name: review
 description: "Checks a written experiment proposal against its frozen design brief and the checklist and writes proposal/review.md."
 argument-hint: "[agent] [path or need]"
+disable-model-invocation: true
 ---
 
 # review
@@ -18,7 +19,7 @@ You check the user's draft, item by item, against the checklist and the frozen b
 
 ## Agent run
 
-The arguments are `$ARGUMENTS`. An agent run is one whose first argument is the token `agent` (`/experiment-proposal:review agent`, or the Skill tool with `args: "agent"`); any other argument is the draft's path. On a host that passes no arguments (Codex), the phrase "no human will answer" in the invoking message means the same. In an agent run no step waits: item 3.1 takes the earlier review's `Checker:` values, else the course defaults; the attested items (3.1, 5.2, 13.1 and 13.4) read `not confirmed`, never `pass`, an earlier confirmation surviving only as text inside the row; step 6 is skipped, so no fix is applied. The reply carries the `not confirmed` rows, the closing line "the user picks fixes with /experiment-proposal:review", then the hand-off in full, which ends the run. Steps 2, 3 and 6 wait for the user and say so.
+The arguments are `$ARGUMENTS`. An agent run is one whose first argument is the token `agent` (`/experiment-proposal:review agent`); any other argument is the draft's path. On a host that passes no arguments (Codex), the phrase "no human will answer" in the invoking message means the same. In an agent run no step waits: item 3.1 takes the earlier review's `Checker:` values, else the course defaults; the attested items (3.1, 5.2, 13.1 and 13.4) read `not confirmed`, never `pass`, an earlier confirmation surviving only as text inside the row; step 6 is skipped, so no fix is applied. The reply carries the `not confirmed` rows, the closing line "the user picks fixes with /experiment-proposal:review", then the hand-off in full, which ends the run. Steps 2, 3 and 6 wait for the user and say so.
 
 ## Steps
 

@@ -118,8 +118,10 @@ def test_the_four_skills_ship():
 OWN_SKILLS = {"design", "review", "lit-search"}
 # 0.3.0 routing set: a request that paraphrases a skill's job loads it whatever
 # the description says (10 of 12 runs under a name-only line, 2026-10-25 and
-# 2026-12-15), so by the user's ruling of 2026-12-15 each description says what
-# the skill does and only the out-of-scope negatives are barred.
+# 2026-12-15). By the maintainer's ruling of 2026-12-15 (issue #349) every skill
+# carries disable-model-invocation: true, so no model loads one; an agent runs a
+# skill through a headless `claude -p "/experiment-proposal:<skill> agent ..."`,
+# and each description says what the skill does for the slash-command menu.
 DESCRIPTIONS = {
     "design": "Settles a controlled experiment's design decisions in numbered rounds and freezes them in proposal/design-brief.md.",
     "review": "Checks a written experiment proposal against its frozen design brief and the checklist and writes proposal/review.md.",
@@ -130,31 +132,39 @@ ARGUMENT_HINT = "[agent] [path or need]"
 
 
 @pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
-def test_skill_frontmatter_is_callable_by_name_and_says_what_it_does(skill_dir):
-    """0.3.0: no disable-model-invocation (an agent may call the skill by
-    name); the description the double-quoted one-line scalar DESCRIPTIONS
-    gives, saying what the skill does; an
+def test_skill_frontmatter_disables_model_invocation_and_says_what_it_does(
+    skill_dir,
+):
+    """0.3.0: disable-model-invocation: true (a slash command, from a user or
+    a headless run, is the only route); the description the double-quoted
+    one-line scalar DESCRIPTIONS gives, saying what the skill does; an
     argument-hint on the three skills we own, none on the vendored ethics
     board."""
     skill_md = skill_dir / "SKILL.md"
     data = _frontmatter(skill_md)
     assert data.get("name") == skill_dir.name
-    assert "disable-model-invocation" not in data
+    assert data.get("disable-model-invocation") is True
     assert data["description"] == DESCRIPTIONS[skill_dir.name]
     raw = {
         line.partition(":")[0].strip(): line
         for line in _raw_frontmatter_lines(skill_md)
     }
+    assert raw["disable-model-invocation"] == "disable-model-invocation: true"
     assert raw["description"].partition(":")[2].strip().startswith('"'), (
         "description is not double-quoted"
     )
     assert raw["description"].rstrip().endswith('"')
     if skill_dir.name in OWN_SKILLS:
         assert data.get("argument-hint") == ARGUMENT_HINT
-        assert set(data) == {"name", "description", "argument-hint"}
+        assert set(data) == {
+            "name",
+            "description",
+            "argument-hint",
+            "disable-model-invocation",
+        }
     else:
         assert "argument-hint" not in data
-        assert set(data) == {"name", "description"}
+        assert set(data) == {"name", "description", "disable-model-invocation"}
 
 
 @pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
@@ -296,15 +306,16 @@ ETHICS_ANSWER_EDIT = "In the transcript, every researcher answer quotes or parap
 
 
 def test_the_ethics_board_carries_exactly_three_marked_edits():
-    """The frontmatter edit (the 0.2.0 flag gone, the description replaced),
-    the two-sentence body edit and the researcher-answer sentence, each
+    """The frontmatter edit (the description replaced, model invocation
+    disabled), the two-sentence body edit and the researcher-answer sentence, each
     marked, each named in the header with the upstream's state: unreachable
     on 2026-10-24, reachable again on 2026-12-15, archived at Software
     Heritage."""
     text = ETHICS_BOARD.read_text(encoding="utf-8")
     raw = "\n".join(_raw_frontmatter_lines(ETHICS_BOARD))
     assert "# local edit (experiment-proposal): description replaced" in raw
-    assert "disable-model-invocation" not in text
+    assert "model invocation disabled" in raw.split("\n")[1]
+    assert "disable-model-invocation: true" in raw
     assert raw.count("# local edit") == 1
     body = text.split("-->", 1)[1]
     assert body.count("<!-- local edit (experiment-proposal)") == 2
@@ -322,6 +333,7 @@ def test_the_ethics_board_carries_exactly_three_marked_edits():
         "[no answer supplied]",
         "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f",
         "proposal/ethics-review.md",
+        "model invocation disabled",
         HEADER_CLOSE,
     ):
         assert fact in header, fact
@@ -410,8 +422,9 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
     )
     assert "three marked local edits" in pm_credit
     assert "reachable again on 2026-12-15" in pm_credit
+    assert "model invocation disabled" in pm_credit
     assert "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f" in pm_row
-    assert "disable-model-invocation" not in pm_row
+    assert "model invocation disabled" in pm_row
 
 
 # SHA-256 of each vendored file as shipped (provenance header and marked edits
@@ -420,7 +433,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "490c0e596a7bfeb3737ecbd7b3b5d24513fb330dc0050b99f45955ac7c88b212",
-    "skills/the-ethics-board/SKILL.md": "1dc2053ae7c2190ef59f4e1bdc09d2d5583a0f83a6da048d0d4ebd37611c3619",
+    "skills/the-ethics-board/SKILL.md": "55d410157852b8f3b34d81e3c74a56a1f1a738c704ead4eb47cbed0165b388d3",
     "skills/lit-search/scripts/arxiv.py": "fc75de208f4db405fa6c3c2339b1c0b01afba44134c04cc3f2fb4538f650d58b",
     "skills/lit-search/scripts/common.py": "fa5d47ce96c4976aa341942466f2c292f90195041fa16d345ecdebc10176a918",
     "skills/lit-search/scripts/crossref.py": "9f7626b91605b385f748a2457d302a5143610303237a5758ed8f2fa196143189",
@@ -890,7 +903,7 @@ def test_lit_search_names_the_wrapper_the_judged_file_the_indexes_and_the_target
     assert "the token `agent`" in text
     # a need such as "conversational agent empathy" is no agent run
     assert "the token `agent` as first argument" in text
-    assert 'or the Skill tool with `args: "agent"`' in text
+    assert "Skill tool" not in text  # disable-model-invocation: true
     assert '"no human will answer"' in text
     steps = text.split("## Steps", 1)[1]
     numbered = re.split(r"\n(?=\d+\. \*\*)", steps)
@@ -967,6 +980,9 @@ def test_readme_states_the_lens_the_mechanics_the_prerequisites_and_the_vendored
     assert "unreachable" in text
     assert "[<rule>; item <ID>]" in text
     assert "claude -p" in text  # the headless paragraph stays
+    # Agent use: a headless slash command, since no model can load the skills
+    assert 'claude -p "/experiment-proposal:<skill> agent ...' in text
+    assert "or the Skill tool with" not in text
     lowered = text.lower()
     assert "rscript" not in lowered
     assert "simr" not in lowered
@@ -1063,7 +1079,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "$ARGUMENTS" in text
     assert "the token `agent`" in text
     assert "whose first argument is the token `agent`" in text
-    assert 'or the Skill tool with `args: "agent"`' in text
+    assert "Skill tool" not in text  # disable-model-invocation: true
     assert '"no human will answer"' in text
     assert "Source: agent run, <date>" in text
     assert (
@@ -1166,7 +1182,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "$ARGUMENTS" in text
     assert "the token `agent`" in text
     assert "whose first argument is the token `agent`" in text
-    assert 'or the Skill tool with `args: "agent"`' in text
+    assert "Skill tool" not in text  # disable-model-invocation: true
     assert '"no human will answer"' in text
     assert "`not confirmed`, never `pass`" in text
     assert "the user picks fixes with /experiment-proposal:review" in text
