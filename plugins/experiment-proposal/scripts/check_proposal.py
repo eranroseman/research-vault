@@ -151,8 +151,10 @@ INSTALL = (
 )
 UPDATE = f"claude plugin update {PLUGIN_KEY}"
 SINGLE_INSTALL = f"bash plugin/scripts/install.sh --skill {WAYFINDER} --target "
-CLONE = "from a clone of scdenney/open-science-skills"
-ARGUMENT_HINT = re.compile(r"^argument-hint:(.*)$", re.MULTILINE)
+# a clone not pulled since 2.47.0 would install the map-only skill again
+CLONE = (
+    "from a clone of scdenney/open-science-skills at 2.47.0 or later (git pull first)"
+)
 HEADING = re.compile(r"^(#{1,6}) (.+)$")
 LIST_ITEM = re.compile(r"^(?:[-*] |\d+\. |\[\d+\] )")
 NUMBERED_ENTRY = re.compile(r"^\[(\d+)\] ")
@@ -914,18 +916,28 @@ def offers_stage(skill: Path, stage: str) -> bool | None:
     """None when no SKILL.md is there; else whether its argument-hint offers the
     interview stage (2.47.0's hint; the map-only one before it offers none)."""
     try:
-        text = skill.read_text(encoding="utf-8")
+        lines = skill.read_text(encoding="utf-8-sig").splitlines()
     except FileNotFoundError:
         return None
     except (OSError, UnicodeDecodeError):
         return False
-    parts = text.split("---", 2)
-    hint = (
-        ARGUMENT_HINT.search(parts[1])
-        if text.startswith("---") and len(parts) == 3
-        else None
-    )
-    return bool(hint and re.search(rf"interview:[^\]]*\b{stage}\b", hint.group(1)))
+    if not lines or lines[0] != "---" or "---" not in lines[1:]:
+        return False
+    frontmatter = lines[1 : lines.index("---", 1)]
+    hint: list[str] = []
+    for line in frontmatter:
+        if hint and line[:1] in (" ", "\t"):
+            hint.append(
+                line.strip()
+            )  # a block scalar's or a folded line's continuation
+        elif hint:
+            break
+        elif line.startswith("argument-hint:"):
+            hint.append(line.removeprefix("argument-hint:"))
+    # The `interview:` label is required, not only the stage's name: the printed
+    # command is `interview <stage>`, so a hint without the label may not take it
+    # (and the map-only hint names an idea, as a word, not as a stage).
+    return bool(re.search(rf"interview:[^\]]*\b{stage}\b", " ".join(hint)))
 
 
 def claude_config() -> tuple[Path, str]:
@@ -939,11 +951,13 @@ def claude_config() -> tuple[Path, str]:
 
 def wayfinder_installs(
     config: Path, shown: str, project: Path
-) -> tuple[list[str], list[tuple[str, Path]]]:
+) -> tuple[list[str], list[tuple[str, str, Path]]]:
     """Notes for what could not be read, and every research-wayfinder SKILL.md as
-    (skills directory as printed, or "plugin"; path), in search order."""
+    (skills directory as printed, or "plugin"; install.sh's --target; path), in
+    search order. The project's target is absolute and quoted: install.sh runs from
+    the clone and resolves no path, so a relative target would land in the clone."""
     notes: list[str] = []
-    installs: list[tuple[str, Path]] = []
+    installs: list[tuple[str, str, Path]] = []
     registry = config / "plugins" / "installed_plugins.json"
     try:
         records = json.loads(registry.read_text(encoding="utf-8"))["plugins"].get(
@@ -967,15 +981,25 @@ def wayfinder_installs(
             installs.append(
                 (
                     "plugin",
+                    "",
                     Path(record["installPath"]) / "skills" / WAYFINDER / "SKILL.md",
                 )
             )
-    for where, skills in (
-        (f"{shown}/skills", config / "skills"),
-        (".claude/skills", project / ".claude" / "skills"),
+    project_skills = project.resolve() / ".claude" / "skills"
+    for where, install_to, skills in (
+        (f"{shown}/skills", user_skills_target(config, shown), config / "skills"),
+        (".claude/skills", shlex.quote(str(project_skills)), project_skills),
     ):
-        installs.append((where, skills / WAYFINDER / "SKILL.md"))
+        installs.append((where, install_to, skills / WAYFINDER / "SKILL.md"))
     return notes, installs
+
+
+def user_skills_target(config: Path, shown: str) -> str:
+    """install.sh's --target for the user's skills: ~ expands wherever the line
+    runs; a $CLAUDE_CONFIG_DIR is made absolute and quoted."""
+    if shown == "~/.claude":
+        return f"{shown}/skills"
+    return shlex.quote(str(config.resolve() / "skills"))
 
 
 def handoff_lines(
@@ -990,15 +1014,15 @@ def handoff_lines(
     )
     notes, candidates = wayfinder_installs(config, shown, project)
     found = [
-        (where, offers)
-        for where, path in candidates
+        (where, install_to, offers)
+        for where, install_to, path in candidates
         if (offers := offers_stage(path, stage)) is not None
     ]
-    for where, offers in found:
+    for where, _, offers in found:
         if offers:
             return [*notes, plugin if where == "plugin" else single]
     if found:
-        where = found[0][0]
+        where, install_to, _ = found[0]
         if where == "plugin":
             return [
                 *notes,
@@ -1009,7 +1033,7 @@ def handoff_lines(
         return [
             *notes,
             f"{WAYFINDER} in {where} is installed without the {stage} stage. Update it, {CLONE}, with:",
-            SINGLE_INSTALL + where,
+            SINGLE_INSTALL + install_to,
             f"Then run, in a new session: {single}",
         ]
     return [
@@ -1017,7 +1041,7 @@ def handoff_lines(
         f"{WAYFINDER} is not installed. Install it with:",
         *INSTALL,
         f"Then run, in a new session: {plugin}",
-        f"Or install the skill alone, {CLONE}: {SINGLE_INSTALL}{shown}/skills, then run, in a new session: {single}",
+        f"Or install the skill alone, {CLONE}: {SINGLE_INSTALL}{user_skills_target(config, shown)}, then run, in a new session: {single}",
     ]
 
 
