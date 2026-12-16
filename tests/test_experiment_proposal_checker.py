@@ -2222,7 +2222,7 @@ def test_the_draft_fixture_fails_exactly_the_three_planted_mechanics():
     assert result.returncode == 1
     messages = [message_of(line) for line in result.stdout.splitlines()]
     assert messages == [
-        "references: the Literature review cites 14 of the list's 14 entries; the template asks for 15 to 20",
+        "references: the Literature review cites 14 of the list's 16 entries; the template asks for 15 to 20",
         "introduction: no bullet list of contributions",
         "appendix: no consent sentence saying the study is under the supervision of the instructor",
     ]
