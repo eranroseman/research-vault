@@ -9,7 +9,7 @@ Usage:
     litsearch.py snowball <DOI> [--direction both|backward|forward] [--limit-per-seed N]
                  [--exclude FILE] [--compact | --full] [--out FILE] [--judge]
 
-    litsearch.py record-round --exclude FILE '[["kept", "reason"], ...]'
+    litsearch.py record-round --exclude FILE --round ID '[["kept", "reason"], ...]'
 
 The records go to stdout as CSL-YAML with every string a double-quoted JSON
 scalar, each character outside YAML's printable set, and the line breaks NEL,
@@ -22,8 +22,9 @@ field is read; every record whose DOI or title it holds is dropped, except, in
 search mode, a record whose title is the query itself (compared normalized):
 that search is the title lookup for a source's DOI, and the source is in the
 judged file by its title. --out writes the records to that file instead.
-With --judge and --exclude, save the candidate order and require record-round
-to record one verdict and reason per candidate before the next round.
+With --judge and --exclude, save the candidate order and print a round ID.
+Run record-round with that ID and one verdict and reason per candidate before
+the next round. A lock file beside the judged ledger coordinates these calls.
 
 Stderr carries the vendored scripts' own notes verbatim, then one line per
 index `<index>(<returned>, <kept>) query="<query>"`, the line
@@ -41,16 +42,18 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import errno
 import io
 import json
 import re
+import secrets
 import sys
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterator, Sequence
 
 # The vendored scripts disable bytecode only when they are the main program.
 # Keep their imports here from writing into the installed plugin.
@@ -282,6 +285,34 @@ def pending_path(judged: Path) -> Path:
     return judged.with_name(f"{judged.name}.pending.json")
 
 
+def lock_path(judged: Path) -> Path:
+    return judged.with_name(f"{judged.name}.lock")
+
+
+@contextlib.contextmanager
+def judge_lock(judged: Path) -> Iterator[None]:
+    # Keep the lock file's identity across atomic ledger replacements. Closing
+    # the descriptor releases the OS lock, including after process exit.
+    with lock_path(judged).open("a+b") as lock:
+        try:
+            if sys.platform == "win32":
+                import msvcrt
+
+                lock.seek(0)
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            if error.errno not in (errno.EACCES, errno.EAGAIN):
+                raise
+            raise BlockingIOError(
+                f"judged file in use: {judged}; retry this command"
+            ) from error
+        yield
+
+
 def record_key(item: dict) -> str:
     key = common.clean_doi(item.get("DOI")) or " ".join(item.get("title", "").split())
     if not key:
@@ -292,9 +323,12 @@ def record_key(item: dict) -> str:
     return key
 
 
-def record_round(judged: Path, judgments_json: str) -> None:
+def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
     pending = pending_path(judged)
-    keys = json.loads(pending.read_text(encoding="utf-8"))
+    state = json.loads(pending.read_text(encoding="utf-8"))
+    if not isinstance(state, dict) or state.get("round") != round_id:
+        raise ValueError("round ID does not match the pending judgments")
+    keys = state.get("keys")
     if not isinstance(keys, list) or any(not isinstance(key, str) for key in keys):
         raise ValueError(
             "the pending round does not contain a list of candidate identifiers"
@@ -376,6 +410,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     recorder = commands.add_parser("record-round")
     recorder.add_argument("--exclude", type=Path, required=True)
+    recorder.add_argument("--round", required=True, help="the printed pending-round ID")
     recorder.add_argument(
         "judgments", help="a JSON array of [verdict, reason] pairs in candidate order"
     )
@@ -413,34 +448,47 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "record-round":
         try:
-            record_round(args.exclude.resolve(), args.judgments)
+            judged = args.exclude.resolve()
+            with judge_lock(judged):
+                record_round(judged, args.round, args.judgments)
         except (OSError, ValueError) as error:
             print(f"cannot record round: {error}", file=sys.stderr)
             return 2
         return 0
-    if args.exclude is not None:
-        args.exclude = args.exclude.resolve()
-    if args.judge and args.exclude is None:
-        parser.error("--judge requires --exclude FILE")
-    pending = pending_path(args.exclude) if args.exclude is not None else None
-    if pending is not None and pending.exists():
-        print(
-            "pending judgments: use record-round before searching again",
-            file=sys.stderr,
-        )
-        return 2
-    if (
-        args.judge
-        and args.out is not None
-        and args.out.resolve() in (args.exclude, pending)
-    ):
-        parser.error("--out must differ from the judged file and its pending round")
+    exclude: Path | None = args.exclude.resolve() if args.exclude is not None else None
+    args.exclude = exclude
     if args.command == "search":
         args.sources = [s.strip() for s in args.sources.split(",") if s.strip()]
         if unknown := [s for s in args.sources if s not in search.SEARCH_SOURCES]:
             parser.error(
                 f"unknown source(s): {', '.join(unknown)}; valid: {', '.join(search.SEARCH_SOURCES)}"
             )
+    pending = pending_path(exclude) if exclude is not None else None
+    if args.judge:
+        if exclude is None:
+            parser.error("--judge requires --exclude FILE")
+        if args.out is not None and args.out.resolve() in (
+            exclude,
+            pending,
+            lock_path(exclude),
+        ):
+            parser.error("--out must differ from the judged file and its state files")
+        try:
+            with judge_lock(exclude):
+                return search_round(args, pending)
+        except OSError as error:
+            print(f"cannot run managed round: {error}", file=sys.stderr)
+            return 2
+    return search_round(args, pending)
+
+
+def search_round(args: argparse.Namespace, pending: Path | None) -> int:
+    if pending is not None and pending.exists():
+        print(
+            "pending judgments: use record-round before searching again",
+            file=sys.stderr,
+        )
+        return 2
     dois: set[str] = set()
     titles: set[str] = set()
     if args.exclude is not None:
@@ -469,13 +517,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("no candidates left this round", file=sys.stderr)
         return 1
     text = to_yaml(kept, compact=not args.full)
+    round_id = None
     if args.judge and pending is not None:
         try:
             keys = [record_key(item) for item in kept]
+            round_id = secrets.token_hex(8)
             stream = pending.open("x", encoding="utf-8")
             try:
                 with stream:
-                    json.dump(keys, stream)
+                    json.dump({"round": round_id, "keys": keys}, stream)
             except OSError:
                 pending.unlink(missing_ok=True)
                 raise
@@ -493,6 +543,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"wrote {len(kept)} records to {args.out}", file=sys.stderr)
     else:
         print(text, end="")
+    if round_id is not None:
+        print(f"pending round: {round_id}", file=sys.stderr)
     return 0
 
 
