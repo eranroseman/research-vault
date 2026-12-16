@@ -1,8 +1,11 @@
 """The checker is the single source of truth for the brief's, the review's and
-the draft's shapes (spec v2, The checker). These tests load the checker as a
-module, build one valid document per shape from the checklist itself, and
-mutate it into each defect the checker must name."""
+the draft's shapes. These tests build valid documents from the checklist and
+mutate them into each defect the checker must name.
 
+Spec: ``docs/superpowers/specs/2026-10-23-experiment-proposal-v3-design.md``,
+section 5 (Tests and evaluation), and the specs it supersedes."""
+
+import ast
 import importlib.util
 import json
 import os
@@ -3324,3 +3327,342 @@ def test_draft_aware_review(tmp_path, item, evidence, rule, flagged):
         assert result.stdout.count("[pass-placeholder; item 10.5]") == 1
     if rule == "waiver-attested":
         assert "[readiness-count; item 13.5]" not in result.stdout
+
+
+def _without_entry(text, item):
+    return re.sub(
+        rf"^### {re.escape(item)} .*?\n(?=\n|\Z)",
+        "",
+        text,
+        count=1,
+        flags=re.MULTILINE | re.DOTALL,
+    )
+
+
+def _brief_message_case(rule):
+    text = valid_brief()
+    if rule == "open-no-entry":
+        text = _without_entry(text, "2.4")
+    if rule.startswith("open-"):
+        return text + "2. Item 2.4 remains open\n"
+    changes = {
+        "entry-duplicate": ("### 1.1", "### 1.1 Duplicate\n### 1.1"),
+        "entry-heading": ("### 1.1", "### malformed"),
+        "section-order": ("## Looked up", "## Other"),
+        "amendments-last": ("## Open items", "## Amendments\n## Open items"),
+        "entry-extra-line": ("- Source: user", "stray text\n- Source: user"),
+        "amendment-extra-line": (
+            "## Open items",
+            "## Amendments\n### 2026-10-27, item 1.1, revision\nstray text\n## Open items",
+        ),
+    }
+    return mutate(text, *changes[rule])
+
+
+@pytest.mark.parametrize(
+    ("rule", "item", "message"),
+    [
+        ("entry-duplicate", "1.1", "entry 1.1 appears twice"),
+        ("entry-heading", "none", "entry heading must be"),
+        ("section-order", "none", "sections must be Decisions, Looked up, Open items"),
+        ("amendments-last", "none", "Amendments must be the last section"),
+        ("open-no-entry", "2.4", "Open items names item 2.4, which has no entry"),
+        ("open-not-provisional", "2.4", "whose entry is settled, not provisional"),
+        ("entry-extra-line", "1.1", "unexpected line"),
+        ("amendment-extra-line", "none", "unexpected line"),
+    ],
+)
+def test_brief_messages_and_suffixes(tmp_path, rule, item, message):
+    path = tmp_path / "brief.md"
+    path.write_text(_brief_message_case(rule))
+    assert any(
+        message in line and line.endswith(f"[{rule}; item {item}]")
+        for line in run("brief", str(path)).stdout.splitlines()
+    )
+
+
+@pytest.mark.parametrize("length", [400, 401])
+def test_decision_line_boundary(tmp_path, length):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        mutate(valid_brief(), "a decision.", "x" * (length - len("- Decision: ")))
+    )
+    result = run("brief", str(path))
+    if length == 400:
+        assert result.returncode == 0, result.stdout
+    else:
+        assert (
+            "Decision line is 401 characters; at most 400 [decision-length; item 1.1]"
+            in result.stdout
+        )
+
+
+def _three_waivers():
+    text = valid_review()
+    entries = []
+    for item in ("9.2", "9.3", "9.4"):
+        text = mutate(
+            text, _row(item), f"- **{item}** fail (waived): agreed exception."
+        )
+        entries.append(f'- {item} waived, reason: "agreed exception" (2026-10-27)')
+    return (
+        mutate(text, "- none", "\n".join(entries))
+        .replace("Pass: 65. Fail: 0", "Pass: 62. Fail: 3")
+        .replace("Waivers: 0.", "Waivers: 1.")
+    )
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "rule", "message"),
+    [
+        ("Items checked:", "Rows:", "summary-shape", "Summary: no line of the shape"),
+        (
+            "## Items\n",
+            "## Items\n- **99.9** pass: unknown\n",
+            "row-not-item",
+            "row 99.9 is not a checklist item",
+        ),
+        (
+            "## Items\n",
+            "## Items\n" + _row("13.6") + "\n",
+            "rows-extra",
+            "Items: unexpected rows 13.6",
+        ),
+        (_row("13.7"), "", "rows-missing", "Substance tests: missing rows for 13.7"),
+        (
+            "- pass: no departures",
+            "- fail: a departure",
+            "summary-count",
+            "Summary: Consistency and brief findings says 0, the rows give 1",
+        ),
+        (None, None, "summary-count", "Summary: Waivers says 1, the rows give 3"),
+    ],
+)
+def test_review_messages_and_suffixes(tmp_path, old, new, rule, message):
+    path = tmp_path / "review.md"
+    path.write_text(
+        _three_waivers() if old is None else mutate(valid_review(), old, new)
+    )
+    lines = run("review", str(path)).stdout.splitlines()
+    assert any(
+        message in line and line.endswith(f"[{rule}; item none]") for line in lines
+    )
+    if old is None:
+        assert len(lines) == 1
+
+
+def test_the_review_reference_examples_fit_the_checker():
+    reference = (PLUGIN / "references/review.md").read_text()
+    sections = re.split(r"^## (.+)$", reference, flags=re.MULTILINE)
+    by_heading = dict(zip(sections[1::2], sections[2::2], strict=True))
+
+    def example(heading):
+        block = re.search(
+            r"^```(?:markdown|text)\n(.*?)\n```$",
+            by_heading[heading],
+            re.MULTILINE | re.DOTALL,
+        )
+        assert block, f"missing fenced example under {heading}"
+        return block[1].splitlines()
+
+    header, rows, summary, handoff = map(
+        example, ("Header", "Rows", "Summary", "Hand-off")
+    )
+    assert len(header) == 5
+    assert all(
+        line.startswith(prefix)
+        for line, prefix in zip(header[:4], checker.REVIEW_HEADER, strict=True)
+    )
+    assert header[4].startswith("Checker:")
+    assert checker.checker_line_defect(header[4]) is None
+    matches = [checker.ROW.fullmatch(row) for row in rows]
+    assert matches
+    assert all(matches)
+    passes = [
+        m[4] for m in matches if m[2] == "pass" and ITEMS[m[1]].kind == "draft-checked"
+    ]
+    assert passes
+    assert all(checker.QUOTE.search(rest) for rest in passes)
+    assert any(m[2] == "fail" and checker.SEARCHED.search(m[4]) for m in matches)
+    assert len(summary) == 1
+    assert checker.SUMMARY.fullmatch(summary[0])
+    assert checker.DEFEND.search(handoff[0])
+
+
+def _rule_literals() -> set[str]:
+    rules = set()
+    for node in ast.walk(ast.parse(CHECKER.read_text())):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+            continue
+        if node.func.id == "add" and isinstance(node.args[2], ast.Constant):
+            rules.add(node.args[2].value)
+        if node.func.id == "labelled_lines":
+            rules.update(ast.literal_eval(node.args[4]))
+    return rules
+
+
+def _contract_briefs():
+    open_brief = """Status: incomplete
+## Decisions
+stray preamble
+### malformed
+### 99.9 Foreign item
+### 98.9 Another foreign item
+### 1.1 Broken entry
+- Decision: DECISION
+- Rationale:
+stray
+### 1.1 Duplicate
+- Status: settled
+### 1.2 Unlisted
+- Status: provisional
+## Amendments
+## Other
+## Open items
+unexpected
+1. Run `/experiment-proposal:lit-search`
+2. Item 2.4 missing
+3. Item 1.1 settled
+""".replace("DECISION", "x" * 400)
+    frozen = _without_entry(_without_entry(valid_brief(), "2.4"), "7.9")
+    frozen = frozen.replace("0.2.0", "0.3.0").replace("- a fact:", "malformed")
+    legacy = _brief_under("0.1.0") + "\n## Amendments\n### malformed\nstray\n"
+    return open_brief, frozen, legacy
+
+
+def _contract_reviews():
+    shape = valid_review()
+    for old, new in (
+        ("Date:", "Checker: invalid\nWhen:"),
+        (
+            "## Items\n",
+            "## Items\n- **malformed**\n- **99.9** pass\n"
+            + _row("13.6")
+            + "\n"
+            + _row("1.1")
+            + "\n",
+        ),
+        (_row("13.7"), ""),
+        (_row("13.2"), "- **13.2** fail: fix 0: amend. fix 3: correct."),
+        (_row("9.3"), "- **9.3** not checked"),
+        (_row("7.5"), "- **7.5** not confirmed"),
+        (_row("5.2"), "- **5.2** pass: unsure"),
+        (_row("9.4"), "- **9.4** pass: missing quote"),
+        (_row("8.9"), '- **8.9** pass: "[TBD]" (Design)'),
+        ("- pass: no departures", "unknown"),
+        ("Items checked:", "Rows:"),
+        ("- none", '- 9.4 waived, reason: "deferred" (2026-10-27)'),
+        ("/oss:research-wayfinder", "/missing"),
+    ):
+        shape = mutate(shape, old, new)
+    evidence = valid_review()
+    for old, new in (
+        (_row("1.1") + "\n" + _row("1.2"), _row("1.2") + "\n" + _row("1.1")),
+        (_row("5.2"), "- **5.2** fail (waived): deferred"),
+        (_row("7.5"), "- **7.5** fail: never specified"),
+        (_row("9.3"), '- **9.3** pass: "Design" (Design)'),
+        (_row("9.4"), '- **9.4** pass: "unwritten" (Design)'),
+    ):
+        evidence = mutate(evidence, old, new)
+    return shape + "\n## Other\n", evidence
+
+
+UNREACHED: dict[str, str] = {}
+RULE_ITEMS: dict[str, frozenset[str | None]] = {
+    "amendment-extra-line": frozenset([None]),
+    "amendment-heading": frozenset([None]),
+    "amendment-lines": frozenset([None]),
+    "amendments-last": frozenset([None]),
+    "checker-line": frozenset(["3.1"]),
+    "citation-no-entry": frozenset(["3.3"]),
+    "contributions": frozenset(["4.3"]),
+    "decision-length": frozenset(["1.1"]),
+    "draft-checker-status": frozenset(["3.1"]),
+    "entry-duplicate": frozenset(["1.1"]),
+    "entry-empty": frozenset(["1.1"]),
+    "entry-extra-line": frozenset(["1.1"]),
+    "entry-heading": frozenset([None]),
+    "entry-lines": frozenset(["1.1", "1.2", "98.9", "99.9"]),
+    "entry-not-design-tree": frozenset(["98.9", "99.9"]),
+    "entry-order": frozenset([None]),
+    "entry-preamble": frozenset([None]),
+    "entry-status": frozenset(["1.1", "98.9", "99.9"]),
+    "finding-line": frozenset([None]),
+    "fix-number": frozenset([None]),
+    "fix-order": frozenset([None]),
+    "frozen-missing": frozenset(["2.4", "7.9"]),
+    "handoff": frozenset([None]),
+    "header-draft": frozenset([None]),
+    "header-line": frozenset([None]),
+    "header-status": frozenset([None]),
+    "header-version": frozenset([None]),
+    "looked-up-line": frozenset([None]),
+    "open-missing": frozenset(["1.2"]),
+    "open-no-entry": frozenset(["2.4"]),
+    "open-not-provisional": frozenset(["1.1"]),
+    "open-order": frozenset(["1.1", "2.4"]),
+    "open-unexpected": frozenset([None]),
+    "pass-placeholder": frozenset(["8.9"]),
+    "readiness-count": frozenset(["13.5"]),
+    "readiness-pass": frozenset(["13.5"]),
+    "references-count": frozenset(["5.1"]),
+    "references-heading": frozenset(["5.1"]),
+    "references-section": frozenset(["5.1"]),
+    "row-attested": frozenset(["7.5"]),
+    "row-confirmed": frozenset(["5.2"]),
+    "row-defend": frozenset(["13.2"]),
+    "row-duplicate": frozenset(["1.1"]),
+    "row-not-checked": frozenset(["9.3"]),
+    "row-not-item": frozenset([None]),
+    "row-quote": frozenset(["9.4"]),
+    "row-quote-heading": frozenset(["9.3"]),
+    "row-quote-verbatim": frozenset(["9.4"]),
+    "row-searched": frozenset(["7.5"]),
+    "row-shape": frozenset([None]),
+    "rows-extra": frozenset([None]),
+    "rows-missing": frozenset([None]),
+    "rows-order": frozenset([None]),
+    "section-order": frozenset([None]),
+    "section-unknown": frozenset([None]),
+    "sections": frozenset(["3.2", None]),
+    "summary-count": frozenset([None]),
+    "summary-shape": frozenset([None]),
+    "supervision": frozenset(["12.3"]),
+    "supervisor-name": frozenset(["12.3"]),
+    "waiver-attested": frozenset(["5.2"]),
+    "waiver-entry": frozenset(["5.2"]),
+    "waiver-row": frozenset(["9.4"]),
+    "words": frozenset(["13.5"]),
+}
+
+
+def test_every_rule_names_its_item(tmp_path):
+    open_brief, frozen, legacy = _contract_briefs()
+    shape, evidence = _contract_reviews()
+    draft_path = tmp_path / "evidence.md"
+    draft_path.write_text("## Design\n\na quoted passage\n")
+    numbered = _numbered_draft(cited=8, extra_citation=", [99]")
+    cases = [
+        ("brief", open_brief, ()),
+        ("brief", frozen, ()),
+        ("brief", legacy, ()),
+        ("review", shape, ()),
+        ("review", evidence, ("--draft", str(draft_path))),
+        ("draft", "## Introduction\n\nToo short.", ()),
+        ("draft", numbered, ()),
+        (
+            "draft",
+            numbered,
+            ("--supervisor", "Absent Name", "--review-section", "Absent section"),
+        ),
+    ]
+    pairs = set()
+    for mode, document, options in cases:
+        path = tmp_path / f"{mode}.md"
+        path.write_text(document)
+        result = run("--json", mode, str(path), *options)
+        assert result.returncode == 1, result.stderr
+        pairs.update((d["rule"], d["item"]) for d in json.loads(result.stdout))
+    expected = {(rule, item) for rule, items in RULE_ITEMS.items() for item in items}
+    assert pairs == expected, (pairs - expected, expected - pairs)
+    assert _rule_literals() == RULE_ITEMS.keys() | UNREACHED.keys()
