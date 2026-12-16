@@ -25,6 +25,8 @@ This repository is the product source and is read as a repository: vault rules a
 
 Push the branch; when its required check is green, `git merge --ff-only` it into `main` and push. A `--no-ff` merge mints a sha no check has run on and the push is refused; a branch behind `main` cannot fast-forward — rebase, push the branch again, wait again. Fetch before claiming something is absent from the remote.
 
+For issue-backed changes, complete [ticket closeout](docs/agents/issue-tracker.md#ticket-closeout) after confirming the commit is on remote `main`.
+
 ### Issue tracker
 
 GitHub Issues (`gh` CLI). A review finding a task will not fix is an issue, opened when deferred. See `docs/agents/issue-tracker.md`.
