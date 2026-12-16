@@ -711,3 +711,31 @@ def test_record_round_rejects_judgments_from_an_earlier_round(
     assert len(judged.read_text().splitlines()) == 1
     assert record(second) == 0
     assert len(judged.read_text().splitlines()) == 2
+
+
+def test_interrupted_pending_publication_leaves_no_marker(
+    federate, capsys, monkeypatch, tmp_path
+):
+    judged = tmp_path / "judged.txt"
+    judged.touch()
+    pending = wrapper.pending_path(judged)
+    search = ["search", "q", "--exclude", str(judged), "--judge"]
+
+    def interrupt(source, target):
+        assert target == pending
+        assert not pending.exists()
+        assert '"keys"' in source.read_text(encoding="utf-8")
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "replace", interrupt)
+        with pytest.raises(KeyboardInterrupt):
+            wrapper.main(search)
+    assert not pending.exists()
+    assert {path.name for path in tmp_path.iterdir()} == {
+        "judged.txt",
+        "judged.txt.lock",
+    }
+
+    assert wrapper.main(search) == 0
+    assert _round_id(capsys.readouterr().err) in pending.read_text(encoding="utf-8")

@@ -323,6 +323,21 @@ def record_key(item: dict) -> str:
     return key
 
 
+def replace_text(path: Path, text: str) -> None:
+    """Publish a complete managed state file in one filesystem operation."""
+    replacement: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", newline="", dir=path.parent, delete=False
+        ) as stream:
+            replacement = Path(stream.name)
+            stream.write(text)
+        replacement.replace(path)
+    finally:
+        if replacement is not None:
+            replacement.unlink(missing_ok=True)
+
+
 def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
     pending = pending_path(judged)
     state = json.loads(pending.read_text(encoding="utf-8"))
@@ -361,20 +376,8 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
     if additions:
         # Replace the ledger in one step, so a failed write leaves all judgments
         # pending and a retry of an already written round cannot add rows twice.
-        replacement: Path | None = None
-        try:
-            with tempfile.NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=judged.parent, delete=False
-            ) as stream:
-                replacement = Path(stream.name)
-                stream.write(original)
-                if original and not original.endswith("\n"):
-                    stream.write("\n")
-                stream.write("\n".join(additions) + "\n")
-            replacement.replace(judged)
-        finally:
-            if replacement is not None:
-                replacement.unlink(missing_ok=True)
+        separator = "\n" if original and not original.endswith("\n") else ""
+        replace_text(judged, original + separator + "\n".join(additions) + "\n")
     pending.unlink()
     statuses = [
         line.split("|", 2)[1].strip() for line in [*lines, *additions] if "|" in line
@@ -522,27 +525,25 @@ def search_round(args: argparse.Namespace, pending: Path | None) -> int:
         try:
             keys = [record_key(item) for item in kept]
             round_id = secrets.token_hex(8)
-            stream = pending.open("x", encoding="utf-8")
-            try:
-                with stream:
-                    json.dump({"round": round_id, "keys": keys}, stream)
-            except OSError:
-                pending.unlink(missing_ok=True)
-                raise
+            replace_text(pending, json.dumps({"round": round_id, "keys": keys}))
         except (OSError, ValueError) as error:
             print(f"cannot save pending judgments: {error}", file=sys.stderr)
             return 2
-    if args.out is not None:
-        try:
+    try:
+        if args.out is None:
+            print(text, end="", flush=round_id is not None)
+        else:
             args.out.write_text(text, encoding="utf-8")
-        except OSError as error:
-            if args.judge and pending is not None:
-                pending.unlink(missing_ok=True)
-            print(f"{args.out}: cannot write: {error}", file=sys.stderr)
-            return 2
+    except OSError as error:
+        if round_id is not None and pending is not None:
+            # The managed caller holds the ledger lock and published this round.
+            pending.unlink(missing_ok=True)
+        elif args.out is None:
+            raise
+        print(f"{args.out or 'stdout'}: cannot write: {error}", file=sys.stderr)
+        return 2
+    if args.out is not None:
         print(f"wrote {len(kept)} records to {args.out}", file=sys.stderr)
-    else:
-        print(text, end="")
     if round_id is not None:
         print(f"pending round: {round_id}", file=sys.stderr)
     return 0
