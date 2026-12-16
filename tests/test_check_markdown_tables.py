@@ -88,3 +88,16 @@ def test_four_extra_spaces_inside_list_still_make_indented_code():
 def test_fenced_code_can_start_on_list_marker_line():
     text = "- ```\n  | a | b |\n  | - | - |\n  | x | y | lost |\n  ```\n"
     assert table_defects(text) == []
+
+
+def test_noninitial_ordered_list_marker_cannot_interrupt_paragraph():
+    text = (
+        "Intro\n100. List item\n\n"
+        "     | a | b |\n     | - | - |\n     | x | y | lost |\n"
+    )
+    assert table_defects(text) == []
+
+
+def test_table_shaped_lines_inside_front_matter_are_literal():
+    text = "---\nsummary: |\n" + HEAD + "| x | y | lost |\n---\n"
+    assert table_defects(text) == []
