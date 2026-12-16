@@ -3,7 +3,8 @@
 # In a shared checkout, run the form owner directly on the touched files
 # before committing instead: `pre-commit run` also stashes unstaged changes,
 # onto a git stash stack shared by every worktree of this repo, and is NOT
-# the safe form here.
+# the safe form here. Run `python scripts/check_markdown_tables.py` before
+# a direct `mdformat`.
 # Repo-local system hooks over the pinned venv — no remote hook repos, no network
 # at check time. This is the DEV-LANE pre-commit; the vault's pre-commit
 # (research_vault/templates/git/pre-commit) is a trust gate — do not conflate.
@@ -53,6 +54,13 @@ repos:
       # the only functional exception because mdformat measurably escapes its
       # wikilinks and Base embeds on contact. Its compatible owner is tracked in
       # GitHub issue #70.
+      - id: markdown-tables
+        name: "lint: markdown tables (before mdformat)"
+        language: system
+        entry: bash -c 'python scripts/check_markdown_tables.py'
+        pass_filenames: false
+        always_run: true
+        fail_fast: true
       - id: mdformat
         name: "form: markdown CommonMark (mdformat)"
         language: system

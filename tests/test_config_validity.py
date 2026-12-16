@@ -30,6 +30,7 @@ import pytest
 import yaml
 
 from research_vault import frontmatter, inbox
+from scripts.check_markdown_tables import owned_markdown
 from tests.conftest import (
     GIT_HOME_OVERRIDES,
     OFFLINE_GIT_IDENTITY,
@@ -388,8 +389,8 @@ def _significant_lines_after(text: str, marker: str, count: int) -> list[str]:
     return found
 
 
-def _hook_entries(hook_id: str) -> list[dict]:
-    """Every hook of that id in .pre-commit-config.yaml, parsed the way
+def _hook_entries(*hook_ids: str) -> list[dict]:
+    """Every hook with a matching id in .pre-commit-config.yaml, parsed the way
     pre-commit itself reads the file (PyYAML), never by a text slice: a raw
     slice bounded by the next `- id:` raised an opaque ValueError when the
     hook was last (#32)."""
@@ -400,7 +401,7 @@ def _hook_entries(hook_id: str) -> list[dict]:
         hook
         for repo in config["repos"]
         for hook in repo["hooks"]
-        if hook.get("id") == hook_id
+        if hook.get("id") in hook_ids
     ]
 
 
@@ -493,36 +494,15 @@ def test_pyproject_fmt_round_trip_keeps_rulings_on_their_setting(
 # mdformat table-cell truncation
 # --------------------------------------------------------------------------
 
-# The mdformat-owned CommonMark set, matching .pre-commit-config.yaml's hook:
-# every tracked Markdown file except the explicitly excluded ephemeral workspaces
-# and the vault index, whose Obsidian dialect mdformat corrupts on contact (#70).
-_MDFORMAT_EXCLUDED_FILES = ("research_vault/templates/vault/index.md",)
-_MDFORMAT_EXCLUDED_DIRS = (".superpowers", ".worktrees", ".claude/worktrees")
+
+def test_the_table_check_runs_before_mdformat():
+    hooks = _hook_entries("markdown-tables", "mdformat")
+    assert [hook["id"] for hook in hooks] == ["markdown-tables", "mdformat"]
+    assert hooks[0]["fail_fast"] is True
 
 
 def _mdformat_owned_markdown() -> list[Path]:
-    root = Path(__file__).resolve().parent.parent
-    excluded_files = {root / entry for entry in _MDFORMAT_EXCLUDED_FILES}
-    excluded_dirs = tuple(root / entry for entry in _MDFORMAT_EXCLUDED_DIRS)
-    files: list[Path] = []
-    tracked = subprocess.run(
-        ["git", "ls-files", "--", "*.md"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    for entry in tracked.stdout.splitlines():
-        candidate = root / entry
-        if candidate in excluded_files:
-            continue
-        if any(
-            candidate == excluded_dir or excluded_dir in candidate.parents
-            for excluded_dir in excluded_dirs
-        ):
-            continue
-        files.append(candidate)
-    return files
+    return owned_markdown(ROOT)
 
 
 # Every top-level token after the fixed prefix must be either a literal path
