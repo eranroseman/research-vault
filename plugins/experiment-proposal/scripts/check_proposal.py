@@ -1408,7 +1408,7 @@ def _codex_trust_levels(entries: object, *, windows: bool) -> dict[str, str]:
 def _codex_config_text(path: Path) -> str:
     if not stat.S_ISREG(path.stat().st_mode):
         raise ValueError
-    return path.read_text(encoding="utf-8")
+    return path.read_bytes().decode("utf-8")
 
 
 def codex_plugin_settings(
