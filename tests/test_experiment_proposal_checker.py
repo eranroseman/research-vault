@@ -2779,3 +2779,75 @@ def test_quote_marks_in_a_row_neither_hide_nor_invent_a_fix(tmp_path, row):
     path.write_text(text, encoding="utf-8")
     result = run("review", str(path))
     assert result.returncode == 0, result.stdout
+
+
+def test_numbers_lists_a_count_and_a_duration_stated_once(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(
+        "## Procedure\n\nThe session will take about 35 minutes.\n"
+        "## Participants\n\nWe will recruit twelve participants and 1,200 trials follow.\n"
+        "## Design\n\nThree practice trials come first. Room 47 is free.\n"
+        "A sample of N = 4 suffices.\n"
+        "## Appendix A\n\nThis takes about 20 minutes.\n",
+        encoding="utf-8",
+    )
+    result = run("--json", "draft", str(path), "--numbers")
+    assert result.returncode == 0, result.stderr
+    groups = {g["value"]: g["locations"] for g in json.loads(result.stdout)["numbers"]}
+    assert set(groups) == {"35", "12", "1200", "3", "4", "20"}
+    assert groups["12"][0]["heading"] == "Participants"
+    assert "twelve participants" in groups["12"][0]["text"]
+    assert "about 20 minutes" in groups["20"][0]["text"]
+
+
+def test_numbers_masks_iso_dates_and_ordered_list_markers(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(
+        "Drafted 2026-10-24 and revised 2026-11-24.\n\n"
+        "10. first\n11. second\n\n10. third\n11. fourth\n",
+        encoding="utf-8",
+    )
+    result = run("--json", "draft", str(path), "--numbers")
+    assert json.loads(result.stdout)["numbers"] == []
+
+
+def test_a_number_window_keeps_adjacent_punctuation(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text("The sample is N = 52, about a third more; (52) earlier.\n")
+    result = run("--json", "draft", str(path), "--numbers")
+    locations = json.loads(result.stdout)["numbers"][0]["locations"]
+    assert len(locations) == 2
+    assert all(
+        "52 ," not in loc["text"] and "( 52" not in loc["text"] for loc in locations
+    )
+
+
+def test_a_report_ignores_template_bounds(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text("We need 24 participants.\n")
+    assert run("draft", str(path), "--numbers", "--words", "nonsense").returncode == 0
+
+
+def test_placeholders_skip_link_text_and_task_boxes(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(
+        "See [ACM](https://www.acm.org) and [TLX][1].\n\n"
+        "- [X] done\n- [ ] open\n\nExtras: [NO-SHOW EXTRAS].\n"
+    )
+    result = run("draft", str(path), "--placeholders")
+    assert result.stdout == "[NO-SHOW EXTRAS]: (no heading) (line 6)\n"
+
+
+def test_an_empty_report_prints_nothing(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text("Nothing to report.\n")
+    for option in ("--placeholders", "--numbers"):
+        assert run("draft", str(path), option).stdout == ""
+
+
+def test_placeholder_list_needs_placeholders(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text("Draft.\n")
+    result = run("draft", str(path), "--placeholder-list", "Open values")
+    assert result.returncode == 2
+    assert "--placeholder-list needs --placeholders" in result.stderr
