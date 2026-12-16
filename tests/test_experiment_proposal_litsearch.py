@@ -739,3 +739,110 @@ def test_interrupted_pending_publication_leaves_no_marker(
 
     assert wrapper.main(search) == 0
     assert _round_id(capsys.readouterr().err) in pending.read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def judged_project(monkeypatch, tmp_path, federate):
+    monkeypatch.chdir(tmp_path)
+    judged = Path("proposal/notes/lit-search-judged.txt")
+    judged.parent.mkdir(parents=True)
+    judged.write_text(
+        f"{RECORD['DOI']} | kept | seed\n{SECOND['title']} | rejected | off topic\n"
+    )
+    monkeypatch.setattr(wrapper.snowball, "expand", lambda *args: [RECORD, SECOND])
+    monkeypatch.setattr(wrapper.snowball, "enrich_bare_dois", lambda records: records)
+    return judged
+
+
+@pytest.mark.parametrize(
+    "command",
+    [["search", "smartwatch text entry"], ["snowball", "10.1145/1"]],
+)
+def test_the_default_judged_file_excludes_by_doi_and_title(
+    judged_project, capsys, command
+):
+    assert wrapper.main(command) == 1
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert captured.err.splitlines().count(f"exclude: {judged_project}") == 1
+    assert "candidates: 2 (after exclude: 0)" in captured.err
+
+
+def test_no_default_file_runs_unfiltered_and_says_so(judged_project, capsys):
+    judged_project.unlink()
+    assert wrapper.main(["search", "q"]) == 0
+    captured = capsys.readouterr()
+    assert len(yaml.safe_load(captured.out)) == 2
+    assert captured.err.splitlines()[0] == "exclude: none"
+
+
+def test_an_alternate_file_wins_over_the_default(judged_project, capsys):
+    Path("other.txt").write_text(RECORD["DOI"] + "\n")
+    assert wrapper.main(["search", "q", "--exclude", "other.txt"]) == 0
+    captured = capsys.readouterr()
+    assert [record["title"] for record in yaml.safe_load(captured.out)] == [
+        SECOND["title"]
+    ]
+    assert captured.err.splitlines()[0] == "exclude: other.txt"
+
+
+def test_an_explicit_unreadable_file_is_exit_2(judged_project, capsys):
+    Path("other.txt").mkdir()
+    assert wrapper.main(["search", "q", "--exclude", "other.txt"]) == 2
+    assert "other.txt: cannot read" in capsys.readouterr().err
+
+
+def test_no_exclude_turns_filtering_off(judged_project, capsys):
+    assert wrapper.main(["snowball", "10.1145/1", "--no-exclude"]) == 0
+    captured = capsys.readouterr()
+    assert len(yaml.safe_load(captured.out)) == 2
+    assert captured.err.splitlines()[0] == "exclude: none"
+
+
+def test_no_exclude_and_exclude_together_are_a_usage_error(judged_project, capsys):
+    with pytest.raises(SystemExit) as error:
+        wrapper.main(["search", "q", "--no-exclude", "--exclude", "other.txt"])
+    assert error.value.code == 2
+    assert "not allowed with argument" in capsys.readouterr().err
+
+
+def test_judge_needs_a_judged_file(judged_project, capsys):
+    judged_project.unlink()
+    assert wrapper.main(["search", "q", "--judge"]) == 2
+    assert (
+        "--judge requires the judged file: create proposal/notes/lit-search-judged.txt "
+        "or pass --exclude FILE"
+    ) in capsys.readouterr().err
+
+
+def test_a_title_lookup_still_returns_its_target_by_default(judged_project, capsys):
+    assert wrapper.main(["search", " second  title "]) == 0
+    captured = capsys.readouterr()
+    assert [record["title"] for record in yaml.safe_load(captured.out)] == [
+        SECOND["title"]
+    ]
+    assert (
+        'kept "Second Title" despite the exclude: it is the title searched for'
+        in captured.err
+    )
+
+
+def test_record_round_uses_the_default_judged_file(judged_project, capsys):
+    judged_project.write_text("")
+    assert wrapper.main(["search", "q", "--judge"]) == 0
+    round_id = _round_id(capsys.readouterr().err)
+    assert (
+        wrapper.main(
+            [
+                "record-round",
+                "--round",
+                round_id,
+                '[["kept", "supports claim"], ["rejected", "outside scope"]]',
+            ]
+        )
+        == 0
+    )
+    assert judged_project.read_text().splitlines() == [
+        "10.1000/xyz123 | kept | supports claim",
+        "Second Title | rejected | outside scope",
+    ]
