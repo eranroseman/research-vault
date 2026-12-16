@@ -14,10 +14,42 @@ DELIMITER_CELL = re.compile(r":?-+:?")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 INDENTED = re.compile(r"^(?: {4}| {0,3}\t)")
 BLOCK_START = re.compile(
-    r"^ {0,3}(?:>|#{1,6}(?:\s|$)|(?:[-+*]|1[.)])(?:\s|$)"
+    r"^ {0,3}(?:#{1,6}(?:\s|$)|(?:[-+*]|1[.)])(?:\s|$)"
     r"|(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$)"
 )
 BACKTICKS = re.compile(r"`+")
+
+
+QUOTE_MARKER = re.compile(r"^ {0,3}>[ \t]?")
+# CommonMark HTML block elements may interrupt a table. Their blocks end at
+# a blank line. Raw text and markup with an explicit closing marker can span blanks.
+HTML_BLOCK = re.compile(
+    r"^</?(?:address|article|aside|base|basefont|blockquote|body|caption|center"
+    r"|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure"
+    r"|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li"
+    r"|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search"
+    r"|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(?=\s|/?>|$)",
+    re.IGNORECASE,
+)
+HTML_MARKUP = (
+    (
+        re.compile(r"^<(?:script|pre|style|textarea)(?=\s|>|$)", re.IGNORECASE),
+        re.compile(r"</(?:script|pre|style|textarea)>", re.IGNORECASE),
+    ),
+    (re.compile(r"^<!--"), re.compile(r"-->")),
+    (re.compile(r"^<\?"), re.compile(r"\?>")),
+    (re.compile(r"^<![A-Z]"), re.compile(r">")),
+    (re.compile(r"^<!\[CDATA\["), re.compile(r"\]\]>")),
+    (HTML_BLOCK, re.compile(r"^\s*$")),
+)
+
+
+def _quote_content(line: str, limit: int | None = None) -> tuple[int, str]:
+    depth = 0
+    while depth != limit and (marker := QUOTE_MARKER.match(line)):
+        depth += 1
+        line = line[marker.end() :]
+    return depth, line
 
 
 def owned_markdown(root: Path) -> list[Path]:
@@ -85,7 +117,20 @@ def table_defects(text: str) -> list[tuple[int, str]]:
     defects: list[tuple[int, str]] = []
     columns = 0
     fence = ""
-    for index, line in enumerate(lines):
+    quote_depth = 0
+    html_end: re.Pattern[str] | None = None
+    for index, source_line in enumerate(lines):
+        limit = quote_depth if fence or html_end is not None else None
+        depth, line = _quote_content(source_line, limit)
+        if depth != quote_depth:
+            quote_depth = depth
+            columns = 0
+            fence = ""
+            html_end = None
+        if html_end is not None:
+            if html_end.search(line):
+                html_end = None
+            continue
         marker = FENCE.match(line)
         if fence:
             if marker and marker[1].startswith(fence) and not marker[2].strip():
@@ -95,6 +140,13 @@ def table_defects(text: str) -> list[tuple[int, str]]:
             fence = marker[1]
             columns = 0
             continue
+        if not INDENTED.match(line) and (markup := line.lstrip()).startswith("<"):
+            end = next((end for start, end in HTML_MARKUP if start.match(markup)), None)
+            if end is not None:
+                columns = 0
+                if not end.search(markup):
+                    html_end = end
+                continue
         if not line.strip() or BLOCK_START.match(line):
             columns = 0
             continue
@@ -103,10 +155,11 @@ def table_defects(text: str) -> list[tuple[int, str]]:
             if defect:
                 defects.append((index + 1, defect))
         elif index + 1 < len(lines) and not INDENTED.match(line) and "|" in line:
-            delimiter = lines[index + 1]
+            delimiter_depth, delimiter = _quote_content(lines[index + 1])
             cells = _cells(delimiter)
             if (
-                len(delimiter.lstrip()) >= 2
+                depth == delimiter_depth
+                and len(delimiter.lstrip()) >= 2
                 and not re.match(r"^ {0,3}-[ \t]", delimiter)
                 and cells
                 and not INDENTED.match(delimiter)
@@ -126,8 +179,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     paths = [Path(arg) for arg in args] if args else owned_markdown(root)
     failed = False
     for path in paths:
-        for line, message in table_defects(path.read_text(encoding="utf-8")):
+        source = path.read_text(encoding="utf-8")
+        rows = source.splitlines()
+        for line, message in table_defects(source):
             print(f"{path}:{line}: {message}")
+            print(rows[line - 1])
             failed = True
     return int(failed)
 

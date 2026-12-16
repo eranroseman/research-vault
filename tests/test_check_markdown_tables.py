@@ -48,5 +48,23 @@ def test_main_reports_explicit_path_and_exits_1(tmp_path, capsys):
     assert main([str(path)]) == 1
     assert capsys.readouterr().out == (
         f"{path}:3: row has 3 cells, its header has 2;"
-        " fix the cell count or write a literal pipe as \\|\n"
+        " fix the cell count or write a literal pipe as \\|\n| x | y | z |\n"
     )
+
+
+def test_table_in_block_quote_reports_source_line():
+    text = "> | a | b |\n> | - | - |\n> | x | y | lost |\n"
+    assert [(line, "3 cells" in message) for line, message in table_defects(text)] == [
+        (3, True)
+    ]
+
+
+def test_html_block_ends_table_and_its_literal_content_is_ignored():
+    text = HEAD + "<div>\nx | y | z\n" + HEAD + "| x | y | z |\n</div>\n"
+    assert table_defects(text) == []
+
+
+@pytest.mark.parametrize("prefix", ["", "> "])
+def test_quote_markers_inside_fenced_code_are_literal(prefix):
+    lines = ["```", "> | a | b |", "> | - | - |", "> | x | y | lost |", "```"]
+    assert table_defects("\n".join(prefix + line for line in lines)) == []
