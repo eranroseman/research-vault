@@ -539,6 +539,14 @@ def test_direct_wrapper_invocation_does_not_cache_vendored_modules(tmp_path):
     assert not list(scripts.rglob("__pycache__"))
 
 
+def _round_id(stderr):
+    return next(
+        line.split()[-1]
+        for line in stderr.splitlines()
+        if line.startswith("pending round: ")
+    )
+
+
 def test_managed_rounds_require_all_judgments_before_the_next_search(
     federate, capsys, tmp_path
 ):
@@ -546,10 +554,17 @@ def test_managed_rounds_require_all_judgments_before_the_next_search(
     judged.write_text("An existing paper | kept | already in the draft\n")
     command = ["search", "q", "--exclude", str(judged), "--judge"]
     assert wrapper.main(command) == 0
-    candidates = yaml.safe_load(capsys.readouterr().out)
+    captured = capsys.readouterr()
+    candidates = yaml.safe_load(captured.out)
     assert [item["title"] for item in candidates] == [RECORD["title"], SECOND["title"]]
 
-    record = ["record-round", "--exclude", str(judged)]
+    record = [
+        "record-round",
+        "--exclude",
+        str(judged),
+        "--round",
+        _round_id(captured.err),
+    ]
     assert wrapper.main([*record, '[["kept", "supports the claim"]]']) == 2
     assert "exactly 2 judgments" in capsys.readouterr().err
     assert wrapper.main(command) == 2
@@ -586,13 +601,16 @@ def test_managed_round_preserves_a_title_containing_judged_field_separator(
     judged.touch()
     search = ["search", "q", "--exclude", str(judged), "--judge"]
     assert wrapper.main(search) == 0
-    assert yaml.safe_load(capsys.readouterr().out)[0]["title"] == title
+    captured = capsys.readouterr()
+    assert yaml.safe_load(captured.out)[0]["title"] == title
     assert (
         wrapper.main(
             [
                 "record-round",
                 "--exclude",
                 str(judged),
+                "--round",
+                _round_id(captured.err),
                 '[["kept", "supports the claim"]]',
             ]
         )
@@ -610,3 +628,86 @@ def test_failed_round_output_leaves_no_pending_judgments(federate, capsys, tmp_p
     assert wrapper.main([*search, "--out", str(target)]) == 2
     assert "cannot write" in capsys.readouterr().err
     assert wrapper.main(search) == 0
+
+
+def test_managed_search_locks_ledger_before_fetching(monkeypatch, capsys, tmp_path):
+    judged = tmp_path / "judged.txt"
+    judged.touch()
+    search = ["search", "q", "--exclude", str(judged), "--judge"]
+    calls = []
+
+    def competing_search(*args):
+        calls.append(args)
+        if len(calls) == 1:
+            assert wrapper.main(search) == 2
+            assert "in use" in capsys.readouterr().err
+        return [RECORD]
+
+    monkeypatch.setattr(wrapper.search, "federate", competing_search)
+    assert wrapper.main(search) == 0
+    assert len(calls) == 1
+
+
+def test_managed_record_locks_ledger_across_atomic_replace(
+    federate, monkeypatch, capsys, tmp_path
+):
+    judged = tmp_path / "judged.txt"
+    judged.touch()
+    assert wrapper.main(["search", "q", "--exclude", str(judged), "--judge"]) == 0
+    record = [
+        "record-round",
+        "--exclude",
+        str(judged),
+        "--round",
+        _round_id(capsys.readouterr().err),
+        '[["kept", "supports the claim"], ["rejected", "outside scope"]]',
+    ]
+    original = Path.replace
+    replacements = []
+
+    def competing_record(source, target):
+        replacements.append((source, target))
+        if len(replacements) == 1:
+            assert wrapper.main(record) == 2
+            assert "in use" in capsys.readouterr().err
+        return original(source, target)
+
+    monkeypatch.setattr(Path, "replace", competing_record)
+    assert wrapper.main(record) == 0
+    assert len(replacements) == 1
+    assert len(judged.read_text().splitlines()) == 2
+
+
+def test_record_round_rejects_judgments_from_an_earlier_round(
+    monkeypatch, capsys, tmp_path
+):
+    judged = tmp_path / "judged.txt"
+    judged.touch()
+    rounds = iter(([RECORD], [SECOND]))
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: next(rounds))
+    search = ["search", "q", "--exclude", str(judged), "--judge"]
+
+    def record(round_id):
+        return wrapper.main(
+            [
+                "record-round",
+                "--exclude",
+                str(judged),
+                "--round",
+                round_id,
+                '[["kept", "supports the claim"]]',
+            ]
+        )
+
+    assert wrapper.main(search) == 0
+    first = _round_id(capsys.readouterr().err)
+    assert record(first) == 0
+    capsys.readouterr()
+    assert wrapper.main(search) == 0
+    second = _round_id(capsys.readouterr().err)
+    assert second != first
+    assert record(first) == 2
+    assert "round ID does not match" in capsys.readouterr().err
+    assert len(judged.read_text().splitlines()) == 1
+    assert record(second) == 0
+    assert len(judged.read_text().splitlines()) == 2
