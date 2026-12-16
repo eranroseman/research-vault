@@ -33,8 +33,8 @@ research-wayfinder (~/.claude/plugins/installed_plugins.json, any key, such as
 oss@open-science-skills or a marketplace's one-skill subset of oss, in key sort
 order; a user install or one for this directory; its skills/ or its root), then ~/.claude/skills and
 ./.claude/skills for the single skill; $CLAUDE_CONFIG_DIR, when set,
-stands for ~/.claude. Under Codex it reads enabled user plugins in $CODEX_HOME/config.toml,
-their installed caches and the user and project .agents/skills directories.
+stands for ~/.claude. Under Codex it reads enabled plugins from user settings and trusted project layers,
+the active cached version as Codex orders it and the user and project .agents/skills directories.
 The first install whose SKILL.md
 argument-hint offers `interview: ... <stage>` gets the command, namespaced by the
 plugin's name for a plugin; an install without the stage gets the update first
@@ -71,6 +71,7 @@ import shlex
 import sys
 from dataclasses import asdict, dataclass
 from datetime import date
+from functools import cmp_to_key
 from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn, Protocol
 
@@ -1276,40 +1277,192 @@ def user_skills_target(config: Path, shown: str) -> str:
     return shlex.quote(str(config.resolve() / "skills"))
 
 
-def codex_plugin_version(path: Path) -> tuple[bool, tuple[int, ...], bool, str]:
-    version, prerelease, _ = path.name.partition("-")
-    numbers = (
-        tuple(int(part) for part in version.split("."))
-        if re.fullmatch(r"\d+(?:\.\d+)*", version)
-        else ()
+def _codex_semver(version: str):
+    number = r"(0|[1-9][0-9]*)"
+    identifiers = r"([a-zA-Z0-9-]+(?:[.][a-zA-Z0-9-]+)*)"
+    match = re.fullmatch(
+        r"[.]".join([number] * 3) + rf"(?:-{identifiers})?(?:[+]{identifiers})?",
+        version,
     )
-    return path.name == "local", numbers, not prerelease, path.name
+    if not match:
+        return None
+    major, minor, patch, pre, build = match.groups()
+    core = (major, minor, patch)
+    limit = "18446744073709551615"
+    if any((len(n), n) > (len(limit), limit) for n in core):
+        return None
+    if pre and any(
+        n.isdigit() and n.startswith("0") and len(n) > 1 for n in pre.split(".")
+    ):
+        return None
+
+    def identifier(n: str) -> tuple[bool, int, str, int]:
+        digits = n.lstrip("0")
+        return (False, len(digits), digits, len(n)) if n.isdigit() else (True, 0, n, 0)
+
+    return (
+        tuple(map(int, core)),
+        pre is None,
+        tuple(map(identifier, pre.split("."))) if pre else (),
+        tuple(map(identifier, build.split("."))) if build else (),
+    )
+
+
+def compare_codex_versions(left: str, right: str) -> int:
+    a, b = _codex_semver(left), _codex_semver(right)
+    if a is None or b is None:
+        return (left > right) - (left < right)
+    return (a > b) - (a < b)
+
+
+def codex_active_version(cache: Path) -> Path | None:
+    versions = [
+        p.name
+        for p in cache.iterdir()
+        if not p.is_symlink()
+        and p.is_dir()
+        and re.fullmatch(r"[a-zA-Z0-9_+.\-]+", p.name)
+    ]
+    if "local" in versions:
+        return cache / "local"
+    versions.sort(key=cmp_to_key(compare_codex_versions))
+    return cache / versions[-1] if versions else None
+
+
+def _git_marker(directory: Path) -> bool:
+    marker = directory / ".git"
+    return marker.exists() and (not marker.is_dir() or (marker / "HEAD").exists())
+
+
+def _git_trust_root(checkout: Path) -> Path | None:
+    def metadata(path: Path) -> str:
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
+            raise ValueError
+        with path.open("rb") as stream:
+            data = stream.read(65537)
+        if len(data) > 65536 or not data.strip():
+            raise ValueError
+        return os.fsdecode(data.strip())
+
+    def gitdir(path: Path) -> Path:
+        prefix, _, target = metadata(path).partition(":")
+        if prefix != "gitdir" or not target.strip():
+            raise ValueError
+        return path.parent / target.strip()
+
+    marker = checkout / ".git"
+    if marker.is_dir():
+        return checkout
+    try:
+        registration = gitdir(marker)
+        if registration.is_symlink() or not registration.is_dir():
+            return None
+        actual = registration.resolve(strict=True)
+        common = actual.parent.parent
+        backlink = actual / metadata(actual / "gitdir")
+        if (
+            actual.parent.name != "worktrees"
+            or backlink.name != ".git"
+            or backlink.parent.resolve(strict=True) != checkout.resolve(strict=True)
+            or (actual / metadata(actual / "commondir")).resolve(strict=True) != common
+        ):
+            return None
+        main = registration.parent.parent.parent
+        owner = main / ".git"
+        if not owner.is_dir():
+            owner = gitdir(owner)
+        return main if owner.resolve(strict=True) == common else None
+    except (OSError, ValueError, RuntimeError):
+        return None
+
+
+class CodexConfigError(ValueError):
+    """Codex cannot load a configuration layer."""
+
+
+def codex_plugin_settings(
+    config: Path, project: Path
+) -> tuple[list[str], dict[str, bool]]:
+    import tomllib
+
+    settings: dict[str, bool] = {}
+    notes: list[str] = []
+
+    def merge(plugins: object) -> None:
+        if isinstance(plugins, dict):
+            for key, entry in plugins.items():
+                if isinstance(entry, dict) and isinstance(entry.get("enabled"), bool):
+                    settings[key] = entry["enabled"]
+
+    registry = config / "config.toml"
+    try:
+        try:
+            with registry.open("rb") as stream:
+                user = tomllib.load(stream)
+        except FileNotFoundError:
+            user = {}
+        plugins = user.get("plugins", {})
+        if not isinstance(plugins, dict):
+            notes.append(
+                f"{WAYFINDER} plugin install not checked: invalid plugins in {registry}."
+            )
+        merge(plugins)
+        directories = [project, *project.parents]
+        markers = user.get("project_root_markers", [".git"])
+        if not isinstance(markers, list) or not all(
+            isinstance(m, str) for m in markers
+        ):
+            raise ValueError
+        root = next(
+            (
+                d
+                for d in directories
+                if any(
+                    _git_marker(d) if m == ".git" else (d / m).exists() for m in markers
+                )
+            ),
+            project,
+        )
+        checkout = next((d for d in directories if _git_marker(d)), None)
+        main = _git_trust_root(checkout) if checkout else None
+        projects = user.get("projects", {})
+        for directory in reversed(directories[: directories.index(root) + 1]):
+            layer = directory / ".codex"
+            if not layer.is_dir() or layer.resolve() == config.resolve():
+                continue
+            trust = None
+            for candidate in (directory, root, main):
+                if candidate is None or not isinstance(projects, dict):
+                    continue
+                for path in (candidate.resolve(), candidate):
+                    entry = projects.get(str(path))
+                    if isinstance(entry, dict) and entry.get("trust_level") is not None:
+                        trust = entry["trust_level"]
+                        break
+                if trust is not None:
+                    break
+            registry = layer / "config.toml"
+            try:
+                data = registry.read_bytes()
+            except FileNotFoundError:
+                continue
+            if trust == "trusted":
+                merge(tomllib.loads(data.decode()).get("plugins"))
+    except (OSError, ValueError, RuntimeError) as error:
+        raise CodexConfigError(
+            f"{WAYFINDER} plugin install not checked: cannot read {registry}."
+        ) from error
+    return notes, settings
 
 
 def codex_wayfinder_installs(
     project: Path,
 ) -> tuple[list[str], list[tuple[str, str, Path]]]:
-    import tomllib
-
     config = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
-    registry = config / "config.toml"
-    notes: list[str] = []
+    notes, plugins = codex_plugin_settings(config, project)
     installs: list[tuple[str, str, Path]] = []
-    try:
-        with registry.open("rb") as file:
-            plugins = tomllib.load(file).get("plugins", {})
-    except FileNotFoundError:
-        plugins = {}
-    except (OSError, ValueError):
-        notes.append(f"{WAYFINDER} plugin install not checked: cannot read {registry}.")
-        plugins = {}
-    if not isinstance(plugins, dict):
-        notes.append(
-            f"{WAYFINDER} plugin install not checked: invalid plugins in {registry}."
-        )
-        plugins = {}
-    for key, settings in sorted(plugins.items()):
-        if not isinstance(settings, dict) or settings.get("enabled") is not True:
+    for key, enabled in sorted(plugins.items()):
+        if not enabled:
             continue
         if not re.fullmatch(r"[\w.-]+@[\w.-]+", key):
             continue
@@ -1318,11 +1471,7 @@ def codex_wayfinder_installs(
             continue
         cache = config / "plugins" / "cache" / marketplace / plugin
         try:
-            root = max(
-                (path for path in cache.iterdir() if path.is_dir()),
-                default=None,
-                key=codex_plugin_version,
-            )
+            root = codex_active_version(cache)
         except FileNotFoundError:
             continue
         except OSError:
@@ -1381,7 +1530,10 @@ def handoff_lines(
         return f"{prefix}{where.split('@')[0]}:{WAYFINDER} interview {stage}{tail}"
 
     if codex:
-        notes, candidates = codex_wayfinder_installs(project)
+        try:
+            notes, candidates = codex_wayfinder_installs(project)
+        except CodexConfigError as error:
+            return [str(error)]
         install_commands = CODEX_INSTALL
         user_target = "~/.agents/skills"
     else:
