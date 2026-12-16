@@ -849,6 +849,128 @@ def test_fix_numbers_are_contiguous_and_the_summary_recomputes(tmp_path):
     assert run("review", str(path)).returncode == 0, run("review", str(path)).stdout
 
 
+def test_inch_marks_cannot_hide_a_proposed_fix(tmp_path):
+    text = mutate(
+        valid_review(),
+        '- **7.5** pass: "a quoted passage" (Design, para 2)',
+        '- **7.5** fail: the monitor is 24" but unstated. fix 1: add to Design, "a 24" monitor".',
+    )
+    text = mutate(text, "Pass: 65. Fail: 0.", "Pass: 64. Fail: 1.")
+    text = mutate(text, "Fixes proposed: 0.", "Fixes proposed: 1.")
+    path = tmp_path / "review.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize(
+    ("section", "line"),
+    [
+        (
+            "Cross-section consistency",
+            "- pass: counts, durations and variable names agree",
+        ),
+        ("Brief against draft", "- pass: no departures"),
+    ],
+)
+def test_a_findings_section_needs_a_pass_or_fail_line(tmp_path, section, line):
+    path = tmp_path / "review.md"
+    path.write_text(mutate(valid_review(), line, ""), encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 1
+    assert f"{section}: no pass or fail line [finding-line; item none]" in result.stdout
+
+
+def test_judged_hypotheses_do_not_contribute_fix_numbers(tmp_path):
+    text = mutate(
+        valid_review(),
+        "## Cross-section consistency",
+        "## Judged\n\n- H1: fix 7 buttons improves recovery.\n\n## Cross-section consistency",
+    )
+    path = tmp_path / "review.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 0, result.stdout
+
+
+@pytest.mark.parametrize("tail", ["pass (fix 0 applied)", "pass (fix 00 applied)"])
+def test_applied_fix_numbering_starts_at_one(tmp_path, tail):
+    path = tmp_path / "review.md"
+    text = mutate(valid_review(), "- **1.1** pass:", f"- **1.1** {tail}:")
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 1
+    assert "fixes are numbered from 1 [fix-number; item none]" in result.stdout
+
+
+def test_proposed_fix_numbering_starts_at_one(tmp_path):
+    path = tmp_path / "review.md"
+    text = mutate(
+        valid_review(),
+        "- pass: no departures",
+        "- pass: no departures. fix 0: add a note.",
+    )
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 1
+    assert (
+        "fix 0 is invalid; fixes are numbered from 1 [fix-number; item none]"
+        in result.stdout
+    )
+
+
+def test_duplicate_item_row_reports_duplicate_without_order_error(tmp_path):
+    row = '- **1.1** pass: "a quoted passage" (Design, para 2)'
+    path = tmp_path / "review.md"
+    path.write_text(mutate(valid_review(), row, f"{row}\n{row}"), encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 1
+    assert "row 1.1 appears twice [row-duplicate; item 1.1]" in result.stdout
+    assert "[rows-order;" not in result.stdout
+
+
+def test_unknown_item_row_reports_only_one_defect(tmp_path):
+    path = tmp_path / "review.md"
+    text = mutate(
+        valid_review(),
+        "## Items\n\n",
+        '## Items\n\n- **99.9** pass: "a quote" (Design)\n',
+    )
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 1
+    assert [line.split(" [")[1] for line in result.stdout.splitlines()] == [
+        "row-not-item; item none]"
+    ]
+
+
+def test_capitalised_applied_marker_parses_as_a_row(tmp_path):
+    text = mutate(valid_review(), "- **3.1** pass:", "- **3.1** pass (Fix 2 applied):")
+    text = mutate(text, "Fixes proposed: 0.", "Fixes proposed: 2.")
+    path = tmp_path / "review.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 0, result.stdout
+
+
+def test_a_defend_stage_row_with_an_attested_result_is_only_row_defend(tmp_path):
+    text = mutate(
+        valid_review(), "- **13.2** not checked:", "- **13.2** not confirmed:"
+    )
+    text = mutate(
+        text,
+        "Items checked: 65. Pass: 65. Fail: 0. Not checked (defend-stage): 2.",
+        "Items checked: 66. Pass: 65. Fail: 1. Not checked (defend-stage): 1.",
+    )
+    path = tmp_path / "review.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 1
+    assert [line.split(" [")[1] for line in result.stdout.splitlines()] == [
+        "row-defend; item 13.2]"
+    ]
+
+
 def test_a_group_of_waivers_counts_its_entries(tmp_path):
     text = mutate(
         valid_review(),
@@ -1078,6 +1200,11 @@ def test_the_checker_header_line_is_accepted_when_it_is_a_draft_option_set(tmp_p
             "unknown option(s): --colour blue",
         ),
         ("Checker: review proposal/review.md", "must begin `Checker: draft`"),
+        (
+            'Checker: draft --words "2000-4000',
+            "unbalanced quotes (No closing quotation)",
+        ),
+        ("Checker: draft --words", "argument --words: expected one argument"),
         ("Checker: draft --words 2000-4000", "missing --references"),
         (
             "Checker: draft --words lots --references 15-20",
