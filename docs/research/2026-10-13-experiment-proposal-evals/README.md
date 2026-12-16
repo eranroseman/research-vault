@@ -155,7 +155,11 @@ The 0.1.0 and 0.2.0 rows labelled 7 Installs stay as evidence; scenario 7 at 0.3
 | `runs/real-material-v3-1.md`                        | 8 Real material                                              | `ca928aa` (Part 2 re-run `39cb410`) | Recorded, no bar: copies A and B, Parts 1 to 4; round 2's exclude not exercised                                                                                             |
 | `runs/real-material-v3-2.md`                        | 8 Real material                                              | `55be7ea3`                          | Recorded, no bar: Part 4 again; the judged-file exclude held in a fresh session                                                                                             |
 
+The [three interactive review regression runs](runs/review-regressions-v3.md) verify the checker and hand-off changes in #351 against the updated scenario 5 fixtures in #336.
+
 The [managed literature-search replay](runs/lit-search-managed-rounds-v3-1.md) followed the scenario 8 record with a live agent and stubbed index retrieval for #353.
+
+The [design regression replays](runs/design-settled-dependencies-v3.md) cover recalled facts and changes to settled decisions in #354 and #350.
 
 Commits cited by records written before the rebase of 2026-12-15, with their equivalents on the branch:
 
