@@ -20,7 +20,7 @@ Checklist: experiment-proposal 0.3.0
 
 ## Entries
 
-One entry under Decisions per design-tree item (the checklist items whose scope reads `design-tree`), in checklist order, each exactly:
+One entry under Decisions per answered design-tree item (the checklist items whose scope reads `design-tree`), in checklist order, each exactly:
 
 ```markdown
 ### 7.5 Counterbalancing
@@ -31,11 +31,11 @@ One entry under Decisions per design-tree item (the checklist items whose scope 
 - Source: user, round 3
 ```
 
-The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes". Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in.
+The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes". Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in. A Source may quote several passages with their locations and names who supplied each part, e.g. `Source: user, round 2 (the criteria); hci-researcher (the screening method)`. Attribute only the user's own words to them. When extracting without a stated contingency write `Would change if: Not stated in the material.`
 
 `Status:` is one of three words:
 
-- `settled`: the user decided.
+- `settled`: the user decided. An accepted recommendation to revisit after the pilot stays settled with the condition under `Would change if`.
 - `pilot settles`: the user decided that the pilot will set the value; the Decision says what the pilot measures to set it.
 - `provisional`: the user could not answer, so the recommendation stands in as the Decision; the item is also listed under Open items.
 
@@ -47,7 +47,14 @@ For a fact verified against a source in this session, write `- <fact>: <value> (
 
 ## Open items
 
-A numbered list: first every provisional item, `1. Item 2.4 provisional, recommendation: <the recommendation>`; then each command the user should run, `` 2. Run `/experiment-proposal:lit-search` for <what it should find> ``. Every provisional entry appears here and every item named here is a provisional entry. Commands come after the items.
+A partial answer preserves a confirmed part (the exact words supplied) and a gap (the missing required detail) without a Decision entry. An agent run omits an unsupported decision and names the input needed in its reply. Use `user, round N` or `extracted from <file>, <location>` as source.
+
+```text
+1. Item <ID> partial: confirmed "<their words>" (<source>); needs: <the detail>
+2. Item 1.2 partial: confirmed "The faculty board requires a protocol" (user, round 1); needs: review time
+```
+
+A numbered list: first every provisional item, `1. Item 2.4 provisional, recommendation: <the recommendation>`, then partial answers, then each command the user should run, `` 2. Run `/experiment-proposal:lit-search` for <what it should find> ``. Every provisional entry appears here and every item named here is a provisional entry or a partial answer. Commands come after the items.
 
 ## Frozen
 

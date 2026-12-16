@@ -1012,10 +1012,10 @@ def _words(path: Path) -> int:
 
 
 WORD_BUDGETS = {
-    "skills/design/SKILL.md": 1500,
+    "skills/design/SKILL.md": 1750,
     "skills/review/SKILL.md": 1300,
     "skills/lit-search/SKILL.md": 900,
-    "references/brief.md": 700,
+    "references/brief.md": 750,
     "references/review.md": 950,
 }
 
@@ -1036,6 +1036,19 @@ def test_the_status_words_agree_between_the_brief_shape_and_the_checker():
         assert f"- {label}:" in reference
     assert "`agent run, <date>`" in reference
     assert "`- <fact>: <value> (<source>, YYYY-MM-DD)`" in reference
+
+
+def test_the_brief_shape_names_the_unstated_contingency_and_the_partial_answer():
+    text = (PLUGIN / "references/brief.md").read_text(encoding="utf-8")
+    for phrase in (
+        "Would change if: Not stated in the material.",
+        "several passages",
+        "partial: confirmed",
+        "extracted from <file>, <location>",
+        "names who supplied each part",
+        "a provisional entry or a partial answer",
+    ):
+        assert phrase in text
 
 
 def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
@@ -1098,6 +1111,30 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     numbered = re.split(r"\n(?=\d+\. \*\*)", steps)
     # step 8 without the closing paragraph
     numbered[-1] = numbered[-1].split("\n\n", 1)[0]
+    for phrase in (
+        "check_proposal.py frontier proposal/design-brief.md",
+        "`Unchanged by this answer:`",
+        "Ask only:",
+        "states a usable part",
+        "once the answer covers what the checklist item requires",
+        "is a suggestion the user may decline",
+        "Item <ID> partial: confirmed",
+        "unless the user asks to change it",
+        "name it and ask before rewriting it",
+        "before you reply",
+        "Take every count you report from the frontier report",
+        "a decision and a reason",
+        "A bare idea with its measures leaves item 1.1 `weak`",
+        "only when the material marks the replacement",
+        "a date alone leaves it `weak`",
+        "Would change if: Not stated in the material.",
+        "keeps its five lines",
+        "write no entry and name the item and the input it needs",
+        "start no fork or other agent in its place",
+        "A sensitivity analysis the user reports",
+    ):
+        assert phrase in text
+    assert "run the checker" in numbered[2]  # the first write is checked too
     waits = {
         n: "(an agent run does not wait; see Agent run)" in numbered[n]
         for n in range(1, 9)
