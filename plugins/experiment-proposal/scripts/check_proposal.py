@@ -132,12 +132,12 @@ PENDING_ITEMS = re.compile(r"\bPending items in steps 1-12: (\d+)(?:\.|$)")
 ROW = re.compile(
     r"^- \*\*(\d{1,2}\.\d{1,2})\*\* ("
     + "|".join(re.escape(r) for r in RESULTS)
-    + r")(?: \((?i:fix (\d+) applied)\))?(?::\s*(.*))?$"
+    + r")(?: \((?i:fix (-?\d+) applied)\))?(?::\s*(.*))?$"
 )
-FIX = re.compile(r"\bfix (\d+)\b", re.IGNORECASE)
-APPLIED = re.compile(r"\(fix (\d+) applied\)", re.IGNORECASE)
+FIX = re.compile(r"\bfix (-?\d+)\b", re.IGNORECASE)
+APPLIED = re.compile(r"\(fix (-?\d+) applied\)", re.IGNORECASE)
 QUOTE = re.compile(r'(?<!\w)"((?:[^"]|(?<=\d)")+?)"\s*\([^)]+\)')
-FINDING = re.compile(r"^- (pass|fail)(?: \(fix \d+ applied\))?:\s*\S", re.IGNORECASE)
+FINDING = re.compile(r"^- (pass|fail)(?: \(fix -?\d+ applied\))?:\s*\S", re.IGNORECASE)
 CONFIRMED = re.compile(r"confirmed by the user, (\d{4}-\d{2}-\d{2})\b")
 SUMMARY = re.compile(
     r"^Items checked: (\d+)\. Pass: (\d+)\. Fail: (\d+)\. Not checked \(defend-stage\): (\d+)\. "
@@ -801,25 +801,54 @@ def _review_rows(
         add(start, f"{name}: rows are not in checklist order", "rows-order")
 
 
-def _fix_numbers(
-    add: Adder, lines: Sequence[str], judged: tuple[int, int] | None
-) -> int:
-    """Number fixes in order, ignoring the draft's quoted evidence and Judged.
+FIX_SECTIONS = (
+    "Items",
+    "Substance tests",
+    "Cross-section consistency",
+    "Brief against draft",
+)
+FIX_DEFINITION = re.compile(FIX.pattern + ":", FIX.flags)
 
-    An applied marker counts as proposed and covers its number in the order scan.
-    Strip located evidence before other quotes, whose opening mark cannot be an
-    inch mark attached to a number.
-    """
-    unquoted = [
-        (number, QUOTED.sub("", QUOTE.sub("", clean(raw))))
-        for number, raw in enumerate(lines, 1)
-        if judged is None or not judged[0] <= number <= judged[1]
-    ]
+
+def _fix_text(line: str) -> str:
+    """Mask inline code, quoted evidence, and a fix's replacement text."""
+    line = _blank(_blank(line, INLINE_CODE), QUOTE)
+    definition = FIX_DEFINITION.search(line)
+    if definition is None:
+        return _blank(line, QUOTED)
+    before = _blank(line[: definition.start()], QUOTED)
+    after = line[definition.end() :]
+    first_quote = after.find('"')
+    last_quote = after.rfind('"')
+    if first_quote < last_quote:
+        after = after[:first_quote] + " " + after[last_quote + 1 :]
+    return before + definition.group() + after
+
+
+def _fix_numbers(
+    add: Adder, lines: Sequence[str], spans: Sequence[tuple[int, int]]
+) -> int:
+    """Number fixes in document order, with applied markers covering gaps."""
+    unquoted = []
+    for start, end in spans:
+        row_pattern = (
+            ROW
+            if clean(lines[start - 1])[3:].strip() in ("Items", "Substance tests")
+            else FINDING
+        )
+        for number in range(start + 1, end + 1):
+            line = clean(lines[number - 1])
+            if row_pattern.match(line):
+                unquoted.append((number, _fix_text(line)))
 
     def fix_value(number: int, match: re.Match[str]) -> int:
         value = int(match.group(1))
-        if value == 0:
-            add(number, "fix 0 is invalid; fixes are numbered from 1", "fix-number")
+        if value < 1:
+            add(
+                number,
+                f"fix {value} is invalid; fixes are numbered from 1",
+                "fix-number",
+            )
         return value
 
     markers = {
@@ -831,7 +860,7 @@ def _fix_numbers(
     for number, text in unquoted:
         for match in FIX.finditer(APPLIED.sub("", text)):
             value = fix_value(number, match)
-            if value == 0:
+            if value < 1:
                 continue
             missing = next(
                 (n for n in range(seen_max + 1, value) if n not in markers), None
@@ -1008,7 +1037,8 @@ def check_review(
     if draft is not None:
         current_review_defects(add, rows, items, draft)
     results = {item_id: row.result for item_id, row in rows.items()}
-    fixes = _fix_numbers(add, lines, by_name.get(JUDGED))
+    fix_spans = [(start, end) for name, start, end in sections if name in FIX_SECTIONS]
+    fixes = _fix_numbers(add, lines, fix_spans)
     findings = 0
     for name in ("Cross-section consistency", "Brief against draft"):
         if name not in by_name:

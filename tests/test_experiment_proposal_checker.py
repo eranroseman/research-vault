@@ -2678,3 +2678,103 @@ def test_a_relative_claude_config_dir_is_printed_absolute_and_quoted(home, proje
     text = handoff(project, "defend", "proposal/draft.md", env=env).stdout
     target = shlex.quote(str(project.resolve() / "my config" / "skills"))
     assert f"--target {target}, then run" in text
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (
+            "Draft: proposal/draft.md (from the brief)",
+            "Draft: proposal/fix 2.md (named by the user)",
+        ),
+        (
+            "Seed list: could someone",
+            "Seed list: review notes that refer to fix 2 in the draft; could someone",
+        ),
+        (
+            "Seed list: could someone",
+            "Seed list: the 7.5 doubt (fix 1 applied); could someone",
+        ),
+        (
+            "## Cross-section consistency\n\n",
+            "## Cross-section consistency\n\nSee fix 2 in the draft.\n\n",
+        ),
+    ],
+)
+def test_fix_numbers_outside_fix_bearing_rows_are_not_counted(tmp_path, old, new):
+    text = mutate(_review_with_pass_evidence(), old, new)
+    path = tmp_path / "shape.md"
+    path.write_text(text, encoding="utf-8")
+    structural = run("review", str(path))
+    draft_aware = _review_and_draft(tmp_path, text)
+    assert structural.returncode == 0, structural.stdout
+    assert draft_aware.returncode == 0, draft_aware.stdout
+
+
+def test_a_hand_off_marker_covers_no_gap_and_the_defect_names_the_row(tmp_path):
+    text = mutate(
+        _review_with_fixes_1_and_3(marker=False),
+        "Seed list:",
+        "Seed list: (fix 2 applied);",
+    )
+    path = tmp_path / "review.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    line = next(
+        number for number, row in enumerate(text.splitlines(), 1) if "fix 3" in row
+    )
+    assert result.returncode == 1
+    assert f":{line}: fix 3 appears before fix 2" in result.stdout
+    assert "[fix-order; item none]" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "absent"),
+    [
+        ("- pass: no departures", "- fail: a mismatch. fix -1: add a note.", ()),
+        (
+            "- pass: no departures",
+            "- pass (fix -1 applied): no departures",
+            ("finding-line",),
+        ),
+        (
+            _row("3.2"),
+            _row("3.2").replace("pass:", "pass (fix -1 applied):"),
+            ("row-shape", "rows-missing"),
+        ),
+    ],
+)
+def test_a_fix_number_below_one_is_a_fix_number_defect(tmp_path, old, new, absent):
+    text = mutate(valid_review(), old, new)
+    if new.startswith("- fail:"):
+        text = mutate(
+            text,
+            "Consistency and brief findings: 0.",
+            "Consistency and brief findings: 1.",
+        )
+    path = tmp_path / "review.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 1
+    assert (
+        "fix -1 is invalid; fixes are numbered from 1 [fix-number; item none]"
+        in result.stdout
+    )
+    assert not any(f"[{slug};" in result.stdout for slug in absent)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        '- **7.5** fail: the logging delimiter `"` is not explained. fix 1: add to Design, "The logs use a comma delimiter".',
+        '- **7.5** fail: add dimensions. fix 1: add to Design, "Use a 24" monitor and fix 2 known bugs first".',
+    ],
+)
+def test_quote_marks_in_a_row_neither_hide_nor_invent_a_fix(tmp_path, row):
+    text = mutate(valid_review(), _row("7.5"), row)
+    text = mutate(text, "Pass: 65. Fail: 0.", "Pass: 64. Fail: 1.")
+    text = mutate(text, "Fixes proposed: 0", "Fixes proposed: 1")
+    path = tmp_path / "review.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("review", str(path))
+    assert result.returncode == 0, result.stdout
