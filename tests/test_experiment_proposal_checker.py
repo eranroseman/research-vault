@@ -3189,3 +3189,26 @@ def test_codex_windows_trust_key_precedence():
     assert checker._codex_trust_levels(entries, windows=True) == {
         "c:/Ä/proj": "untrusted"
     }
+
+
+@pytest.mark.parametrize("newline", [b"\r", b"\r\n"])
+def test_codex_project_config_line_endings(project, home, newline):
+    codex = home / ".codex"
+    _wayfinder(
+        codex / "plugins/cache/lab/oss/local/research-wayfinder",
+        "[interview: idea or defend]",
+    )
+    (codex / "config.toml").write_text(
+        f'[projects."{project}"]\ntrust_level = "trusted"\n'
+    )
+    layer = project / ".codex/config.toml"
+    layer.parent.mkdir()
+    layer.write_bytes(newline.join([b'[plugins."oss@lab"]', b"enabled = true", b""]))
+    result = handoff(project, "defend", "proposal/draft.md", "--host", "codex")
+    assert result.returncode == 0
+    expected = (
+        f"research-wayfinder plugin install not checked: cannot read {layer}.\n"
+        if newline == b"\r"
+        else "$oss:research-wayfinder interview defend proposal/draft.md\n"
+    )
+    assert result.stdout == expected
