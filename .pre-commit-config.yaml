@@ -95,14 +95,18 @@ repos:
       - id: shellcheck
         name: "lint: shell (shellcheck)"
         language: system
-        entry: shellcheck research_vault/templates/git/pre-commit docs/research/2026-10-13-experiment-proposal-evals/ep-claude
+        entry: shellcheck research_vault/templates/git/pre-commit
+          docs/research/2026-10-13-experiment-proposal-evals/ep-claude
+          docs/research/2026-10-13-experiment-proposal-evals/check-focused-brief
         pass_filenames: false
         always_run: true
         stages: [manual]
       - id: shfmt
         name: "form: shell (shfmt, diff mode)"
         language: system
-        entry: shfmt -d -i 2 -ci research_vault/templates/git/pre-commit docs/research/2026-10-13-experiment-proposal-evals/ep-claude
+        entry: shfmt -d -i 2 -ci research_vault/templates/git/pre-commit
+          docs/research/2026-10-13-experiment-proposal-evals/ep-claude
+          docs/research/2026-10-13-experiment-proposal-evals/check-focused-brief
         pass_filenames: false
         always_run: true
         stages: [manual]
