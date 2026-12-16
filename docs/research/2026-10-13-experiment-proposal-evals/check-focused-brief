@@ -9,4 +9,5 @@ if [[ $# -ne 0 || $(pwd -P) != "$scratch/project" || -L proposal ||
   exit 2
 fi
 python3 -I "$scratch/checker/scripts/check_proposal.py" brief proposal/design-brief.md
+python3 -I "$scratch/checker/scripts/check_proposal.py" frontier proposal/design-brief.md
 printf '%s\n' 'focused brief check: OK'
