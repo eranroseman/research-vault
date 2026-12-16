@@ -132,6 +132,11 @@ RESULTS = (
 )
 PASSES = ("pass", "pass narrowly")
 FAILING = ("fail", "fail (waived)", "not confirmed")
+DRAFT_CHECKER_PAUSED = re.compile(r"\bDraft checker not run: \S")
+ABSENCE = re.compile(
+    r"\b(?:not found|never|no mention|absent|missing)\b", re.IGNORECASE
+)
+SEARCHED = re.compile(r"\(searched [^()]+\)")
 DRAFT_CHECKER_STATUS = re.compile(r"\bDraft checker exit status: [01](?:\.|$)")
 PENDING_ITEMS = re.compile(r"\bPending items in steps 1-12: (\d+)(?:\.|$)")
 ROW = re.compile(
@@ -141,7 +146,7 @@ ROW = re.compile(
 )
 FIX = re.compile(r"\bfix (-?\d+)\b", re.IGNORECASE)
 APPLIED = re.compile(r"\(fix (-?\d+) applied\)", re.IGNORECASE)
-QUOTE = re.compile(r'(?<!\w)"((?:[^"]|(?<=\d)")+?)"\s*\([^)]+\)')
+QUOTE = re.compile(r'(?<!\w)"((?:[^"]|(?<=\d)")+?)"\s*(?P<location>\([^)]+\))')
 FINDING = re.compile(r"^- (pass|fail)(?: \(fix -?\d+ applied\))?:\s*\S", re.IGNORECASE)
 CONFIRMED = re.compile(r"confirmed by the user, (\d{4}-\d{2}-\d{2})\b")
 SUMMARY = re.compile(
@@ -971,20 +976,91 @@ def checker_line_defect(line: str) -> str | None:
     return None
 
 
+def _sentence_placeholder(quote: str, paragraphs: list[str]) -> str | None:
+    if PLACEHOLDER.search(quote):
+        return None
+    matches = [p for p in paragraphs if quote in p]
+    if len(matches) != 1 or matches[0].count(quote) != 1:
+        return None
+    paragraph = matches[0]
+    start = paragraph.index(quote)
+    ends = [m.end() for m in SENTENCE_END.finditer(paragraph)]
+    left = max((end for end in ends if end <= start), default=0)
+    right = next((end for end in ends if end >= start + len(quote)), len(paragraph))
+    marker = PLACEHOLDER.search(paragraph[left:right])
+    return marker.group() if marker else None
+
+
 def current_review_defects(
     add: Adder, rows: dict[str, ReviewRow], items: dict[str, Item], draft: str
 ) -> None:
     """Check the evidence that requires the current pass and draft."""
-    source = " ".join(clean(draft).split())
+    cleaned = clean(draft)
+    source = " ".join(cleaned.split())
+    heading = re.compile(r"^ {0,3}#{1,6}[ \t]+(.+)$", re.MULTILINE)
+    headings = {_norm(m[1]) for m in heading.finditer(cleaned)}
+    paragraphs = [
+        " ".join(p.split())
+        for p in re.split(r"\n\s*\n", heading.sub("\n\n", cleaned))
+        if p.strip()
+    ]
     for item_id, row in rows.items():
-        if row.result not in PASSES or items[item_id].kind != "draft-checked":
+        if items[item_id].kind == "attested" and row.result == "fail (waived)":
+            add(
+                row.line,
+                f"row {item_id}: an attested item cannot be waived; it reads `not confirmed` until confirmed",
+                "waiver-attested",
+                item_id,
+            )
+        if items[item_id].kind != "draft-checked":
             continue
-        for quote in QUOTE.finditer(row.evidence):
-            if " ".join(quote[1].split()) not in source:
+        if row.result == "fail":
+            # A search record can immediately follow a quoted term, where QUOTE
+            # otherwise treats the parenthetical as that term's source location.
+            evidence = QUOTE.sub(
+                lambda m: m["location"] if SEARCHED.fullmatch(m["location"]) else " ",
+                row.evidence,
+            )
+            reason = re.split(
+                r"\b(?:fix \d+|decide):",
+                _blank(evidence, QUOTED),
+                maxsplit=1,
+                flags=re.IGNORECASE,
+            )[0]
+            if ABSENCE.search(reason) and not SEARCHED.search(reason):
                 add(
                     row.line,
-                    f"row {item_id}: quoted evidence does not appear verbatim in the draft",
-                    "row-quote-verbatim",
+                    f"row {item_id} fails for an absence without `(searched <sections>, including <synonyms>)`",
+                    "row-searched",
+                    item_id,
+                )
+        if row.result not in PASSES:
+            continue
+        quotes = [" ".join(m[1].split()) for m in QUOTE.finditer(row.evidence)]
+        if any(q not in source for q in quotes):
+            add(
+                row.line,
+                f"row {item_id}: quoted evidence does not appear verbatim in the draft",
+                "row-quote-verbatim",
+                item_id,
+            )
+        if quotes and all(
+            _norm(q.lstrip("# ")) in headings and not any(q in p for p in paragraphs)
+            for q in quotes
+        ):
+            add(
+                row.line,
+                f"row {item_id} passes on a heading alone; quote the passage that shows the item",
+                "row-quote-heading",
+                item_id,
+            )
+        for q in quotes:
+            marker = _sentence_placeholder(q, paragraphs)
+            if marker:
+                add(
+                    row.line,
+                    f"row {item_id} passes on a sentence holding a placeholder: {marker}",
+                    "pass-placeholder",
                     item_id,
                 )
                 break
@@ -993,10 +1069,14 @@ def current_review_defects(
     if (
         mechanics is not None
         and DRAFT_CHECKER_STATUS.search(mechanics.evidence) is None
+        and not (
+            mechanics.result == ATTESTED_RESULT
+            and DRAFT_CHECKER_PAUSED.search(mechanics.evidence)
+        )
     ):
         add(
             mechanics.line,
-            "row 3.1 needs `Draft checker exit status: 0.` or `Draft checker exit status: 1.`",
+            "row 3.1 needs `Draft checker exit status: 0.` or `Draft checker exit status: 1.`, or `Draft checker not run: <the missing value>.` on a `not confirmed` row",
             "draft-checker-status",
             "3.1",
         )
@@ -1004,7 +1084,11 @@ def current_review_defects(
     if readiness is None:
         return
     pending = sum(
-        item_key(item_id)[0] <= 12 and row.result not in (*PASSES, "fail (waived)")
+        item_key(item_id)[0] <= 12
+        and row.result not in PASSES
+        and not (
+            row.result == "fail (waived)" and items[item_id].kind == "draft-checked"
+        )
         for item_id, row in rows.items()
     )
     count = PENDING_ITEMS.search(readiness.evidence)
