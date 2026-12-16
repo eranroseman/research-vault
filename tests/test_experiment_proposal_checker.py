@@ -3008,3 +3008,126 @@ def test_the_word_and_citation_counts_are_printed_when_they_are_in_range(tmp_pat
         "references: the Literature review cites 16 of the list's 16 entries"
         in result.stderr.splitlines()
     )
+
+
+@pytest.mark.parametrize(
+    ("winner", "other"),
+    [
+        ("2.47.0+build", "2.46.0"),
+        ("2.47.0-rc.10", "2.47.0-rc.2"),
+        ("2.47.0", "2.47.0-rc.10"),
+        ("local", "9.9.9"),
+        ("2.9", "2.48"),
+        ("1.0.0+001", "1.0.0+01"),
+    ],
+)
+def test_codex_version_selection(project, home, winner, other):
+    codex = home / ".codex"
+    cache = codex / "plugins/cache/lab/oss"
+    _wayfinder(cache / winner / "research-wayfinder", "[interview: idea or defend]")
+    _wayfinder(cache / other / "research-wayfinder", "[map]")
+    (codex / "config.toml").write_text('[plugins."oss@lab"]\nenabled = true\n')
+    result = handoff(project, "defend", "proposal/draft.md", "--host", "codex")
+    assert (
+        result.stdout == "$oss:research-wayfinder interview defend proposal/draft.md\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("trust", "user", "entry", "expected"),
+    [
+        ("trusted", True, '[plugins."oss@lab"]\nenabled = false', False),
+        ("trusted", False, '[plugins."oss@lab"]\nenabled = true', True),
+        ("untrusted", True, '[plugins."oss@lab"]\nenabled = false', True),
+        ("", True, '[plugins."oss@lab"]\nenabled = false', True),
+        ("trusted", True, 'plugins = "oss@lab"', True),
+        ("trusted", True, '[plugins."oss@lab"]\nenabled = "false"', True),
+        ("trusted", True, "[broken", False),
+    ],
+)
+def test_codex_project_settings(project, home, trust, user, entry, expected):
+    codex = home / ".codex"
+    _wayfinder(
+        codex / "plugins/cache/lab/oss/local/research-wayfinder",
+        "[interview: idea or defend]",
+    )
+    config = f'[plugins."oss@lab"]\nenabled = {str(user).lower()}\n'
+    if trust:
+        config += f'[projects."{project}"]\ntrust_level = "{trust}"\n'
+    (codex / "config.toml").write_text(config)
+    (project / ".codex").mkdir()
+    (project / ".codex/config.toml").write_text(entry)
+    result = handoff(project, "defend", "proposal/draft.md", "--host", "codex")
+    assert result.returncode == 0
+    assert (
+        result.stdout == "$oss:research-wayfinder interview defend proposal/draft.md\n"
+    ) == expected
+    if entry == "[broken":
+        assert "cannot read" in result.stdout
+
+
+def test_codex_nearest_trusted_layer_wins(project, home):
+    codex = home / ".codex"
+    _wayfinder(
+        codex / "plugins/cache/lab/oss/local/research-wayfinder",
+        "[interview: idea or defend]",
+    )
+    (codex / "config.toml").write_text(
+        f'project_root_markers = ["marker"]\n[projects."{project}"]\ntrust_level = "trusted"\n'
+    )
+    (project / "marker").touch()
+    sub = project / "sub"
+    for directory, enabled in ((project, "false"), (sub, "true")):
+        layer = directory / ".codex/config.toml"
+        layer.parent.mkdir(parents=True)
+        layer.write_text(f'[plugins."oss@lab"]\nenabled = {enabled}\n')
+    result = handoff(sub, "defend", "proposal/draft.md", "--host", "codex")
+    assert (
+        result.stdout == "$oss:research-wayfinder interview defend proposal/draft.md\n"
+    )
+
+
+def test_codex_worktree_trust_requires_registration(project, home, tmp_path):
+    main = tmp_path / "repo"
+    subprocess.run(["git", "init", "-q", str(main)], check=True)
+    subprocess.run(
+        [
+            "git",
+            "-C",
+            str(main),
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.com",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "init",
+        ],
+        check=True,
+    )
+    linked = tmp_path / "linked"
+    subprocess.run(
+        ["git", "-C", str(main), "worktree", "add", "-q", "--detach", str(linked)],
+        check=True,
+    )
+    codex = home / ".codex"
+    _wayfinder(
+        codex / "plugins/cache/lab/oss/local/research-wayfinder",
+        "[interview: idea or defend]",
+    )
+    (codex / "config.toml").write_text(
+        f'[projects."{main}"]\ntrust_level = "trusted"\n'
+    )
+    (project / ".git").write_bytes((linked / ".git").read_bytes())
+    for directory in (linked, project):
+        (directory / ".codex").mkdir()
+        (directory / ".codex/config.toml").write_text(
+            '[plugins."oss@lab"]\nenabled = true\n'
+        )
+        result = handoff(directory, "defend", "proposal/draft.md", "--host", "codex")
+        assert (
+            result.stdout
+            == "$oss:research-wayfinder interview defend proposal/draft.md\n"
+        ) == (directory == linked)
