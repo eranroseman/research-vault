@@ -3345,16 +3345,20 @@ def _brief_message_case(rule):
         text = _without_entry(text, "2.4")
     if rule.startswith("open-"):
         return text + "2. Item 2.4 remains open\n"
+    if rule == "amendment-extra-line":
+        return text + (
+            "\n## Amendments\n\n### 2026-10-27, item 1.1, revision\n"
+            "- New decision: compare the devices.\n"
+            '- Reason: "we have both devices"\n'
+            "- Replaces: the 1.1 entry under Decisions\n"
+            "stray text\n"
+        )
     changes = {
         "entry-duplicate": ("### 1.1", "### 1.1 Duplicate\n### 1.1"),
         "entry-heading": ("### 1.1", "### malformed"),
         "section-order": ("## Looked up", "## Other"),
         "amendments-last": ("## Open items", "## Amendments\n## Open items"),
         "entry-extra-line": ("- Source: user", "stray text\n- Source: user"),
-        "amendment-extra-line": (
-            "## Open items",
-            "## Amendments\n### 2026-10-27, item 1.1, revision\nstray text\n## Open items",
-        ),
     }
     return mutate(text, *changes[rule])
 
@@ -3375,9 +3379,11 @@ def _brief_message_case(rule):
 def test_brief_messages_and_suffixes(tmp_path, rule, item, message):
     path = tmp_path / "brief.md"
     path.write_text(_brief_message_case(rule))
+    lines = run("brief", str(path)).stdout.splitlines()
+    if rule == "amendment-extra-line":
+        assert len(lines) == 1
     assert any(
-        message in line and line.endswith(f"[{rule}; item {item}]")
-        for line in run("brief", str(path)).stdout.splitlines()
+        message in line and line.endswith(f"[{rule}; item {item}]") for line in lines
     )
 
 
@@ -3483,7 +3489,10 @@ def test_the_review_reference_examples_fit_the_checker():
     ]
     assert passes
     assert all(checker.QUOTE.search(rest) for rest in passes)
-    assert any(m[2] == "fail" and checker.SEARCHED.search(m[4]) for m in matches)
+    (absence,) = [m for m in matches if m[1] == "7.5"]
+    assert absence[2] == "fail"
+    reason = absence[4].partition("fix 1:")[0]
+    assert checker.SEARCHED.search(reason)
     assert len(summary) == 1
     assert checker.SUMMARY.fullmatch(summary[0])
     assert checker.DEFEND.search(handoff[0])
