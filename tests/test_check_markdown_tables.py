@@ -68,3 +68,23 @@ def test_html_block_ends_table_and_its_literal_content_is_ignored():
 def test_quote_markers_inside_fenced_code_are_literal(prefix):
     lines = ["```", "> | a | b |", "> | - | - |", "> | x | y | lost |", "```"]
     assert table_defects("\n".join(prefix + line for line in lines)) == []
+
+
+def test_list_continuation_indentation_is_relative_to_the_marker():
+    text = "100. List item\n\n     | a | b |\n     | - | - |\n     | x | y | lost |\n"
+    assert [(line, "3 cells" in message) for line, message in table_defects(text)] == [
+        (5, True)
+    ]
+
+
+def test_four_extra_spaces_inside_list_still_make_indented_code():
+    text = (
+        "100. List item\n\n"
+        "         | a | b |\n         | - | - |\n         | x | y | lost |\n"
+    )
+    assert table_defects(text) == []
+
+
+def test_fenced_code_can_start_on_list_marker_line():
+    text = "- ```\n  | a | b |\n  | - | - |\n  | x | y | lost |\n  ```\n"
+    assert table_defects(text) == []
