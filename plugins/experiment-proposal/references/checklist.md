@@ -14,7 +14,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 
 ## Deviations from the guide
 
-- Step 11, planned analysis, is not checked: the lens's section list has no Planned Analysis section, and the guide's own rule applies, that the template's section list overrides its typical sections. Step 2's "test for each hypothesis" is dropped from item 2.1 with it, and no power analysis is run: item 8.5 takes the guide's alternative, a count justified by similar experiments and a stated reason.
+- Step 11, planned analysis, is not checked: the lens's section list has no Planned Analysis section, and the guide's own rule applies, that the template's section list overrides its typical sections. Step 2's "test for each hypothesis" is dropped from item 2.1 with it, and the plugin runs no power analysis: item 8.5 takes the guide's alternative, a count justified by similar experiments and a stated reason, and it reads a sensitivity analysis the researcher supplies.
 - The lens's mechanics are items the draft can show: the section list and order (item 3.2), the word bounds (item 13.5), the reference count (item 5.1), the bullet list of contributions (item 4.3) and the consent form's supervision sentence (item 12.3); item 3.1 records the template's values for them, with the course's values as defaults.
 - The plugin's `lit-search` skill replaces step 5's search tips; item 5.2 is attested.
 - The defend stage of research-wayfinder's interview mode (scdenney/open-science-skills, research-grill before 2.47.0, `72a3eb16`) replaces "present to a critical listener" (item 13.2), and its written record serves the feedback item (item 13.3); `review` checks neither and hands off to the defend stage.
@@ -82,7 +82,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 - **8.2** (draft-checked; review-only; depends on 8.3) The recruitment method is stated, with how candidates can decline without consequence.
 - **8.3** (draft-checked; design-tree; depends on 7.7) Each eligibility criterion is listed with how it will be screened, and none selects people for an extreme score on a measure of the behaviour studied.
 - **8.4** (draft-checked; review-only; depends on 8.3) The section says whether the sample is randomly selected or a convenience sample, and names the population the results will cautiously describe.
-- **8.5** (draft-checked; design-tree; depends on 7.3, 7.6) The number is justified by similar experiments and a stated reason for the count, says how the pilot will refine it, and is pre-specified.
+- **8.5** (draft-checked; design-tree; depends on 7.3, 7.6) The number is justified by similar experiments and a stated reason for the count, says how the pilot will refine it, and is pre-specified; a sensitivity analysis, when the proposal reports one, states the planned comparison, the sample size, alpha, the target power, the minimum detectable effect with its scale, and the source or method of the calculation.
 - **8.8** (draft-checked; review-only; depends on 7.5, 8.5) The between-subjects groups, if any, are equal in size, and each group (the whole sample, in a within-subjects design) is a multiple of the number of counterbalanced orders, if any, so every group and order is used equally often.
 - **8.9** (draft-checked; review-only; depends on 8.5) The number of extras for people who do not show up or do not fit the profile is stated.
 
@@ -91,7 +91,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 - **9.1** (draft-checked; review-only; depends on 7.1) Every item participants interact with is listed: each piece of hardware, each program with what it presents and records, and each questionnaire.
 - **9.2** (draft-checked; review-only; depends on 7.6, 9.1) Every dependent variable in the Design section has an item here that records it.
 - **9.3** (draft-checked; review-only; depends on 9.1) Each program written for the study logs every trial automatically, so nothing is copied by hand; its logged fields are listed; and the section says how it will be confirmed to run and log correctly before anyone uses it.
-- **9.4** (draft-checked; review-only; depends on 9.1) Each questionnaire is a named standard instrument, or a custom one with the reason no standard one fits, and every self-report measure is described as what participants reported.
+- **9.4** (draft-checked; review-only; depends on 9.1) Each questionnaire is a named standard instrument, or a custom one with the reason no standard one fits, and every self-report measure is described as what participants reported; each standard scored instrument has its source citation, its scoring rule, every departure from the source's wording or item set, and its permission status, a pending request included.
 
 ## Step 10: procedure
 

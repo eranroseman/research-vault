@@ -736,7 +736,6 @@ def test_the_design_tree_attested_and_defend_stage_sets_are_the_specs():
     assert all(items[i]["scope"] == "review-only" for i in DEFEND_STAGE)
     assert items["8.5"]["kind"] == "draft-checked"
     assert "similar experiments" in items["8.5"]["text"]
-    assert "power" not in items["8.5"]["text"]
     assert {i for i in items if i.startswith("13.") and int(i.split(".")[1]) >= 6} == {
         "13.6",
         "13.7",
@@ -1345,3 +1344,27 @@ def test_lit_search_states_the_rules_the_wrapper_cannot_hold():
         "leaves item 5.2 open",
     )
     assert [clause for clause in clauses if clause not in text] == []
+
+
+def test_items_8_5_and_9_4_read_as_their_approved_designs_say():
+    items = _checklist_items()
+    for anchor in (
+        "similar experiments",
+        "a stated reason for the count",
+        "a sensitivity analysis, when the proposal reports one",
+        "the planned comparison",
+        "alpha",
+        "the target power",
+        "the minimum detectable effect with its scale",
+        "the source or method of the calculation",
+    ):
+        assert anchor in items["8.5"]["text"], anchor
+    assert "power analysis" not in items["8.5"]["text"]
+    for anchor in (
+        "a named standard instrument",
+        "its source citation",
+        "its scoring rule",
+        "every departure from the source's wording or item set",
+        "its permission status, a pending request included",
+    ):
+        assert anchor in items["9.4"]["text"], anchor
