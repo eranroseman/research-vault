@@ -5,6 +5,8 @@ plugin, top-level or inside a subagent."""
 
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -298,3 +300,34 @@ def test_a_call_of_this_plugin_inside_a_subagent_fails_a_negative(tmp_path):
     assert verdict["agent_calls"] == ["experiment-proposal:hci-researcher"]
     other = _stream(tmp_path, _init(), *_delegated("design:user-research"))
     assert predicate.judge(other, "negative")["pass"] is True
+
+
+def test_eval_wrapper_isolates_companion_variables_and_preserves_arguments(tmp_path):
+    cli = tmp_path / "claude"
+    cli.write_text(
+        "#!/bin/sh\n"
+        'printf "%s\\n" "${CODEX_COMPANION_SESSION_ID-unset}" '
+        '"${CODEX_COMPANION_TRANSCRIPT_PATH-unset}" "$CLAUDE_CONFIG_DIR" "$@"\n',
+        encoding="utf-8",
+    )
+    cli.chmod(0o755)
+    result = subprocess.run(
+        [str(SCRIPT.with_name("ep-claude")), "-p", "one prompt"],
+        env={
+            **os.environ,
+            "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
+            "CLAUDE_CONFIG_DIR": str(tmp_path / "isolated config"),
+            "CODEX_COMPANION_SESSION_ID": "synthetic-session",
+            "CODEX_COMPANION_TRANSCRIPT_PATH": "synthetic-transcript",
+        },
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines() == [
+        "unset",
+        "unset",
+        str(tmp_path / "isolated config"),
+        "-p",
+        "one prompt",
+    ]

@@ -63,7 +63,8 @@ local changes limited to frontmatter descriptions and marked as such.
 `plugins/experiment-proposal/agents/hci-researcher.md`: the upstream
 human-computer-interaction-researcher subagent, its frontmatter name changed to
 `hci-researcher`, a routing sentence prefixed to its description and narrowed to the
-questions design asks, and a tools line added, three marked local edits. The
+questions design asks, a tools line paired with the plugin's scoped Read hook,
+and user and project instructions omitted, four marked local edits. The
 upstream README and `CITATION.cff` ask to be cited; the plugin README repeats the
 request.
 
