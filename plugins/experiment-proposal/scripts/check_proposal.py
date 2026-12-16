@@ -977,18 +977,24 @@ def checker_line_defect(line: str) -> str | None:
 
 
 def _sentence_placeholder(quote: str, paragraphs: list[str]) -> str | None:
-    if PLACEHOLDER.search(quote):
-        return None
-    matches = [p for p in paragraphs if quote in p]
-    if len(matches) != 1 or matches[0].count(quote) != 1:
-        return None
-    paragraph = matches[0]
-    start = paragraph.index(quote)
-    ends = [m.end() for m in SENTENCE_END.finditer(paragraph)]
-    left = max((end for end in ends if end <= start), default=0)
-    right = next((end for end in ends if end >= start + len(quote)), len(paragraph))
-    marker = PLACEHOLDER.search(paragraph[left:right])
-    return marker.group() if marker else None
+    """Report a marker only when every possible source sentence has one."""
+    first_marker = None
+    for paragraph in paragraphs:
+        start = paragraph.find(quote)
+        if start < 0:
+            continue
+        ends = [m.end() for m in SENTENCE_END.finditer(paragraph)]
+        while start >= 0:
+            left = max((end for end in ends if end <= start), default=0)
+            right = next(
+                (end for end in ends if end >= start + len(quote)), len(paragraph)
+            )
+            marker = PLACEHOLDER.search(paragraph[left:right])
+            if marker is None:
+                return None
+            first_marker = first_marker or marker.group()
+            start = paragraph.find(quote, start + 1)
+    return first_marker
 
 
 def current_review_defects(
@@ -1044,16 +1050,16 @@ def current_review_defects(
                 "row-quote-verbatim",
                 item_id,
             )
-        if quotes and all(
-            _norm(q.lstrip("# ")) in headings and not any(q in p for p in paragraphs)
-            for q in quotes
-        ):
+        if quotes and all(_norm(q.lstrip("# ")) in headings for q in quotes):
             add(
                 row.line,
                 f"row {item_id} passes on a heading alone; quote the passage that shows the item",
                 "row-quote-heading",
                 item_id,
             )
+        # The shape check already emits one placeholder defect for this row.
+        if any(PLACEHOLDER.search(q) for q in QUOTED.findall(row.evidence)):
+            continue
         for q in quotes:
             marker = _sentence_placeholder(q, paragraphs)
             if marker:
