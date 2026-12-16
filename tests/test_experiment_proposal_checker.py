@@ -769,7 +769,7 @@ def test_review_defects_are_named(tmp_path, old, new, message):
 def _review_and_draft(tmp_path, review: str):
     draft_path = tmp_path / "draft.md"
     draft_path.write_text(
-        '## Design\n\na quoted passage\n\nThe monitor was 24" wide;\nparticipants selected targets.\n\n## Procedure\n\nSessions run in room 204 (Human Subjects Office checklist [HSO CHECKLIST PDF]). A second sentence stands alone. Next is [PENDING].\n',
+        '## Design\n\na quoted passage\n\nThe monitor was 24" wide;\nparticipants selected targets.\n\n## Procedure\n\nSessions run in room 204 (Human Subjects Office checklist [HSO CHECKLIST PDF]). A second sentence stands alone. Next is [PENDING].\n\nDesign choices are documented. Sessions run [TBD]. Sessions run [TBD]. The monitor was 24" wide [TBD]. A repeated fragment. A repeated fragment [TBD].\n',
         encoding="utf-8",
     )
     review_path = tmp_path / "review.md"
@@ -3217,6 +3217,20 @@ def test_codex_project_config_line_endings(project, home, newline):
 @pytest.mark.parametrize(
     ("item", "evidence", "rule", "flagged"),
     [
+        ("10.5", 'pass: "Sessions run" (Procedure)', "pass-placeholder", True),
+        (
+            "10.5",
+            'pass: "The monitor was 24" wide [TBD]." (Procedure)',
+            "pass-placeholder",
+            True,
+        ),
+        ("10.5", 'pass: "A repeated fragment" (Procedure)', "pass-placeholder", False),
+        (
+            "10.5",
+            "fail: timings conflict. decide: address missing information.",
+            "row-searched",
+            False,
+        ),
         ("10.5", 'pass: "## Design" (line 1)', "row-quote-heading", True),
         (
             "10.5",
@@ -3240,7 +3254,7 @@ def test_codex_project_config_line_endings(project, home, newline):
         ),
         (
             "3.1",
-            "pass: Draft checker not run: word limit.",
+            "pass: confirmed by the user, 2026-10-27. Draft checker not run: word limit.",
             "draft-checker-status",
             True,
         ),
@@ -3293,6 +3307,8 @@ def test_draft_aware_review(tmp_path, item, evidence, rule, flagged):
             text, "Pending items in steps 1-12: 0.", "Pending items in steps 1-12: 1."
         )
         text = mutate(text, "Pass: 65. Fail: 0.", "Pass: 63. Fail: 2.")
+    if "fix 1:" in evidence:
+        text = mutate(text, "Fixes proposed: 0.", "Fixes proposed: 1.")
     if rule == "waiver-attested":
         text = mutate(text, "Waivers: 0.", "Waivers: 1.")
         text = mutate(
@@ -3302,5 +3318,9 @@ def test_draft_aware_review(tmp_path, item, evidence, rule, flagged):
         )
     result = _review_and_draft(tmp_path, mutate(text, old, f"- **{item}** {evidence}"))
     assert (f"[{rule}; item {item}]" in result.stdout) is flagged
+    if not flagged:
+        assert result.returncode == 0, result.stdout
+    if rule == "pass-placeholder" and flagged:
+        assert result.stdout.count("[pass-placeholder; item 10.5]") == 1
     if rule == "waiver-attested":
         assert "[readiness-count; item 13.5]" not in result.stdout
