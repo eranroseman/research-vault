@@ -202,7 +202,7 @@ NUMBERING = re.compile(r"^\d+(?:\.\d+)*\.?\s*")
 PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9 _-]*\](?![(\[])|\bTODO\b|\bTBD\b")
 TASK_BOX = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]")
 INLINE_CODE = re.compile(r"`[^`]*`")
-HEADING_NUMBER = re.compile(r"^(#{1,6} )((?:\d+|[A-Z])(?:\.\d+)*\.?\s*)")
+HEADING_NUMBER = re.compile(r"^#{1,6} ((?:\d+|[A-Z])(?:\.\d+)*[.)]?)(?=\s|$)")
 MONEY = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?")
 PERCENT = re.compile(r"\d[\d,]*(?:\.\d+)?\s?%")
 INTEGER = re.compile(
@@ -244,9 +244,13 @@ COUNT_NOUNS = (
     r"(?:participant|person|people|student|user|subject|trial|block|condition|"
     r"session|task|target|phrase|sentence|item|question|group|order|level|repetition)s?"
 )
+TENS_WORDS = "|".join(word for word, value in NUMBER_WORDS.items() if value >= 20)
+ONES_WORDS = "|".join(word for word, value in NUMBER_WORDS.items() if value < 10)
+SINGLE_NUMBER_WORDS = "|".join(NUMBER_WORDS)
 QUANTITY = re.compile(
     rf"\bN\s*=\s*(?P<sample>{INTEGER.pattern})"
-    rf"|(?P<count>{INTEGER.pattern}|\b(?:{'|'.join(NUMBER_WORDS)})\b)"
+    rf"|(?P<count>{INTEGER.pattern}|"
+    rf"\b(?:(?a:{TENS_WORDS})(?:-|\s+)(?a:{ONES_WORDS})|(?a:{SINGLE_NUMBER_WORDS}))\b)"
     rf"(?=\s+(?:[^\W\d_]+\s+)?(?:{TIME_UNITS}|{COUNT_NOUNS})\b)",
     re.IGNORECASE,
 )
@@ -1822,11 +1826,11 @@ def numbers_report(lines: Sequence[str]) -> list[dict]:
         for pattern in (CITATION, INLINE_CODE, ISO_DATE, LIST_MARKER):
             masked = _blank(masked, pattern)
         heading = HEADING_NUMBER.match(masked)
-        if heading is not None:
+        if heading is not None and not QUANTITY.match(masked, heading.start(1)):
             masked = (
-                masked[: heading.start(2)]
-                + " " * len(heading.group(2))
-                + masked[heading.end(2) :]
+                masked[: heading.start(1)]
+                + " " * len(heading.group(1))
+                + masked[heading.end(1) :]
             )
         hits: list[tuple[int, int, str]] = []  # recorded in line order, not by pattern
         for pattern, suffix in ((MONEY, ""), (PERCENT, "%")):
@@ -1841,7 +1845,11 @@ def numbers_report(lines: Sequence[str]) -> list[dict]:
             group = "sample" if m.group("sample") is not None else "count"
             start, end = m.span(group)
             token = m.group(group).lower()
-            value = str(NUMBER_WORDS.get(token, token.replace(",", "")))
+            value = token.replace(",", "")
+            if token[0].isalpha():
+                value = str(
+                    sum(NUMBER_WORDS[word] for word in token.replace("-", " ").split())
+                )
             always.add(value)
             hits.append((start, end, value))
             quantity_starts.add(start)
