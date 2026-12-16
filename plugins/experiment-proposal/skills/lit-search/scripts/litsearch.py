@@ -49,6 +49,7 @@ import io
 import json
 import re
 import secrets
+import stat
 import sys
 import tempfile
 from pathlib import Path
@@ -461,7 +462,11 @@ def judged_file(args: argparse.Namespace) -> Path | None:
         return explicit
     if getattr(args, "no_exclude", False):
         return None
-    return DEFAULT_JUDGED if DEFAULT_JUDGED.is_file() else None
+    try:
+        mode = DEFAULT_JUDGED.stat().st_mode
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    return DEFAULT_JUDGED if stat.S_ISREG(mode) else None
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -472,23 +477,27 @@ def main(argv: Sequence[str] | None = None) -> int:
     common.utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
-    selected = judged_file(args)
+    selected: Path | None = args.exclude
+    try:
+        selected = judged_file(args)
+        exclude = selected.resolve(strict=True) if selected is not None else None
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"{selected or DEFAULT_JUDGED}: cannot read: {error}", file=sys.stderr)
+        return 2
     if args.command == "record-round":
-        if selected is None:
+        if exclude is None:
             print(
                 f"cannot record round: create {DEFAULT_JUDGED} or pass --exclude FILE",
                 file=sys.stderr,
             )
             return 2
         try:
-            judged = selected.resolve()
-            with judge_lock(judged):
-                record_round(judged, args.round, args.judgments)
+            with judge_lock(exclude):
+                record_round(exclude, args.round, args.judgments)
         except (OSError, ValueError) as error:
             print(f"cannot record round: {error}", file=sys.stderr)
             return 2
         return 0
-    exclude = selected.resolve() if selected is not None else None
     args.exclude = exclude
     if args.command == "search":
         args.sources = [s.strip() for s in args.sources.split(",") if s.strip()]

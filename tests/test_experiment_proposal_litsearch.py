@@ -846,3 +846,35 @@ def test_record_round_uses_the_default_judged_file(judged_project, capsys):
         "10.1000/xyz123 | kept | supports claim",
         "Second Title | rejected | outside scope",
     ]
+
+
+@pytest.mark.parametrize(
+    "command", [["search", "q"], ["record-round", "--round", "id", "[]"]]
+)
+def test_explicit_symlink_loop_is_a_read_error(
+    judged_project, capsys, federate, command
+):
+    loop = Path("loop.txt")
+    loop.symlink_to(loop)
+    assert wrapper.main([*command, "--exclude", str(loop)]) == 2
+    assert "loop.txt: cannot read:" in capsys.readouterr().err
+    assert not federate
+
+
+@pytest.mark.parametrize(
+    "command", [["search", "q"], ["record-round", "--round", "id", "[]"]]
+)
+def test_inaccessible_default_parent_is_a_read_error(
+    judged_project, monkeypatch, capsys, federate, command
+):
+    stat = Path.stat
+
+    def denied(path, *args, **kwargs):
+        if path == judged_project:
+            raise PermissionError("parent directory cannot be traversed")
+        return stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", denied)
+    assert wrapper.main(command) == 2
+    assert f"{judged_project}: cannot read:" in capsys.readouterr().err
+    assert not federate
