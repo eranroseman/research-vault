@@ -16,7 +16,7 @@ Checklist: experiment-proposal 0.3.0
 
 ## Sections
 
-`## Decisions`, `## Looked up`, `## Open items`, in that order, then `## Amendments` once the first amendment exists. No other section.
+`## Decisions`, `## Looked up`, `## Open items`, in that order, then `## Amendments` once the first amendment exists. No other section. Decisions and Amendments contain only entries. Open items contains only numbered items and commands.
 
 ## Entries
 

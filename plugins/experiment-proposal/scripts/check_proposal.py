@@ -69,10 +69,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NoReturn, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable, Sequence
+    from collections.abc import Iterable, Sequence
 
 CHECKLIST = Path(__file__).resolve().parents[1] / "references" / "checklist.md"
 
+CHECKLIST_STEP = re.compile(r"^## Step (\d+):")
 ITEM = re.compile(
     r"^- \*\*(\d{1,2}\.\d{1,2})\*\* "
     r"\((draft-checked|attested|defend-stage); (design-tree|review-only); "
@@ -92,10 +93,10 @@ AMENDMENT_LINES = ("New decision", "Reason", "Replaces")
 DECISION_MAX = 400
 BRIEF_SECTIONS = ("Decisions", "Looked up", "Open items")
 HEADER_DRAFT = re.compile(r"^Draft: \S")
-HEADER_STATUS = re.compile(r"^Status: (open|frozen \d{4}-\d{2}-\d{2})$")
+HEADER_STATUS = re.compile(r"^Status: (open|frozen (\d{4}-\d{2}-\d{2}))$")
 HEADER_VERSION = re.compile(r"^Checklist: experiment-proposal \d+\.\d+\.\d+$")
 ENTRY = re.compile(r"^### (\d{1,2}\.\d{1,2}) (.+)$")
-AMENDMENT = re.compile(r"^### \d{4}-\d{2}-\d{2}, item (\d{1,2}\.\d{1,2}), .+$")
+AMENDMENT = re.compile(r"^### (\d{4}-\d{2}-\d{2}), item (\d{1,2}\.\d{1,2}), .+$")
 OPEN_LINE = re.compile(r"^\d+\. (.+)$")
 OPEN_REF = re.compile(r"\bItems? (\d{1,2}\.\d{1,2})\b")
 COMMAND = "/experiment-proposal:"
@@ -130,7 +131,7 @@ ROW = re.compile(
 FIX = re.compile(r"\bfix (\d+)\b", re.IGNORECASE)
 APPLIED = re.compile(r"\(fix (\d+) applied\)", re.IGNORECASE)
 QUOTE = re.compile(r'"[^"]+"\s*\([^)]+\)')
-CONFIRMED = re.compile(r"confirmed by the user, \d{4}-\d{2}-\d{2}")
+CONFIRMED = re.compile(r"confirmed by the user, (\d{4}-\d{2}-\d{2})\b")
 SUMMARY = re.compile(
     r"^Items checked: (\d+)\. Pass: (\d+)\. Fail: (\d+)\. Not checked \(defend-stage\): (\d+)\. "
     r"Consistency and brief findings: (\d+)\. Fixes proposed: (\d+)\. Waivers: (\d+)\.$"
@@ -169,16 +170,23 @@ CLONE = (
     "from a clone of scdenney/open-science-skills at 2.47.0 or later (git pull first)"
 )
 HEADING = re.compile(r"^(#{1,6}) (.+)$")
-LIST_ITEM = re.compile(r"^(?:[-*] |\d+\. |\[\d+\] )")
+FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+THEMATIC_BREAK = re.compile(
+    r"^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$"
+)
+BULLET = re.compile(r"^ {0,3}[-*+][ \t]+")
+LIST_ITEM = re.compile(r"^(?:[-*+] |\d+[.)] |\[\d+\] )")
 NUMBERED_ENTRY = re.compile(r"^\[(\d+)\] ")
 CITATION = re.compile(r"\[(\d+(?:\s*[,\u2013-]\s*\d+)*)\]")
 RANGE = re.compile(r"^(\d+)\s*[\u2013-]\s*(\d+)$")
 RANGE_MAX = 200  # `[1-999]` is a typo, not nine hundred entries
-YEAR = re.compile(r"\b(?:19|20)\d{2}[a-z]?\b")
+YEAR = re.compile(r"\b(?:19|20)\d{2}[a-rt-z]?\b")
 SURNAME = re.compile(r"^\s*([^,(]+?)\s*(?:,|\()")
 DEFAULT_REVIEW_SECTION = "Literature review"
-SUPERVISION = re.compile(
-    r"under\s+the\s+supervision\s+of\s+([^\n]{1,60})", re.IGNORECASE
+SUPERVISION = re.compile(r"under\s+the\s+supervision\s+of\s+", re.IGNORECASE)
+SENTENCE_END = re.compile(
+    r"(?:(?<!\bDr)(?<!\bProf)(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\b[A-Z])\.|[!?])"
+    r"(?=[\"'\u201d\u2019)]*(?:\s|$))"
 )
 NUMBERING = re.compile(r"^\d+(?:\.\d+)*\.?\s*")
 PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9 _-]*\]|\bTODO\b|\bTBD\b")
@@ -201,8 +209,12 @@ def _norm(text: str) -> str:
 def _singular(text: str) -> str:
     """Each word of a normalised heading without a trailing `es`, else `s`,
     else `e` (never below one letter), so `questions` and `question` meet at
-    `question` and `procedures` and `procedure` at `procedur`."""
-    return " ".join(re.sub(r"(?<=.)(?:es|s|e)$", "", word) for word in text.split())
+    `question` and `procedures` and `procedure` at `procedur`. Treat the
+    irregular `hypothesis` as the same key as `hypotheses`."""
+    return " ".join(
+        "hypothes" if word == "hypothesis" else re.sub(r"(?<=.)(?:es|s|e)$", "", word)
+        for word in text.split()
+    )
 
 
 def _matches(heading: str, name: str) -> bool:
@@ -210,12 +222,18 @@ def _matches(heading: str, name: str) -> bool:
     `## Appendix B: consent form` both match `Appendix`, but only `## Appendix B...`
     matches `Appendix B`. A name with ` or ` (in any case) matches a heading that
     starts with either side; singular and plural words meet."""
-    key = _singular(_norm(heading))
+    normal = _norm(heading)
+    key = _singular(normal).split()
     for side in re.split(r"\s+or\s+", name, flags=re.IGNORECASE):
         target = _norm(side)
         if not target:
             continue
-        if key.startswith("append" if target == "appendix" else _singular(target)):
+        if target == "appendix":
+            if normal.partition(" ")[0] in ("appendix", "appendices"):
+                return True
+            continue
+        prefix = _singular(target).split()
+        if key[: len(prefix)] == prefix:
             return True
     return False
 
@@ -264,18 +282,24 @@ def item_key(item_id: str) -> tuple[int, int]:
 def read_checklist(path: Path = CHECKLIST) -> dict[str, Item]:
     """Every item line under a `## Step` heading, by the pinned grammar."""
     items: dict[str, Item] = {}
-    in_steps = False
+    step = None
     for number, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = clean(raw)
         if line.startswith("## "):
-            in_steps = line.startswith("## Step ")
+            heading = CHECKLIST_STEP.match(line)
+            step = heading.group(1) if heading else None
             continue
-        if not in_steps or not line.startswith("- "):
+        if step is None or not line:
             continue
         match = ITEM.match(line)
         if match is None:
             raise ValueError(f"{path}:{number}: not an item line: {line[:80]}")
         item_id, kind, scope, depends, text = match.groups()
+        item_step = item_id.split(".", 1)[0]
+        if item_step != step:
+            raise ValueError(
+                f"{path}:{number}: item {item_id} belongs to step {item_step}, not Step {step}"
+            )
         if item_id in items:
             raise ValueError(f"{path}:{number}: duplicate item {item_id}")
         deps = () if depends == "none" else tuple(d.strip() for d in depends.split(","))
@@ -298,7 +322,7 @@ def sections_of(lines: Sequence[str]) -> list[tuple[str, int, int]]:
 
 
 def blocks_of(
-    lines: Sequence[str], start: int, end: int
+    add: Adder, lines: Sequence[str], start: int, end: int
 ) -> list[tuple[int, str, list[tuple[int, str]]]]:
     """The `### ` blocks between two line numbers (1-based, inclusive):
     (heading line, heading text, the body as (line, text) pairs)."""
@@ -309,6 +333,12 @@ def blocks_of(
             blocks.append((number, line[4:], []))
         elif blocks:
             blocks[-1][2].append((number, line))
+        elif line:
+            add(
+                number,
+                f"text before the first entry heading: {line[:60]}",
+                "entry-preamble",
+            )
     return blocks
 
 
@@ -363,13 +393,22 @@ def header_defects(add: Adder, header: Sequence[str]) -> re.Match[str] | None:
     """The three header lines. Returns the match of the Status line, or None."""
     if not any(HEADER_DRAFT.match(line) for line in header):
         add(1, "header: no `Draft: <path>` line", "header-draft")
-    status = next((m for line in header if (m := HEADER_STATUS.match(line))), None)
+    number, status = next(
+        (
+            (n, match)
+            for n, line in enumerate(header, 1)
+            if (match := HEADER_STATUS.match(line))
+        ),
+        (1, None),
+    )
     if status is None:
         add(
             1,
             "header: no `Status: open` or `Status: frozen YYYY-MM-DD` line",
             "header-status",
         )
+    elif (day := status.group(2)) is not None and not is_day(day):
+        add(number, f"header: frozen date {day} is not a calendar day", "header-status")
     if not any(HEADER_VERSION.match(line) for line in header):
         add(
             1,
@@ -400,7 +439,7 @@ def decisions_of(
     """The entries under `## Decisions`, checked. Returns item id -> Status value."""
     entries: dict[str, str] = {}
     start, end = span
-    for number, heading, body in blocks_of(lines, start, end):
+    for number, heading, body in blocks_of(add, lines, start, end):
         match = ENTRY.match("### " + heading)
         if match is None:
             add(
@@ -472,13 +511,19 @@ def open_items_defects(
     referenced: set[str] = set()
     for number in range(start + 1, end + 1):
         line = clean(lines[number - 1])
-        if OPEN_LINE.match(line) is None:
+        if not line:
             continue
-        if COMMAND in line:
+        numbered = OPEN_LINE.match(line)
+        if numbered is not None and COMMAND in numbered.group(1):
             seen_command = True
             continue
-        ref = OPEN_REF.search(line)
+        ref = OPEN_REF.search(numbered.group(1)) if numbered is not None else None
         if ref is None:
+            add(
+                number,
+                f"Open items: expected a numbered item or command: {line[:60]}",
+                "open-unexpected",
+            )
             continue
         item_id = ref.group(1)
         referenced.add(item_id)
@@ -544,11 +589,18 @@ def looked_up_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -
 def amendment_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -> None:
     """`## Amendments`: each block a dated heading and the three labelled lines."""
     start, end = span
-    for number, heading, body in blocks_of(lines, start, end):
-        if AMENDMENT.match("### " + heading) is None:
+    for number, heading, body in blocks_of(add, lines, start, end):
+        match = AMENDMENT.match("### " + heading)
+        if match is None:
             add(
                 number,
                 f"amendment heading must be `### YYYY-MM-DD, item <ID>, <title>`: {heading[:60]}",
+                "amendment-heading",
+            )
+        elif not is_day(day := match.group(1)):
+            add(
+                number,
+                f"amendment date {day} is not a calendar day",
                 "amendment-heading",
             )
         labelled_lines(
@@ -694,13 +746,22 @@ def _review_rows(
                     "row-quote",
                     item_id,
                 )
-            if item.kind == "attested" and CONFIRMED.search(rest) is None:
-                add(
-                    number,
-                    f"row {item_id} passes without `confirmed by the user, <date>`",
-                    "row-confirmed",
-                    item_id,
-                )
+            if item.kind == "attested":
+                confirmed = CONFIRMED.search(rest)
+                if confirmed is None:
+                    add(
+                        number,
+                        f"row {item_id} passes without `confirmed by the user, <date>`",
+                        "row-confirmed",
+                        item_id,
+                    )
+                elif not is_day(day := confirmed.group(1)):
+                    add(
+                        number,
+                        f"row {item_id}: confirmation date {day} is not a calendar day",
+                        "row-confirmed",
+                        item_id,
+                    )
             for quoted in QUOTED.findall(rest):
                 placeholder = PLACEHOLDER.search(quoted)
                 if placeholder is not None:
@@ -1174,17 +1235,23 @@ def handoff_lines(
     ]
 
 
+def _citation_numbers(match: re.Match[str]) -> set[int]:
+    numbers: set[int] = set()
+    for part in re.split(r"\s*,\s*", match.group(1)):
+        span = RANGE.match(part)
+        if span is not None:
+            low, high = int(span.group(1)), int(span.group(2))
+            numbers.update(range(low, min(high, low + RANGE_MAX) + 1))
+        elif part.isdecimal():
+            numbers.add(int(part))
+    return numbers
+
+
 def cited_numbers(text: str) -> set[int]:
     """Every entry number a `[n]`, `[n, m]` or `[n-m]` citation in the text names."""
     numbers: set[int] = set()
     for match in CITATION.finditer(text):
-        for part in re.split(r"\s*,\s*", match.group(1)):
-            span = RANGE.match(part)
-            if span is not None:
-                low, high = int(span.group(1)), int(span.group(2))
-                numbers.update(range(low, min(high, low + RANGE_MAX) + 1))
-            elif part.isdecimal():
-                numbers.add(int(part))
+        numbers.update(_citation_numbers(match))
     return numbers
 
 
@@ -1207,49 +1274,60 @@ def mentions(text: str, token: str) -> bool:
 
 
 def _listed_entries(entry_lines: Sequence[str]) -> list[str]:
-    """One string per list-marker line, joined with a space to the lines that
-    continue it up to the next marker or blank line, so a hard-wrapped entry
-    keeps a year that landed on its continuation line."""
+    """Join the lines of each entry through its last continuation line.
+
+    A marker, heading, thematic break or blank line ends a continuation.
+    """
     listed: list[str] = []
     continues = False
     for line in entry_lines:
         # inside a `[n]` list a wrapped line such as `1954. Title` continues its entry
         wrapped = continues and NUMBERED_ENTRY.match(listed[0]) is not None
-        if LIST_ITEM.match(line) and not (wrapped and not NUMBERED_ENTRY.match(line)):
+        if not line.strip() or HEADING.match(line) or THEMATIC_BREAK.fullmatch(line):
+            continues = False
+        elif LIST_ITEM.match(line) and not (wrapped and not NUMBERED_ENTRY.match(line)):
             listed.append(line)
             continues = True
-        elif not line.strip():
-            continues = False
         elif continues:
             listed[-1] += " " + line.strip()
     return listed
 
 
+def _citation_text(lines: Sequence[str]) -> str:
+    """Keep source line offsets and prevent citations from crossing paragraphs."""
+    return "\n".join(line or "\0" for line in lines)
+
+
 def _count_numbered(
     add: Adder,
-    lines: Sequence[str],
-    body_end: int,
-    in_appendix: Callable[[int], bool],
+    body_lines: Sequence[str],
     listed: Sequence[str],
-    section_text: str,
-    body_text: str,
+    section_lines: Sequence[str],
 ) -> int:
-    """`[n]` mode: the entries the section cites; a body citation with no
-    entry is a defect under item 3.3; an entry cited nowhere is informational."""
+    """`[n]` mode: a body citation with no entry points to its opening bracket."""
     numbers = {int(m.group(1)) for line in listed if (m := NUMBERED_ENTRY.match(line))}
-    for n in range(1, body_end + 1):
-        if in_appendix(n):
-            continue
-        for number in sorted(cited_numbers(clean(lines[n - 1])) - numbers):
+    body_text = _citation_text(body_lines)
+    missing: dict[int, set[int]] = {}
+    cited: set[int] = set()
+    line, offset = 1, 0
+    for match in CITATION.finditer(body_text):
+        line += body_text.count("\n", offset, match.start())
+        offset = match.start()
+        refs = _citation_numbers(match)
+        cited.update(refs)
+        if absent := refs - numbers:
+            missing.setdefault(line, set()).update(absent)
+    for line, absent in missing.items():
+        for number in sorted(absent):
             add(
-                n,
+                line,
                 f"references: [{number}] is cited but has no entry in the list",
                 "citation-no-entry",
                 "3.3",
             )
-    for number in sorted(numbers - cited_numbers(body_text)):
+    for number in sorted(numbers - cited):
         print(f"references: entry [{number}] is not cited", file=sys.stderr)
-    return len(cited_numbers(section_text) & numbers)
+    return len(cited_numbers(_citation_text(section_lines)) & numbers)
 
 
 def _count_author_year(
@@ -1324,19 +1402,27 @@ def check_draft(
     def in_appendix(number: int) -> bool:
         return any(start <= number <= end for start, end in appendix_ranges)
 
-    body = " ".join(
-        clean(lines[n - 1]) for n in range(1, body_end + 1) if not in_appendix(n)
-    )
+    body_lines = [
+        "" if in_appendix(n) else clean(line)
+        for n, line in enumerate(lines[:body_end], 1)
+    ]
+    body = " ".join(body_lines)
+    intro = find("introduction")
     count = len(body.split())
     if not words[0] <= count <= words[1]:
         add(
-            1,
+            heads[intro][1] if intro is not None else 1,
             f"words: the body has {count} words; the template asks for {words[0]} to {words[1]}",
             "words",
             "13.5",
         )
     if references_index is None:
-        add(1, "references: no `References` heading", "references-heading", "5.1")
+        add(
+            appendix_ranges[0][0] if appendix_ranges else 1,
+            "references: no `References` heading",
+            "references-heading",
+            "5.1",
+        )
     else:
         start, end = block(references_index)
         entry_lines = [clean(lines[n - 1]) for n in range(start + 1, end + 1)]
@@ -1348,22 +1434,18 @@ def check_draft(
         review_index = find(review_section)
         if review_index is None:
             add(
-                1,
+                start,
                 f"references: no `{review_section}` section to count citations in",
                 "references-section",
                 "5.1",
             )
         else:
             r_start, r_end = block(review_index)
-            section_text = " ".join(
-                clean(lines[n - 1]) for n in range(r_start + 1, r_end + 1)
-            )
+            section_lines = [clean(line) for line in lines[r_start:r_end]]
             if listed and all(NUMBERED_ENTRY.match(line) for line in listed):
-                cited = _count_numbered(
-                    add, lines, body_end, in_appendix, listed, section_text, body
-                )
+                cited = _count_numbered(add, body_lines, listed, section_lines)
             else:
-                cited = _count_author_year(entries, section_text, body)
+                cited = _count_author_year(entries, " ".join(section_lines), body)
             if not references[0] <= cited <= references[1]:
                 add(
                     heads[references_index][1],
@@ -1373,12 +1455,11 @@ def check_draft(
                     "references-count",
                     "5.1",
                 )
-    intro = find("introduction")
     if intro is not None:
         start, end = block(intro)
         if not any(
-            clean(lines[n - 1]).startswith(("- ", "* "))
-            for n in range(start + 1, end + 1)
+            BULLET.match(line) and not THEMATIC_BREAK.fullmatch(line)
+            for line in lines[start:end]
         ):
             add(
                 start,
@@ -1392,19 +1473,21 @@ def check_draft(
         if "consent" in text.lower() and in_appendix(number)
     ]
     searched = consent_blocks or appendix_ranges
-    appendix_text = re.sub(
-        r"\s+",
-        " ",
-        "\n".join(
-            clean(lines[n - 1])
-            for start, end in searched
+    heading_lines = {number for _, number, _ in heads}
+    appendix_line = searched[0][0] if searched else 1
+    supervision = None
+    for start, end in searched:
+        content = "\n".join(
+            "" if n in heading_lines else clean(lines[n - 1])
             for n in range(start, end + 1)
-        ),
-    )
-    match = SUPERVISION.search(appendix_text)
-    if match is None:
+        )
+        supervision = _supervisor_name(content)
+        if supervision is not None:
+            appendix_line = start
+            break
+    if supervision is None:
         add(
-            1,
+            appendix_line,
             "appendix: no consent sentence saying the study is under the supervision of the instructor",
             "supervision",
             "12.3",
@@ -1415,23 +1498,48 @@ def check_draft(
                 "supervision sentence found outside a consent-headed appendix",
                 file=sys.stderr,
             )
-        if supervisor and supervisor.lower() not in match.group(1).lower():
+        if supervisor and supervisor.lower() not in supervision.lower():
             add(
-                1,
-                f"appendix: the supervision sentence names {match.group(1).strip()!r}, not {supervisor!r}",
+                appendix_line,
+                f"appendix: the supervision sentence names {supervision!r}, not {supervisor!r}",
                 "supervisor-name",
                 "12.3",
             )
     return defects
 
 
+def _supervisor_name(content: str) -> str | None:
+    for paragraph in content.split("\n\n"):
+        prose = " ".join(paragraph.split())
+        if match := SUPERVISION.search(prose):
+            remainder = prose[match.end() :]
+            end = SENTENCE_END.search(remainder)
+            limit = min(end.start(), 60) if end else 60
+            return remainder[:limit].strip()
+    return None
+
+
 def _headings(lines: Sequence[str]) -> list[tuple[str, int, int]]:
-    """(text, line number, level) of every heading, numbering as written."""
-    return [
-        (clean(m.group(2)), number, len(m.group(1)))
-        for number, raw in enumerate(lines, 1)
-        if (m := HEADING.match(clean(raw)))
-    ]
+    """(text, line number, level) of each heading outside fenced code."""
+    heads = []
+    fence = ""
+    for number, raw in enumerate(lines, 1):
+        marker = FENCE.match(raw)
+        if fence:
+            if (
+                marker
+                and marker.group(1).startswith(fence)
+                and not marker.group(2).strip()
+            ):
+                fence = ""
+            continue
+        if marker:
+            run, info = marker.groups()
+            if run[0] == "~" or "`" not in info:
+                fence = run
+        elif heading := HEADING.match(clean(raw)):
+            heads.append((heading.group(2), number, len(heading.group(1))))
+    return heads
 
 
 def _block_of(
@@ -1533,7 +1641,9 @@ def numbers_report(lines: Sequence[str]) -> list[dict]:
 def render_numbers(report: Sequence[dict]) -> list[str]:
     out: list[str] = []
     for group in report:
-        out.append(f"{group['value']}: {len(group['locations'])} occurrences")
+        count = len(group["locations"])
+        noun = "occurrence" if count == 1 else "occurrences"
+        out.append(f"{group['value']}: {count} {noun}")
         out.extend(
             f"  {loc['heading']} (line {loc['line']}): {loc['text']}"
             for loc in group["locations"]

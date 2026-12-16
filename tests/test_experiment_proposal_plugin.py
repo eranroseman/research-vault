@@ -753,9 +753,8 @@ def test_checklist_names_its_provenance_the_lens_and_its_deviations():
     assert "the lens" in text
     assert "2026-10-14-experiment-proposal-v2-design.md" in text
     assert "## Deviations" in text
-    assert (
-        "Planned Analysis" in text
-    )  # the dropped step is named, so a reader knows why
+    # The dropped step is named, so a reader knows why.
+    assert "Planned Analysis" in text
     for credit in (
         "proposal-supervise",
         "research-grill",
