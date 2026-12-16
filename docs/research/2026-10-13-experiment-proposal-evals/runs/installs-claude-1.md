@@ -202,3 +202,22 @@ experiment-proposal 0.2.0
 `claude plugin details` printed more lines; only the decisive ones are quoted. Its Description line shows the marketplace entry's description, "Design a controlled HCI experiment in rounds, freeze the brief, and check the written proposal against it.", which comes from `.claude-plugin/marketplace.json`, not from `plugin.json`.
 
 Verdict: pass. The installed plugin moved from 0.1.0 to 0.2.0 at user scope, and the component inventory is the same as at 0.1.0: four skills (`design`, `lit-search`, `review`, `the-ethics-board`), one agent (`hci-researcher`), no hooks and no MCP servers. The update output asks for a restart to apply the change. Only the commands above are recorded here; no session check was run for this section, so the earlier session findings stand as recorded for 0.1.0.
+
+## Post-landing update to 0.3.0, 2026-12-15
+
+After `experiment-proposal` 0.3.0 landed on `main` at `61be2e0e` and was tagged `experiment-proposal--v0.3.0`:
+
+```text
+$ claude plugin marketplace update research-vault
+✔ Successfully updated marketplace: research-vault
+$ claude plugin update experiment-proposal@research-vault
+✔ Plugin "experiment-proposal" updated from 0.2.0 to 0.3.0 for scope user. Restart to apply changes.
+$ claude plugin details experiment-proposal@research-vault
+experiment-proposal 0.3.0
+  Skills (4)  design, lit-search, review, the-ethics-board
+  Agents (1)  hci-researcher
+  Hooks (0)
+  MCP servers (0)
+```
+
+Verdict: pass. The installed plugin moved from 0.2.0 to 0.3.0 at user scope with the same inventory: four skills, one agent, no hooks and no MCP servers. Every skill carries `disable-model-invocation: true` at 0.3.0, so each runs only from its slash command. Only the commands above are recorded; no session check was run.

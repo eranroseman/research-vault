@@ -164,3 +164,19 @@ Note, 2026-10-25: after this run the four skills' descriptions changed to "Invok
 ## Cleanup
 
 No `codex plugin remove` or `codex plugin marketplace remove` was run, because the install existed only in scratch Codex homes a and b (the probe home had nothing installed). All three scratch homes were deleted when their scripts exited: an exit trap in each, and a deletion line in the logs of a and b. Nothing was removed from the operator's Codex home, and its `research-vault` marketplace and 0.2.0 install stay as they were.
+
+## Post-landing update to 0.3.0, 2026-12-15
+
+On the author's machine, after 0.3.0 landed on `main` at `61be2e0e` (tag `experiment-proposal--v0.3.0`), with the GitHub-form marketplace configured (`source = "https://github.com/eranroseman/research-vault.git"` in `~/.codex/config.toml`):
+
+```text
+$ codex plugin marketplace upgrade research-vault
+Upgraded marketplace `research-vault` to the latest configured revision.
+$ codex plugin add experiment-proposal@research-vault
+Added plugin `experiment-proposal` from marketplace `research-vault`.
+Installed plugin root: ~/.codex/plugins/cache/research-vault/experiment-proposal/0.3.0
+```
+
+`codex plugin list` did not return within 120 s on this machine (it was stopped), so the install was read from its files instead: `~/.codex/config.toml` holds `[plugins."experiment-proposal@research-vault"]` with `enabled = true`; the cache holds the one version `0.3.0` with the four skills `design`, `lit-search`, `review` and `the-ethics-board`; each `SKILL.md` carries `disable-model-invocation: true`, and each skill's `agents/openai.yaml` keeps `allow_implicit_invocation: false`, so the explicit `$experiment-proposal:<skill>` mention this record admitted above is still the route on Codex.
+
+Verdict: pass, installed and enabled at 0.3.0.
