@@ -4,6 +4,9 @@ plugin's scripts directory; every network entry point is replaced, so no test
 here reaches a socket (the suite's socket block would raise if one did)."""
 
 import importlib.util
+import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -22,7 +25,12 @@ def _load():
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
+    previous = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
     return module
 
 
@@ -151,6 +159,9 @@ def test_full_output_keeps_given_names_the_url_the_type_and_the_source(
     records = yaml.safe_load(capsys.readouterr().out)
     assert records[0]["author"][0] == {"family": "Doe", "given": "J."}
     assert records[0]["source"] == "crossref,openalex"
+    assert [r["id"] for r in records] == [
+        wrapper.common.make_key(r) for r in (RECORD, SECOND)
+    ]
     assert records[0]["type"] == "article-journal"
     assert len(records[0]["abstract"]) == 400
     assert records[1]["URL"] == "https://arxiv.org/abs/0000.00000"
@@ -160,6 +171,7 @@ def test_compact_is_the_default_named_and_exclusive_with_full(federate, capsys):
     assert wrapper.main(["search", "q", "--compact"]) == 0
     named = capsys.readouterr().out
     assert len(yaml.safe_load(named)[0]["abstract"]) == 300
+    assert "id:" not in named
     assert wrapper.main(["search", "q"]) == 0
     assert capsys.readouterr().out == named
     with pytest.raises(SystemExit) as exit_info:
@@ -396,3 +408,205 @@ def test_a_title_lookup_keeps_the_paper_searched_for_despite_the_exclude(
     assert "candidates: 2 (after exclude: 1)" in err
     assert wrapper.main(["search", "empathy", "--exclude", str(judged)]) == 1
     assert "despite the exclude" not in capsys.readouterr().err
+
+
+def test_explicit_dblp_side_query_supersedes_the_main_query(
+    federate, monkeypatch, capsys
+):
+    calls = []
+
+    def lookup(query, limit=10):
+        calls.append(query)
+        return [{**SECOND, "_source": "dblp"}]
+
+    monkeypatch.setattr(wrapper.dblp, "search", lookup)
+    assert (
+        wrapper.main(
+            [
+                "search",
+                "main terms",
+                "--sources",
+                "crossref,dblp",
+                "--dblp-query",
+                "side terms",
+            ]
+        )
+        == 0
+    )
+    assert federate == [("main terms", 10, ("crossref",))]
+    assert calls == ["side terms"]
+    assert 'dblp(1, 1) query="side terms"' in capsys.readouterr().err
+
+    assert wrapper.main(["search", "main terms", "--sources", "dblp"]) == 0
+    assert federate[-1] == ("main terms", 10, ("dblp",))
+    assert calls == ["side terms"]
+    assert 'dblp(0, 0) query="main terms"' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("direction", "indexes"),
+    [
+        ("forward", {"openalex", "opencitations", "semantic_scholar"}),
+        ("backward", {"crossref", "openalex", "opencitations", "semantic_scholar"}),
+        ("both", {"crossref", "openalex", "opencitations", "semantic_scholar"}),
+    ],
+)
+def test_snowball_names_only_indexes_that_received_a_request(
+    monkeypatch, capsys, direction, indexes
+):
+    called = set()
+
+    def stub(name):
+        def edge(doi, limit):
+            called.add(name)
+            return []
+
+        return edge
+
+    for name, module in wrapper.snowball.GRAPH_SOURCES.items():
+        for edge in ("references", "citations", "recommendations"):
+            if hasattr(module, edge):
+                monkeypatch.setattr(module, edge, stub(name))
+    assert wrapper.main(["snowball", "10.1000/seed", "--direction", direction]) == 1
+    assert called == indexes
+    err = capsys.readouterr().err
+    reported = {name for name in wrapper.snowball.GRAPH_SOURCES if f"{name}(" in err}
+    assert reported == called
+
+
+def test_snowball_blank_seed_reports_no_graph_indexes(capsys):
+    assert wrapper.main(["snowball", "  "]) == 1
+    err = capsys.readouterr().err
+    assert "is not a DOI, skipped" in err
+    assert all(f"{name}(" not in err for name in wrapper.snowball.GRAPH_SOURCES)
+
+
+def test_snowball_exclusions_and_full_output(monkeypatch, capsys, tmp_path):
+    third = {**SECOND, "title": "Novel finding", "_source": "crossref"}
+    monkeypatch.setattr(
+        wrapper.snowball, "expand", lambda *args: [RECORD, SECOND, third]
+    )
+    judged = tmp_path / "judged"
+    judged.write_text(
+        f"{RECORD['DOI']} | kept | seed list\nSecond Title | rejected | off topic\n"
+    )
+    assert (
+        wrapper.main(["snowball", "10.1000/seed", "--exclude", str(judged), "--full"])
+        == 0
+    )
+    records = yaml.safe_load(capsys.readouterr().out)
+    assert [r["title"] for r in records] == [third["title"]]
+    assert records[0]["id"] == wrapper.common.make_key(third)
+    with pytest.raises(SystemExit) as rejected:
+        wrapper.main(["snowball", "10.1000/seed", "--compact", "--full"])
+    assert rejected.value.code == 2
+
+
+def test_out_write_failure_reports_the_path(federate, capsys, tmp_path):
+    target = tmp_path / "missing" / "round.yaml"
+    assert wrapper.main(["search", "q", "--out", str(target)]) == 2
+    assert f"{target}: cannot write:" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "codepoint",
+    [0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)],
+)
+def test_yaml_escapes_each_directional_control_and_preserves_ordinary_text(codepoint):
+    character = chr(codepoint)
+    plain = "Été 東京 العربية שלום"
+    rendered = wrapper.scalar(plain + character)
+    assert rendered == rf'"{plain}\u{codepoint:04x}"'
+    assert yaml.safe_load(rendered) == plain + character
+
+
+def test_direct_wrapper_invocation_does_not_cache_vendored_modules(tmp_path):
+    scripts = tmp_path / "scripts"
+    shutil.copytree(SCRIPTS, scripts, ignore=shutil.ignore_patterns("__pycache__"))
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key != "PYTHONDONTWRITEBYTECODE"
+    }
+    result = subprocess.run(
+        [sys.executable, str(scripts / "litsearch.py"), "--help"],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "usage:" in result.stdout
+    assert not list(scripts.rglob("__pycache__"))
+
+
+def test_managed_rounds_require_all_judgments_before_the_next_search(
+    federate, capsys, tmp_path
+):
+    judged = tmp_path / "judged.txt"
+    judged.write_text("An existing paper | kept | already in the draft\n")
+    command = ["search", "q", "--exclude", str(judged), "--judge"]
+    assert wrapper.main(command) == 0
+    candidates = yaml.safe_load(capsys.readouterr().out)
+    assert [item["title"] for item in candidates] == [RECORD["title"], SECOND["title"]]
+
+    record = ["record-round", "--exclude", str(judged)]
+    assert wrapper.main([*record, '[["kept", "supports the claim"]]']) == 2
+    assert "exactly 2 judgments" in capsys.readouterr().err
+    assert wrapper.main(command) == 2
+    assert "pending judgments" in capsys.readouterr().err
+    assert len(federate) == 1
+    assert judged.read_text() == "An existing paper | kept | already in the draft\n"
+
+    assert (
+        wrapper.main(
+            [*record, '[["kept", "supports the claim"], ["rejected", "outside scope"]]']
+        )
+        == 0
+    )
+    assert (
+        "recorded 2 judgments; judged file: 3 records (2 kept, 1 rejected)"
+        in capsys.readouterr().err
+    )
+    assert judged.read_text().splitlines()[1:] == [
+        "10.1000/xyz123 | kept | supports the claim",
+        "Second Title | rejected | outside scope",
+    ]
+    assert wrapper.main(command) == 1
+    assert "candidates: 2 (after exclude: 0)" in capsys.readouterr().err
+    assert len(federate) == 2
+
+
+def test_managed_round_preserves_a_title_containing_judged_field_separator(
+    monkeypatch, capsys, tmp_path
+):
+    title = "東京 | 京都"
+    record = {"title": title, "_source": "crossref"}
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: [record])
+    judged = tmp_path / "judged.txt"
+    judged.touch()
+    search = ["search", "q", "--exclude", str(judged), "--judge"]
+    assert wrapper.main(search) == 0
+    assert yaml.safe_load(capsys.readouterr().out)[0]["title"] == title
+    assert (
+        wrapper.main(
+            [
+                "record-round",
+                "--exclude",
+                str(judged),
+                '[["kept", "supports the claim"]]',
+            ]
+        )
+        == 0
+    )
+    assert r"東京 \u007c 京都" in judged.read_text()
+    assert wrapper.main(search) == 1
+
+
+def test_failed_round_output_leaves_no_pending_judgments(federate, capsys, tmp_path):
+    judged = tmp_path / "judged.txt"
+    judged.touch()
+    search = ["search", "q", "--exclude", str(judged), "--judge"]
+    target = tmp_path / "missing" / "round.yaml"
+    assert wrapper.main([*search, "--out", str(target)]) == 2
+    assert "cannot write" in capsys.readouterr().err
+    assert wrapper.main(search) == 0

@@ -5,21 +5,25 @@ vendored beside it from hutzelmann/thesis-proposal-skills (MIT, v0.10.0).
 Usage:
     litsearch.py search "<query>" [--limit N] [--sources a,b,c]
                  [--dblp-query "<two or three terms>"] [--exclude FILE]
-                 [--compact | --full] [--out FILE]
+                 [--compact | --full] [--out FILE] [--judge]
     litsearch.py snowball <DOI> [--direction both|backward|forward] [--limit-per-seed N]
-                 [--exclude FILE] [--compact | --full] [--out FILE]
+                 [--exclude FILE] [--compact | --full] [--out FILE] [--judge]
+
+    litsearch.py record-round --exclude FILE '[["kept", "reason"], ...]'
 
 The records go to stdout as CSL-YAML with every string a double-quoted JSON
 scalar, each character outside YAML's printable set, and the line breaks NEL,
-U+2028 and U+2029, escaped and a lone surrogate made U+FFFD, valid YAML whatever
-a title holds; compact by default (title, author surnames, year, venue, DOI,
-abstract cut to 300 characters), --full adds given names, URL, type and source
+U+2028 and U+2029 and directional controls escaped. Lone surrogates become
+U+FFFD. The default is compact (title, author surnames, year, venue, DOI,
+abstract cut to 300 characters), --full adds id, given names, URL, type and source
 and cuts the abstract at 1,500. --exclude names the judged file, one record per
 line `<DOI or title> | <kept or rejected> | <reason>`, of which only the first
 field is read; every record whose DOI or title it holds is dropped, except, in
 search mode, a record whose title is the query itself (compared normalized):
 that search is the title lookup for a source's DOI, and the source is in the
 judged file by its title. --out writes the records to that file instead.
+With --judge and --exclude, save the candidate order and require record-round
+to record one verdict and reason per candidate before the next round.
 
 Stderr carries the vendored scripts' own notes verbatim, then one line per
 index `<index>(<returned>, <kept>) query="<query>"`, the line
@@ -41,33 +45,40 @@ import io
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+# The vendored scripts disable bytecode only when they are the main program.
+# Keep their imports here from writing into the installed plugin.
+sys.dont_write_bytecode = True
+
 # The vendored siblings import each other by bare name: first on sys.path when
 # this file runs as a script, and put there for any other caller.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import common
-import dblp
-import search
-import snowball
+import common  # noqa: E402
+import dblp  # noqa: E402
+import search  # noqa: E402
+import snowball  # noqa: E402
 
 ABSTRACT_COMPACT = 300
 ABSTRACT_FULL = 1500
 DEGRADED_429 = "note: source degraded — semantic_scholar: HTTP 429"
 SKIP_429 = "semantic_scholar: skipped (HTTP 429); snowball's graph endpoints cover it"
-KEPT_SEARCHED = 'kept "{title}" despite the exclude: it is the title searched for'
+KEPT_SEARCHED = "kept {title} despite the exclude: it is the title searched for"
 DEFAULT_SOURCES = [name for name in search.SEARCH_SOURCES if name != "dblp"]
 # What JSON leaves raw and a YAML parser refuses or alters: the characters
 # outside YAML's printable set (DEL, the C1 controls, U+FFFE, U+FFFF) and the
 # line breaks NEL (U+0085), U+2028 and U+2029, which YAML folds together with
-# the spaces beside them. Each is escaped as \uXXXX.
-NOT_YAML_PRINTABLE = re.compile(
+# the spaces beside them. Also escape bidirectional display controls so
+# records show their actual order in an editor or terminal.
+YAML_ESCAPE = re.compile(
     r"[^\t\n\r\x20-\x7e\xa0-\u2027\u202a-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]"
+    r"|[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"
 )
 # Half a UTF-16 pair, from a \ud800-style escape in a server's JSON: no
 # character, so no UTF-8 file and no YAML parser holds it; it becomes U+FFFD.
@@ -101,16 +112,27 @@ def read_exclude(path: Path) -> tuple[set[str], set[str]]:
         first = raw.split("|", 1)[0].strip()
         if not first or first.startswith("#"):
             continue
+        if first.startswith('"'):
+            with contextlib.suppress(json.JSONDecodeError):
+                decoded = json.loads(first)
+                if isinstance(decoded, str):
+                    first = decoded
         if doi := common.clean_doi(first):
             dois.add(doi)
-        if title := common.normalize_title(first):
+        if title := title_key(first):
             titles.add(title)
     return dois, titles
 
 
+def title_key(title: str) -> str:
+    # The vendored ASCII match stays in use for existing titles. Its empty
+    # result for a non-Latin title would otherwise make that title unexcludable.
+    return common.normalize_title(title) or " ".join(title.casefold().split())
+
+
 def excluded(record: dict, dois: set[str], titles: set[str]) -> bool:
     doi = common.clean_doi(record.get("DOI"))
-    title = common.normalize_title(record.get("title", ""))
+    title = title_key(record.get("title", ""))
     return (doi is not None and doi in dois) or (bool(title) and title in titles)
 
 
@@ -125,7 +147,7 @@ def apply_exclude(
     for record in records:
         if not excluded(record, dois, titles):
             kept.append(record)
-        elif searched and common.normalize_title(record.get("title", "")) == searched:
+        elif searched and title_key(record.get("title", "")) == searched:
             kept.append(record)
             despite.append(record)
     return kept, despite
@@ -161,13 +183,17 @@ def scalar(value: object) -> str:
     """A YAML double-quoted scalar: JSON's string form is a subset of YAML's
     once the characters YAML cannot hold raw are escaped."""
     text = json.dumps(LONE_SURROGATE.sub("\ufffd", str(value)), ensure_ascii=False)
-    return NOT_YAML_PRINTABLE.sub(lambda match: f"\\u{ord(match[0]):04x}", text)
+    return YAML_ESCAPE.sub(lambda match: f"\\u{ord(match[0]):04x}", text)
 
 
 def to_yaml(records: Sequence[dict], *, compact: bool) -> str:
     lines: list[str] = []
     for record in records:
-        lines.append(f"- title: {scalar(record.get('title', ''))}")
+        if not compact:
+            lines.append(f"- id: {scalar(common.make_key(record))}")
+            lines.append(f"  title: {scalar(record.get('title', ''))}")
+        else:
+            lines.append(f"- title: {scalar(record.get('title', ''))}")
         if authors := record.get("author"):
             lines.append("  author:")
             for author in authors:
@@ -195,7 +221,9 @@ def to_yaml(records: Sequence[dict], *, compact: bool) -> str:
 def run_search(args: argparse.Namespace) -> tuple[list[dict], dict[str, str]]:
     """The vendored federate over the main indexes, then DBLP on its own short
     query, de-duplicated together; returns the records and each index's query."""
-    sources = [s.strip() for s in args.sources.split(",") if s.strip()]
+    sources = [
+        name for name in args.sources if not (name == "dblp" and args.dblp_query)
+    ]
     records = search.federate(args.query, args.limit, sources)
     queries = dict.fromkeys(sources, args.query)
     if args.dblp_query:
@@ -237,7 +265,92 @@ def run_snowball(args: argparse.Namespace) -> tuple[list[dict], dict[str, str]]:
     merged = common.dedupe(enriched)
     seed = common.clean_doi(args.doi)
     left = [record for record in merged if record.get("DOI") != seed]
-    return left, dict.fromkeys(snowball.GRAPH_SOURCES, args.doi)
+    edges = {
+        "backward": ("references",),
+        "forward": ("citations", "recommendations"),
+        "both": ("references", "citations", "recommendations"),
+    }[args.direction]
+    indexes = [
+        name
+        for name, module in snowball.GRAPH_SOURCES.items()
+        if seed and any(hasattr(module, edge) for edge in edges)
+    ]
+    return left, dict.fromkeys(indexes, args.doi)
+
+
+def pending_path(judged: Path) -> Path:
+    return judged.with_name(f"{judged.name}.pending.json")
+
+
+def record_key(item: dict) -> str:
+    key = common.clean_doi(item.get("DOI")) or " ".join(item.get("title", "").split())
+    if not key:
+        raise ValueError("a candidate has neither a DOI nor a title")
+    quoted = scalar(key)
+    if key.startswith(("#", '"')) or "|" in key or quoted[1:-1] != key:
+        return quoted.replace("|", r"\u007c")
+    return key
+
+
+def record_round(judged: Path, judgments_json: str) -> None:
+    pending = pending_path(judged)
+    keys = json.loads(pending.read_text(encoding="utf-8"))
+    if not isinstance(keys, list) or any(not isinstance(key, str) for key in keys):
+        raise ValueError(
+            "the pending round does not contain a list of candidate identifiers"
+        )
+    judgments = json.loads(judgments_json)
+    if not isinstance(judgments, list) or len(keys) != len(judgments):
+        raise ValueError(f"provide exactly {len(keys)} judgments in candidate order")
+
+    with judged.open(encoding="utf-8", newline="") as stream:
+        original = stream.read()
+    lines = original.splitlines()
+    existing = {line.partition("|")[0].strip() for line in lines}
+    additions: list[str] = []
+    for key, judgment in zip(keys, judgments, strict=True):
+        if (
+            not isinstance(judgment, list)
+            or len(judgment) != 2
+            or judgment[0] not in ("kept", "rejected")
+            or not isinstance(judgment[1], str)
+            or not judgment[1].strip()
+        ):
+            raise ValueError(
+                "each judgment must be [kept or rejected, one-line reason]"
+            )
+        if key not in existing:
+            reason = scalar(" ".join(judgment[1].split()))[1:-1]
+            additions.append(f"{key} | {judgment[0]} | {reason}")
+            existing.add(key)
+
+    if additions:
+        # Replace the ledger in one step, so a failed write leaves all judgments
+        # pending and a retry of an already written round cannot add rows twice.
+        replacement: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=judged.parent, delete=False
+            ) as stream:
+                replacement = Path(stream.name)
+                stream.write(original)
+                if original and not original.endswith("\n"):
+                    stream.write("\n")
+                stream.write("\n".join(additions) + "\n")
+            replacement.replace(judged)
+        finally:
+            if replacement is not None:
+                replacement.unlink(missing_ok=True)
+    pending.unlink()
+    statuses = [
+        line.split("|", 2)[1].strip() for line in [*lines, *additions] if "|" in line
+    ]
+    kept, rejected = statuses.count("kept"), statuses.count("rejected")
+    print(
+        f"recorded {len(additions)} judgments; judged file: "
+        f"{kept + rejected} records ({kept} kept, {rejected} rejected)",
+        file=sys.stderr,
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -261,7 +374,15 @@ def build_parser() -> argparse.ArgumentParser:
     snowballer.add_argument(
         "--limit-per-seed", type=int, default=snowball.DEFAULT_PER_SEED
     )
+    recorder = commands.add_parser("record-round")
+    recorder.add_argument("--exclude", type=Path, required=True)
+    recorder.add_argument(
+        "judgments", help="a JSON array of [verdict, reason] pairs in candidate order"
+    )
     for sub in (searcher, snowballer):
+        sub.add_argument(
+            "--judge", action="store_true", help="record this round before the next one"
+        )
         sub.add_argument(
             "--exclude", type=Path, help="the judged file; its first fields are dropped"
         )
@@ -290,9 +411,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     common.utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "record-round":
+        try:
+            record_round(args.exclude.resolve(), args.judgments)
+        except (OSError, ValueError) as error:
+            print(f"cannot record round: {error}", file=sys.stderr)
+            return 2
+        return 0
+    if args.exclude is not None:
+        args.exclude = args.exclude.resolve()
+    if args.judge and args.exclude is None:
+        parser.error("--judge requires --exclude FILE")
+    pending = pending_path(args.exclude) if args.exclude is not None else None
+    if pending is not None and pending.exists():
+        print(
+            "pending judgments: use record-round before searching again",
+            file=sys.stderr,
+        )
+        return 2
+    if (
+        args.judge
+        and args.out is not None
+        and args.out.resolve() in (args.exclude, pending)
+    ):
+        parser.error("--out must differ from the judged file and its pending round")
     if args.command == "search":
-        requested = [s.strip() for s in args.sources.split(",") if s.strip()]
-        if unknown := [s for s in requested if s not in search.SEARCH_SOURCES]:
+        args.sources = [s.strip() for s in args.sources.split(",") if s.strip()]
+        if unknown := [s for s in args.sources if s not in search.SEARCH_SOURCES]:
             parser.error(
                 f"unknown source(s): {', '.join(unknown)}; valid: {', '.join(search.SEARCH_SOURCES)}"
             )
@@ -309,7 +454,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         records, queries = (
             run_search(args) if args.command == "search" else run_snowball(args)
         )
-    searched = common.normalize_title(args.query) if args.command == "search" else ""
+    searched = title_key(args.query) if args.command == "search" else ""
     kept, despite = apply_exclude(records, dois, titles, searched)
     default_query = args.query if args.command == "search" else args.doi
     for line in source_lines(queries, records, kept, default_query):
@@ -318,16 +463,31 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(SKIP_429, file=sys.stderr)
     for record in despite:
         title = " ".join(str(record.get("title", "")).split())
-        print(KEPT_SEARCHED.format(title=title), file=sys.stderr)
+        print(KEPT_SEARCHED.format(title=scalar(title)), file=sys.stderr)
     print(f"candidates: {len(records)} (after exclude: {len(kept)})", file=sys.stderr)
     if not kept:
         print("no candidates left this round", file=sys.stderr)
         return 1
     text = to_yaml(kept, compact=not args.full)
+    if args.judge and pending is not None:
+        try:
+            keys = [record_key(item) for item in kept]
+            stream = pending.open("x", encoding="utf-8")
+            try:
+                with stream:
+                    json.dump(keys, stream)
+            except OSError:
+                pending.unlink(missing_ok=True)
+                raise
+        except (OSError, ValueError) as error:
+            print(f"cannot save pending judgments: {error}", file=sys.stderr)
+            return 2
     if args.out is not None:
         try:
             args.out.write_text(text, encoding="utf-8")
         except OSError as error:
+            if args.judge and pending is not None:
+                pending.unlink(missing_ok=True)
             print(f"{args.out}: cannot write: {error}", file=sys.stderr)
             return 2
         print(f"wrote {len(kept)} records to {args.out}", file=sys.stderr)
