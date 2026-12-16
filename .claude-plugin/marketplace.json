@@ -3,6 +3,9 @@
   "owner": {
     "name": "Eran Roseman"
   },
+  "metadata": {
+    "description": "Two plugins for academic research: research-vault, a trust-first Zotero-to-Obsidian research vault, and experiment-proposal, design-then-review support for a controlled HCI experiment proposal."
+  },
   "plugins": [
     {
       "name": "research-vault",

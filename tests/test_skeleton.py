@@ -25,6 +25,16 @@ def test_plugin_manifest_valid():
         assert key in manifest
 
 
+def test_marketplace_describes_itself():
+    market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text())
+    description = market["metadata"]["description"]
+    assert isinstance(description, str)
+    assert description.strip()
+    assert "research-vault" in description
+    assert "experiment-proposal" in description
+    assert description.count(". ") == 0  # one sentence
+
+
 def test_marketplace_lists_plugin():
     market = json.loads((REPO / ".claude-plugin" / "marketplace.json").read_text())
     names = [p["name"] for p in market["plugins"]]
