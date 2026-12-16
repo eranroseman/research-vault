@@ -19,7 +19,8 @@ abstract cut to 300 characters), --full adds id, given names, URL, type and sour
 and cuts the abstract at 1,500. The wrapper uses
 proposal/notes/lit-search-judged.txt in the working directory when it exists.
 --exclude FILE selects another file; --no-exclude disables filtering. The
-judged file has one record per line `<DOI or title> | <kept or rejected> | <reason>`, of which only the first
+judged file may start with # target: N to cap managed keeps. It has
+one record per line `<DOI or title> | <kept or rejected> | <reason>`, of which only the first
 field is read; every record whose DOI or title it holds is dropped, except, in
 search mode, a record whose title is the query itself (compared normalized):
 that search is the title lookup for a source's DOI, and the source is in the
@@ -37,7 +38,8 @@ the title searched for` for each record the exception keeps, and
 
 Exit 0: records printed or written. Exit 1: no record left, the round added
 nothing. Exit 2: a file could not be read or written, the arguments were
-malformed, or the interpreter is older than 3.11.
+malformed, or the interpreter is older than 3.11. Exit 3: the target
+is filled and no managed round was started.
 """
 
 from __future__ import annotations
@@ -71,6 +73,7 @@ import dblp  # noqa: E402
 import search  # noqa: E402
 import snowball  # noqa: E402
 
+TARGET = re.compile(r"^# target: (\d+)$")
 DEFAULT_JUDGED = Path("proposal/notes/lit-search-judged.txt")
 ABSTRACT_COMPACT = 300
 ABSTRACT_FULL = 1500
@@ -111,11 +114,28 @@ class Tee(io.TextIOBase):
         self.stream.flush()
 
 
-def read_exclude(path: Path) -> tuple[set[str], set[str]]:
+def keep_target(lines: Sequence[str]) -> int | None:
+    for index, line in enumerate(lines):
+        if match := TARGET.fullmatch(
+            line.removeprefix("\ufeff") if index == 0 else line
+        ):
+            return int(match[1])
+    return None
+
+
+def ledger_statuses(lines: Sequence[str]) -> list[str]:
+    return [
+        line.split("|", 2)[1].strip()
+        for line in lines
+        if "|" in line and not line.lstrip().startswith("#")
+    ]
+
+
+def read_exclude(lines: Sequence[str]) -> tuple[set[str], set[str]]:
     """The first field of every record line, read as a DOI and as a title."""
     dois: set[str] = set()
     titles: set[str] = set()
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in lines:
         first = raw.split("|", 1)[0].strip()
         if not first or first.startswith("#"):
             continue
@@ -358,7 +378,7 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
 
     with judged.open(encoding="utf-8", newline="") as stream:
         original = stream.read()
-    lines = original.splitlines()
+    lines = original.removeprefix("\ufeff").splitlines()
     existing = {line.partition("|")[0].strip() for line in lines}
     additions: list[str] = []
     for key, judgment in zip(keys, judgments, strict=True):
@@ -377,19 +397,32 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
             additions.append(f"{key} | {judgment[0]} | {reason}")
             existing.add(key)
 
+    target = keep_target(lines)
+    statuses = ledger_statuses(lines)
+    added_statuses = ledger_statuses(additions)
+    kept, rejected = statuses.count("kept"), statuses.count("rejected")
+    new_kept = added_statuses.count("kept")
+    target_summary = ""
+    if target is not None:
+        slots = max(0, target - kept)
+        if new_kept > slots:
+            raise ValueError(
+                f"this round keeps {new_kept}; the target of {target} leaves {slots}: "
+                f"keep at most {slots}"
+            )
+        target_summary = f"; target {target}, {slots - new_kept} left"
+    kept += new_kept
+    rejected += added_statuses.count("rejected")
+
     if additions:
         # Replace the ledger in one step, so a failed write leaves all judgments
         # pending and a retry of an already written round cannot add rows twice.
         separator = "\n" if original and not original.endswith("\n") else ""
         replace_text(judged, original + separator + "\n".join(additions) + "\n")
     pending.unlink()
-    statuses = [
-        line.split("|", 2)[1].strip() for line in [*lines, *additions] if "|" in line
-    ]
-    kept, rejected = statuses.count("kept"), statuses.count("rejected")
     print(
         f"recorded {len(additions)} judgments; judged file: "
-        f"{kept + rejected} records ({kept} kept, {rejected} rejected)",
+        f"{kept + rejected} records ({kept} kept, {rejected} rejected){target_summary}",
         file=sys.stderr,
     )
 
@@ -433,7 +466,8 @@ def build_parser() -> argparse.ArgumentParser:
             type=Path,
             help=(
                 f"the judged file (default {DEFAULT_JUDGED} when it exists); "
-                "a record whose DOI or title it holds is dropped, except the title a search asks for"
+                "a record whose DOI or title it holds is dropped, except the normalized title "
+                "a search asks for (reported on stderr as kept despite the exclude)"
             ),
         )
         exclusion.add_argument(
@@ -540,8 +574,19 @@ def search_round(args: argparse.Namespace, pending: Path | None) -> int:
     titles: set[str] = set()
     if args.exclude is not None:
         try:
-            dois, titles = read_exclude(args.exclude)
-        except (OSError, UnicodeError) as error:
+            lines = args.exclude.read_text(encoding="utf-8-sig").splitlines()
+            target = keep_target(lines) if args.judge else None
+            if (
+                target is not None
+                and (count := ledger_statuses(lines).count("kept")) >= target
+            ):
+                print(
+                    f"target reached: {count} kept of {target}; start no new round",
+                    file=sys.stderr,
+                )
+                return 3
+            dois, titles = read_exclude(lines)
+        except (OSError, ValueError) as error:
             print(f"{args.exclude}: cannot read: {error}", file=sys.stderr)
             return 2
     tee = Tee(sys.stderr)
