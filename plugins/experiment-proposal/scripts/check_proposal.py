@@ -191,7 +191,6 @@ CITATION = re.compile(r"\[(\d+(?:\s*[,\u2013-]\s*\d+)*)\]")
 RANGE = re.compile(r"^(\d+)\s*[\u2013-]\s*(\d+)$")
 RANGE_MAX = 200  # `[1-999]` is a typo, not nine hundred entries
 YEAR = re.compile(r"\b(?:19|20)\d{2}[a-rt-z]?\b")
-SURNAME = re.compile(r"^\s*([^,(]+?)\s*(?:,|\()")
 DEFAULT_REVIEW_SECTION = "Literature review"
 SUPERVISION = re.compile(r"under\s+the\s+supervision\s+of\s+", re.IGNORECASE)
 SENTENCE_END = re.compile(
@@ -1449,11 +1448,31 @@ def cited_numbers(text: str) -> set[int]:
 
 
 def first_surname(entry: str) -> str | None:
-    """An author-year entry's first surname: the text after the list marker up
-    to the first comma or opening parenthesis, so `Card, S. K., English, ...`
-    gives `Card` and `ISO (2000).` gives `ISO`."""
-    match = SURNAME.match(LIST_ITEM.sub("", entry, count=1))
-    return match.group(1) if match else None
+    """Read the first family name from a family-first or given-first entry."""
+    entry = LIST_ITEM.sub("", entry, count=1).strip()
+    delimiter = re.search(r"[,(]", entry)
+    year = YEAR.search(entry)
+    if delimiter and (year is None or delimiter.start() < year.start()):
+        head = entry[: delimiter.start()].strip()
+        if delimiter.group() == "(" or re.match(
+            r"\s*[A-Z]\.", entry[delimiter.end() :]
+        ):
+            return head or None
+    elif year:
+        head = entry[: year.start()].rstrip().removesuffix(".").rstrip()
+    else:
+        return None
+    words = head.split()
+    if (
+        len(words) > 1
+        and words[-1]
+        .replace("-", "")
+        .replace("'", "")
+        .replace("\N{RIGHT SINGLE QUOTATION MARK}", "")
+        .isalpha()
+    ):
+        return words[-1]
+    return head or None
 
 
 def year_of(entry: str) -> str | None:
@@ -1487,8 +1506,8 @@ def _listed_entries(entry_lines: Sequence[str]) -> list[str]:
 
 
 def _citation_text(lines: Sequence[str]) -> str:
-    """Keep source line offsets and prevent citations from crossing paragraphs."""
-    return "\n".join(line or "\0" for line in lines)
+    """Mask inline code, keep line offsets and prevent cross-paragraph citations."""
+    return "\n".join(_blank(line, INLINE_CODE) if line else "\0" for line in lines)
 
 
 def _count_numbered(
@@ -1625,6 +1644,7 @@ def check_draft(
 
     intro = find("introduction")
     count = len(body.split())
+    print(f"words: the body has {count} words", file=sys.stderr)
     if not words[0] <= count <= words[1]:
         add(
             heads[intro][1] if intro is not None else 1,
@@ -1662,11 +1682,12 @@ def check_draft(
                 cited = _count_numbered(add, body_lines, listed, section_lines)
             else:
                 cited = _count_author_year(entries, " ".join(section_lines), body)
+            citation_count = f"references: the {review_section} cites {cited} of the list's {len(entries)} entries"
+            print(citation_count, file=sys.stderr)
             if not references[0] <= cited <= references[1]:
                 add(
                     heads[references_index][1],
-                    f"references: the {review_section} cites {cited} of the list's "
-                    f"{len(entries)} entries; the template asks for "
+                    f"{citation_count}; the template asks for "
                     f"{references[0]} to {references[1]}",
                     "references-count",
                     "5.1",

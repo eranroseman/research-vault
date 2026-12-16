@@ -2886,3 +2886,121 @@ def test_numbers_normalizes_compound_number_words(tmp_path):
     assert set(groups) == {"21", "32"}
     assert [loc["line"] for loc in groups["21"]] == [1, 3]
     assert [loc["line"] for loc in groups["32"]] == [2, 3]
+
+
+def test_numbered_citations_in_an_appendix_are_ignored(tmp_path):
+    path = tmp_path / "draft.md"
+    text = _numbered_draft().replace("Welcome.", "Welcome. See [19] and [99].")
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    assert result.returncode == 0, result.stdout
+    assert "references: entry [19] is not cited" in result.stderr
+
+
+def test_a_long_citation_range_is_capped():
+    assert checker.cited_numbers("[1-999]") == set(range(1, 202))
+
+
+def test_a_mixed_numbered_and_unnumbered_list_uses_author_year(tmp_path):
+    path = tmp_path / "draft.md"
+    text = valid_draft().replace("- Author 1 (2001).", "[1] Author 1 (2001).")
+    path.write_text(text.replace("Prior work:", "Prior work [99]:"), encoding="utf-8")
+    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    assert result.returncode == 0, result.stdout
+    assert "references: 16 entries in the list" in result.stderr
+
+
+def test_a_reversed_citation_range_names_no_entries():
+    assert checker.cited_numbers("[5-3]") == set()
+
+
+def test_duplicate_numbered_entries_count_as_one_cited_number(tmp_path):
+    path = tmp_path / "draft.md"
+    text = (
+        _numbered_draft(cited=15, listed=15)
+        .replace("[15] Author", "[3] Author")
+        .replace(", [15]", "")
+    )
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    assert result.returncode == 1
+    assert "references: 15 entries in the list" in result.stderr
+    assert "cites 14 of the list's 15 entries" in result.stdout
+
+
+@pytest.mark.parametrize(
+    ("entry", "surname"),
+    [
+        (
+            "- Paul M. Fitts. 1954. The information capacity of the human motor system.",
+            "Fitts",
+        ),
+        (
+            "- Stuart K. Card, William K. English, and Betty J. Burr. 1978. Evaluation of mouse.",
+            "Card",
+        ),
+        (
+            "- Card, S. K., English, W. K., & Burr, B. J. (1978). Evaluation of mouse.",
+            "Card",
+        ),
+        ("- van der Berg, J. (2020). A title.", "van der Berg"),
+        ("- ISO (2000). Ergonomic requirements.", "ISO"),
+        ("- World Health Organization (2020). A report.", "World Health Organization"),
+        ("1. Author 3 (2003). A paper.", "Author 3"),
+        (
+            "- Card, Stuart K., and English, William K. 1978. Evaluation of mouse.",
+            "Card",
+        ),
+        (
+            "- Stuart K. Card 3. 1978. A numbered author stays whole.",
+            "Stuart K. Card 3",
+        ),
+    ],
+)
+def test_first_surname_reads_family_first_and_given_first_entries(entry, surname):
+    assert checker.first_surname(entry) == surname
+
+
+def test_a_given_name_first_list_counts_its_cited_entries(tmp_path):
+    path = tmp_path / "draft.md"
+    text = valid_draft().replace("Author 0 (2000)", "Fitts (1954)")
+    text = text.replace("- Fitts (1954).", "- Paul M. Fitts. 1954.")
+    path.write_text(text, encoding="utf-8")
+    result = run(
+        "draft", str(path), "--supervisor", "Dr. Example", "--references", "16-16"
+    )
+    assert result.returncode == 0, result.stdout
+
+
+def test_bracketed_digits_in_inline_code_are_not_citations(tmp_path):
+    path = tmp_path / "draft.md"
+    log = "The log holds `scores[99]` and `[98]`."
+    path.write_text(
+        _numbered_draft(extra_citation=" and `[19]`")
+        .replace("We ask a question.", f"We ask a question. {log}")
+        .replace("Prior work [1]", f"{log} Prior work [1]"),
+        encoding="utf-8",
+    )
+    result = run(
+        "draft", str(path), "--supervisor", "Dr. Example", "--references", "18-18"
+    )
+    assert "[99]" not in result.stdout
+    assert "[98]" not in result.stdout
+    assert result.returncode == 0, result.stdout
+    assert "references: entry [19] is not cited" in result.stderr
+
+
+def test_the_word_and_citation_counts_are_printed_when_they_are_in_range(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(valid_draft(), encoding="utf-8")
+    result = run("--json", "draft", str(path), "--supervisor", "Dr. Example")
+    assert result.returncode == 0
+    assert json.loads(result.stdout) == []
+    count = json.loads(run("--json", "draft", str(path), "--word-count").stdout)[
+        "word_count"
+    ]
+    assert f"words: the body has {count} words" in result.stderr.splitlines()
+    assert (
+        "references: the Literature review cites 16 of the list's 16 entries"
+        in result.stderr.splitlines()
+    )
