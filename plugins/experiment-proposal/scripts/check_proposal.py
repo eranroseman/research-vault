@@ -92,8 +92,9 @@ ITEM = re.compile(
 # the first plugin version whose brief shape this checker checks; bump when the shape changes
 SHAPE_VERSION = (0, 2)
 # the first version whose checker holds the Looked up line; a brief frozen earlier keeps its lines
-ACCEPTED_VERSION = (0, 4)
 LOOKED_UP_VERSION = (0, 3)
+# The first version that checks accepted recommendations in frozen briefs.
+ACCEPTED_VERSION = (0, 4)
 LOOKED_UP = re.compile(
     r"^- \S.*?: \S.* \((?!recalled,)\S.*, (\d{4}-\d{2}-\d{2})\)$", re.IGNORECASE
 )
@@ -598,8 +599,7 @@ def open_items_defects(
     entries: dict[str, str],
     design_tree: set[str],
 ) -> None:
-    """`## Open items`: provisional items first, then the commands; every
-    provisional entry listed and every item named a provisional entry."""
+    """Check that partial answers and all provisional entries precede commands."""
     start, end = span
     seen_command = False
     referenced: set[str] = set()
@@ -2368,12 +2368,13 @@ def frontier_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
         for item_id, entry_status in status.items()
         if entry_status != "provisional"
     } - agent
+    open_items = (tree - status.keys()) | agent
     for item_id in ordered:
         item = items[item_id]
-        if frozen or (item_id in status and item_id not in agent):
+        if frozen or item_id not in open_items:
             continue
-        waits = [d for d in item.depends if d in tree and d not in status]
-        if item_id != "1.1" and "1.1" not in status and "1.1" not in waits:
+        waits = [d for d in ordered if d in item.depends and d not in status]
+        if item_id != "1.1" and "1.1" in open_items and "1.1" not in waits:
             waits.insert(0, "1.1")
         if waits:
             waiting.append({"item": item_id, "waits_for": waits})
