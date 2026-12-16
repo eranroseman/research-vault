@@ -32,7 +32,7 @@ Checklist: experiment-proposal 0.2.0
 
 ### 2.2 The session estimate
 
-- Decision: 2 devices by 9 combinations by 5 trials plus practice; 35 minutes.
+- Decision: One assigned device, 9 combinations by 5 trials plus practice. Allow 35 minutes for the full session.
 - Rationale: "Under 40 minutes keeps people from tiring."
 - Would change if: the pilot showed fatigue.
 - Status: settled
