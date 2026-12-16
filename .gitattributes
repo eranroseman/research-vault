@@ -1,3 +1,16 @@
 # The vendored Obsidian plugin files are upstream bytes, hashed in each SOURCE.json;
 # no checkout may convert their line endings.
 research_vault/templates/obsidian/plugins/** -text
+
+# The experiment-proposal vendor pins also cover raw bytes.
+plugins/experiment-proposal/agents/hci-researcher.md -text
+plugins/experiment-proposal/skills/the-ethics-board/SKILL.md -text
+plugins/experiment-proposal/skills/lit-search/scripts/arxiv.py -text
+plugins/experiment-proposal/skills/lit-search/scripts/common.py -text
+plugins/experiment-proposal/skills/lit-search/scripts/crossref.py -text
+plugins/experiment-proposal/skills/lit-search/scripts/dblp.py -text
+plugins/experiment-proposal/skills/lit-search/scripts/openalex.py -text
+plugins/experiment-proposal/skills/lit-search/scripts/opencitations.py -text
+plugins/experiment-proposal/skills/lit-search/scripts/search.py -text
+plugins/experiment-proposal/skills/lit-search/scripts/semantic_scholar.py -text
+plugins/experiment-proposal/skills/lit-search/scripts/snowball.py -text

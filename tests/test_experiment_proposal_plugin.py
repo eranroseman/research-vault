@@ -300,7 +300,7 @@ def test_the_subagent_is_renamed_with_a_marked_local_edit():
 ETHICS_BOARD = PLUGIN / "skills" / "the-ethics-board" / "SKILL.md"
 ETHICS_BODY_EDIT = (
     "Write this document to proposal/ethics-review.md.",
-    "When an input is missing and the arguments carry `agent` or the invoking message says no human will answer, name it and proceed with the study as described.",
+    "When an input is missing and the first argument is `agent` or the invoking message says no human will answer, name it and proceed with the study as described.",
 )
 # Issue #229: the board voiced researcher answers the user never gave.
 ETHICS_ANSWER_EDIT = "In the transcript, every researcher answer quotes or paraphrases the inputs given; where they are silent, the answer is `[no answer supplied]` and its file note records it as unanswered."
@@ -434,7 +434,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "a9569b99e78ca37aa28aff1da201523f4724df248e9d55a3029b4975b44d3cbd",
-    "skills/the-ethics-board/SKILL.md": "0feee82661bc6ecfa8f1464ceaa58b9ee89f44b508b5d11d885ee4c1dde5f8dd",
+    "skills/the-ethics-board/SKILL.md": "8ccc9e21b3664856e524a7dbfccc35593f79d792b9ab11d0d10af1f3163b632a",
     "skills/lit-search/scripts/arxiv.py": "fc75de208f4db405fa6c3c2339b1c0b01afba44134c04cc3f2fb4538f650d58b",
     "skills/lit-search/scripts/common.py": "fa5d47ce96c4976aa341942466f2c292f90195041fa16d345ecdebc10176a918",
     "skills/lit-search/scripts/crossref.py": "9f7626b91605b385f748a2457d302a5143610303237a5758ed8f2fa196143189",
@@ -503,13 +503,8 @@ def test_the_scripts_directory_holds_the_nine_vendored_scripts_and_the_wrapper()
 
 @pytest.mark.parametrize("name", [*LIT_SEARCH_SCRIPTS, "litsearch.py"])
 def test_lit_search_script_compiles(name):
-    result = subprocess.run(
-        [sys.executable, "-m", "py_compile", str(SCRIPTS / name)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stderr
+    script = SCRIPTS / name
+    compile(script.read_bytes(), str(script), "exec")
 
 
 # Run in a child process, where the suite's in-process socket block does not
@@ -864,7 +859,8 @@ def test_lit_search_names_the_wrapper_the_judged_file_the_indexes_and_the_target
     assert "the claim it" in text  # keep a source only with a named claim
     assert "item 5.2" in text
     assert "15 to 20" in text
-    assert "which indexes will answer" in text
+    assert "from the first round’s stderr" in text
+    assert "which indexes will answer" not in text
     assert "no Semantic Scholar key" in text
     # search.py's stderr hint names the section; a re-vendor that renames it fails here.
     source = (PLUGIN / "skills" / "lit-search" / "scripts" / "search.py").read_text(
