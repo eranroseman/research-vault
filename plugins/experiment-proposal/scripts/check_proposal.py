@@ -1013,7 +1013,12 @@ def handoff_lines(
     stage: str, target: str | None, config: Path, shown: str, project: Path
 ) -> list[str]:
     """The hand-off to research-wayfinder's interview stage, as `review` and
-    `design` print it."""
+    `design` print it. A target inside the project is printed relative to it,
+    as the user would type it in a new session there."""
+    if target and Path(target).is_absolute():
+        resolved = Path(target).resolve()
+        if resolved.is_relative_to(project.resolve()):
+            target = resolved.relative_to(project.resolve()).as_posix()
     tail = f" {target}" if target else ""
     single = f"/{WAYFINDER} interview {stage}{tail}"
 
