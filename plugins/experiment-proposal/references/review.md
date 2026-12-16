@@ -40,7 +40,7 @@ A fix is `fix N:` and quoted replacement text in the draft's tense and voice, or
 
 ## Cross-section consistency and Brief against draft
 
-One line per finding, `- fail: <what differs, both values, both locations>. fix N: ...`, or `- pass: ...` when there is none; a resolved finding reads `- pass (fix N applied): ...`. The checker's `draft <path> --numbers` report is the search, repeated numbers, amounts and percentages grouped by value with heading, line and context; the reviewer's lines are the findings. The brief's current decision for an item is its entry, or the latest amendment naming it.
+One line per finding, `- fail: <what differs, both values, both locations>. fix N: ...`, or `- pass: ...` when there is none; a resolved finding reads `- pass (fix N applied): ...`. The checker's `draft <path> --numbers` report is the search, repeated numbers, amounts and percentages grouped by value with heading, line and context; the reviewer's lines are the findings. The brief's current decision for an item is its entry, or the latest amendment naming it. If the draft relies on a recalled, unverified fact, flag the claim and name the verification needed.
 
 ## Summary
 
@@ -62,7 +62,7 @@ When `proposal/review.md` exists, the new pass reads it first: waivers kept with
 
 ## Hand-off
 
-End each pass’s reply with the lines `check_proposal.py handoff defend <draft path>` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). On an older install it prints `claude plugin update` or the single-skill installer command first. If absent, it prints both install forms.
+End each pass’s reply with the lines `check_proposal.py handoff defend <draft path>` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). Codex uses the same names with `$` mentions. The script prints the host's update instructions (such as `claude plugin update`) for an older install. If absent, it prints both install forms.
 
 ```text
 /oss:research-wayfinder interview defend proposal/draft.md
