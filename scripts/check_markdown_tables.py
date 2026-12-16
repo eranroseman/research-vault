@@ -13,10 +13,9 @@ PIPE = re.compile(r"(?<!\\)\|")
 DELIMITER_CELL = re.compile(r":?-+:?")
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 INDENTED = re.compile(r"^(?: {4}| {0,3}\t)")
-BLOCK_START = re.compile(
-    r"^ {0,3}(?:#{1,6}(?:\s|$)|(?:[-+*]|1[.)])(?:\s|$)"
-    r"|(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$)"
-)
+LIST_MARKER = re.compile(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?: {1,4}(?=[^ ])| )")
+THEMATIC_BREAK = re.compile(r"^ {0,3}(?:(?:-\s*){3,}|(?:\*\s*){3,}|(?:_\s*){3,})$")
+BLOCK_START = re.compile(r"^ {0,3}(?:#{1,6}(?:\s|$)|(?:[-+*]|[0-9]{1,9}[.)])(?:\s|$))")
 BACKTICKS = re.compile(r"`+")
 
 
@@ -118,24 +117,42 @@ def table_defects(text: str) -> list[tuple[int, str]]:
     columns = 0
     fence = ""
     quote_depth = 0
+    list_indents = [0]
     html_end: re.Pattern[str] | None = None
     for index, source_line in enumerate(lines):
         limit = quote_depth if fence or html_end is not None else None
         depth, line = _quote_content(source_line, limit)
         if depth != quote_depth:
             quote_depth = depth
+            list_indents = [0]
             columns = 0
             fence = ""
             html_end = None
+        line = line.expandtabs(4)
+        leading_spaces = len(line) - len(line.lstrip(" "))
+        while line.strip() and leading_spaces < list_indents[-1]:
+            list_indents.pop()
+            columns = 0
+            fence = ""
+            html_end = None
+        line = line[list_indents[-1] :]
         if html_end is not None:
             if html_end.search(line):
                 html_end = None
             continue
-        marker = FENCE.match(line)
         if fence:
+            marker = FENCE.match(line)
             if marker and marker[1].startswith(fence) and not marker[2].strip():
                 fence = ""
             continue
+        if THEMATIC_BREAK.match(line):
+            columns = 0
+            continue
+        if list_marker := LIST_MARKER.match(line):
+            list_indents.append(list_indents[-1] + list_marker.end())
+            line = line[list_marker.end() :]
+            columns = 0
+        marker = FENCE.match(line)
         if marker and (marker[1][0] == "~" or "`" not in marker[2]):
             fence = marker[1]
             columns = 0
@@ -156,9 +173,13 @@ def table_defects(text: str) -> list[tuple[int, str]]:
                 defects.append((index + 1, defect))
         elif index + 1 < len(lines) and not INDENTED.match(line) and "|" in line:
             delimiter_depth, delimiter = _quote_content(lines[index + 1])
+            delimiter = delimiter.expandtabs(4)
+            follows_list_indent = delimiter.startswith(" " * list_indents[-1])
+            delimiter = delimiter[list_indents[-1] :]
             cells = _cells(delimiter)
             if (
                 depth == delimiter_depth
+                and follows_list_indent
                 and len(delimiter.lstrip()) >= 2
                 and not re.match(r"^ {0,3}-[ \t]", delimiter)
                 and cells
