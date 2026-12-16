@@ -1111,6 +1111,9 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     numbered = re.split(r"\n(?=\d+\. \*\*)", steps)
     # step 8 without the closing paragraph
     numbered[-1] = numbered[-1].split("\n\n", 1)[0]
+    assert "Announce the draft path only at setup or when it changes" in numbered[1]
+    assert "If 1.1 has no entry, follow step 2" in numbered[1]
+    assert "an agent run prints the handoff and stops before rounds" in numbered[1]
     for phrase in (
         "check_proposal.py frontier proposal/design-brief.md",
         "`Unchanged by this answer:`",
