@@ -66,7 +66,6 @@ import os
 import re
 import shlex
 import sys
-import tomllib
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
@@ -1209,6 +1208,8 @@ def codex_plugin_version(path: Path) -> tuple[bool, tuple[int, ...], bool, str]:
 def codex_wayfinder_installs(
     project: Path,
 ) -> tuple[list[str], list[tuple[str, str, Path]]]:
+    import tomllib
+
     config = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     registry = config / "config.toml"
     notes: list[str] = []
