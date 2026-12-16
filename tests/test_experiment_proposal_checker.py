@@ -2972,11 +2972,15 @@ def test_a_given_name_first_list_counts_its_cited_entries(tmp_path):
     assert result.returncode == 0, result.stdout
 
 
-def test_bracketed_digits_in_inline_code_are_not_citations(tmp_path):
+@pytest.mark.parametrize(
+    ("ticks", "expression"),
+    [("`", "scores[99]"), ("``", "result [99]"), ("``", "result ` scores[99]")],
+)
+def test_bracketed_digits_in_inline_code_are_not_citations(tmp_path, ticks, expression):
     path = tmp_path / "draft.md"
-    log = "The log holds `scores[99]` and `[98]`."
+    log = f"The log holds {ticks}{expression}{ticks} and {ticks}[98]{ticks}."
     path.write_text(
-        _numbered_draft(extra_citation=" and `[19]`")
+        _numbered_draft(extra_citation=f" and {ticks}[19]{ticks}")
         .replace("We ask a question.", f"We ask a question. {log}")
         .replace("Prior work [1]", f"{log} Prior work [1]"),
         encoding="utf-8",

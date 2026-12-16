@@ -200,7 +200,8 @@ SENTENCE_END = re.compile(
 NUMBERING = re.compile(r"^\d+(?:\.\d+)*\.?\s*")
 PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9 _-]*\](?![(\[])|\bTODO\b|\bTBD\b")
 TASK_BOX = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]")
-INLINE_CODE = re.compile(r"`[^`]*`")
+# Both delimiters must be complete backtick runs of the same length.
+INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)")
 HEADING_NUMBER = re.compile(r"^#{1,6} ((?:\d+|[A-Z])(?:\.\d+)*[.)]?)(?=\s|$)")
 MONEY = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?")
 PERCENT = re.compile(r"\d[\d,]*(?:\.\d+)?\s?%")
