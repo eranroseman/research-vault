@@ -91,7 +91,7 @@ You are invited to take part in a study run by the author, a graduate student in
 
 ## Appendix C: session script
 
-"Welcome, and thank you for coming. Please read the consent form and sign it if you agree to take part. In this study you will select targets on the screen with two devices. Click on each target as quickly and accurately as you can. There are ten practice trials first. Begin when ready." After the first device: "Now the second device; the task is the same." After the second device: "That ends the session. The study compares the two devices on speed and accuracy. Thank you."
+"Welcome, and thank you for coming. Please read the consent form and sign it if you agree to take part. Please complete the demographic questionnaire so we can check whether you fit the study profile. In this study you will select targets on the screen with two devices. Click on each target as quickly and accurately as you can. There are ten practice trials first. Begin when ready." After the first device: "Now the second device; the task is the same." After the second device: "That ends the session. The study compares the two devices on speed and accuracy. Thank you."
 
 ## Appendix D: demographic questionnaire
 
