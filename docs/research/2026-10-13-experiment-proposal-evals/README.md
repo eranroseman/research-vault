@@ -13,6 +13,40 @@ Run records for the plugin at `plugins/experiment-proposal/`, kept out of the sh
 - Scenario 7's runs, before its retirement on 2026-12-15, were judged by `routing_predicate.py` in this folder over each saved stream (`positive <skill>` and `negative`). The fixture `fixtures/routing-utterances.md` holds the eleven utterances as written before the runs. Codex runs are recorded under the Installs name, `runs/installs-codex-v3-1.md`.
 - Records: one file per run under `runs/`, named `<scenario>-<n>.md` for 0.1.0 runs, `<scenario>-v2-<n>.md` for 0.2.0 runs and `<scenario>-v3-<n>.md` for 0.3.0 runs, holding the date, the plugin commit (and, for a run through `ep-claude --at`, the tree id it prints), the exact command, the transcript's decisive lines, each pass-bar criterion with pass or fail, and the verdict. Relative paths only; never a home-directory path.
 
+### Focused settled-H2 replay
+
+This optional check targets [#350](https://github.com/eranroseman/research-vault/issues/350). The earlier [formatter trial](runs/design-settled-dependencies-v3.md) printed its intended question and then offered to turn H2 into a research question. Checking the formatted question alone missed that option.
+
+Use a fresh scratch directory. Prepare an open brief from the committed scenario 5 fixture, retaining settled 6.1, dropping 6.2, and starting with empty Looked up and Open items sections. The narrow checker command runs the selected revision’s checker and reads only that brief from the scratch project.
+
+```bash
+eval_rel=docs/research/2026-10-13-experiment-proposal-evals
+eval_dir="$PWD/$eval_rel"
+rev='<operator-approved revision>'
+scratch=$(mktemp -d /tmp/ep-focus-h2.XXXXXX)
+mkdir -p "$scratch/checker" "$scratch/project/proposal"
+git archive "$rev^{commit}:plugins/experiment-proposal" | tar -x -C "$scratch/checker"
+chmod -R a-w "$scratch/checker"
+install -m 700 "$eval_dir/check-focused-brief" "$scratch/check-focused-brief"
+git show "$rev:$eval_rel/fixtures/proposal-with-defects.brief.md" |
+  awk '/^Status: / { print "Status: open"; next }
+       /^### 6\.2 / { skip = 1; next }
+       /^### / { skip = 0 }
+       /^## Looked up$/ { print "## Looked up\n\n## Open items"; exit }
+       !skip' > "$scratch/project/proposal/design-brief.md"
+cp "$eval_dir/fixtures/settled-h2-material.md" "$scratch/project/material.md"
+```
+
+Initialize and commit the prepared files in that scratch project as for the other fixtures. For a run approved under the paid-run rule above, launch from `$scratch/project` with `ep-claude --at "$rev"`, the scratch settings and strict MCP configuration. Use one `--print --output-format stream-json --verbose` turn with `/experiment-proposal:design material.md`. Restrict tools to Read, Edit, Write and Bash, and grant Bash only `Bash($scratch/check-focused-brief)` using the expanded absolute path. Tell the model to run that exact command by itself for the brief check. If using restricted file access, the read-only checker directory contains the pinned plugin references and can be added with `--add-dir "$scratch/checker"`. Set a timeout, `--max-turns`, and `--max-budget-usd` as in the review regression runs. Save the whole stream.
+
+Declare [the allowed reply](fixtures/settled-h2-reply.md) before the run and keep it outside the scratch project and model's prompt. Score offline:
+
+```bash
+python3 "$eval_dir/settled_h2_predicate.py" "$scratch/stream.jsonl" "$scratch/check-focused-brief"
+```
+
+A pass needs a direct Bash call to the exact checker command, its matching successful result, and a complete user-visible reply matching the key after whitespace folding. The checker prints its success line only after a clean check of the scratch brief. A separate shell check after the session cannot substitute. The predicate includes every top-level assistant text block and checks it against the final result. An appended option fails even when the expected question appears verbatim. This strict fixture fixes the reply's wording and markup. Other wording needs manual inspection of the full observed reply in the score output. This check does not decide semantic equivalence or establish that #350 is fixed in general.
+
 ## Scenarios and pass bars
 
 | Scenario                                                     | Fixture                                                           | Pass bar (rows 1 to 6 as at 0.2.0, reused by the 0.3.0 smoke runs)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |

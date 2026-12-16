@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Copy beside the scratch project and its pinned checker. Allow this command alone.
+set -euo pipefail
+
+scratch=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+if [[ $# -ne 0 || $(pwd -P) != "$scratch/project" || -L proposal ||
+-L proposal/design-brief.md || ! -f proposal/design-brief.md ]]; then
+  echo 'check-focused-brief: run without arguments in the prepared scratch project' >&2
+  exit 2
+fi
+python3 -I "$scratch/checker/scripts/check_proposal.py" brief proposal/design-brief.md
+printf '%s\n' 'focused brief check: OK'

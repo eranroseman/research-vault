@@ -21,9 +21,9 @@ permissions:
 jobs:
   quality:
     # The required status check (the ruleset on main names this context):
-    # form and lint, the offline suite with branch coverage, the CRAP ceiling
-    # and the duplicate gate. It reports in ~4 min; a landing waits for this
-    # job and never for the mutation gate below.
+    # plugin interpreter smoke checks, form and lint, the offline suite with
+    # branch coverage, the CRAP ceiling and the duplicate gate. A landing waits
+    # for this job and never for the mutation gate below.
     name: quality
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -31,6 +31,42 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false  # nothing after checkout fetches or pushes
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Experiment proposal hand-off on Python 3.11
+        run: |
+          smoke_root=$(mktemp -d)
+          trap 'rm -rf "$smoke_root"' EXIT
+          codex_home="$smoke_root/codex"
+          skill="$codex_home/plugins/cache/fixture/oss/2.47.0/skills/research-wayfinder"
+          mkdir -p "$skill" "$smoke_root/home"
+          printf '%s\n' '[plugins."oss@fixture"]' 'enabled = true' > "$codex_home/config.toml"
+          printf '%s\n' '---' 'name: research-wayfinder' \
+            'argument-hint: "[interview: idea or defend]"' '---' > "$skill/SKILL.md"
+          cd "$smoke_root"
+          env HOME="$smoke_root/home" CODEX_HOME="$codex_home" python \
+            "$GITHUB_WORKSPACE/plugins/experiment-proposal/scripts/check_proposal.py" \
+            handoff defend proposal/draft.md --host codex > "$smoke_root/actual"
+          printf '%s\n' "\$oss:research-wayfinder interview defend proposal/draft.md" | diff -u - "$smoke_root/actual"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.10'
+      - name: Experiment proposal diagnostic on Python 3.10
+        run: |
+          smoke_root=$(mktemp -d)
+          trap 'rm -rf "$smoke_root"' EXIT
+          status=0
+          env HOME="$smoke_root" CODEX_HOME="$smoke_root" python \
+            plugins/experiment-proposal/scripts/check_proposal.py \
+            handoff defend proposal/draft.md --host codex > "$smoke_root/stdout" 2> "$smoke_root/stderr" || status=$?
+          if [ "$status" -ne 2 ]; then
+            cat "$smoke_root/stderr"
+            printf 'Expected exit 2, got %s\n' "$status" >&2
+            exit 1
+          fi
+          test ! -s "$smoke_root/stdout"
+          printf '%s\n' 'check_proposal.py needs Python 3.11 or later' | diff -u - "$smoke_root/stderr"
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'

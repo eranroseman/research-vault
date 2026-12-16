@@ -7,8 +7,8 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 Use the repository named in the request or verify the intended owner and repository with `git remote -v`. Pass `--repo OWNER/REPO` explicitly on `gh issue` and `gh pr` write commands. For `gh api` writes, put that owner and repository in the endpoint path.
 
 - **Create an issue** with `gh issue create --repo OWNER/REPO --title "..." --body "..."`. Use `--body-file` for a multiline body.
-- **Read an issue** with `gh issue view <number> --repo OWNER/REPO --json number,title,body,labels,comments`.
-- **List issues** with `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` and the relevant `--label` and `--state` filters.
+- **List issues** with `gh issue list --repo OWNER/REPO --state open --label LABEL_A --label LABEL_B --json number,title,labels,url --jq '[.[] | {number,title,labels: [.labels[].name],url}]'`. Repeat `--label` to require every listed label. Use `--limit <count>` if you need more than the default 30 results.
+- **Read an issue** with `gh issue view <number> --repo OWNER/REPO --json number,title,body,labels,comments`. When a list appears stale after a write, read the affected issue directly with `gh issue view <number> --repo OWNER/REPO --json state,stateReason,labels,comments`.
 - **Comment on an issue** with `gh issue comment <number> --repo OWNER/REPO --body "..."` or use `--body-file` for a multiline comment.
 - **Apply or remove labels** with `gh issue edit <number> --repo OWNER/REPO --add-label "..."` or `--remove-label "..."`.
 
@@ -19,6 +19,14 @@ For code and documentation changes, confirm the commit is on remote `main` befor
 1. Post an update with the outcome, the merged commit when applicable, the verification results, and any remaining findings or follow-up issues. Post the update as its own comment so you can confirm that it is visible.
 2. If the issue's full scope is resolved, run `gh issue close <number> --repo OWNER/REPO --reason completed`. Keep partial fixes open and record the remaining work in the update.
 3. Read back the issue with `gh issue view <number> --repo OWNER/REPO --json state,stateReason,comments`. Verify the update is present and the issue has the intended state. If a step was interrupted or failed, read the current state and retry the missing action.
+
+Before landing a batch, record each affected issue and its intended outcome. For the readback in step 3, pass one `--issue` entry per affected ticket to `scripts/check_issue_closeout.py`. Take each comment ID from the `#issuecomment-` fragment of the posted update's link. Supply the intended outcome (`open` or `completed`), the full landed commit SHA (`-` when no commit applies), and a literal excerpt of the verification result from the posted update. The GitHub checks are read-only and report unmet outcomes by issue with a nonzero exit. The update may cite a shortened SHA of at least seven characters.
+
+```bash
+python scripts/check_issue_closeout.py --repo OWNER/REPO \
+  --issue 123 987654321 completed 0123456789abcdef0123456789abcdef01234567 "42 tests passed" \
+  --issue 124 987654322 open - "Reproduced with the synthetic fixture"
+```
 
 ## Sub-issues and dependencies
 
