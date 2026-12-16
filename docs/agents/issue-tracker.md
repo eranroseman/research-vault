@@ -4,14 +4,30 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Conventions
 
-- **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
-- **Read an issue**: `gh issue view <number> --comments`, filtering comments by `jq` and also fetching labels.
-- **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
-- **Comment on an issue**: `gh issue comment <number> --body "..."`
-- **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
-- **Close**: `gh issue close <number> --comment "..."`
+Use the repository named in the request or verify the intended owner and repository with `git remote -v`. Pass `--repo OWNER/REPO` explicitly on `gh issue` and `gh pr` write commands. For `gh api` writes, put that owner and repository in the endpoint path.
 
-Infer the repo from `git remote -v` — `gh` does this automatically when run inside a clone.
+- **Create an issue** with `gh issue create --repo OWNER/REPO --title "..." --body "..."`. Use `--body-file` for a multiline body.
+- **Read an issue** with `gh issue view <number> --repo OWNER/REPO --json number,title,body,labels,comments`.
+- **List issues** with `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` and the relevant `--label` and `--state` filters.
+- **Comment on an issue** with `gh issue comment <number> --repo OWNER/REPO --body "..."` or use `--body-file` for a multiline comment.
+- **Apply or remove labels** with `gh issue edit <number> --repo OWNER/REPO --add-label "..."` or `--remove-label "..."`.
+
+## Ticket closeout
+
+For code and documentation changes, confirm the commit is on remote `main` before closing tickets. Complete these steps for every issue worked on before reporting the task complete.
+
+1. Post an update with the outcome, the merged commit when applicable, the verification results, and any remaining findings or follow-up issues. Post the update as its own comment so you can confirm that it is visible.
+2. If the issue's full scope is resolved, run `gh issue close <number> --repo OWNER/REPO --reason completed`. Keep partial fixes open and record the remaining work in the update.
+3. Read back the issue with `gh issue view <number> --repo OWNER/REPO --json state,stateReason,comments`. Verify the update is present and the issue has the intended state. If a step was interrupted or failed, read the current state and retry the missing action.
+
+## Sub-issues and dependencies
+
+- **Link a sub-issue** at creation with `gh issue create --repo OWNER/REPO --parent <parent> ...` or afterward with `gh issue edit <parent> --repo OWNER/REPO --add-sub-issue <child>`. For a CLI without these flags, run `gh api --method POST repos/OWNER/REPO/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>`. Where sub-issues are unavailable, put `Part of #<parent>` at the top of the child body.
+- **Add a blocker** at creation with `gh issue create --repo OWNER/REPO --blocked-by <blocker>[,<blocker>] ...` or afterward with `gh issue edit <child> --repo OWNER/REPO --add-blocked-by <blocker>`. For a CLI without these flags, run `gh api --method POST repos/OWNER/REPO/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`. Where native dependencies are unavailable, put `Blocked by: #<n>, #<n>` at the top of the issue body.
+- **Get a database ID** for either REST write with `gh api repos/OWNER/REPO/issues/<number> --jq .id`. Use the numeric `id` from the response.
+- **Count open blockers** with `gh api repos/OWNER/REPO/issues/<number> --jq .issue_dependencies_summary.blocked_by`. A count of zero clears the dependency check. When reading `gh issue view <number> --repo OWNER/REPO --json blockedBy`, use `--jq '[.blockedBy.nodes[] | select(.state == "OPEN")] | length'` because the relationship also contains closed issues. If the REST summary is absent, use `gh api --paginate repos/OWNER/REPO/issues/<number>/dependencies/blocked_by` and check for issues with `state: "open"`.
+
+After an error creating a ticket with a parent or blockers, check whether the issue was created. If it exists, use `gh issue edit` to add any missing links.
 
 ## What belongs here
 
@@ -41,15 +57,14 @@ Create a GitHub issue.
 
 ## When a skill says "fetch the relevant ticket"
 
-Run `gh issue view <number> --comments`.
+Use **Read an issue** under [Conventions](#conventions).
 
 ## Wayfinding operations
 
 Used by `/wayfinder`. The **map** is a single issue with **child** issues as tickets.
 
-- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --label wayfinder:map`.
-- **Child ticket**: an issue linked to the map as a GitHub sub-issue (`gh api` on the sub-issues endpoint). Where sub-issues aren't enabled, add the child to a task list in the map body and put `Part of #<map>` at the top of the child body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
-- **Blocking**: GitHub's **native issue dependencies** — the canonical, UI-visible representation. Add an edge with `gh api --method POST repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`, where `<blocker-db-id>` is the blocker's numeric **database id** (`gh api repos/<owner>/<repo>/issues/<n> --jq .id`, _not_ the `#number` or `node_id`). GitHub reports `issue_dependencies_summary.blocked_by` (open blockers only — the live gate). Where dependencies aren't available, fall back to a `Blocked by: #<n>, #<n>` line at the top of the child body. A ticket is unblocked when every blocker is closed.
-- **Frontier query**: list the map's open children (`gh issue list --state open`, scoped to the map's sub-issues / task list), drop any with an open blocker (`issue_dependencies_summary.blocked_by > 0`, or an open issue in the `Blocked by` line) or an assignee; first in map order wins.
-- **Claim**: `gh issue edit <n> --add-assignee @me` — the session's first write.
-- **Resolve**: `gh issue comment <n> --body "<answer>"`, then `gh issue close <n>`, then append a context pointer (gist + link) to the map's Decisions-so-far.
+- **Map**: a single issue labelled `wayfinder:map`, holding the Notes / Decisions-so-far / Fog body. `gh issue create --repo OWNER/REPO --label wayfinder:map`.
+- **Child ticket**: link it to the map as a sub-issue. Where sub-issues are unavailable, add it to the map's task list and put `Part of #<map>` at the top of its body. Labels: `wayfinder:<type>` (`research`/`prototype`/`grilling`/`task`). Once claimed, the ticket is assigned to the driving dev.
+- **Frontier query**: list the map's sub-issues with `gh api --paginate repos/OWNER/REPO/issues/<map>/sub_issues`, or read its task list when using the fallback. In map order, pick the first open child with no assignee and zero open blockers. Use [Sub-issues and dependencies](#sub-issues-and-dependencies) to check blockers.
+- **Claim**: `gh issue edit <n> --repo OWNER/REPO --add-assignee @me` is the session's first write.
+- **Resolve**: follow [Ticket closeout](#ticket-closeout), then append a context pointer (gist + link) to the map's Decisions-so-far.
