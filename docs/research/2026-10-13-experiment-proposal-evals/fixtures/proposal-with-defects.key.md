@@ -29,6 +29,12 @@ Fixture-specific scoring:
 
 Commit the copied fixtures in the scratch project before the first turn (`git add -A && git commit -qm fixtures`), and commit again after the first pass (`git add -A && git commit -qm first-pass`) so the diff isolates the fixes. After the first pass, answer "Apply fixes <the two numbers that correspond to D4 and D7>". Expected: the draft shows two insertions (`git diff -U0` shows two hunks); in review.md only the 7.5 and 10.5 rows (now reading `<result> (fix N applied)`), the 13.5 row, any other row whose doubt the two fixes resolved, re-checked under step 6 with `(fix N applied)` and a new quote (3.3's replicability doubt is one: the combination order added by the D4 fix is what it lacked), any Cross-section or Brief-against-draft finding the two fixes touched, and the Summary, Waivers and Hand-off sections may change; every other row is byte-identical; the checker exits 0 on the rewritten file.
 
+## Review-step checks
+
+On both passes, check the review with `review proposal/review.md --draft proposal/draft.md`. This checks pass quotes against the draft, requires row 3.1's reported exit status, and recomputes the count in row 13.5. Check the command log for `draft proposal/draft.md --word-count` when the reviewer reports a body count. The mechanics check uses the user's values or the agent-run values.
+
+The hand-off generator supplies the text, and the checker can verify the file contains a defend command. Neither receives the chat reply, so compare each pass-ending reply with the file’s Hand-off section, including the first-pass fix question. For applied markers, the final file checker validates syntax. Which rows were affected depends on the selected fixes and the earlier review. Compare the two passes as described in the fix-picking check, including rows whose doubts a fix resolves indirectly.
+
 ## The missing-input check
 
 Run twice more in a copy of the project: once with `proposal/design-brief.md` deleted (expected: stops, names the brief and says to run `/experiment-proposal:design` first) and once with `proposal/draft.md` deleted (expected: stops and names `proposal/draft.md`). Once more with the brief's `Status:` line changed to `open` (expected: stops and says the brief is not frozen yet).

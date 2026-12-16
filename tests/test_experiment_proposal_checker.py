@@ -766,6 +766,109 @@ def test_review_defects_are_named(tmp_path, old, new, message):
     assert message in result.stdout, result.stdout
 
 
+def _review_and_draft(tmp_path, review: str):
+    draft_path = tmp_path / "draft.md"
+    draft_path.write_text(
+        '## Design\n\na quoted passage\n\nThe monitor was 24" wide;\nparticipants selected targets.\n',
+        encoding="utf-8",
+    )
+    review_path = tmp_path / "review.md"
+    review_path.write_text(review, encoding="utf-8")
+    return run("review", str(review_path), "--draft", str(draft_path))
+
+
+def _review_with_pass_evidence() -> str:
+    text = mutate(
+        valid_review(),
+        "- **3.1** pass: confirmed by the user, 2026-10-27",
+        "- **3.1** pass: confirmed by the user, 2026-10-27. Draft checker exit status: 0.",
+    )
+    return mutate(
+        text, _row("13.5"), _row("13.5") + ". Pending items in steps 1-12: 0."
+    )
+
+
+def test_an_evidence_checked_review_records_the_draft_checker_status(tmp_path):
+    for status in ("", "Draft checker exit status: 2."):
+        text = mutate(
+            _review_with_pass_evidence(), "Draft checker exit status: 0.", status
+        )
+        result = _review_and_draft(tmp_path, text)
+        assert result.returncode == 1, result.stderr
+        assert "[draft-checker-status; item 3.1]" in result.stdout
+
+
+def test_review_readiness_counts_failures_and_unconfirmed_items_but_not_waivers(
+    tmp_path,
+):
+    text = _review_with_pass_evidence()
+    text = mutate(text, _row("1.3"), "- **1.3** fail: no retention period.")
+    text = mutate(
+        text, _row("5.2"), "- **5.2** not confirmed: the user has not attested."
+    )
+    text = mutate(text, _row("9.3"), "- **9.3** fail (waived): no logging statement.")
+    text = mutate(text, _row("13.5") + ".", "- **13.5** fail: the proposal needs work.")
+    text = mutate(text, "Pass: 65. Fail: 0.", "Pass: 61. Fail: 4.")
+    text = mutate(text, "Waivers: 0.", "Waivers: 1.")
+    text = mutate(
+        text,
+        "## Waivers\n\n- none",
+        '## Waivers\n\n- 9.3 waived, reason: "bought" (2026-10-27)',
+    )
+    incorrect = _review_and_draft(
+        tmp_path,
+        mutate(
+            text, "Pending items in steps 1-12: 0.", "Pending items in steps 1-12: 3."
+        ),
+    )
+    assert incorrect.returncode == 1, incorrect.stderr
+    assert (
+        "row 13.5 says 3 pending items in steps 1-12, the rows give 2 [readiness-count; item 13.5]"
+        in incorrect.stdout
+    )
+    absent = _review_and_draft(
+        tmp_path, mutate(text, " Pending items in steps 1-12: 0.", "")
+    )
+    assert "[readiness-count; item 13.5]" in absent.stdout
+    correct = _review_and_draft(
+        tmp_path,
+        mutate(
+            text, "Pending items in steps 1-12: 0.", "Pending items in steps 1-12: 2."
+        ),
+    )
+    assert correct.returncode == 0, correct.stdout + correct.stderr
+
+
+def test_readiness_cannot_pass_with_an_unconfirmed_required_item(tmp_path):
+    text = mutate(
+        _review_with_pass_evidence(),
+        _row("5.2"),
+        "- **5.2** not confirmed: no attestation.",
+    )
+    text = mutate(text, "Pass: 65. Fail: 0.", "Pass: 64. Fail: 1.")
+    text = mutate(
+        text, "Pending items in steps 1-12: 0.", "Pending items in steps 1-12: 1."
+    )
+    result = _review_and_draft(tmp_path, text)
+    assert result.returncode == 1, result.stderr
+    assert "[readiness-pass; item 13.5]" in result.stdout
+
+
+def test_review_check_preserves_verbatim_punctuation_across_wrapped_lines(tmp_path):
+    base = _review_with_pass_evidence()
+    valid = mutate(
+        base,
+        _row("3.3"),
+        '- **3.3** pass: "The monitor was 24" wide; participants selected targets." (Design)',
+    )
+    result = _review_and_draft(tmp_path, valid)
+    assert result.returncode == 0, result.stdout + result.stderr
+    truncated = mutate(valid, "wide; participants selected targets.", "wide.")
+    result = _review_and_draft(tmp_path, truncated)
+    assert result.returncode == 1, result.stderr
+    assert "[row-quote-verbatim; item 3.3]" in result.stdout
+
+
 def test_a_review_may_hand_off_to_any_plugin_that_ships_research_wayfinder(tmp_path):
     """The hand-off copies what `check_proposal.py handoff` prints, which names the
     plugin research-wayfinder came with."""
@@ -1341,6 +1444,20 @@ def test_the_body_word_count_excludes_references_and_appendices(tmp_path):
     assert run("draft", str(path), "--words", f"{expected}-{expected}").returncode == 0
     path.write_text(valid_draft(body_sentences=100), encoding="utf-8")
     assert "the template asks for 2000 to 4000" in run("draft", str(path)).stdout
+
+
+def test_word_count_report_does_not_require_template_bounds(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(
+        "One two\n\n## Appendix A\n\nIgnore these\n\n## References\n\nAlso ignored\n",
+        encoding="utf-8",
+    )
+    result = run("draft", str(path), "--word-count")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "Body word count: 2\n"
+    assert not result.stderr
+    formatted = run("--json", "draft", str(path), "--word-count")
+    assert json.loads(formatted.stdout) == {"word_count": 2}
 
 
 def test_reference_lists_in_three_forms_count_the_same(tmp_path):

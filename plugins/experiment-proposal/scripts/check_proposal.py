@@ -3,11 +3,12 @@
 
 Usage:
     check_proposal.py [--json] brief proposal/design-brief.md
-    check_proposal.py [--json] review proposal/review.md
+    check_proposal.py [--json] review proposal/review.md [--draft proposal/draft.md]
     check_proposal.py [--json] draft proposal/draft.md [--sections "A, B, ..."]
         [--words 2000-4000] [--references 15-20] [--review-section "<heading>"]
         [--supervisor "<name>"]
     check_proposal.py [--json] draft proposal/draft.md --numbers
+    check_proposal.py [--json] draft proposal/draft.md --word-count
     check_proposal.py [--json] draft proposal/draft.md --placeholders [--placeholder-list "<heading>"]
     check_proposal.py [--json] handoff {idea,defend} [proposal/draft.md] [--host {claude,codex}]
 
@@ -15,9 +16,12 @@ Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 (a JSON list with --json). Exit 2: a file could not be read, the arguments
 were malformed, or the interpreter is older than 3.11.
 
-The two reports judge nothing, skip the mechanics and exit 0; --json gives
-{"numbers": [...]} and
-{"placeholders": [...], "unlisted": [...], "unused": [...]}.
+The draft reports judge nothing, skip the mechanics and exit 0. With --json,
+--numbers gives {"numbers": [...]}, --word-count gives {"word_count": N}, and
+--placeholders gives {"placeholders": [...], "unlisted": [...], "unused": [...]}.
+
+A review with --draft verifies current-pass evidence against the supplied draft,
+retaining the shape-only check for earlier reviews when no draft is supplied.
 
 handoff prints the hand-off to research-wayfinder's interview stage, judges
 nothing and exits 0 ({"handoff": [...]} with --json). It reads local files
@@ -122,7 +126,10 @@ RESULTS = (
     "not confirmed",
     "not checked",
 )
+PASSES = ("pass", "pass narrowly")
 FAILING = ("fail", "fail (waived)", "not confirmed")
+DRAFT_CHECKER_STATUS = re.compile(r"\bDraft checker exit status: [01](?:\.|$)")
+PENDING_ITEMS = re.compile(r"\bPending items in steps 1-12: (\d+)(?:\.|$)")
 ROW = re.compile(
     r"^- \*\*(\d{1,2}\.\d{1,2})\*\* ("
     + "|".join(re.escape(r) for r in RESULTS)
@@ -683,6 +690,13 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
 QUOTED = re.compile(r'(?<!\w)"[^"]*"')
 
 
+@dataclass(frozen=True)
+class ReviewRow:
+    line: int
+    result: str
+    evidence: str
+
+
 def _review_rows(
     add: Adder,
     lines: Sequence[str],
@@ -690,7 +704,7 @@ def _review_rows(
     section: tuple[int, int],
     name: str,
     expected: Sequence[str],
-    results: dict[str, str],
+    rows: dict[str, ReviewRow],
 ) -> None:
     start, end = section
     found: list[str] = []
@@ -722,7 +736,7 @@ def _review_rows(
             duplicate = True
             continue
         found.append(item_id)
-        results[item_id] = result
+        rows[item_id] = ReviewRow(number, result, rest)
         if item.kind == "defend-stage" and result != "not checked":
             add(
                 number,
@@ -744,7 +758,7 @@ def _review_rows(
                 "row-attested",
                 item_id,
             )
-        if result in ("pass", "pass narrowly"):
+        if result in PASSES:
             if item.kind == "draft-checked" and QUOTE.search(rest) is None:
                 add(
                     number,
@@ -876,7 +890,69 @@ def checker_line_defect(line: str) -> str | None:
     return None
 
 
-def check_review(path: Path, items: dict[str, Item]) -> list[Defect]:
+def current_review_defects(
+    add: Adder, rows: dict[str, ReviewRow], items: dict[str, Item], draft: str
+) -> None:
+    """Check the evidence that requires the current pass and draft."""
+    source = " ".join(clean(draft).split())
+    for item_id, row in rows.items():
+        if row.result not in PASSES or items[item_id].kind != "draft-checked":
+            continue
+        for quote in QUOTE.finditer(row.evidence):
+            if " ".join(quote[1].split()) not in source:
+                add(
+                    row.line,
+                    f"row {item_id}: quoted evidence does not appear verbatim in the draft",
+                    "row-quote-verbatim",
+                    item_id,
+                )
+                break
+
+    mechanics = rows.get("3.1")
+    if (
+        mechanics is not None
+        and DRAFT_CHECKER_STATUS.search(mechanics.evidence) is None
+    ):
+        add(
+            mechanics.line,
+            "row 3.1 needs `Draft checker exit status: 0.` or `Draft checker exit status: 1.`",
+            "draft-checker-status",
+            "3.1",
+        )
+    readiness = rows.get("13.5")
+    if readiness is None:
+        return
+    pending = sum(
+        item_key(item_id)[0] <= 12 and row.result not in (*PASSES, "fail (waived)")
+        for item_id, row in rows.items()
+    )
+    count = PENDING_ITEMS.search(readiness.evidence)
+    if count is None:
+        add(
+            readiness.line,
+            f"row 13.5 needs `Pending items in steps 1-12: {pending}.`",
+            "readiness-count",
+            "13.5",
+        )
+    elif int(count[1]) != pending:
+        add(
+            readiness.line,
+            f"row 13.5 says {count[1]} pending items in steps 1-12, the rows give {pending}",
+            "readiness-count",
+            "13.5",
+        )
+    if pending and readiness.result in PASSES:
+        add(
+            readiness.line,
+            "row 13.5 cannot pass while items in steps 1-12 are pending",
+            "readiness-pass",
+            "13.5",
+        )
+
+
+def check_review(
+    path: Path, items: dict[str, Item], *, draft: str | None = None
+) -> list[Defect]:
     lines = path.read_text(encoding="utf-8").splitlines()
     defects: list[Defect] = []
 
@@ -908,7 +984,7 @@ def check_review(path: Path, items: dict[str, Item]) -> list[Defect]:
             "sections",
         )
     by_name = {name: (start, end) for name, start, end in sections}
-    results: dict[str, str] = {}
+    rows: dict[str, ReviewRow] = {}
     ordered = sorted(items, key=item_key)
     if "Items" in by_name:
         _review_rows(
@@ -918,7 +994,7 @@ def check_review(path: Path, items: dict[str, Item]) -> list[Defect]:
             by_name["Items"],
             "Items",
             [i for i in ordered if i not in SUBSTANCE],
-            results,
+            rows,
         )
     if "Substance tests" in by_name:
         _review_rows(
@@ -928,8 +1004,11 @@ def check_review(path: Path, items: dict[str, Item]) -> list[Defect]:
             by_name["Substance tests"],
             "Substance tests",
             [i for i in SUBSTANCE if i in items],
-            results,
+            rows,
         )
+    if draft is not None:
+        current_review_defects(add, rows, items, draft)
+    results = {item_id: row.result for item_id, row in rows.items()}
     fixes = _fix_numbers(add, lines, by_name.get(JUDGED))
     findings = 0
     for name in ("Cross-section consistency", "Brief against draft"):
@@ -996,7 +1075,7 @@ def check_review(path: Path, items: dict[str, Item]) -> list[Defect]:
             number, match = summary
             computed = (
                 sum(1 for r in results.values() if r != "not checked"),
-                sum(1 for r in results.values() if r in ("pass", "pass narrowly")),
+                sum(1 for r in results.values() if r in PASSES),
                 sum(1 for r in results.values() if r in FAILING),
                 sum(1 for r in results.values() if r == "not checked"),
                 findings,
@@ -1384,6 +1463,38 @@ def _count_author_year(
     return cited
 
 
+def _draft_body(
+    lines: Sequence[str],
+    heads: Sequence[tuple[str, int, int]],
+    references_index: int | None,
+) -> tuple[list[str], list[tuple[int, int]]]:
+    body_end = (
+        heads[references_index][1] - 1 if references_index is not None else len(lines)
+    )
+    appendix_ranges = [
+        _block_of(heads, i, len(lines))
+        for i, (text, _, _) in enumerate(heads)
+        if _matches(text, "Appendix")
+    ]
+    body_lines = [
+        ""
+        if any(start <= number <= end for start, end in appendix_ranges)
+        else clean(line)
+        for number, line in enumerate(lines[:body_end], 1)
+    ]
+    return body_lines, appendix_ranges
+
+
+def draft_word_count(lines: Sequence[str]) -> int:
+    heads = _headings(lines)
+    references = next(
+        (i for i, (text, _, _) in enumerate(heads) if _matches(text, "References")),
+        None,
+    )
+    body_lines, _ = _draft_body(lines, heads, references)
+    return len(" ".join(body_lines).split())
+
+
 def check_draft(
     path: Path,
     sections: Sequence[str],
@@ -1424,21 +1535,12 @@ def check_draft(
             position = index + 1
             previous = name
     references_index = find("references")
-    appendix_ranges = [
-        block(i) for i, (text, _, _) in enumerate(heads) if _matches(text, "Appendix")
-    ]
-    body_end = (
-        heads[references_index][1] - 1 if references_index is not None else len(lines)
-    )
+    body_lines, appendix_ranges = _draft_body(lines, heads, references_index)
+    body = " ".join(body_lines)
 
     def in_appendix(number: int) -> bool:
         return any(start <= number <= end for start, end in appendix_ranges)
 
-    body_lines = [
-        "" if in_appendix(n) else clean(line)
-        for n, line in enumerate(lines[:body_end], 1)
-    ]
-    body = " ".join(body_lines)
     intro = find("introduction")
     count = len(body.split())
     if not words[0] <= count <= words[1]:
@@ -1771,14 +1873,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--json", action="store_true", help="print the defects as a JSON list"
     )
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("brief", "review"):
-        commands.add_parser(name).add_argument("path")
+    commands.add_parser("brief").add_argument("path")
+    review = commands.add_parser("review")
+    review.add_argument("path")
+    review.add_argument(
+        "--draft", type=Path, help="check current-pass evidence against the draft"
+    )
     draft = commands.add_parser("draft")
     draft.add_argument("path")
     add_draft_options(draft)
     reports = draft.add_mutually_exclusive_group()
     reports.add_argument(
         "--numbers", action="store_true", help="report repeated numbers; judges nothing"
+    )
+    reports.add_argument(
+        "--word-count",
+        action="store_true",
+        help="report the body word count; judges nothing",
     )
     reports.add_argument(
         "--placeholders",
@@ -1824,8 +1935,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "brief":
         defects = check_brief(path, items)
     elif args.command == "review":
-        defects = check_review(path, items)
-    elif args.numbers or args.placeholders:
+        try:
+            draft_text = (
+                args.draft.read_text(encoding="utf-8")
+                if args.draft is not None
+                else None
+            )
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"{args.draft}: cannot read: {error}", file=sys.stderr)
+            return 2
+        defects = check_review(path, items, draft=draft_text)
+    elif args.numbers or args.placeholders or args.word_count:
         lines = path.read_text(encoding="utf-8").splitlines()
         if args.numbers:
             numbers = numbers_report(lines)
@@ -1833,6 +1953,13 @@ def main(argv: Sequence[str] | None = None) -> int:
                 json.dumps({"numbers": numbers}, indent=2, ensure_ascii=False)
                 if args.json
                 else "\n".join(render_numbers(numbers))
+            )
+        elif args.word_count:
+            count = draft_word_count(lines)
+            text = (
+                json.dumps({"word_count": count})
+                if args.json
+                else f"Body word count: {count}"
             )
         else:
             report = placeholders_report(lines, args.placeholder_list)

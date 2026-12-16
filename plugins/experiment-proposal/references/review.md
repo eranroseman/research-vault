@@ -1,6 +1,6 @@
 # The review
 
-`proposal/review.md` is `review`'s record of one pass over the draft; `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" review proposal/review.md` (`../scripts/check_proposal.py` from this file where the variable stays unexpanded) checks the shape below, one line per defect; the wording of each value is yours to keep.
+`proposal/review.md` records one pass. Run `check_proposal.py review proposal/review.md --draft <draft path>` for shape and current draft evidence. Omit `--draft` to check the shape of an earlier review.
 
 ## Header
 
@@ -14,7 +14,7 @@ Checklist: experiment-proposal 0.3.0
 Checker: draft --words 2000-4000 --references 15-20 --supervisor "Dr. Example"
 ```
 
-`Draft:` says `(from the brief)` or `(named by the user)`; `Date:` is rewritten every pass. `Checker:` is the `draft` option set the pass ran, `draft [--sections "..."] --words A-B --references A-B [--review-section "<heading>"] [--supervisor "<name>"]`, checked when present; the next pass reads item 3.1's values from it alone, the course defaults when there is none, as for every 0.2.0 review.
+`Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores the `draft` options used, including `--words` and `--references`. The next pass takes values from that line or uses course defaults when none is present.
 
 ## Sections
 
@@ -33,6 +33,8 @@ Under Items, one row per checklist item except the six substance tests, in check
 ```
 
 The result is one of `pass`, `pass narrowly`, `fail`, `fail (waived)`, `not confirmed`, `not checked`. A pass or a narrow pass on a draft-checked item carries a quoted passage, verbatim and at most two sentences, then its location in parentheses (section heading and, where the draft has them, page or paragraph); no quote, no pass, and a placeholder quote (`[LIKE THIS]`, `TODO`, `TBD`) is no pass: the row is `fail` with a `decide:` fix naming what the author must supply, or `fail (waived)` with the reason. A pass on an attested item carries `confirmed by the user, <date>`; `not confirmed` is for the attested items only (3.1, 5.2, 13.1 and 13.4), written by an agent run with any earlier confirmation as text after the colon, counted under Fail until an interactive pass re-asks the item. Only items 13.2 and 13.3 read `not checked`. A failure says in one sentence what is missing, then its fix.
+
+Row 3.1 includes `Draft checker exit status: N.` with the mechanics check's exit code. Row 13.5 includes `Pending items in steps 1-12: N.`, counting unwaived failures and unconfirmed items. A positive count prevents a pass.
 
 A fix is `fix N:` and quoted replacement text in the draft's tense and voice, or `decide:` and the decision the user must make, naming `/experiment-proposal:design` when the brief must change. Fixes are numbered 1, 2, 3 in order of first appearance; `(fix N applied)` repeats a number.
 
@@ -60,7 +62,7 @@ When `proposal/review.md` exists, the new pass reads it first: waivers kept with
 
 ## Hand-off
 
-The closing text, printed in full at the end of every message that ends a pass and copied here: the lines `check_proposal.py handoff defend <draft path>` prints, run each time, then the seed list. The script checks, from local files, whether research-wayfinder offers the defend stage as a plugin (`/oss:research-wayfinder interview defend`, prefixed by the plugin's name) or as the single skill (`/research-wayfinder interview defend`), and prints that command; an install without the stage gets its update first (`claude plugin update <its key>`, or oss's installer re-run), none gets both install forms.
+End each pass’s reply with the lines `check_proposal.py handoff defend <draft path>` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). On an older install it prints `claude plugin update` or the single-skill installer command first. If absent, it prints both install forms.
 
 ```text
 /oss:research-wayfinder interview defend proposal/draft.md
