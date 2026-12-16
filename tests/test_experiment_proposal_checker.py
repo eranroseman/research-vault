@@ -3693,6 +3693,9 @@ def test_partial_answer_and_frontier(tmp_path):
     )
     path.write_text(text)
     assert run("brief", str(path)).returncode == 0
+    counts = json.loads(run("--json", "frontier", str(path)).stdout)["counts"]
+    assert counts["partial"] == 1
+    assert counts["none"] == 0
     result = run("frontier", str(path))
     assert (
         'Q1 (item 1.3), partial answer. Confirmed: "the two experimenters have access" (user, round 1). Ask only: how long the raw data are kept. Unchanged by this answer: item 1.1.'
@@ -3858,3 +3861,40 @@ def test_unreadable_frontier_exits_two(tmp_path):
     result = run("--json", "frontier", str(tmp_path / "absent.md"))
     assert result.returncode == 2
     assert result.stdout == ""
+
+
+def test_frontier_waits_in_checklist_order(tmp_path):
+    path = tmp_path / "brief.md"
+    brief = valid_brief("open")
+    for item in ("6.5", "7.1", "7.3"):
+        brief = _without_entry(brief, item)
+    path.write_text(brief)
+    assert "7.3 (for 6.5, 7.1)" in run("frontier", str(path)).stdout
+    report = json.loads(run("--json", "frontier", str(path)).stdout)
+    assert {"item": "7.3", "waits_for": ["6.5", "7.1"]} in report["waiting"]
+
+
+def test_reopened_agent_question_gates_other_open_items(tmp_path):
+    path = tmp_path / "brief.md"
+    brief = _without_entry(valid_brief("open"), "6.2")
+    path.write_text(
+        brief.replace(
+            "- Status: settled\n- Source: user, round 1",
+            "- Status: provisional\n- Source: agent run, 2026-12-16",
+            1,
+        )
+    )
+    report = json.loads(run("--json", "frontier", str(path)).stdout)
+    assert [q["item"] for q in report["frontier"]] == ["1.1"]
+    assert report["waiting"] == [{"item": "6.2", "waits_for": ["1.1"]}]
+
+
+def test_settled_agent_dependency_is_excluded_from_unchanged(tmp_path):
+    path = tmp_path / "brief.md"
+    before, entry = _without_entry(valid_brief("open"), "6.2").split("### 6.1", 1)
+    path.write_text(
+        before + "### 6.1" + entry.replace("user, round 1", "agent run, 2026-12-16", 1)
+    )
+    report = json.loads(run("--json", "frontier", str(path)).stdout)
+    assert [q["item"] for q in report["frontier"]] == ["6.1", "6.2"]
+    assert report["frontier"][1]["unchanged"] == []
