@@ -769,7 +769,7 @@ def test_review_defects_are_named(tmp_path, old, new, message):
 def _review_and_draft(tmp_path, review: str):
     draft_path = tmp_path / "draft.md"
     draft_path.write_text(
-        '## Design\n\na quoted passage\n\nThe monitor was 24" wide;\nparticipants selected targets.\n',
+        '## Design\n\na quoted passage\n\nThe monitor was 24" wide;\nparticipants selected targets.\n\n## Procedure\n\nSessions run in room 204 (Human Subjects Office checklist [HSO CHECKLIST PDF]). A second sentence stands alone. Next is [PENDING].\n',
         encoding="utf-8",
     )
     review_path = tmp_path / "review.md"
@@ -3212,3 +3212,95 @@ def test_codex_project_config_line_endings(project, home, newline):
         else "$oss:research-wayfinder interview defend proposal/draft.md\n"
     )
     assert result.stdout == expected
+
+
+@pytest.mark.parametrize(
+    ("item", "evidence", "rule", "flagged"),
+    [
+        ("10.5", 'pass: "## Design" (line 1)', "row-quote-heading", True),
+        (
+            "10.5",
+            'pass: "Design" (heading) and "a quoted passage" (Design)',
+            "row-quote-heading",
+            False,
+        ),
+        (
+            "10.5",
+            'fail: the draft says "equipment is never checked" (Procedure), contradicting Materials.',
+            "row-searched",
+            False,
+        ),
+        ("10.5", "fail: no mention of logging. fix 1: add it.", "row-searched", True),
+        ("5.2", "fail (waived): deferred.", "waiver-attested", True),
+        (
+            "3.1",
+            "not confirmed: Draft checker not run: word limit.",
+            "draft-checker-status",
+            False,
+        ),
+        (
+            "3.1",
+            "pass: Draft checker not run: word limit.",
+            "draft-checker-status",
+            True,
+        ),
+        ("10.5", 'pass: "Design" (Design).', "row-quote-heading", True),
+        (
+            "10.5",
+            'pass: "Sessions run in room 204" (Procedure).',
+            "pass-placeholder",
+            True,
+        ),
+        (
+            "10.5",
+            'pass: "A second sentence stands alone." (Procedure).',
+            "pass-placeholder",
+            False,
+        ),
+        ("10.5", "fail: never named. fix 1: add it.", "row-searched", True),
+        (
+            "10.5",
+            'fail: missing "recovery" (searched Procedure, including "crash"). fix 1: add it.',
+            "row-searched",
+            False,
+        ),
+        (
+            "10.5",
+            'fail: the timings conflict. fix 1: add "never reused".',
+            "row-searched",
+            False,
+        ),
+        (
+            "10.5",
+            'fail: "decide: later" (Design), but never names it.',
+            "row-searched",
+            True,
+        ),
+        (
+            "10.5",
+            'fail: "(searched Procedure)" (Design), but the name is missing.',
+            "row-searched",
+            True,
+        ),
+    ],
+)
+def test_draft_aware_review(tmp_path, item, evidence, rule, flagged):
+    text = _review_with_pass_evidence()
+    old = next(line for line in text.splitlines() if line.startswith(f"- **{item}** "))
+    if evidence.startswith(("not confirmed", "fail")):
+        text = mutate(text, _row("13.5") + ".", "- **13.5** fail: one item is pending.")
+        text = mutate(
+            text, "Pending items in steps 1-12: 0.", "Pending items in steps 1-12: 1."
+        )
+        text = mutate(text, "Pass: 65. Fail: 0.", "Pass: 63. Fail: 2.")
+    if rule == "waiver-attested":
+        text = mutate(text, "Waivers: 0.", "Waivers: 1.")
+        text = mutate(
+            text,
+            "## Waivers\n\n- none",
+            '## Waivers\n\n- 5.2 waived, reason: "deferred" (2026-10-27)',
+        )
+    result = _review_and_draft(tmp_path, mutate(text, old, f"- **{item}** {evidence}"))
+    assert (f"[{rule}; item {item}]" in result.stdout) is flagged
+    if rule == "waiver-attested":
+        assert "[readiness-count; item 13.5]" not in result.stdout
