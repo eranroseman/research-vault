@@ -3063,7 +3063,12 @@ def test_codex_project_settings(project, home, trust, user, entry, expected):
         result.stdout == "$oss:research-wayfinder interview defend proposal/draft.md\n"
     ) == expected
     if entry == "[broken":
-        assert "cannot read" in result.stdout
+        assert (
+            result.stdout
+            == f"research-wayfinder plugin install not checked: cannot read {project / '.codex/config.toml'}.\n"
+        )
+    elif not expected:
+        assert "is not installed" in result.stdout
 
 
 def test_codex_nearest_trusted_layer_wins(project, home):
@@ -3131,3 +3136,56 @@ def test_codex_worktree_trust_requires_registration(project, home, tmp_path):
             result.stdout
             == "$oss:research-wayfinder interview defend proposal/draft.md\n"
         ) == (directory == linked)
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "projects = []",
+        "[projects]\nelsewhere = 42",
+        '[projects.elsewhere]\ntrust_level = "yes"',
+    ],
+)
+def test_codex_invalid_trust_suppresses_standalone(project, home, setting):
+    registry = home / ".codex/config.toml"
+    registry.parent.mkdir()
+    registry.write_text(setting)
+    _wayfinder(
+        project / ".agents/skills/research-wayfinder", "[interview: idea or defend]"
+    )
+    result = handoff(project, "defend", "proposal/draft.md", "--host", "codex")
+    assert result.returncode == 0
+    assert (
+        result.stdout
+        == f"research-wayfinder plugin install not checked: cannot read {registry}.\n"
+    )
+
+
+@pytest.mark.parametrize("kind", ["directory", "invalid utf8"])
+def test_codex_unreadable_untrusted_layer(project, kind):
+    layer = project / ".codex/config.toml"
+    layer.parent.mkdir()
+    if kind == "directory":
+        layer.mkdir()
+    else:
+        layer.write_bytes(b"\xff")
+    result = handoff(project, "idea", "--host", "codex")
+    assert result.returncode == 0
+    assert (
+        result.stdout
+        == f"research-wayfinder plugin install not checked: cannot read {layer}.\n"
+    )
+
+
+def test_codex_windows_trust_key_precedence():
+    entries = {
+        "C:/Ä/Proj": {"trust_level": "trusted"},
+        "c:/Ä/PROJ": {"trust_level": "untrusted"},
+    }
+    assert checker._codex_trust_levels(entries, windows=True) == {
+        "c:/Ä/proj": "trusted"
+    }
+    entries["c:/Ä/proj"] = {"trust_level": "untrusted"}
+    assert checker._codex_trust_levels(entries, windows=True) == {
+        "c:/Ä/proj": "untrusted"
+    }

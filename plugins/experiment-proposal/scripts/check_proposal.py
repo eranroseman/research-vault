@@ -68,6 +68,7 @@ import json
 import os
 import re
 import shlex
+import stat
 import sys
 from dataclasses import asdict, dataclass
 from datetime import date
@@ -1363,21 +1364,51 @@ def _git_trust_root(checkout: Path) -> Path | None:
         if (
             actual.parent.name != "worktrees"
             or backlink.name != ".git"
-            or backlink.parent.resolve(strict=True) != checkout.resolve(strict=True)
-            or (actual / metadata(actual / "commondir")).resolve(strict=True) != common
+            or str(backlink.parent.resolve(strict=True))
+            != str(checkout.resolve(strict=True))
+            or str((actual / metadata(actual / "commondir")).resolve(strict=True))
+            != str(common)
         ):
             return None
         main = registration.parent.parent.parent
         owner = main / ".git"
         if not owner.is_dir():
             owner = gitdir(owner)
-        return main if owner.resolve(strict=True) == common else None
+        return main if str(owner.resolve(strict=True)) == str(common) else None
     except (OSError, ValueError, RuntimeError):
         return None
 
 
 class CodexConfigError(ValueError):
     """Codex cannot load a configuration layer."""
+
+
+_ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _codex_trust_levels(entries: object, *, windows: bool) -> dict[str, str]:
+    if not isinstance(entries, dict):
+        raise ValueError
+    levels: dict[str, str] = {}
+    # The exact folded key wins, then the least original spelling.
+    for key, entry in sorted(entries.items()):
+        if not isinstance(entry, dict):
+            raise ValueError
+        if "trust_level" not in entry:
+            continue
+        level = entry["trust_level"]
+        if level not in ("trusted", "untrusted"):
+            raise ValueError
+        normalized = key.translate(_ASCII_LOWER) if windows else key
+        if key == normalized or normalized not in levels:
+            levels[normalized] = level
+    return levels
+
+
+def _codex_config_text(path: Path) -> str:
+    if not stat.S_ISREG(path.stat().st_mode):
+        raise ValueError
+    return path.read_text(encoding="utf-8")
 
 
 def codex_plugin_settings(
@@ -1397,8 +1428,7 @@ def codex_plugin_settings(
     registry = config / "config.toml"
     try:
         try:
-            with registry.open("rb") as stream:
-                user = tomllib.load(stream)
+            user = tomllib.loads(_codex_config_text(registry))
         except FileNotFoundError:
             user = {}
         plugins = user.get("plugins", {})
@@ -1425,29 +1455,32 @@ def codex_plugin_settings(
         )
         checkout = next((d for d in directories if _git_marker(d)), None)
         main = _git_trust_root(checkout) if checkout else None
-        projects = user.get("projects", {})
+        windows = os.name == "nt"
+        projects = _codex_trust_levels(user.get("projects", {}), windows=windows)
         for directory in reversed(directories[: directories.index(root) + 1]):
             layer = directory / ".codex"
             if not layer.is_dir() or layer.resolve() == config.resolve():
                 continue
             trust = None
             for candidate in (directory, root, main):
-                if candidate is None or not isinstance(projects, dict):
+                if candidate is None:
                     continue
                 for path in (candidate.resolve(), candidate):
-                    entry = projects.get(str(path))
-                    if isinstance(entry, dict) and entry.get("trust_level") is not None:
-                        trust = entry["trust_level"]
+                    key = str(path)
+                    trust = projects.get(
+                        key.translate(_ASCII_LOWER) if windows else key
+                    )
+                    if trust is not None:
                         break
                 if trust is not None:
                     break
             registry = layer / "config.toml"
             try:
-                data = registry.read_bytes()
+                data = _codex_config_text(registry)
             except FileNotFoundError:
                 continue
             if trust == "trusted":
-                merge(tomllib.loads(data.decode()).get("plugins"))
+                merge(tomllib.loads(data).get("plugins"))
     except (OSError, ValueError, RuntimeError) as error:
         raise CodexConfigError(
             f"{WAYFINDER} plugin install not checked: cannot read {registry}."
