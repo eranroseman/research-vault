@@ -813,16 +813,17 @@ FIX_DEFINITION = re.compile(FIX.pattern + ":", FIX.flags)
 def _fix_text(line: str) -> str:
     """Mask inline code, quoted evidence, and a fix's replacement text."""
     line = _blank(_blank(line, INLINE_CODE), QUOTE)
-    definition = FIX_DEFINITION.search(line)
+    unquoted = _blank(line, QUOTED)
+    definition = FIX_DEFINITION.search(unquoted)
     if definition is None:
-        return _blank(line, QUOTED)
-    before = _blank(line[: definition.start()], QUOTED)
+        return unquoted
+    # Use the original quote boundaries for the replacement text.
     after = line[definition.end() :]
     first_quote = after.find('"')
     last_quote = after.rfind('"')
     if first_quote < last_quote:
         after = after[:first_quote] + " " + after[last_quote + 1 :]
-    return before + definition.group() + after
+    return unquoted[: definition.end()] + after
 
 
 def _fix_numbers(

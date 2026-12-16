@@ -2768,6 +2768,7 @@ def test_a_fix_number_below_one_is_a_fix_number_defect(tmp_path, old, new, absen
     [
         '- **7.5** fail: the logging delimiter `"` is not explained. fix 1: add to Design, "The logs use a comma delimiter".',
         '- **7.5** fail: add dimensions. fix 1: add to Design, "Use a 24" monitor and fix 2 known bugs first".',
+        '- **7.5** fail: the example says "fix 2: TBD". fix 1: add to Design, "Explain it".',
     ],
 )
 def test_quote_marks_in_a_row_neither_hide_nor_invent_a_fix(tmp_path, row):
