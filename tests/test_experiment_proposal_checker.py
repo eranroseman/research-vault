@@ -86,6 +86,42 @@ def test_the_checker_reads_the_shipped_checklist():
     assert ITEMS["13.2"].kind == "defend-stage"
 
 
+@pytest.mark.parametrize(
+    ("extra", "message"),
+    [
+        ("  a wrapped continuation", "not an item line"),
+        (
+            "- **8.99** (draft-checked; design-tree; depends on none) Other.",
+            "item 8.99 belongs to step 8, not Step 7",
+        ),
+    ],
+)
+def test_checklist_rejects_unplaceable_lines_inside_a_step(tmp_path, extra, message):
+    path = tmp_path / "checklist.md"
+    path.write_text(
+        "## Step 7: design\n\n"
+        "- **7.1** (draft-checked; design-tree; depends on none) An item.\n"
+        f"{extra}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=rf":4: {re.escape(message)}"):
+        checker.read_checklist(path)
+
+
+@pytest.mark.parametrize(
+    ("item_id", "dependencies"),
+    [
+        ("2.1", {"7.6"}),
+        ("13.10", {"7.6"}),
+        ("8.5", {"7.3", "7.6"}),
+        ("6.6", {"6.2"}),
+        ("13.7", {"6.6"}),
+    ],
+)
+def test_checklist_keeps_the_repointed_dependencies(item_id, dependencies):
+    assert dependencies <= set(ITEMS[item_id].depends)
+
+
 def test_an_unreadable_file_exits_2(tmp_path):
     result = run("brief", str(tmp_path / "missing.md"))
     assert result.returncode == 2
@@ -326,6 +362,112 @@ def test_amendments_have_the_pinned_shape(tmp_path):
         "lines must be exactly - New decision:, - Reason:, - Replaces:"
         in run("brief", str(path)).stdout
     )
+
+
+@pytest.mark.parametrize(
+    "stray", ["1. verify the per-cell count", "- verify it", "Verify it."]
+)
+def test_unrecognised_open_items_report_their_source_line(tmp_path, stray):
+    text = mutate(valid_brief(), "## Open items\n\n", f"## Open items\n\n{stray}\n")
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    line = text.splitlines().index(stray) + 1
+    result = run("brief", str(path))
+    assert result.returncode == 1
+    assert f"{path}:{line}:" in result.stdout
+    assert result.stdout.rstrip().endswith("[open-unexpected; item none]")
+    defects = json.loads(run("--json", "brief", str(path)).stdout)
+    assert [(d["rule"], d["item"], d["line"]) for d in defects] == [
+        ("open-unexpected", None, line)
+    ]
+
+
+@pytest.mark.parametrize("status", ["open", "frozen 2026-10-20"])
+@pytest.mark.parametrize("section", ["Decisions", "Amendments"])
+def test_a_brief_section_reports_stray_text_before_its_first_entry(
+    tmp_path, status, section
+):
+    text = valid_brief(status) + (
+        "\n## Amendments\n\n### 2026-11-02, item 7.1, Update\n"
+        "- New decision: change.\n- Reason: why.\n- Replaces: earlier.\n"
+    )
+    text = mutate(text, f"## {section}\n\n", f"## {section}\n\nStray text.\n")
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    line = text.splitlines().index("Stray text.") + 1
+    result = run("brief", str(path))
+    assert result.returncode == 1
+    assert f"{path}:{line}:" in result.stdout
+    assert result.stdout.rstrip().endswith("[entry-preamble; item none]")
+    defects = json.loads(run("--json", "brief", str(path)).stdout)
+    assert [(d["rule"], d["item"], d["line"]) for d in defects] == [
+        ("entry-preamble", None, line)
+    ]
+
+
+@pytest.mark.parametrize("status", ["open", "frozen 2026-10-20"])
+def test_a_brief_reports_the_first_decision_in_a_demoted_heading(tmp_path, status):
+    text = mutate(valid_brief(status), "### 1.1", "#### 1.1")
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("--json", "brief", str(path))
+    assert result.returncode == 1
+    defects = json.loads(result.stdout)
+    line = next(
+        n for n, line in enumerate(text.splitlines(), 1) if line.startswith("#### 1.1")
+    )
+    assert ("entry-preamble", None, line) in [
+        (d["rule"], d["item"], d["line"]) for d in defects
+    ]
+    assert any(
+        d["rule"] == "frozen-missing" and d["item"] == "1.1" for d in defects
+    ) == status.startswith("frozen")
+
+
+@pytest.mark.parametrize(
+    ("site", "rule", "item"),
+    [
+        ("looked-up", "looked-up-line", None),
+        ("status", "header-status", None),
+        ("old-status", "header-status", None),
+        ("amendment", "amendment-heading", None),
+        ("old-amendment", "amendment-heading", None),
+        ("review", "row-confirmed", "3.1"),
+    ],
+)
+@pytest.mark.parametrize("date", ["2026-13-45", "2026-02-30", "2028-02-29"])
+def test_checker_requires_real_calendar_dates(tmp_path, site, rule, item, date):
+    text = valid_brief().replace(
+        "experiment-proposal 0.2.0", "experiment-proposal 0.3.0"
+    )
+    command = "brief"
+    if site.startswith("old-"):
+        text = text.replace("experiment-proposal 0.3.0", "experiment-proposal 0.1.0")
+    if site.endswith("status"):
+        text = mutate(text, "Status: frozen 2026-10-20", f"Status: frozen {date}")
+    elif site.endswith("amendment"):
+        text += (
+            f"\n## Amendments\n\n### {date}, item 7.1, Update\n"
+            "- New decision: change.\n- Reason: why.\n- Replaces: earlier.\n"
+        )
+    elif site == "looked-up":
+        text = mutate(text, "a source, 2026-10-20", f"a source, {date}")
+    else:
+        command = "review"
+        text = mutate(
+            valid_review(),
+            "confirmed by the user, 2026-10-27",
+            f"confirmed by the user, {date}",
+        )
+    path = tmp_path / f"{command}.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("--json", command, str(path))
+    if date == "2028-02-29":
+        assert result.returncode == 0, result.stdout
+    else:
+        assert result.returncode == 1
+        defects = json.loads(result.stdout)
+        assert [(d["rule"], d["item"]) for d in defects] == [(rule, item)]
 
 
 def test_mdformat_escapes_do_not_break_the_brief(tmp_path):
@@ -1248,6 +1390,58 @@ def test_a_citation_without_an_entry_is_a_defect_under_item_3_3(tmp_path):
     )
 
 
+def test_a_wrapped_citation_defect_points_to_the_opening_bracket(tmp_path):
+    text = _numbered_draft(cited=14, listed=20, extra_citation=" and [15,\n21]")
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("--json", "draft", str(path))
+    assert result.returncode == 1
+    defects = json.loads(result.stdout)
+    line = next(
+        n for n, line in enumerate(text.splitlines(), 1) if line.endswith("and [15,")
+    )
+    assert [(d["rule"], d["item"], d["line"]) for d in defects] == [
+        ("citation-no-entry", "3.3", line)
+    ]
+    assert "[21] is cited" in defects[0]["message"]
+
+
+@pytest.mark.parametrize(
+    ("entry", "year"),
+    [
+        ("- Smith, J. The 1990s web. 2004. ACM.", "2004"),
+        ("- Smith, J. The 1990s web. ACM.", None),
+        ("- Smith, J. 1999a. Title.", "1999a"),
+    ],
+)
+def test_reference_year_distinguishes_a_decade_from_a_year(entry, year):
+    assert checker.year_of(entry) == year
+
+
+def test_reference_subheading_ends_a_wrapped_entry():
+    entries = checker._listed_entries(
+        ["- Fitts, P. Info.", "  1954. ACM.", "### Measures", "- Card, S. 1978. Mouse."]
+    )
+    assert entries == ["- Fitts, P. Info. 1954. ACM.", "- Card, S. 1978. Mouse."]
+
+
+def test_author_year_reference_can_put_a_title_with_a_decade_before_the_year(tmp_path):
+    text = mutate(
+        valid_draft(reference_count=14), "Prior work: ", "Prior work: Smith (2004); "
+    )
+    text = mutate(
+        text,
+        "## References\n\n",
+        "## References\n\n- Smith, J. The 1990s web. 2004. ACM.\n",
+    )
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path))
+    assert result.returncode == 0, result.stdout
+    assert "references: 15 entries in the list" in result.stderr
+    assert "Smith" not in result.stderr
+
+
 def test_an_author_year_entry_counts_when_its_first_surname_and_year_are_cited(
     tmp_path,
 ):
@@ -1428,7 +1622,7 @@ def test_singular_and_plural_words_match_and_appendix_stays_exact():
     assert checker._singular("research questions and hypotheses") == (
         "research question and hypothes"
     )
-    assert checker._singular("hypothesis") == "hypothesi"
+    assert checker._singular("hypothesis") == "hypothes"
     assert checker._singular("appendices") == "appendic"
     assert checker._singular("s") == "s"
     assert checker._singular("procedures") == "procedur"
@@ -1544,6 +1738,116 @@ def test_the_supervision_sentence_is_sought_in_the_consent_appendix_first(tmp_pa
     )
 
 
+@pytest.mark.parametrize("fence", ["```markdown", "   ~~~~markdown"])
+def test_required_sections_inside_a_code_fence_do_not_count(tmp_path, fence):
+    text = mutate(valid_draft(), "## Procedure\n", f"{fence}\n## Procedure\n")
+    text = mutate(text, "## References\n", f"{fence[:-8]}\n## References\n")
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path))
+    assert result.returncode == 1
+    assert "`Procedure` not found" in result.stdout
+    assert "`Design` not found" in result.stdout
+    assert "no `References` heading" not in result.stdout
+
+
+@pytest.mark.parametrize("break_line", ["* * *", "---", "___"])
+def test_a_thematic_break_is_not_a_contributions_list(tmp_path, break_line):
+    text = mutate(valid_draft(), "- an estimate;\n- a test;\n- a program.", break_line)
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path))
+    assert result.returncode == 1
+    assert "introduction: no bullet list" in result.stdout
+
+
+@pytest.mark.parametrize("marker", ["+", "1)"])
+def test_markdown_list_markers_keep_references_separate(tmp_path, marker):
+    text = re.sub(
+        r"^- (Author .*?)$", rf"{marker} \1", valid_draft(), flags=re.MULTILINE
+    )
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path))
+    assert result.returncode == 0, result.stdout
+    assert "references: 16 entries in the list" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("heading", "name"),
+    [
+        ("Procedural details", "Procedure"),
+        ("Research Questionnaire", "Research questions"),
+        ("Designer notes", "Design"),
+        ("Methodology", "Method"),
+    ],
+)
+def test_required_draft_section_names_match_whole_words(heading, name):
+    assert not checker._matches(heading, name)
+
+
+@pytest.mark.parametrize(
+    "next_text", ["Dr. Example will answer questions.", "### Dr. Example"]
+)
+def test_supervisor_name_must_be_in_the_same_sentence(tmp_path, next_text):
+    text = mutate(
+        valid_draft(),
+        "Dr. Example as a course project. You may stop at any time.",
+        f"Prof. J. Other.\n{next_text}",
+    )
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("--json", "draft", str(path), "--supervisor", "Dr. Example")
+    assert result.returncode == 1
+    (defect,) = json.loads(result.stdout)
+    assert defect["rule"] == "supervisor-name"
+    assert "names 'Prof. J. Other'" in defect["message"]
+    assert defect["line"] == text.splitlines().index("## Appendix B: consent form") + 1
+
+
+@pytest.mark.parametrize(
+    ("heading", "replacement", "flag", "value", "rule", "anchor"),
+    [
+        ("Introduction", "Introduction", "--words", "1-2", "words", "Introduction"),
+        (
+            "References",
+            "Bibliography",
+            "--words",
+            "1-9999",
+            "references-heading",
+            "Appendix A: recruiting announcement",
+        ),
+        (
+            "Literature review",
+            "Prior work",
+            "--words",
+            "1-9999",
+            "references-section",
+            "References",
+        ),
+        (
+            "Appendix B: consent form",
+            "Appendix B: consent form",
+            "--words",
+            "1-9999",
+            "supervision",
+            "Appendix B: consent form",
+        ),
+    ],
+)
+def test_draft_defects_use_the_nearest_section_location(
+    tmp_path, heading, replacement, flag, value, rule, anchor
+):
+    text = valid_draft().replace(f"## {heading}\n", f"## {replacement}\n")
+    if rule == "supervision":
+        text = text.replace("under the supervision of", "supervised by")
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("--json", "draft", str(path), flag, value)
+    defect = next(d for d in json.loads(result.stdout) if d["rule"] == rule)
+    assert defect["line"] == text.splitlines().index(f"## {anchor}") + 1
+
+
 def _numbers_fixture() -> str:
     """52 twice in prose, 36 once in the body and once in a consent-headed
     appendix, 45 once, a citation bracket `[52]` beside "participants", a
@@ -1598,6 +1902,9 @@ def test_numbers_groups_repeated_values_and_masks_citations_code_and_heading_num
     text_mode = run("draft", str(path), "--numbers")
     assert text_mode.returncode == 0
     assert "52: 2 occurrences\n  Participants (line " in text_mode.stdout
+    assert "$847: 1 occurrence\n  Participants (line " in text_mode.stdout
+    assert "93%: 1 occurrence\n" in text_mode.stdout
+    assert "1 occurrences" not in text_mode.stdout
     # the report mode judges nothing: the mechanics of the same draft would fail
     assert run("draft", str(path), "--words", "1-2").returncode == 1
 
