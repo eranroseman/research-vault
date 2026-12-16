@@ -155,6 +155,8 @@ The 0.1.0 and 0.2.0 rows labelled 7 Installs stay as evidence; scenario 7 at 0.3
 | `runs/real-material-v3-1.md`                        | 8 Real material                                              | `ca928aa` (Part 2 re-run `39cb410`) | Recorded, no bar: copies A and B, Parts 1 to 4; round 2's exclude not exercised                                                                                             |
 | `runs/real-material-v3-2.md`                        | 8 Real material                                              | `55be7ea3`                          | Recorded, no bar: Part 4 again; the judged-file exclude held in a fresh session                                                                                             |
 
+The [managed literature-search replay](runs/lit-search-managed-rounds-v3-1.md) followed the scenario 8 record with a live agent and stubbed index retrieval for #353.
+
 Commits cited by records written before the rebase of 2026-12-15, with their equivalents on the branch:
 
 - `ca928aa` → `085046da` (docs(experiment-proposal): README marks an agent run by the token `agent` as first argument; the Codex record counts review's pre-load calls to the rows' first appearance)
