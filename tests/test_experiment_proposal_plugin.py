@@ -959,7 +959,12 @@ def test_readme_states_the_lens_the_mechanics_the_prerequisites_and_the_vendored
     assert "--out" in text
     assert "compact by default" in text
     assert "DBLP on a short query of its own" in text
-    assert "only after every kept seed has been expanded once" in text
+    assert "after every kept seed has been expanded once" in text
+    assert "fill the reference target" in text
+    assert (
+        "Your search terms, seed DOIs and `CONTACT_EMAIL`, when set, go to every index queried."
+        in text
+    )
     assert "every repeated integer of two or more digits that is not a year" in text
     assert "every repeated number" not in text
     assert "HTTP 429 in `search` mode" in text
@@ -1300,3 +1305,21 @@ def test_attribution_mirrors_the_notices_credits():
     pm = paragraph("**[mohitagw15856/pm-claude-skills]")
     assert "unreachable on 2026-10-24" in pm
     assert "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f" in pm
+
+
+def test_lit_search_states_the_rules_the_wrapper_cannot_hold():
+    text = _skill_text("lit-search")
+    clauses = (
+        "one seed per call",
+        "--limit-per-seed 5",
+        "kept | already in the draft",
+        "Only the scripts read credentials",
+        "stops with a one-line ask",
+        "skips snowballing and says so",
+        "Do these steps in one conversation",
+        "# target:",
+        "despite the exclude",
+        "every index queried",
+        "leaves item 5.2 open",
+    )
+    assert [clause for clause in clauses if clause not in text] == []

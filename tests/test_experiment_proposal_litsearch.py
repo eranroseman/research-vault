@@ -878,3 +878,76 @@ def test_inaccessible_default_parent_is_a_read_error(
     assert wrapper.main(command) == 2
     assert f"{judged_project}: cannot read:" in capsys.readouterr().err
     assert not federate
+
+
+_TARGET_LEDGER = (
+    "# target: 3\nA | kept | already in the draft\nB | kept | already in the draft\n"
+)
+
+
+def _begin_target_round(ledger, capsys, content):
+    ledger.write_text(content, encoding="utf-8")
+    assert wrapper.main(["search", "q", "--judge"]) == 0
+    return ["record-round", "--round", _round_id(capsys.readouterr().err)]
+
+
+def test_a_round_that_would_overfill_the_target_is_refused_whole(
+    judged_project, capsys
+):
+    command = _begin_target_round(judged_project, capsys, _TARGET_LEDGER)
+    pending = wrapper.pending_path(judged_project)
+    original = judged_project.read_bytes(), pending.read_bytes()
+    assert wrapper.main([*command, '[["kept", "claim"], ["kept", "claim"]]']) == 2
+    assert (
+        "this round keeps 2; the target of 3 leaves 1: keep at most 1"
+        in capsys.readouterr().err
+    )
+    assert (judged_project.read_bytes(), pending.read_bytes()) == original
+
+
+def test_a_round_within_the_target_records_and_reports_the_slots(
+    judged_project, capsys
+):
+    command = _begin_target_round(judged_project, capsys, _TARGET_LEDGER)
+    assert wrapper.main([*command, '[["kept", "claim"], ["rejected", "scope"]]']) == 0
+    assert capsys.readouterr().err.endswith("(3 kept, 1 rejected); target 3, 0 left\n")
+    assert judged_project.read_text().startswith(_TARGET_LEDGER)
+    assert not wrapper.pending_path(judged_project).exists()
+
+
+@pytest.mark.parametrize("command", [["search", "q"], ["snowball", "10.1000/seed"]])
+def test_a_filled_target_starts_no_managed_round(
+    judged_project, capsys, federate, monkeypatch, command
+):
+    def unexpected(*args):
+        pytest.fail("a filled target must stop before retrieval")
+
+    monkeypatch.setattr(wrapper.snowball, "expand", unexpected)
+    judged_project.write_text(_TARGET_LEDGER.replace("target: 3", "target: 2"))
+    assert wrapper.main([*command, "--judge"]) == 3
+    assert "target reached: 2 kept of 2; start no new round" in capsys.readouterr().err
+    assert not federate
+    assert not wrapper.pending_path(judged_project).exists()
+
+
+def test_an_unmanaged_search_ignores_the_target(judged_project, capsys, federate):
+    judged_project.write_text(_TARGET_LEDGER.replace("target: 3", "target: 2"))
+    assert wrapper.main(["search", "q"]) == 0
+    assert federate
+    assert "target reached" not in capsys.readouterr().err
+
+
+def test_a_target_line_behind_a_byte_order_mark_is_read(judged_project, capsys):
+    command = _begin_target_round(
+        judged_project, capsys, "\ufeff" + _TARGET_LEDGER + "# target: 99\n"
+    )
+    assert wrapper.main([*command, '[["kept", "claim"], ["kept", "claim"]]']) == 2
+    assert "the target of 3 leaves 1" in capsys.readouterr().err
+
+
+def test_a_ledger_without_a_target_has_no_cap(judged_project, capsys):
+    command = _begin_target_round(
+        judged_project, capsys, _TARGET_LEDGER.split("\n", 1)[1]
+    )
+    assert wrapper.main([*command, '[["kept", "claim"], ["kept", "claim"]]']) == 0
+    assert capsys.readouterr().err.endswith("(4 kept, 0 rejected)\n")
