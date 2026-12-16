@@ -1,0 +1,52 @@
+import pytest
+
+from scripts.check_markdown_tables import main, table_defects
+
+HEAD = "| a | b |\n| - | - |\n"
+
+
+@pytest.mark.parametrize(
+    ("row", "needle"),
+    [
+        ("| x | `y|z` |", r"write it as \|"),
+        ("| x | y | z |", "3 cells, its header has 2"),
+        ("| x | ``y|z`` |", r"write it as \|"),
+    ],
+)
+def test_a_row_mdformat_would_cut_is_reported_at_its_line(row, needle):
+    assert [(n, needle in m) for n, m in table_defects(HEAD + row + "\n")] == [
+        (3, True)
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        HEAD + "| x | `y\\|z` |\n",
+        HEAD + "| x | [[target\\|alias]] |\n",
+        "```text\n| a | b |\n| - | - |\n| x | `y|z` | q |\n```\n",
+        "a | b in prose, and `c|d` in a code span\n",
+        HEAD + "| x |\n",
+        "    | a | b |\n    | - | - |\n    | x | `y|z` | q |\n",
+        "a | b\n-|-|-\nx|y|z|w\n",
+        "a | b\n-|-|\n# A heading with x | y | z\n",
+        "a | b\n- | -\nx | y | z\n",
+        "ordinary prose\n---\nmore prose with x | y | z\n",
+    ],
+)
+def test_safe_shapes_pass(text):
+    assert table_defects(text) == []
+
+
+def test_every_owned_file_passes_and_main_exits_0():
+    assert main([]) == 0
+
+
+def test_main_reports_explicit_path_and_exits_1(tmp_path, capsys):
+    path = tmp_path / "draft.md"
+    path.write_text(HEAD + "| x | y | z |\n", encoding="utf-8")
+    assert main([str(path)]) == 1
+    assert capsys.readouterr().out == (
+        f"{path}:3: row has 3 cells, its header has 2;"
+        " fix the cell count or write a literal pipe as \\|\n"
+    )
