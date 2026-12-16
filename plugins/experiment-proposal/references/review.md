@@ -4,7 +4,7 @@
 
 ## Header
 
-Four lines before the first section, and an optional fifth:
+Four header lines, plus `Checker:` when mechanics ran:
 
 ```text
 Brief: proposal/design-brief.md (frozen 2026-10-20)
@@ -14,11 +14,11 @@ Checklist: experiment-proposal 0.3.0
 Checker: draft --words 2000-4000 --references 15-20 --supervisor "Dr. Example"
 ```
 
-`Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores the `draft` options used, including `--words` and `--references`. The next pass takes values from that line or uses course defaults when none is present.
+`Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores `draft` and its options, without the path.
 
 ## Sections
 
-`## Items`, `## Cross-section consistency`, `## Brief against draft`, `## Substance tests`, `## Summary`, `## Waivers`, `## Hand-off`, in that order, no others, except an optional `## Judged` after Items: the research questions and hypotheses this pass judged, quoted verbatim from the draft, one per line; the next pass says in its reply when the draft's changed, and the checker reads nothing from them.
+`## Items`, `## Cross-section consistency`, `## Brief against draft`, `## Substance tests`, `## Summary`, `## Waivers`, `## Hand-off`, in that order, no others, except an optional `## Judged` after Items. Quote the judged questions and hypotheses verbatim, one per line. Report changes to them in the reply.
 
 ## Rows
 
@@ -27,20 +27,20 @@ Under Items, one row per checklist item except the six substance tests, in check
 ```markdown
 - **1.1** pass: "Is target selection faster with a mouse or a trackball?" (Introduction, para 1)
 - **5.2** not confirmed: earlier review.md read confirmed by the user, 2026-10-15
-- **7.5** fail: the order of the nine combinations is not stated. fix 1: add to Design, "The nine combinations will be presented in a random order per participant."
+- **7.5** fail: no order for the nine combinations (searched Design, Procedure, including "sequence", "counterbalanc"). fix 1: add to Design, "The nine combinations will be presented in a random order per participant."
 - **8.9** fail: the extras count is the placeholder [NO-SHOW EXTRAS]. decide: how many extra bookings to allow.
 - **13.2** not checked: defend-stage
 ```
 
-The result is one of `pass`, `pass narrowly`, `fail`, `fail (waived)`, `not confirmed`, `not checked`. A pass or a narrow pass on a draft-checked item carries a quoted passage, verbatim and at most two sentences, then its location in parentheses (section heading and, where the draft has them, page or paragraph); no quote, no pass, and a placeholder quote (`[LIKE THIS]`, `TODO`, `TBD`) is no pass: the row is `fail` with a `decide:` fix naming what the author must supply, or `fail (waived)` with the reason. A pass on an attested item carries `confirmed by the user, <date>`; `not confirmed` is for the attested items only (3.1, 5.2, 13.1 and 13.4), written by an agent run with any earlier confirmation as text after the colon, counted under Fail until an interactive pass re-asks the item. Only items 13.2 and 13.3 read `not checked`. A failure says in one sentence what is missing, then its fix.
+The result is one of `pass`, `pass narrowly`, `fail`, `fail (waived)`, `not confirmed`, `not checked`. A draft-checked pass or narrow pass quotes at most two sentences verbatim, with location (heading and page or paragraph if available). A placeholder quote requires `fail` with a `decide:` fix, or `fail (waived)` with the reason. An attested pass carries `confirmed by the user, <date>`. If the user reports an unmet requirement, record `fail` with their words. Attested items (3.1, 5.2, 13.1 and 13.4) read `not confirmed` on agent runs and skipped or unsure answers, counted under Fail. Only items 13.2 and 13.3 read `not checked`. A failure gives the reason and fix. For an absence, name the sections and synonyms searched.
 
-Row 3.1 includes `Draft checker exit status: N.` with the mechanics check's exit code. Row 13.5 includes `Pending items in steps 1-12: N.`, counting unwaived failures and unconfirmed items. A positive count prevents a pass.
+Row 3.1 records `Draft checker exit status: N.` when mechanics ran. If a required value is missing, use `not confirmed` with `Draft checker not run: <the missing value>.` Row 13.5 includes `Pending items in steps 1-12: N.`, counting unwaived failures and unconfirmed items. A positive count prevents a pass.
 
 A fix is `fix N:` and quoted replacement text in the draft's tense and voice, or `decide:` and the decision the user must make, naming `/experiment-proposal:design` when the brief must change. Fixes are numbered 1, 2, 3 in order of first appearance; `(fix N applied)` repeats a number.
 
 ## Cross-section consistency and Brief against draft
 
-One line per finding, `- fail: <what differs, both values, both locations>. fix N: ...`, or `- pass: ...` when there is none; a resolved finding reads `- pass (fix N applied): ...`. The checker's `draft <path> --numbers` report is the search, repeated numbers, amounts and percentages grouped by value with heading, line and context; the reviewer's lines are the findings. The brief's current decision for an item is its entry, or the latest amendment naming it. If the draft relies on a recalled, unverified fact, flag the claim and name the verification needed.
+One line per finding, `- fail: <what differs, both values, both locations>. fix N: ...`, or `- pass: ...` when there is none; a resolved finding reads `- pass (fix N applied): ...`. The checker's `draft <path> --numbers` report is the search. It lists repeated numbers, every stated count and duration, amounts and percentages with heading, line and context. The brief's current decision for an item is its entry, or the latest amendment naming it. If the draft relies on a recalled, unverified fact, flag the claim and name the verification needed.
 
 ## Summary
 
@@ -54,11 +54,11 @@ Items checked: every row under Items and Substance tests not `not checked`; Pass
 
 ## Waivers
 
-`- <ID> waived, reason: "<the user's words>" (<date>)` per waiver, or `- none`.
+`- <ID> waived, reason: "<the user's words>" (<date>)` per draft-checked failure waived, or `- none`.
 
 ## Carrying an earlier review forward
 
-When `proposal/review.md` exists, the new pass reads it first: waivers kept with their dates; item 3.1's values from its `Checker:` line, else the course defaults, offered interactively, used as they are in an agent run; no attestation carried as a pass (an agent run keeps it as text inside a `not confirmed` row, an interactive pass re-asks it in the step 3 batch); every earlier `fail` on a draft-checked item re-checked (`pass` with a new quote, or still `fail`); fixes numbered from 1 again with no earlier `(fix N applied)` marker, which belongs to the pass that applied the fix.
+Read the earlier review first. Keep draft-checked waivers and dates; a waiver on an attested item is not carried, and the row reads `not confirmed` until confirmed in this pass. Offer the carried `Checker:` values or course defaults interactively; use them as given in agent runs, with `--supervisor` only from `Checker:`. Keep earlier attestations as text only. Re-check earlier draft failures and quote fresh evidence for passes. Renumber fixes from 1 and drop earlier application markers.
 
 ## Hand-off
 

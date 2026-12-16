@@ -1205,6 +1205,20 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
         assert note in text, f"review does not map {note}"
     assert "check_proposal.py handoff defend <draft path>" in text
     assert "research-grill" not in text
+    for phrase in (
+        "Ask about items 5.2, 13.1 and 13.4 in one batch",
+        "item 3.1 takes step 2's answer",
+        "skipped or unsure is `not confirmed`",
+        "Draft checker not run:",
+        "never a name read from the draft",
+        "when the literature review's heading differs",
+        "never the draft path",
+        "(searched <sections>, including <synonyms>)",
+        "Only a draft-checked failure can be waived",
+        "never asks again for a value the user gave",
+    ):
+        assert phrase in text
+    assert "the carried ones included" not in text
     assert "installed_plugins.json" not in text  # the script reads it
     assert "could someone run a session from the Method alone?" in text
     # Scenario 5 at cb521b9d and a0834664: the licence sentence in step 7 was
@@ -1272,6 +1286,14 @@ def test_the_result_words_and_counts_agree_between_the_review_shape_and_the_chec
     assert "placeholder" in reference
     assert "research-grill" not in reference
     assert "## Carrying an earlier review forward" in reference
+    for phrase in (
+        "(searched Design, Procedure, including",
+        "Draft checker not run: <the missing value>.",
+        "a waiver on an attested item is not carried",
+        "every stated count and duration",
+    ):
+        assert phrase in reference
+    assert "written by an agent run" not in reference
 
 
 def test_no_shipped_file_hands_off_to_the_retired_research_grill():
