@@ -16,7 +16,10 @@ Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 (a JSON list with --json). Exit 2: a file could not be read, the arguments
 were malformed, or the interpreter is older than 3.11.
 
-The draft reports judge nothing, skip the mechanics and exit 0. With --json,
+The draft reports judge nothing, skip the mechanics and exit 0. The number
+report groups repeated numbers and every stated count and duration. The
+placeholder report lists open tokens and can compare them with the draft's own
+list. With --json,
 --numbers gives {"numbers": [...]}, --word-count gives {"word_count": N}, and
 --placeholders gives {"placeholders": [...], "unlisted": [...], "unused": [...]}.
 
@@ -196,13 +199,56 @@ SENTENCE_END = re.compile(
     r"(?=[\"'\u201d\u2019)]*(?:\s|$))"
 )
 NUMBERING = re.compile(r"^\d+(?:\.\d+)*\.?\s*")
-PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9 _-]*\]|\bTODO\b|\bTBD\b")
+PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9 _-]*\](?![(\[])|\bTODO\b|\bTBD\b")
+TASK_BOX = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]")
 INLINE_CODE = re.compile(r"`[^`]*`")
 HEADING_NUMBER = re.compile(r"^(#{1,6} )((?:\d+|[A-Z])(?:\.\d+)*\.?\s*)")
 MONEY = re.compile(r"\$\s?\d[\d,]*(?:\.\d+)?")
 PERCENT = re.compile(r"\d[\d,]*(?:\.\d+)?\s?%")
 INTEGER = re.compile(
     r"(?<![\w.,])\d{1,3}(?:,\d{3})+(?!\w|[.,]\d)|(?<![\w.,])\d+(?!\w|[.,]\d)"
+)
+ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+LIST_MARKER = re.compile(r"^\s*\d+[.)]\s")
+NUMBER_WORDS: dict[str, int] = {
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+}
+TIME_UNITS = r"(?:ms|millisecond|s|sec|second|min|minute|h|hr|hour|day|week|month)s?"
+COUNT_NOUNS = (
+    r"(?:participant|person|people|student|user|subject|trial|block|condition|"
+    r"session|task|target|phrase|sentence|item|question|group|order|level|repetition)s?"
+)
+QUANTITY = re.compile(
+    rf"\bN\s*=\s*(?P<sample>{INTEGER.pattern})"
+    rf"|(?P<count>{INTEGER.pattern}|\b(?:{'|'.join(NUMBER_WORDS)})\b)"
+    rf"(?=\s+(?:[^\W\d_]+\s+)?(?:{TIME_UNITS}|{COUNT_NOUNS})\b)",
+    re.IGNORECASE,
 )
 NUMBERS_YEAR = (1900, 2099)
 WINDOW = 6  # words either side of a reported number
@@ -1735,17 +1781,21 @@ def _blank(text: str, pattern: re.Pattern[str]) -> str:
 
 
 def _window(text: str, start: int, end: int) -> str:
-    before = text[:start].split()[-WINDOW:]
-    after = text[end:].split()[:WINDOW]
-    return " ".join([*before, text[start:end], *after])
+    tokens = list(re.finditer(r"\S+", text))
+    first = next(index for index, token in enumerate(tokens) if token.end() > start)
+    last = next(
+        index for index in range(first, len(tokens)) if tokens[index].end() >= end
+    )
+    left = tokens[max(0, first - WINDOW)].start()
+    right = tokens[min(len(tokens) - 1, last + WINDOW)].end()
+    return " ".join(text[left:right].split())
 
 
 def numbers_report(lines: Sequence[str]) -> list[dict]:
-    """Every money and percent figure, and every non-year integer of two or
-    more digits that occurs twice or more, outside the References section,
-    grouped by value in order of first occurrence, each occurrence with its
-    heading, line and the six words either side. Citation brackets, inline
-    code and a heading's own number are blanked first."""
+    """Money, percentages, counts, durations and repeated non-year integers.
+    Group by first occurrence outside References. Show the heading, line and
+    six words either side. Mask citations, inline code, dates, list markers
+    and heading numbers before scanning."""
     heads = _headings(lines)
     skip: tuple[int, int] = (0, -1)
     for index, (text, _, _) in enumerate(heads):
@@ -1768,7 +1818,9 @@ def numbers_report(lines: Sequence[str]) -> list[dict]:
         if skip[0] <= number <= skip[1]:
             continue
         line = clean(raw)
-        masked = _blank(_blank(line, CITATION), INLINE_CODE)
+        masked = line
+        for pattern in (CITATION, INLINE_CODE, ISO_DATE, LIST_MARKER):
+            masked = _blank(masked, pattern)
         heading = HEADING_NUMBER.match(masked)
         if heading is not None:
             masked = (
@@ -1784,10 +1836,19 @@ def numbers_report(lines: Sequence[str]) -> list[dict]:
                 always.add(value)
                 hits.append((m.start(), m.end(), value))
             masked = _blank(masked, pattern)
+        quantity_starts: set[int] = set()
+        for m in QUANTITY.finditer(masked):
+            group = "sample" if m.group("sample") is not None else "count"
+            start, end = m.span(group)
+            token = m.group(group).lower()
+            value = str(NUMBER_WORDS.get(token, token.replace(",", "")))
+            always.add(value)
+            hits.append((start, end, value))
+            quantity_starts.add(start)
         for m in INTEGER.finditer(masked):
-            digits = m.group(0).replace(",", "")
-            if len(digits) < 2:
+            if m.start() in quantity_starts:
                 continue
+            digits = m.group(0).replace(",", "")
             if (
                 "," not in m.group(0)
                 and len(digits) == 4
@@ -1800,7 +1861,7 @@ def numbers_report(lines: Sequence[str]) -> list[dict]:
     return [
         {"value": value, "locations": locations}
         for value, locations in groups.items()
-        if value in always or len(locations) >= 2
+        if value in always or (len(value) >= 2 and len(locations) >= 2)
     ]
 
 
@@ -1836,7 +1897,7 @@ def placeholders_report(lines: Sequence[str], list_heading: str | None) -> dict:
     used: set[str] = set()
     listed: set[str] = set()
     for number, raw in enumerate(lines, 1):
-        line = clean(raw)
+        line = _blank(clean(raw), TASK_BOX)
         for m in PLACEHOLDER.finditer(line):
             occurrences.append(
                 {
@@ -1916,7 +1977,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     add_draft_options(draft)
     reports = draft.add_mutually_exclusive_group()
     reports.add_argument(
-        "--numbers", action="store_true", help="report repeated numbers; judges nothing"
+        "--numbers",
+        action="store_true",
+        help="report repeated numbers and every stated count and duration; judges nothing",
     )
     reports.add_argument(
         "--word-count",
@@ -1938,6 +2001,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--host", choices=("claude", "codex"), help="override host detection"
     )
     args = parser.parse_args(argv)
+    if (
+        args.command == "draft"
+        and args.placeholder_list is not None
+        and not args.placeholders
+    ):
+        parser.error("--placeholder-list needs --placeholders")
     if args.command == "handoff":
         in_codex = os.environ.get("CODEX_THREAD_ID") and not os.environ.get(
             "CLAUDECODE"
@@ -2002,7 +2071,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     render_placeholders(report, args.placeholder_list is not None)
                 )
             )
-        print(text)
+        if text:
+            print(text)
         return 0
     else:
         try:
