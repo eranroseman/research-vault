@@ -4,30 +4,32 @@ vendored beside it from hutzelmann/thesis-proposal-skills (MIT, v0.10.0).
 
 Usage:
     litsearch.py search "<query>" [--limit N] [--sources a,b,c]
-                 [--dblp-query "<two or three terms>"] [--exclude FILE]
+                 [--dblp-query "<two or three terms>"] [--exclude FILE | --no-exclude]
                  [--compact | --full] [--out FILE] [--judge]
     litsearch.py snowball <DOI> [--direction both|backward|forward] [--limit-per-seed N]
-                 [--exclude FILE] [--compact | --full] [--out FILE] [--judge]
+                 [--exclude FILE | --no-exclude] [--compact | --full] [--out FILE] [--judge]
 
-    litsearch.py record-round --exclude FILE --round ID '[["kept", "reason"], ...]'
+    litsearch.py record-round [--exclude FILE] --round ID '[["kept", "reason"], ...]'
 
 The records go to stdout as CSL-YAML with every string a double-quoted JSON
 scalar, each character outside YAML's printable set, and the line breaks NEL,
 U+2028 and U+2029 and directional controls escaped. Lone surrogates become
 U+FFFD. The default is compact (title, author surnames, year, venue, DOI,
 abstract cut to 300 characters), --full adds id, given names, URL, type and source
-and cuts the abstract at 1,500. --exclude names the judged file, one record per
-line `<DOI or title> | <kept or rejected> | <reason>`, of which only the first
+and cuts the abstract at 1,500. The wrapper uses
+proposal/notes/lit-search-judged.txt in the working directory when it exists.
+--exclude FILE selects another file; --no-exclude disables filtering. The
+judged file has one record per line `<DOI or title> | <kept or rejected> | <reason>`, of which only the first
 field is read; every record whose DOI or title it holds is dropped, except, in
 search mode, a record whose title is the query itself (compared normalized):
 that search is the title lookup for a source's DOI, and the source is in the
 judged file by its title. --out writes the records to that file instead.
-With --judge and --exclude, save the candidate order and print a round ID.
+With --judge and a judged file, save the candidate order and print a round ID.
 Run record-round with that ID and one verdict and reason per candidate before
 the next round. A lock file beside the judged ledger coordinates these calls.
 
-Stderr carries the vendored scripts' own notes verbatim, then one line per
-index `<index>(<returned>, <kept>) query="<query>"`, the line
+Stderr reports `exclude: <path>` or `exclude: none`, the vendored scripts'
+own notes verbatim, then one line per index `<index>(<returned>, <kept>) query="<query>"`, the line
 `semantic_scholar: skipped (HTTP 429); snowball's graph endpoints cover it`
 when that index refused a search, `kept "<title>" despite the exclude: it is
 the title searched for` for each record the exception keeps, and
@@ -68,6 +70,7 @@ import dblp  # noqa: E402
 import search  # noqa: E402
 import snowball  # noqa: E402
 
+DEFAULT_JUDGED = Path("proposal/notes/lit-search-judged.txt")
 ABSTRACT_COMPACT = 300
 ABSTRACT_FULL = 1500
 DEGRADED_429 = "note: source degraded — semantic_scholar: HTTP 429"
@@ -412,7 +415,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit-per-seed", type=int, default=snowball.DEFAULT_PER_SEED
     )
     recorder = commands.add_parser("record-round")
-    recorder.add_argument("--exclude", type=Path, required=True)
+    recorder.add_argument(
+        "--exclude", type=Path, help=f"the judged file (default {DEFAULT_JUDGED})"
+    )
     recorder.add_argument("--round", required=True, help="the printed pending-round ID")
     recorder.add_argument(
         "judgments", help="a JSON array of [verdict, reason] pairs in candidate order"
@@ -421,8 +426,17 @@ def build_parser() -> argparse.ArgumentParser:
         sub.add_argument(
             "--judge", action="store_true", help="record this round before the next one"
         )
-        sub.add_argument(
-            "--exclude", type=Path, help="the judged file; its first fields are dropped"
+        exclusion = sub.add_mutually_exclusive_group()
+        exclusion.add_argument(
+            "--exclude",
+            type=Path,
+            help=(
+                f"the judged file (default {DEFAULT_JUDGED} when it exists); "
+                "a record whose DOI or title it holds is dropped, except the title a search asks for"
+            ),
+        )
+        exclusion.add_argument(
+            "--no-exclude", action="store_true", help="disable judged-file filtering"
         )
         form = sub.add_mutually_exclusive_group()
         form.add_argument(
@@ -441,6 +455,15 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def judged_file(args: argparse.Namespace) -> Path | None:
+    explicit: Path | None = args.exclude
+    if explicit is not None:
+        return explicit
+    if getattr(args, "no_exclude", False):
+        return None
+    return DEFAULT_JUDGED if DEFAULT_JUDGED.is_file() else None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # The script runs standalone on whatever python3 the user has.
     if sys.version_info < (3, 11):  # noqa: UP036
@@ -449,16 +472,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     common.utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
+    selected = judged_file(args)
     if args.command == "record-round":
+        if selected is None:
+            print(
+                f"cannot record round: create {DEFAULT_JUDGED} or pass --exclude FILE",
+                file=sys.stderr,
+            )
+            return 2
         try:
-            judged = args.exclude.resolve()
+            judged = selected.resolve()
             with judge_lock(judged):
                 record_round(judged, args.round, args.judgments)
         except (OSError, ValueError) as error:
             print(f"cannot record round: {error}", file=sys.stderr)
             return 2
         return 0
-    exclude: Path | None = args.exclude.resolve() if args.exclude is not None else None
+    exclude = selected.resolve() if selected is not None else None
     args.exclude = exclude
     if args.command == "search":
         args.sources = [s.strip() for s in args.sources.split(",") if s.strip()]
@@ -466,10 +496,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error(
                 f"unknown source(s): {', '.join(unknown)}; valid: {', '.join(search.SEARCH_SOURCES)}"
             )
+    print(f"exclude: {selected if selected is not None else 'none'}", file=sys.stderr)
     pending = pending_path(exclude) if exclude is not None else None
     if args.judge:
         if exclude is None:
-            parser.error("--judge requires --exclude FILE")
+            print(
+                f"--judge requires the judged file: create {DEFAULT_JUDGED} or pass --exclude FILE",
+                file=sys.stderr,
+            )
+            return 2
         if args.out is not None and args.out.resolve() in (
             exclude,
             pending,
@@ -497,7 +532,7 @@ def search_round(args: argparse.Namespace, pending: Path | None) -> int:
     if args.exclude is not None:
         try:
             dois, titles = read_exclude(args.exclude)
-        except OSError as error:
+        except (OSError, UnicodeError) as error:
             print(f"{args.exclude}: cannot read: {error}", file=sys.stderr)
             return 2
     tee = Tee(sys.stderr)
