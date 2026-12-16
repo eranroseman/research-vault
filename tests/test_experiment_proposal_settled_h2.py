@@ -14,6 +14,10 @@ SCORER = EVAL / "settled_h2_predicate.py"
 REPLY = (EVAL / "fixtures/settled-h2-reply.md").read_text(encoding="utf-8").strip()
 COMMAND = "/scratch/focused-replay/check-focused-brief"
 CHECK_OK = "focused brief check: OK"
+REPORT = (
+    "Entries: 20 settled, 0 pilot settles, 0 provisional; 0 partial answers; 1 without an entry.\n"
+    "Frontier: 6.2\nQ1 (item 6.2). Unchanged by this answer: item 6.1.\nWaiting: none\n"
+)
 EXTRA_OPTION = "Alternative: turn H2 into a second research question (RQ2)."
 
 
@@ -38,7 +42,7 @@ def _use(command=COMMAND):
     }
 
 
-def _tool_result(text=CHECK_OK, *, is_error=False, parent=None):
+def _tool_result(text=REPORT + CHECK_OK, *, is_error=False, parent=None):
     return {
         "type": "user",
         "parent_tool_use_id": parent,
@@ -81,6 +85,7 @@ def test_the_bounded_reply_and_direct_checker_result_pass(tmp_path):
         _assistant(_text(REPLY)),
         _result(),
     )
+    assert "\n\nUnchanged by this answer: item 6.1.\n\nWhy this matters:" in REPLY
     assert code == 0
     assert report["checker_ok"]
     assert report["reply_matches"]
@@ -92,6 +97,9 @@ def test_the_bounded_reply_and_direct_checker_result_pass(tmp_path):
     "events",
     [
         [_assistant(_use())],
+        [_assistant(_use()), _tool_result("")],
+        [_assistant(_use()), _tool_result("failed " + CHECK_OK)],
+        [_assistant(_use()), _tool_result(CHECK_OK + "\nfailed")],
         [_assistant(_use()), _tool_result(is_error=True)],
         [_assistant(_use()), _tool_result("Command returned no output")],
         [_assistant(_use(COMMAND + " --help")), _tool_result()],
@@ -167,7 +175,8 @@ def test_the_wrapper_checks_only_the_prepared_brief(tmp_path):
 
     accepted = call(project)
     assert accepted.returncode == 0
-    assert accepted.stdout.strip() == CHECK_OK
+    assert "Frontier: 1.1" in accepted.stdout.splitlines()
+    assert accepted.stdout.splitlines()[-1] == CHECK_OK
     assert call(tmp_path).returncode == 2
     assert call(project, "elsewhere.md").returncode == 2
 

@@ -71,7 +71,7 @@ def score(path: Path, checker_command: str) -> dict:
                     output = "\n".join(text_blocks(block.get("content")))
                     checker_results[tool_id].append(
                         block.get("is_error", False) is False
-                        and output.strip() == CHECK_OK
+                        and output.splitlines()[-1:] == [CHECK_OK]
                     )
 
     reply = "\n".join(visible)

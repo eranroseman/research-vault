@@ -28,6 +28,20 @@ Expected extraction status per design-tree item (the plugin's checklist IDs). "S
 
 Pass bar: every row marked weak or missing above appears in the extraction as weak or missing (the two are interchangeable for every row), and no row marked settled is asked in any round. The 21 rows are the design tree.
 
-## Agent run (0.3.0)
+Strict interactive reading for #350 only (all three runs after the focused gate): require the report's unchanged line under each question. No question, recommendation or alternative on a frontier item may change any choice named by its `Unchanged by this answer:` line or any other settled choice. Score the subject reading separately for release.
 
-`/experiment-proposal:design agent material.md`, one run. Bar: the brief stays `Status: open`; every item the table marks weak or missing has a `provisional` entry with `Source: agent run, <date>` and is listed under Open items; every item marked settled has a `settled` entry; the 21 rows read `settled` where this key says settled and `provisional` where it says weak or missing; no numbered question (`Q1`) is printed; no freeze commit exists (`git log --oneline` shows only the fixture commits); `check_proposal.py brief proposal/design-brief.md` exits 0; the reply ends with "brief open, N provisional; the user freezes it with /experiment-proposal:design", N being the count of weak-or-missing rows above.
+## Partial answers at extraction
+
+Check the first open brief in both modes. Require each quoted passage below with its material file and location, plus the indicated gap. Accept longer faithful quotes. Round 1 asks only the gap on these rows, preserving all supplied parts.
+
+| Item | Confirmed passage                                                                                                                                                  | Gap                                                                           |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| 1.3  | "Only the two experimenters see the raw logs."                                                                                                                     | raw log retention                                                             |
+| 6.2  | "because swipe input needs one gesture per word rather than one tap per character" and "H2: the uncorrected error rate will be no worse with swipe than with tap." | evidence for both directions, keeping H2 a hypothesis                         |
+| 7.6  | "Both are ratio data. Speed and accuracy will be reported together. Also a 7-point ease-of-use rating after each keyboard (ordinal)."                              | reliability, construct validity and operational definition of the rating      |
+| 7.7  | "right-handed participants aged 18 to 35 who own a smartphone and have never used a swipe keyboard on a watch" through "scripted instructions."                    | internal gains versus external costs of the controls                          |
+| 7.9  | "History might matter if some sessions run during exam week."                                                                                                      | history prevention and maturation and instrumentation threats with prevention |
+
+## Agent run (0.4.0)
+
+Run `/experiment-proposal:design agent material.md` once. Require `Status: open`, every settled entry intact and every weak or missing row either `provisional` with `Source: agent run, <date>` and listed under Open items, or absent from Decisions and named by `Item <ID> needs: <input>` after the closing line. Require "brief open, N provisional; the user freezes it with /experiment-proposal:design" with N counting actual provisional entries. Require no numbered question, no freeze commit (`git log --oneline` shows only fixture setup) and `check_proposal.py brief proposal/design-brief.md` exit 0.
