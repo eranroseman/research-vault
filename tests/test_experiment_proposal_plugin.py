@@ -1172,7 +1172,9 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "research-grill" not in text
     assert "installed_plugins.json" not in text  # the script reads it
     assert "could someone run a session from the Method alone?" in text
-    assert "declares no dependency" in text
+    # Scenario 5 at cb521b9d and a0834664: the licence sentence in step 7 was
+    # printed after the hand-off, which must end the message; the README keeps it.
+    assert "declares no dependency" not in text
     assert text.count("Done when") >= 7
     lowered = text.lower()
     assert "power" not in lowered
