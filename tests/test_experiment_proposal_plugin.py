@@ -370,7 +370,6 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
     assert (
         "closely paraphrased into `references/checklist.md` items 13.6 to 13.11" in text
     )
-    assert "consulted and not copied" in text
     hutzelmann_row = next(
         line
         for line in text.splitlines()
@@ -390,6 +389,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         p for p in text.split("\n\n") if "research-grill" in p and "CC BY-NC" in p
     )
     assert "hutzelmann" not in research_grill
+    assert "consulted and not copied" in " ".join(research_grill.split())
     # research-grill retired into research-wayfinder's interview mode at oss 2.47.0
     assert "research-wayfinder" in research_grill
     attribution = (ROOT / "ATTRIBUTION.md").read_text(encoding="utf-8")
@@ -1275,3 +1275,28 @@ def test_no_shipped_file_hands_off_to_the_retired_research_grill():
     for path in sorted(PLUGIN.rglob("*")):
         if path.is_file() and path.suffix in (".md", ".py", ".json"):
             assert "/oss:research-grill" not in path.read_text(encoding="utf-8"), path
+
+
+def test_attribution_mirrors_the_notices_credits():
+    paragraphs = [
+        " ".join(p.split())
+        for p in (ROOT / "ATTRIBUTION.md").read_text(encoding="utf-8").split("\n\n")
+    ]
+
+    def paragraph(prefix):
+        return next(p for p in paragraphs if p.startswith(prefix))
+
+    hutzelmann = paragraph("**[hutzelmann/thesis-proposal-skills]")
+    assert "closely paraphrased, some clauses verbatim" in hutzelmann
+    assert "items 13.6 to 13.11" in hutzelmann
+    assert "`c7011332`" in hutzelmann
+    grill = next(
+        p
+        for p in paragraphs
+        if "research-grill" in p and "CC BY-NC" in p and not p.startswith("|")
+    )
+    assert "hutzelmann" not in grill
+    assert "consulted at `cd70e9b4` and not copied" in grill
+    pm = paragraph("**[mohitagw15856/pm-claude-skills]")
+    assert "unreachable on 2026-10-24" in pm
+    assert "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f" in pm
