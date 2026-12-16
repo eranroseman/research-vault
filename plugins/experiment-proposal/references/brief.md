@@ -31,7 +31,7 @@ One entry under Decisions per design-tree item (the checklist items whose scope 
 - Source: user, round 3
 ```
 
-The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes". The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in.
+The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes". Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in.
 
 `Status:` is one of three words:
 
@@ -43,7 +43,7 @@ Extraction's `weak` and `missing` never appear in a brief: they are the statuses
 
 ## Looked up
 
-One line per fact the skill found rather than asked, dated the day it was looked up: `- <fact>: <value> (<source>, YYYY-MM-DD)`.
+For a fact verified against a source in this session, write `- <fact>: <value> (<source>, YYYY-MM-DD)` with the actual source and lookup date. Label a recollection `- <fact>: <value> (recalled, unverified)`. If verification is needed, add it to Open items and base the recommendation on supplied or verified facts.
 
 ## Open items
 

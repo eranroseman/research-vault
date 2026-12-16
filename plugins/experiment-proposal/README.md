@@ -1,6 +1,6 @@
 # experiment-proposal
 
-A Claude Code plugin for one researcher writing the course's experiment proposal: settle the design decisions first and freeze them in a brief, then check the written draft against the brief, a checklist and the template's mechanics before defending it. The checklist (`references/checklist.md`) derives from the Done-when lists of *How to Write an Experiment Project Proposal* (the research-vault repository's `docs/guides/experiment-proposal-guide.md`), judged by the assignment the proposal is written for; the skills read the checklist, never the guide.
+A Claude Code plugin for one researcher writing the course's experiment proposal: settle the design decisions first and freeze them in a brief, then check the written draft against the brief, a checklist and the template's mechanics before defending it. The checklist (`references/checklist.md`) derives from the Done-when lists of [*How to Write an Experiment Project Proposal*](https://github.com/eranroseman/research-vault/blob/main/docs/guides/experiment-proposal-guide.md), judged by the assignment the proposal is written for; the skills read the checklist, never the guide.
 
 The plugin is independent of the research-vault plugin in the same marketplace: it uses none of its skills, hooks, CLI or vault.
 
@@ -32,7 +32,7 @@ Every skill runs only when invoked explicitly (a slash command in Claude Code, a
 
 The order is `design` first, then your draft at the path the brief records (`proposal/draft.md` by default), then `review`; run `lit-search` and `the-ethics-board` whenever the brief's Open items ask for them.
 
-The subagent `hci-researcher` ships with the plugin, restricted to reading; `design` consults it on counterbalancing, control variables, validity threats and confounds. Its description is loaded into every session where the plugin is enabled.
+The subagent `hci-researcher` ships with the plugin and works from excerpts supplied by `design`; `design` consults it on counterbalancing, control variables, validity threats and confounds. In the [installed-copy probe](https://github.com/eranroseman/research-vault/blob/main/docs/research/2026-10-13-experiment-proposal-evals/runs/delegation-v2-1.md#installed-copy-collision-probe-2026-10-15), a fresh `claude -p` session recited the description verbatim without delegating (Claude Code 2.1.273, 2026-10-15).
 
 ## Agent use
 
@@ -42,11 +42,11 @@ An agent runs a skill through a headless run of its slash command, `claude -p "/
 
 - **git** in your project: `design` freezes the brief by commit.
 - **Python 3.11 or later**, as `python3`, for the checker and for `lit-search`'s script; each stops, saying it needs Python 3.11 or later, when it is older. `lit-search`'s keys are optional: `OPENALEX_API_KEY` (OpenAlex is skipped without it) and `CONTACT_EMAIL` are read from the environment or from a key file (the file named by `THESIS_PROPOSAL_KEYS`, `api-keys.env` in the working directory, or `~/.config/thesis-proposal/api-keys.env`), `OPENCITATIONS_TOKEN` from the environment only; a Semantic Scholar key is not used, and when that index answers HTTP 429 in `search` mode the script prints `semantic_scholar: skipped (HTTP 429); snowball's graph endpoints cover it` and goes on. Your search terms and seed DOIs go to those public APIs.
-- **research-wayfinder** (its interview mode, in oss since 2.47.0, replaced research-grill) for `review`'s defend stage and `design`'s idea stage, a separate install this plugin does not declare as a dependency because it is licensed CC BY-NC 4.0: the oss plugin (`claude plugin marketplace add scdenney/open-science-skills` then `claude plugin install oss@open-science-skills`, or any plugin that ships the skill, such as a marketplace's one-skill subset of oss, which runs as `/<plugin name>:research-wayfinder`), or the skill alone from a clone of scdenney/open-science-skills at 2.47.0 or later (`git pull` first; `bash plugin/scripts/install.sh --skill research-wayfinder --target ~/.claude/skills`, or the absolute path of a project's `.claude/skills` for one project, since the installer runs from the clone). `review` runs `check_proposal.py handoff defend <draft path>`, which reads only local files, and prints what it prints: the defend command for the install it finds, after the update when that install lacks the defend stage, after both install forms when there is none.
+- **research-wayfinder** (its interview mode, in oss since 2.47.0, replaced research-grill) for `review`'s defend stage and `design`'s idea stage, a separate install this plugin does not declare as a dependency because it is licensed CC BY-NC 4.0: the oss plugin (`claude plugin marketplace add scdenney/open-science-skills` then `claude plugin install oss@open-science-skills`, or any plugin that ships the skill, such as a marketplace's one-skill subset of oss, which runs as `/<plugin name>:research-wayfinder`), or the skill alone from a clone of scdenney/open-science-skills at 2.47.0 or later (`git pull` first; `bash plugin/scripts/install.sh --skill research-wayfinder --target ~/.claude/skills`, or the absolute path of a project's `.claude/skills` for one project, since the installer runs from the clone). `review` prints the local `check_proposal.py handoff defend <draft path>` result. Codex gets a `$research-wayfinder` mention (namespaced for a plugin) and Codex install instructions when needed. Use `--host` to override host detection.
 
 ## Headless use
 
-The skills run under `claude -p` with `--permission-mode acceptEdits --allowedTools "Read,Write,Edit,Agent,Bash(git:*),Bash(python3:*)"`; pipes and commands outside the allowed prefixes are refused by the permission layer and the skills retry in an allowed form. A `design` run is several turns; use `--continue` for each answer.
+The skills run under `claude -p` with `--permission-mode acceptEdits --allowedTools "Read,Write,Edit,Agent,Bash(git:*),Bash(python3:*)"`. A `design` run is several turns; use `--continue` for each answer.
 
 ## Artifacts and vendored behaviour
 

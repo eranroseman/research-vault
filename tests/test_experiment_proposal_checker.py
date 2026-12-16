@@ -486,10 +486,32 @@ def test_a_looked_up_line_lacking_a_source_or_a_date_is_a_defect(
     assert result.stdout.splitlines() == [
         (
             f"{path}:{number}: Looked up: line must read "
-            f"`- <fact>: <value> (<source>, YYYY-MM-DD)`: {line}"
+            f"`- <fact>: <value> (<source>, YYYY-MM-DD)` "
+            f"or `- <fact>: <value> (recalled, unverified)`: {line}"
             " [looked-up-line; item none]"
         )
     ]
+
+
+def test_an_unverified_recollection_can_be_recorded_as_such(tmp_path):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        _looked_up("- WatchWriter speed: roughly 22 wpm (recalled, unverified)"),
+        encoding="utf-8",
+    )
+    result = run("brief", str(path))
+    assert result.returncode == 0, result.stdout
+
+
+def test_a_recollection_is_not_a_dated_lookup_source(tmp_path):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        _looked_up("- WatchWriter speed: roughly 22 wpm (recalled, 2026-10-20)"),
+        encoding="utf-8",
+    )
+    result = run("brief", str(path))
+    assert result.returncode == 1
+    assert "[looked-up-line; item none]" in result.stdout
 
 
 def test_a_brief_frozen_before_0_3_keeps_its_looked_up_lines_unchecked(tmp_path):
@@ -1734,7 +1756,8 @@ def handoff(
 def home(_per_test_home, monkeypatch):
     """The per-test HOME (tests/conftest.py), seeded by each test, as Claude Code's
     configuration directory: a CLAUDE_CONFIG_DIR in the runner's environment would move it."""
-    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    for name in ("CLAUDE_CONFIG_DIR", "CLAUDECODE", "CODEX_HOME", "CODEX_THREAD_ID"):
+        monkeypatch.delenv(name, raising=False)
     return _per_test_home
 
 
@@ -1743,6 +1766,71 @@ def project(home, tmp_path):
     root = tmp_path / "project"
     root.mkdir()
     return root
+
+
+def test_codex_handoff_uses_enabled_cached_plugin(project, tmp_path):
+    codex = tmp_path / "custom codex"
+    skill = codex / "plugins/cache/lab/oss/2.47.0/research-wayfinder"
+    _wayfinder(skill, "[interview: idea or defend]")
+    (codex / "config.toml").write_text('[plugins."oss@lab"]\nenabled = true\n')
+    result = handoff(
+        project,
+        "defend",
+        "proposal/draft.md",
+        env={"CODEX_HOME": str(codex), "CODEX_THREAD_ID": "synthetic"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert (
+        result.stdout == "$oss:research-wayfinder interview defend proposal/draft.md\n"
+    )
+
+
+def test_codex_handoff_ignores_disabled_cache_and_finds_single_skill(project, home):
+    codex = home / ".codex"
+    _wayfinder(
+        codex / "plugins/cache/lab/oss/2.47.0/skills/research-wayfinder",
+        "[interview: idea or defend]",
+    )
+    (codex / "config.toml").write_text('[plugins."oss@lab"]\nenabled = false\n')
+    _wayfinder(
+        home / ".agents/skills/research-wayfinder", "[interview: idea or defend]"
+    )
+    result = handoff(project, "idea", "--host", "codex")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "$research-wayfinder interview idea\n"
+
+
+def test_codex_handoff_uses_codex_install_commands_when_absent(project):
+    result = handoff(project, "idea", "--host", "codex")
+    assert result.returncode == 0, result.stderr
+    assert (
+        "codex plugin marketplace add scdenney/open-science-skills\n" in result.stdout
+    )
+    assert "codex plugin add oss@open-science-skills\n" in result.stdout
+    assert "$oss:research-wayfinder interview idea\n" in result.stdout
+    assert "--target ~/.agents/skills" in result.stdout
+
+
+def test_codex_handoff_reads_the_current_cached_version(project, home):
+    codex = home / ".codex"
+    root = codex / "plugins/cache/lab/oss"
+    _wayfinder(root / "2.9.0/skills/research-wayfinder", "[interview: idea or defend]")
+    _wayfinder(root / "2.48.0/skills/research-wayfinder", "[map]")
+    (codex / "config.toml").write_text('[plugins."oss@lab"]\nenabled = true\n')
+    result = handoff(project, "idea", "--host", "codex")
+    assert result.returncode == 0, result.stderr
+    assert "codex plugin marketplace upgrade lab\n" in result.stdout
+    assert "codex plugin add oss@lab\n" in result.stdout
+
+
+def test_codex_review_handoff_is_a_valid_defend_command(tmp_path):
+    path = tmp_path / "review.md"
+    path.write_text(
+        mutate(valid_review(), "/oss:research-wayfinder", "$oss:research-wayfinder"),
+        encoding="utf-8",
+    )
+    result = run("review", str(path))
+    assert result.returncode == 0, result.stdout
 
 
 def _tree(*roots: Path) -> dict[str, bytes]:

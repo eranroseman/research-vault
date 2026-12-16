@@ -17,6 +17,7 @@ import hashlib
 import importlib.util
 import json
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -432,7 +433,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 # the constant in the same commit. Print them with:
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
-    "agents/hci-researcher.md": "490c0e596a7bfeb3737ecbd7b3b5d24513fb330dc0050b99f45955ac7c88b212",
+    "agents/hci-researcher.md": "a9569b99e78ca37aa28aff1da201523f4724df248e9d55a3029b4975b44d3cbd",
     "skills/the-ethics-board/SKILL.md": "0feee82661bc6ecfa8f1464ceaa58b9ee89f44b508b5d11d885ee4c1dde5f8dd",
     "skills/lit-search/scripts/arxiv.py": "fc75de208f4db405fa6c3c2339b1c0b01afba44134c04cc3f2fb4538f650d58b",
     "skills/lit-search/scripts/common.py": "fa5d47ce96c4976aa341942466f2c292f90195041fa16d345ecdebc10176a918",
@@ -1032,7 +1033,7 @@ def test_the_status_words_agree_between_the_brief_shape_and_the_checker():
         assert f"`{status}`" in reference, f"brief.md does not define `{status}`"
     assert "`weak`" in reference
     assert "`missing`" in reference
-    for label in _checker.ENTRY_LINES:
+    for label in (*_checker.ENTRY_LINES, *_checker.AMENDMENT_LINES):
         assert f"- {label}:" in reference
     assert "`agent run, <date>`" in reference
     assert "`- <fact>: <value> (<source>, YYYY-MM-DD)`" in reference
@@ -1058,7 +1059,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "the material contradicts elsewhere" in text
     assert "Rewrite the brief after every round and run the checker" in text
     # mattpocock 1fffdf0: done means every fact looked up
-    assert "and every fact a recommendation needs is looked up" in text
+    assert "every recommendation rests on supplied or verified facts" in text
     assert "experiment-proposal:hci-researcher" in text
     assert "fresh context window, not a fork of this conversation" in text
     assert "Why this matters:" in text
@@ -1082,6 +1083,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "Skill tool" not in text  # disable-model-invocation: true
     assert '"no human will answer"' in text
     assert "Source: agent run, <date>" in text
+    assert "Rationale: recommendation: <basis>" in text
     assert (
         "brief open, N provisional; the user freezes it with /experiment-proposal:design"
         in text
@@ -1117,12 +1119,11 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
 
 
 def test_the_subagent_runs_nothing():
-    """The third marked edit: a tools line without Bash, and a routing
-    sentence that names only the questions design still asks."""
+    """The consultant uses the excerpts in its prompt, with no file discovery."""
     raw = "\n".join(_raw_frontmatter_lines(PLUGIN / "agents" / "hci-researcher.md"))
-    assert _frontmatter(PLUGIN / "agents" / "hci-researcher.md")["tools"] == (
-        "Read, Grep, Glob"
-    )
+    frontmatter = _frontmatter(PLUGIN / "agents" / "hci-researcher.md")
+    assert frontmatter["tools"] == "Read"
+    assert frontmatter["omitClaudeMd"] is True
     assert "# local edit (experiment-proposal): tools restricted" in raw
     # the text before "Not for unprompted use." is ours; the upstream text follows
     routing = raw.split("Not for unprompted use.", 1)[0]
@@ -1132,6 +1133,40 @@ def test_the_subagent_runs_nothing():
     assert "confounds" in routing
     header = (PLUGIN / "agents" / "hci-researcher.md").read_text(encoding="utf-8")
     assert "a tools line" in header
+
+
+@pytest.mark.parametrize(
+    "agent_type", ["experiment-proposal:hci-researcher", "another:researcher", None]
+)
+def test_hci_scope_hook_only_denies_reads_for_the_consultant(agent_type):
+    hook_file = PLUGIN / "hooks" / "hooks.json"
+    assert hook_file.is_file()
+    hooks = json.loads(hook_file.read_text())["hooks"]["PreToolUse"]
+    read_hook = next(hook for hook in hooks if re.fullmatch(hook["matcher"], "Read"))
+    command = read_hook["hooks"][0]["command"]
+    interpreter, script = shlex.split(command)
+    assert interpreter == "python3"
+    argv = [sys.executable, script.replace("${CLAUDE_PLUGIN_ROOT}", str(PLUGIN))]
+    result = subprocess.run(
+        argv,
+        input=json.dumps(
+            {
+                "hook_event_name": "PreToolUse",
+                "tool_name": "Read",
+                "agent_type": agent_type,
+            }
+        ),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    if agent_type == "experiment-proposal:hci-researcher":
+        assert (
+            json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
+            == "deny"
+        )
+    else:
+        assert result.stdout == ""
 
 
 def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():

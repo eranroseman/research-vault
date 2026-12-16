@@ -3,14 +3,16 @@
 name: hci-researcher
 # local edit (experiment-proposal): a routing sentence prefixed to the description
 description: "Consulted by the experiment-proposal design skill on specific questions: the counterbalancing scheme, control variables, validity threats and confounds. Not for unprompted use. Reasons from situated context, Fitts/GOMS/KLM, and CHI contribution types; runs contextual inquiry through LMM/CLMM analysis with SUS/NASA-TLX triangulation; uses Prolific/OSF and treats demand characteristics, novelty effects, ordinal misuse, and WEIRD samples as first-class failure modes."
-# local edit (experiment-proposal): tools restricted; the subagent answers from its knowledge and the material and runs nothing
-tools: Read, Grep, Glob
+# local edit (experiment-proposal): tools restricted; the plugin hook denies Read to this agent
+tools: Read
+# local edit (experiment-proposal): use the supplied passages and omit project instructions
+omitClaudeMd: true
 ---
 
 <!--
 Vendored from https://github.com/K-Dense-AI/scientific-agents @ 98c7fae46648724e1a43a1f2b207b0c82fcc462e
 (scientific-agents/human-computer-interaction-researcher/agents/human-computer-interaction-researcher.md), license MIT (© 2026 K-Dense, Inc.).
-Renamed into the experiment-proposal plugin as agents/hci-researcher.md; the frontmatter name changed from human-computer-interaction-researcher to hci-researcher (a marked local edit); the description gained a routing sentence, later narrowed to the questions design asks, and a tools line restricts it to reading (marked local edits).
+Renamed into the experiment-proposal plugin as agents/hci-researcher.md; the frontmatter name changed from human-computer-interaction-researcher to hci-researcher (a marked local edit); the description gained a routing sentence, later narrowed to the questions design asks, and a tools line limits the tool pool to Read (denied to this agent by the plugin hook), and omitClaudeMd omits user and project instructions (marked local edits).
 mdformat normalized this file (mdformat --number --wrap keep).
 Do not hand-edit this file; re-vendor from upstream to update it.
 -->

@@ -9,7 +9,7 @@ Usage:
         [--supervisor "<name>"]
     check_proposal.py [--json] draft proposal/draft.md --numbers
     check_proposal.py [--json] draft proposal/draft.md --placeholders [--placeholder-list "<heading>"]
-    check_proposal.py [--json] handoff {idea,defend} [proposal/draft.md]
+    check_proposal.py [--json] handoff {idea,defend} [proposal/draft.md] [--host {claude,codex}]
 
 Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 (a JSON list with --json). Exit 2: a file could not be read, the arguments
@@ -26,7 +26,9 @@ research-wayfinder (~/.claude/plugins/installed_plugins.json, any key, such as
 oss@open-science-skills or a marketplace's one-skill subset of oss, in key sort
 order; a user install or one for this directory; its skills/ or its root), then ~/.claude/skills and
 ./.claude/skills for the single skill; $CLAUDE_CONFIG_DIR, when set,
-stands for ~/.claude, as it does for Claude Code. The first install whose SKILL.md
+stands for ~/.claude. Under Codex it reads enabled user plugins in $CODEX_HOME/config.toml,
+their installed caches and the user and project .agents/skills directories.
+The first install whose SKILL.md
 argument-hint offers `interview: ... <stage>` gets the command, namespaced by the
 plugin's name for a plugin; an install without the stage gets the update first
 (the first one in search order); none, both install forms first.
@@ -60,6 +62,7 @@ import os
 import re
 import shlex
 import sys
+import tomllib
 from dataclasses import asdict, dataclass
 from datetime import date
 from pathlib import Path
@@ -79,7 +82,10 @@ ITEM = re.compile(
 SHAPE_VERSION = (0, 2)
 # the first version whose checker holds the Looked up line; a brief frozen earlier keeps its lines
 LOOKED_UP_VERSION = (0, 3)
-LOOKED_UP = re.compile(r"^- \S.*?: \S.* \(\S.*, (\d{4}-\d{2}-\d{2})\)$")
+LOOKED_UP = re.compile(
+    r"^- \S.*?: \S.* \((?!recalled,)\S.*, (\d{4}-\d{2}-\d{2})\)$", re.IGNORECASE
+)
+RECALLED = re.compile(r"^- \S.*?: \S.* \(recalled, unverified\)$")
 STATUSES = ("settled", "pilot settles", "provisional")
 ENTRY_LINES = ("Decision", "Rationale", "Would change if", "Status", "Source")
 AMENDMENT_LINES = ("New decision", "Reason", "Replaces")
@@ -145,12 +151,16 @@ DEFENDS = (
     f"/{WAYFINDER} interview defend",  # the single skill, oss's install.sh --skill
 )
 # any plugin that ships research-wayfinder namespaces it by its own name
-DEFEND = re.compile(rf"/(?:[\w.-]+:)?{WAYFINDER} interview defend")
+DEFEND = re.compile(rf"[/$](?:[\w.-]+:)?{WAYFINDER} interview defend")
 STAGES = ("idea", "defend")
 PLUGIN_KEY = "oss@open-science-skills"
 INSTALL = (
     "claude plugin marketplace add scdenney/open-science-skills",
     f"claude plugin install {PLUGIN_KEY}",
+)
+CODEX_INSTALL = (
+    "codex plugin marketplace add scdenney/open-science-skills",
+    f"codex plugin add {PLUGIN_KEY}",
 )
 UPDATE = "claude plugin update"  # followed by the installed plugin's key
 SINGLE_INSTALL = f"bash plugin/scripts/install.sh --skill {WAYFINDER} --target "
@@ -513,15 +523,20 @@ def is_day(text: str) -> bool:
 
 
 def looked_up_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -> None:
-    """`## Looked up`: every line a fact with its source and the day it was looked up."""
+    """Distinguish sourced, dated lookups from explicitly unverified recollections."""
     start, end = span
     for number in range(start + 1, end + 1):
         line = clean(lines[number - 1])
         match = LOOKED_UP.match(line)
-        if line and (match is None or not is_day(match.group(1))):
+        if (
+            line
+            and not RECALLED.fullmatch(line)
+            and (match is None or not is_day(match.group(1)))
+        ):
             add(
                 number,
-                f"Looked up: line must read `- <fact>: <value> (<source>, YYYY-MM-DD)`: {line[:60]}",
+                f"Looked up: line must read `- <fact>: <value> (<source>, YYYY-MM-DD)` "
+                f"or `- <fact>: <value> (recalled, unverified)`: {line[:60]}",
                 "looked-up-line",
             )
 
@@ -1009,8 +1024,89 @@ def user_skills_target(config: Path, shown: str) -> str:
     return shlex.quote(str(config.resolve() / "skills"))
 
 
+def codex_plugin_version(path: Path) -> tuple[bool, tuple[int, ...], bool, str]:
+    version, prerelease, _ = path.name.partition("-")
+    numbers = (
+        tuple(int(part) for part in version.split("."))
+        if re.fullmatch(r"\d+(?:\.\d+)*", version)
+        else ()
+    )
+    return path.name == "local", numbers, not prerelease, path.name
+
+
+def codex_wayfinder_installs(
+    project: Path,
+) -> tuple[list[str], list[tuple[str, str, Path]]]:
+    config = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    registry = config / "config.toml"
+    notes: list[str] = []
+    installs: list[tuple[str, str, Path]] = []
+    try:
+        with registry.open("rb") as file:
+            plugins = tomllib.load(file).get("plugins", {})
+    except FileNotFoundError:
+        plugins = {}
+    except (OSError, ValueError):
+        notes.append(f"{WAYFINDER} plugin install not checked: cannot read {registry}.")
+        plugins = {}
+    if not isinstance(plugins, dict):
+        notes.append(
+            f"{WAYFINDER} plugin install not checked: invalid plugins in {registry}."
+        )
+        plugins = {}
+    for key, settings in sorted(plugins.items()):
+        if not isinstance(settings, dict) or settings.get("enabled") is not True:
+            continue
+        if not re.fullmatch(r"[\w.-]+@[\w.-]+", key):
+            continue
+        plugin, marketplace = key.split("@")
+        if plugin in {".", ".."} or marketplace in {".", ".."}:
+            continue
+        cache = config / "plugins" / "cache" / marketplace / plugin
+        try:
+            root = max(
+                (path for path in cache.iterdir() if path.is_dir()),
+                default=None,
+                key=codex_plugin_version,
+            )
+        except FileNotFoundError:
+            continue
+        except OSError:
+            notes.append(
+                f"{WAYFINDER} plugin install not checked: cannot read {cache}."
+            )
+            continue
+        if root is not None:
+            installs.extend(
+                (key, "", skills / WAYFINDER / "SKILL.md")
+                for skills in (root / "skills", root)
+            )
+    project_skills = project.resolve() / ".agents" / "skills"
+    installs.extend(
+        (
+            (
+                "~/.agents/skills",
+                "~/.agents/skills",
+                Path.home() / ".agents" / "skills" / WAYFINDER / "SKILL.md",
+            ),
+            (
+                ".agents/skills",
+                shlex.quote(str(project_skills)),
+                project_skills / WAYFINDER / "SKILL.md",
+            ),
+        )
+    )
+    return notes, installs
+
+
 def handoff_lines(
-    stage: str, target: str | None, config: Path, shown: str, project: Path
+    stage: str,
+    target: str | None,
+    config: Path,
+    shown: str,
+    project: Path,
+    *,
+    host: str = "claude",
 ) -> list[str]:
     """The hand-off to research-wayfinder's interview stage, as `review` and
     `design` print it. A target inside the project is printed relative to it,
@@ -1020,15 +1116,24 @@ def handoff_lines(
         if resolved.is_relative_to(project.resolve()):
             target = resolved.relative_to(project.resolve()).as_posix()
     tail = f" {target}" if target else ""
-    single = f"/{WAYFINDER} interview {stage}{tail}"
+    codex = host == "codex"
+    prefix = "$" if codex else "/"
+    single = f"{prefix}{WAYFINDER} interview {stage}{tail}"
 
     def command(where: str, install_to: str) -> str:
         """A plugin's command is namespaced by its name, its key before the `@`."""
         if install_to:
             return single
-        return f"/{where.split('@')[0]}:{WAYFINDER} interview {stage}{tail}"
+        return f"{prefix}{where.split('@')[0]}:{WAYFINDER} interview {stage}{tail}"
 
-    notes, candidates = wayfinder_installs(config, shown, project)
+    if codex:
+        notes, candidates = codex_wayfinder_installs(project)
+        install_commands = CODEX_INSTALL
+        user_target = "~/.agents/skills"
+    else:
+        notes, candidates = wayfinder_installs(config, shown, project)
+        install_commands = INSTALL
+        user_target = user_skills_target(config, shown)
     found = [
         (where, install_to, offers)
         for where, install_to, path in candidates
@@ -1040,10 +1145,18 @@ def handoff_lines(
     if found:
         where, install_to, _ = found[0]
         if not install_to:
+            updates = (
+                [
+                    f"codex plugin marketplace upgrade {where.split('@')[1]}",
+                    f"codex plugin add {where}",
+                ]
+                if codex
+                else [f"{UPDATE} {where}"]
+            )
             return [
                 *notes,
                 f"{WAYFINDER} is installed without the {stage} stage. Update it with:",
-                f"{UPDATE} {where}",
+                *updates,
                 f"Then run, in a new session: {command(where, install_to)}",
             ]
         return [
@@ -1055,9 +1168,9 @@ def handoff_lines(
     return [
         *notes,
         f"{WAYFINDER} is not installed. Install it with:",
-        *INSTALL,
+        *install_commands,
         f"Then run, in a new session: {command(PLUGIN_KEY, '')}",
-        f"Or install the skill alone, {CLONE}: {SINGLE_INSTALL}{user_skills_target(config, shown)}, then run, in a new session: {single}",
+        f"Or install the skill alone, {CLONE}: {SINGLE_INSTALL}{user_target}, then run, in a new session: {single}",
     ]
 
 
@@ -1536,9 +1649,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     hand_off = commands.add_parser("handoff")
     hand_off.add_argument("stage", choices=STAGES)
     hand_off.add_argument("target", nargs="?", help="the draft's path, for defend")
+    hand_off.add_argument(
+        "--host", choices=("claude", "codex"), help="override host detection"
+    )
     args = parser.parse_args(argv)
     if args.command == "handoff":
-        lines = handoff_lines(args.stage, args.target, *claude_config(), Path.cwd())
+        in_codex = os.environ.get("CODEX_THREAD_ID") and not os.environ.get(
+            "CLAUDECODE"
+        )
+        host = args.host or ("codex" if in_codex else "claude")
+        lines = handoff_lines(
+            args.stage, args.target, *claude_config(), Path.cwd(), host=host
+        )
         print(
             json.dumps({"handoff": lines}, indent=2) if args.json else "\n".join(lines)
         )
