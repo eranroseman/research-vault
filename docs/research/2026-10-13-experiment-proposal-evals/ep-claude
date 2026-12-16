@@ -1,6 +1,39 @@
 #!/usr/bin/env bash
 # Run claude without the variables this controller session injects into its
 # children, so an evaluation session starts as a user's would.
+#
+# ep-claude --at <rev> [claude arguments...]
+#   loads the plugin as committed at <rev>, not as it stands in a checkout:
+#   plugins/experiment-proposal at <rev> is extracted into a fresh private
+#   directory and passed as --plugin-dir, so an edit made while a run is going
+#   cannot reach it. The plugin's tree id is printed on stderr; a record cites
+#   it, and it survives a rebase that keeps the plugin's content.
+set -euo pipefail
+
+if [[ ${1-} == --at ]]; then
+  [[ $# -ge 2 ]] || {
+    echo "ep-claude: --at needs a revision" >&2
+    exit 2
+  }
+  rev=$2
+  shift 2
+  for arg in "$@"; do
+    if [[ $arg == --plugin-dir || $arg == --plugin-dir=* ]]; then
+      echo "ep-claude: --at supplies the plugin; drop --plugin-dir" >&2
+      exit 2
+    fi
+  done
+  repo=$(git -C "$(dirname -- "$0")" rev-parse --show-toplevel)
+  tree=$(git -C "$repo" rev-parse --verify --quiet "$rev^{commit}:plugins/experiment-proposal") || {
+    echo "ep-claude: no plugins/experiment-proposal at $rev" >&2
+    exit 2
+  }
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/ep-plugin-$tree.XXXXXX")
+  git -C "$repo" archive "$tree" | tar -x -C "$dir"
+  echo "ep-claude: plugin tree $tree ($rev)" >&2
+  set -- --plugin-dir "$dir" "$@"
+fi
+
 exec env -u CLAUDECODE -u CLAUDE_AGENT_SDK_VERSION -u CLAUDE_CODE_CHILD_SESSION \
   -u CLAUDE_CODE_EMIT_STARTUP_TIMING -u CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING \
   -u CLAUDE_CODE_ENABLE_TASKS -u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_EXECPATH \

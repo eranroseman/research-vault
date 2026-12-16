@@ -4,6 +4,8 @@
 
 Offline (default): `python -m pytest tests -q -n auto` from the repo root, inside `.venv` (xdist pinned; pass `-n` on the command line, never in addopts). Env-gated live legs are skipped unless flagged; live runs stay serial (polite pools, settle windows).
 
+Lint, format and types: the command, and its form in a shared checkout, head `.pre-commit-config.yaml`, whose hooks own each tool's file scope; a bare `ruff` or `mdformat` over the tree also reaches the vendored files those scopes leave out. CI adds the manual-stage hooks and a pinned actionlint step (`.github/workflows/quality.yml`). The mypy hook fails in a venv that also holds numpy 2.5 (pulled in by `onnxruntime` and `pymupdf-layout`, not by `.[dev]`): #221, seen 2026-12-15 with `pre-commit run --all-files`.
+
 **Live invocation** (Zotero must be running on the Windows host; the local API answers on `localhost:23119`, the unsynced test instance on `localhost:23129` — `python -m research_vault probe --base <base>` names each). Read-only legs run against whichever `--base` they are given; **write-capable legs run only against the test instance** and refuse `zotero.DEFAULT_BASE`:
 
 ```bash
