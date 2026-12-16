@@ -126,11 +126,12 @@ FAILING = ("fail", "fail (waived)", "not confirmed")
 ROW = re.compile(
     r"^- \*\*(\d{1,2}\.\d{1,2})\*\* ("
     + "|".join(re.escape(r) for r in RESULTS)
-    + r")(?: \(fix (\d+) applied\))?(?::\s*(.*))?$"
+    + r")(?: \((?i:fix (\d+) applied)\))?(?::\s*(.*))?$"
 )
 FIX = re.compile(r"\bfix (\d+)\b", re.IGNORECASE)
 APPLIED = re.compile(r"\(fix (\d+) applied\)", re.IGNORECASE)
-QUOTE = re.compile(r'"[^"]+"\s*\([^)]+\)')
+QUOTE = re.compile(r'(?<!\w)"((?:[^"]|(?<=\d)")+?)"\s*\([^)]+\)')
+FINDING = re.compile(r"^- (pass|fail)(?: \(fix \d+ applied\))?:\s*\S", re.IGNORECASE)
 CONFIRMED = re.compile(r"confirmed by the user, (\d{4}-\d{2}-\d{2})\b")
 SUMMARY = re.compile(
     r"^Items checked: (\d+)\. Pass: (\d+)\. Fail: (\d+)\. Not checked \(defend-stage\): (\d+)\. "
@@ -679,7 +680,7 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
     return defects
 
 
-QUOTED = re.compile(r'"[^"]*"')
+QUOTED = re.compile(r'(?<!\w)"[^"]*"')
 
 
 def _review_rows(
@@ -693,6 +694,7 @@ def _review_rows(
 ) -> None:
     start, end = section
     found: list[str] = []
+    duplicate = False
     for number in range(start + 1, end + 1):
         line = clean(lines[number - 1])
         if not line.startswith("- **"):
@@ -711,11 +713,15 @@ def _review_rows(
             match.group(3),
             match.group(4) or "",
         )
-        found.append(item_id)
         item = items.get(item_id)
         if item is None:
             add(number, f"row {item_id} is not a checklist item", "row-not-item")
             continue
+        if item_id in found:
+            add(number, f"row {item_id} appears twice", "row-duplicate", item_id)
+            duplicate = True
+            continue
+        found.append(item_id)
         results[item_id] = result
         if item.kind == "defend-stage" and result != "not checked":
             add(
@@ -731,7 +737,7 @@ def _review_rows(
                 "row-not-checked",
                 item_id,
             )
-        if result == ATTESTED_RESULT and item.kind != "attested":
+        if result == ATTESTED_RESULT and item.kind == "draft-checked":
             add(
                 number,
                 f"row {item_id}: attested result on a draft-checked item",
@@ -778,21 +784,42 @@ def _review_rows(
         add(start, f"{name}: missing rows for {', '.join(missing)}", "rows-missing")
     if extra:
         add(start, f"{name}: unexpected rows {', '.join(extra)}", "rows-extra")
-    if not missing and not extra and found != list(expected):
+    if not duplicate and not missing and not extra and found != list(expected):
         add(start, f"{name}: rows are not in checklist order", "rows-order")
 
 
-def _fix_numbers(add: Adder, lines: Sequence[str]) -> int:
-    """Fix numbers in order of first appearance; a draft's own words inside a
-    quoted passage are not fixes. An `(fix N applied)` marker counts N as
-    proposed but never triggers the order rule: a definition may skip the
-    numbers that a marker covers. Returns the number of fixes proposed."""
-    unquoted = [QUOTED.sub("", clean(raw)) for raw in lines]
-    markers = {int(m.group(1)) for text in unquoted for m in APPLIED.finditer(text)}
+def _fix_numbers(
+    add: Adder, lines: Sequence[str], judged: tuple[int, int] | None
+) -> int:
+    """Number fixes in order, ignoring the draft's quoted evidence and Judged.
+
+    An applied marker counts as proposed and covers its number in the order scan.
+    Strip located evidence before other quotes, whose opening mark cannot be an
+    inch mark attached to a number.
+    """
+    unquoted = [
+        (number, QUOTED.sub("", QUOTE.sub("", clean(raw))))
+        for number, raw in enumerate(lines, 1)
+        if judged is None or not judged[0] <= number <= judged[1]
+    ]
+
+    def fix_value(number: int, match: re.Match[str]) -> int:
+        value = int(match.group(1))
+        if value == 0:
+            add(number, "fix 0 is invalid; fixes are numbered from 1", "fix-number")
+        return value
+
+    markers = {
+        fix_value(number, match)
+        for number, text in unquoted
+        for match in APPLIED.finditer(text)
+    }
     seen_max = 0
-    for number, text in enumerate(unquoted, 1):
+    for number, text in unquoted:
         for match in FIX.finditer(APPLIED.sub("", text)):
-            value = int(match.group(1))
+            value = fix_value(number, match)
+            if value == 0:
+                continue
             missing = next(
                 (n for n in range(seen_max + 1, value) if n not in markers), None
             )
@@ -903,14 +930,19 @@ def check_review(path: Path, items: dict[str, Item]) -> list[Defect]:
             [i for i in SUBSTANCE if i in items],
             results,
         )
-    fixes = _fix_numbers(add, lines)
-    findings = sum(
-        1
-        for name in ("Cross-section consistency", "Brief against draft")
-        if name in by_name
-        for line in _lines_in(lines, by_name[name])
-        if line.lower().startswith("- fail")
-    )
+    fixes = _fix_numbers(add, lines, by_name.get(JUDGED))
+    findings = 0
+    for name in ("Cross-section consistency", "Brief against draft"):
+        if name not in by_name:
+            continue
+        matches = [
+            match
+            for line in _lines_in(lines, by_name[name])
+            if (match := FINDING.match(line))
+        ]
+        if not matches:
+            add(by_name[name][0], f"{name}: no pass or fail line", "finding-line")
+        findings += sum(match.group(1).lower() == "fail" for match in matches)
     waiver_lines = (
         [
             line
