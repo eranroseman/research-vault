@@ -1754,6 +1754,16 @@ def _tree(*roots: Path) -> dict[str, bytes]:
     }
 
 
+def test_an_absolute_target_inside_the_project_is_printed_relative(home, project):
+    # Scenario 5 at cb521b9d, run 2: the session passed the draft's absolute path,
+    # and the hand-off named <scratch>/proposal/draft.md for a new session to use.
+    _plugin(home, WAYFINDER_HINT)
+    absolute = str((project / "proposal" / "draft.md").resolve())
+    assert handoff(project, "defend", absolute).stdout == PLUGIN_DEFEND + "\n"
+    outside = str(project.parent / "elsewhere" / "draft.md")
+    assert handoff(project, "defend", outside).stdout.rstrip("\n").endswith(outside)
+
+
 def test_the_plugin_with_the_defend_stage_hands_off_namespaced(home, project):
     _plugin(home, WAYFINDER_HINT)
     before = _tree(home, project)
