@@ -2851,3 +2851,38 @@ def test_placeholder_list_needs_placeholders(tmp_path):
     result = run("draft", str(path), "--placeholder-list", "Open values")
     assert result.returncode == 2
     assert "--placeholder-list needs --placeholders" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("heading", "value"),
+    [
+        ("Three practice trials", "3"),
+        ("35 minutes", "35"),
+        ("2. Three practice trials", "3"),
+    ],
+)
+def test_numbers_reports_quantities_in_headings(tmp_path, heading, value):
+    path = tmp_path / "draft.md"
+    path.write_text(f"## {heading}\n", encoding="utf-8")
+    result = run("--json", "draft", str(path), "--numbers")
+    assert json.loads(result.stdout)["numbers"] == [
+        {
+            "value": value,
+            "locations": [{"heading": heading, "line": 1, "text": f"## {heading}"}],
+        }
+    ]
+
+
+def test_numbers_normalizes_compound_number_words(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(
+        "Twenty-one participants enrolled.\n"
+        "Thirty two trial blocks were scheduled.\n"
+        "We analyzed 21 participants after thirty-two trial blocks.\n",
+        encoding="utf-8",
+    )
+    result = run("--json", "draft", str(path), "--numbers")
+    groups = {g["value"]: g["locations"] for g in json.loads(result.stdout)["numbers"]}
+    assert set(groups) == {"21", "32"}
+    assert [loc["line"] for loc in groups["21"]] == [1, 3]
+    assert [loc["line"] for loc in groups["32"]] == [2, 3]
