@@ -1353,6 +1353,7 @@ def test_items_8_5_and_9_4_read_as_their_approved_designs_say():
         "a stated reason for the count",
         "a sensitivity analysis, when the proposal reports one",
         "the planned comparison",
+        "the sample size",
         "alpha",
         "the target power",
         "the minimum detectable effect with its scale",
