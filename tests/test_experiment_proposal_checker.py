@@ -3524,11 +3524,14 @@ stray
 ### 1.1 Duplicate
 - Status: settled
 ### 1.2 Unlisted
+- Rationale: accepted recommendation: calendar
 - Status: provisional
 ## Amendments
 ## Other
 ## Open items
 unexpected
+1. Item 1.1 partial: confirmed "confirmed" (user, round 1); needs: details
+2. Item 2.4 partial: broken
 1. Run `/experiment-proposal:lit-search`
 2. Item 2.4 missing
 3. Item 1.1 settled
@@ -3609,6 +3612,9 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "open-missing": frozenset(["1.2"]),
     "open-no-entry": frozenset(["2.4"]),
     "open-not-provisional": frozenset(["1.1"]),
+    "open-partial-shape": frozenset([None]),
+    "open-partial-entry": frozenset(["1.1"]),
+    "rationale-accepted": frozenset(["1.2"]),
     "open-order": frozenset(["1.1", "2.4"]),
     "open-unexpected": frozenset([None]),
     "pass-placeholder": frozenset(["8.9"]),
@@ -3675,3 +3681,180 @@ def test_every_rule_names_its_item(tmp_path):
     expected = {(rule, item) for rule, items in RULE_ITEMS.items() for item in items}
     assert pairs == expected, (pairs - expected, expected - pairs)
     assert _rule_literals() == RULE_ITEMS.keys() | UNREACHED.keys()
+
+
+PARTIAL = '1. Item 1.3 partial: confirmed "the two experimenters have access" (user, round 1); needs: how long the raw data are kept'
+
+
+def test_partial_answer_and_frontier(tmp_path):
+    path = tmp_path / "brief.md"
+    text = _without_entry(valid_brief("open"), "1.3").replace(
+        "1. Run", PARTIAL + "\n2. Run"
+    )
+    path.write_text(text)
+    assert run("brief", str(path)).returncode == 0
+    result = run("frontier", str(path))
+    assert (
+        'Q1 (item 1.3), partial answer. Confirmed: "the two experimenters have access" (user, round 1). Ask only: how long the raw data are kept. Unchanged by this answer: item 1.1.'
+        in result.stdout
+    )
+
+
+def test_global_question_gate_and_frozen_agent_entry(tmp_path):
+    path = tmp_path / "brief.md"
+    text = _without_entry(_without_entry(valid_brief("open"), "1.1"), "6.2")
+    path.write_text(text)
+    assert "Frontier: 1.1" in run("frontier", str(path)).stdout.splitlines()
+    path.write_text(
+        valid_brief().replace(
+            "- Status: settled\n- Source: user, round 1",
+            "- Status: provisional\n- Source: agent run, 2026-12-16",
+            1,
+        )
+    )
+    assert "Frontier: none" in run("frontier", str(path)).stdout.splitlines()
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "material.md",
+        "user, round one",
+        "extracted from material.md",
+        "user, round 1 (pilot)",
+    ],
+)
+def test_partial_requires_documented_source(tmp_path, source):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        _without_entry(valid_brief("open"), "1.3").replace(
+            "1. Run", PARTIAL.replace("user, round 1", source) + "\n2. Run"
+        )
+    )
+    out = run("brief", str(path)).stdout
+    assert "[open-partial-shape; item none]" in out
+    assert "open-no-entry" not in out
+
+
+def test_material_partial_command_and_order(tmp_path):
+    path = tmp_path / "brief.md"
+    part = PARTIAL.replace(
+        "user, round 1", "extracted from material.md, Participants"
+    ).replace(
+        "the two experimenters have access", "run /experiment-proposal:lit-search"
+    )
+    brief = _without_entry(valid_brief("open"), "1.3")
+    path.write_text(brief.replace("1. Run", part + "\n2. Run"))
+    assert run("brief", str(path)).returncode == 0
+    question = json.loads(run("--json", "frontier", str(path)).stdout)["frontier"][0]
+    assert question["source"] == "extracted from material.md, Participants"
+    path.write_text(brief + part + "\n")
+    assert "[open-order; item 1.3]" in run("brief", str(path)).stdout
+
+
+def test_frozen_partial_requires_entry(tmp_path):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        _without_entry(valid_brief(), "1.3")
+        .replace("0.2.0", "0.4.0")
+        .replace("1. Run", PARTIAL + "\n2. Run")
+    )
+    assert (
+        "frozen brief has no entry for design-tree item 1.3"
+        in run("brief", str(path)).stdout
+    )
+
+
+@pytest.mark.parametrize(
+    ("version", "status", "flagged"),
+    [
+        ("0.3.0", "provisional", False),
+        ("0.4.0", "provisional", True),
+        ("0.4.0", "settled", False),
+    ],
+)
+def test_accepted_rationale_and_version(tmp_path, version, status, flagged):
+    path = tmp_path / "brief.md"
+    text = (
+        valid_brief()
+        .replace("0.2.0", version)
+        .replace("settled", status, 1)
+        .replace('"the user\'s words"', "accepted recommendation: the calendar", 1)
+    )
+    if status == "provisional":
+        text = text.replace("1. Run", "1. Item 1.1 calendar\n2. Run")
+    path.write_text(text)
+    result = run("brief", str(path))
+    assert ("[rationale-accepted; item 1.1]" in result.stdout) is flagged
+    assert result.returncode == int(flagged)
+
+
+def test_frontier_neighbors_counts_and_waits(tmp_path):
+    path = tmp_path / "brief.md"
+    text = valid_brief("open")
+    for item in ("2.2", "2.3", "6.2", "7.7"):
+        text = _without_entry(text, item)
+    path.write_text(text)
+    out = run("frontier", str(path)).stdout
+    assert "Frontier: 2.2, 6.2, 7.7" in out
+    assert "Q2 (item 6.2). Unchanged by this answer: item 6.1." in out
+    assert "Q3 (item 7.7). Unchanged by this answer: items 7.1 and 8.3." in out
+    report = json.loads(run("--json", "frontier", str(path)).stdout)
+    assert report["waiting"] == [{"item": "2.3", "waits_for": ["2.2"]}]
+    assert report["counts"] == {
+        "settled": text.count("- Status: settled"),
+        "pilot settles": 0,
+        "provisional": 0,
+        "none": 4,
+        "partial": 0,
+    }
+
+
+def test_provisional_dependency_and_agent_entry(tmp_path):
+    path = tmp_path / "brief.md"
+    text = _without_entry(valid_brief("open"), "6.2")
+    before, entry = text.split("### 6.1", 1)
+    for agent in (False, True):
+        change = entry.replace("settled", "provisional", 1)
+        if agent:
+            change = change.replace("user, round 1", "agent run, 2026-12-16", 1)
+        path.write_text(before + "### 6.1" + change)
+        rows = {
+            q["item"]: q
+            for q in json.loads(run("--json", "frontier", str(path)).stdout)["frontier"]
+        }
+        assert ("6.1" in rows) is agent
+        assert rows["6.2"]["unchanged"] == []
+    path.write_text(text.replace("### 6.1 A title", "### malformed"))
+    assert run("frontier", str(path)).returncode == 0
+
+
+@pytest.mark.parametrize("item", ["13.6", "99.9"])
+def test_partial_must_name_a_design_tree_item(tmp_path, item):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        valid_brief("open").replace("1. Run", PARTIAL.replace("1.3", item) + "\n2. Run")
+    )
+    assert "[open-partial-shape; item none]" in run("brief", str(path)).stdout
+
+
+def test_partial_beside_entry_and_missing_gap(tmp_path):
+    path = tmp_path / "brief.md"
+    text = valid_brief("open").replace("1. Run", PARTIAL + "\n2. Run")
+    path.write_text(text)
+    assert (
+        "Open items holds a partial answer for item 1.3, which has an entry [open-partial-entry; item 1.3]"
+        in run("brief", str(path)).stdout
+    )
+    path.write_text(
+        _without_entry(text, "1.3").replace(PARTIAL, PARTIAL.split("; needs:")[0])
+    )
+    out = run("brief", str(path)).stdout
+    assert "[open-partial-shape; item none]" in out
+    assert "open-no-entry" not in out
+
+
+def test_unreadable_frontier_exits_two(tmp_path):
+    result = run("--json", "frontier", str(tmp_path / "absent.md"))
+    assert result.returncode == 2
+    assert result.stdout == ""

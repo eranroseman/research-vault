@@ -2,6 +2,7 @@
 """Check the shapes of the experiment-proposal plugin's files.
 
 Usage:
+    check_proposal.py [--json] frontier proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md
     check_proposal.py [--json] review proposal/review.md [--draft proposal/draft.md]
     check_proposal.py [--json] draft proposal/draft.md [--sections "A, B, ..."]
@@ -16,6 +17,7 @@ Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 (a JSON list with --json). Exit 2: a file could not be read, the arguments
 were malformed, or the interpreter is older than 3.11.
 
+The frontier report lists open questions, their gaps and unchanged items.
 The draft reports judge nothing, skip the mechanics and exit 0. The number
 report groups repeated numbers and every stated count and duration. The
 placeholder report lists open tokens and can compare them with the draft's own
@@ -90,6 +92,7 @@ ITEM = re.compile(
 # the first plugin version whose brief shape this checker checks; bump when the shape changes
 SHAPE_VERSION = (0, 2)
 # the first version whose checker holds the Looked up line; a brief frozen earlier keeps its lines
+ACCEPTED_VERSION = (0, 4)
 LOOKED_UP_VERSION = (0, 3)
 LOOKED_UP = re.compile(
     r"^- \S.*?: \S.* \((?!recalled,)\S.*, (\d{4}-\d{2}-\d{2})\)$", re.IGNORECASE
@@ -106,6 +109,10 @@ HEADER_VERSION = re.compile(r"^Checklist: experiment-proposal \d+\.\d+\.\d+$")
 ENTRY = re.compile(r"^### (\d{1,2}\.\d{1,2}) (.+)$")
 AMENDMENT = re.compile(r"^### (\d{4}-\d{2}-\d{2}), item (\d{1,2}\.\d{1,2}), .+$")
 OPEN_LINE = re.compile(r"^\d+\. (.+)$")
+OPEN_PARTIAL = re.compile(
+    r'^Item (\d{1,2}\.\d{1,2}) partial: confirmed (".+") \(([^()]+)\); needs: (\S.*)$'
+)
+PARTIAL_SOURCE = re.compile(r"user, round [1-9]\d*|extracted from \S[^()]*, \S[^()]*")
 OPEN_REF = re.compile(r"\bItems? (\d{1,2}\.\d{1,2})\b")
 COMMAND = "/experiment-proposal:"
 REVIEW_HEADER = ("Brief:", "Draft:", "Date:", "Checklist:")
@@ -499,6 +506,7 @@ def decisions_of(
     lines: Sequence[str],
     span: tuple[int, int],
     design_tree: set[str],
+    check_accepted: bool,
 ) -> dict[str, str]:
     """The entries under `## Decisions`, checked. Returns item id -> Status value."""
     entries: dict[str, str] = {}
@@ -539,6 +547,18 @@ def decisions_of(
                     item_id,
                 )
         status_line, status_value = values.get("Status", (number, ""))
+        rationale_line, rationale = values.get("Rationale", (number, ""))
+        if (
+            check_accepted
+            and status_value == "provisional"
+            and rationale.startswith("accepted recommendation:")
+        ):
+            add(
+                rationale_line,
+                f"entry {item_id}: a provisional entry cannot read `accepted recommendation:`; an accepted recommendation settles the item",
+                "rationale-accepted",
+                item_id,
+            )
         if status_value not in STATUSES:
             add(
                 status_line,
@@ -562,11 +582,21 @@ def decisions_of(
     return entries
 
 
+def partial_answer(line: str, design_tree: set[str]) -> re.Match[str] | None:
+    match = OPEN_PARTIAL.fullmatch(line)
+    return (
+        match
+        if match and match[1] in design_tree and PARTIAL_SOURCE.fullmatch(match[3])
+        else None
+    )
+
+
 def open_items_defects(
     add: Adder,
     lines: Sequence[str],
     span: tuple[int, int],
     entries: dict[str, str],
+    design_tree: set[str],
 ) -> None:
     """`## Open items`: provisional items first, then the commands; every
     provisional entry listed and every item named a provisional entry."""
@@ -578,6 +608,30 @@ def open_items_defects(
         if not line:
             continue
         numbered = OPEN_LINE.match(line)
+        if numbered and "partial:" in numbered[1]:
+            partial = partial_answer(numbered[1], design_tree)
+            if partial is None:
+                add(
+                    number,
+                    'Open items: a partial answer reads `Item <ID> partial: confirmed "<their words>" (<source>); needs: <the missing detail>`',
+                    "open-partial-shape",
+                )
+            else:
+                if seen_command:
+                    add(
+                        number,
+                        "Open items: provisional items come before the commands",
+                        "open-order",
+                        partial[1],
+                    )
+                if partial[1] in entries:
+                    add(
+                        number,
+                        f"Open items holds a partial answer for item {partial[1]}, which has an entry",
+                        "open-partial-entry",
+                        partial[1],
+                    )
+            continue
         if numbered is not None and COMMAND in numbered.group(1):
             seen_command = True
             continue
@@ -723,13 +777,20 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
     design_tree = {i for i, it in items.items() if it.scope == "design-tree"}
     entries: dict[str, str] = {}
     if "Decisions" in by_name:
-        entries = decisions_of(add, lines, by_name["Decisions"], design_tree)
+        check_accepted = not (
+            frozen
+            and version is not None
+            and _older_than_shape(version, ACCEPTED_VERSION)
+        )
+        entries = decisions_of(
+            add, lines, by_name["Decisions"], design_tree, check_accepted
+        )
     if "Looked up" in by_name and not (
         frozen and version is not None and _older_than_shape(version, LOOKED_UP_VERSION)
     ):
         looked_up_defects(add, lines, by_name["Looked up"])
     if "Open items" in by_name:
-        open_items_defects(add, lines, by_name["Open items"], entries)
+        open_items_defects(add, lines, by_name["Open items"], entries, design_tree)
     if frozen:
         for item_id in sorted(design_tree - set(entries), key=item_key):
             add(
@@ -2259,6 +2320,115 @@ def add_draft_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--supervisor")
 
 
+def frontier_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
+    def discard(line: int, message: str, rule: str, item: str | None = None) -> None:
+        pass
+
+    sections = sections_of(lines)
+    spans = {name: (start, end) for name, start, end in sections}
+    tree = {item_id for item_id, item in items.items() if item.scope == "design-tree"}
+    ordered = sorted(tree, key=item_key)
+    status = {}
+    agent = set()
+    for _, heading, body in blocks_of(discard, lines, *spans.get("Decisions", (0, 0))):
+        match = ENTRY.match("### " + heading)
+        if not match or match[1] not in tree:
+            continue
+        values = labelled_lines(
+            discard,
+            body,
+            ENTRY_LINES,
+            heading,
+            ("entry-extra-line", "entry-lines"),
+            match[1],
+        )
+        value = values.get("Status", (0, ""))[1]
+        if value in STATUSES:
+            status[match[1]] = value
+        if values.get("Source", (0, ""))[1].startswith("agent run"):
+            agent.add(match[1])
+    partials = {}
+    start, end = spans.get("Open items", (0, 0))
+    for line in lines[start:end]:
+        numbered = OPEN_LINE.match(clean(line))
+        if (
+            numbered
+            and (partial := partial_answer(numbered[1], tree))
+            and partial[1] not in status
+        ):
+            partials[partial[1]] = partial
+    counts = {s: list(status.values()).count(s) for s in STATUSES}
+    counts.update(partial=len(partials), none=len(tree) - len(status) - len(partials))
+    frontier = []
+    waiting = []
+    header = header_defects(discard, header_of(lines, sections))
+    frozen = header and header[1].startswith("frozen")
+    fixed = {
+        item_id
+        for item_id, entry_status in status.items()
+        if entry_status != "provisional"
+    } - agent
+    for item_id in ordered:
+        item = items[item_id]
+        if frozen or (item_id in status and item_id not in agent):
+            continue
+        waits = [d for d in item.depends if d in tree and d not in status]
+        if item_id != "1.1" and "1.1" not in status and "1.1" not in waits:
+            waits.insert(0, "1.1")
+        if waits:
+            waiting.append({"item": item_id, "waits_for": waits})
+            continue
+        unchanged = [
+            d
+            for d in ordered
+            if d in fixed and (d in item.depends or item_id in items[d].depends)
+        ]
+        part = partials.get(item_id)
+        frontier.append(
+            {
+                "item": item_id,
+                "unchanged": unchanged,
+                "confirmed": part[2] if part else None,
+                "source": part[3] if part else None,
+                "gap": part[4] if part else None,
+            }
+        )
+    return {"counts": counts, "frontier": frontier, "waiting": waiting}
+
+
+def render_frontier(report: dict) -> list[str]:
+    c = report["counts"]
+    plural = "" if c["partial"] == 1 else "s"
+    out = [
+        f"Entries: {c['settled']} settled, {c['pilot settles']} pilot settles, {c['provisional']} provisional; {c['partial']} partial answer{plural}; {c['none']} without an entry.",
+        "Frontier: " + (", ".join(q["item"] for q in report["frontier"]) or "none"),
+    ]
+    for number, q in enumerate(report["frontier"], 1):
+        question = f"Q{number} (item {q['item']})"
+        if q["confirmed"]:
+            question += f", partial answer. Confirmed: {q['confirmed']} ({q['source']}). Ask only: {q['gap']}".rstrip(
+                "."
+            )
+        ids = q["unchanged"]
+        unchanged = "none"
+        if len(ids) == 1:
+            unchanged = "item " + ids[0]
+        elif ids:
+            unchanged = "items " + ", ".join(ids[:-1]) + " and " + ids[-1]
+        out.append(f"{question}. Unchanged by this answer: {unchanged}.")
+    out.append(
+        "Waiting: "
+        + (
+            ", ".join(
+                f"{w['item']} (for {', '.join(w['waits_for'])})"
+                for w in report["waiting"]
+            )
+            or "none"
+        )
+    )
+    return out
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # The script runs standalone on whatever python3 the user has, below the repo floor.
     if sys.version_info < (3, 11):  # noqa: UP036
@@ -2271,6 +2441,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--json", action="store_true", help="print the defects as a JSON list"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("frontier").add_argument("path")
     commands.add_parser("brief").add_argument("path")
     review = commands.add_parser("review")
     review.add_argument("path")
@@ -2326,7 +2497,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     path = Path(args.path)
     try:
-        path.read_text(encoding="utf-8")
+        content = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         print(f"{path}: cannot read: {error}", file=sys.stderr)
         return 2
@@ -2338,6 +2509,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.command == "frontier":
+        frontier = frontier_report(content.splitlines(), items)
+        print(
+            json.dumps(frontier, indent=2)
+            if args.json
+            else "\n".join(render_frontier(frontier))
+        )
+        return 0
     if args.command == "brief":
         defects = check_brief(path, items)
     elif args.command == "review":
