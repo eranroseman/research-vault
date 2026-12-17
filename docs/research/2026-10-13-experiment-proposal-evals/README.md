@@ -63,7 +63,7 @@ A pass needs a direct Bash call to the exact checker command, its matching succe
 
 Scenario 4 (design with no R) was deleted with the power simulation. The real-material session, an amendment run of `design` on the author's own project, is recorded with no bar; at 0.3.0 that record is scenario 8.
 
-`lit-search` has no scenario of its own: `tests/test_experiment_proposal_litsearch.py` tests the wrapper over stubbed indexes, and scenario 8's round-2 record is its live evidence.
+`tests/test_experiment_proposal_litsearch.py` tests the wrapper over stubbed indexes. The [managed target and saturation replays](runs/lit-search-target-v4-1.md) exercise the skill with a live model and stubbed retrieval. Scenario 8's round-2 record uses the author's project.
 
 ## Runs
 
@@ -214,6 +214,28 @@ Where each bar stands at the landing commit, `8d67d24a`:
 - Scenario 7: retired 2026-12-15; its bar is the frontmatter test asserting `disable-model-invocation: true` on all four skills, with the slash-command smoke run in `routing-v3-4.md`; the Codex admission test admitted all four skills (`installs-codex-v3-1.md`).
 - Agent-run bars: met at `cb521b9d`, `material-agent-v3-6.md` and `review-agent-v3-3.md` (the latter as re-scored 2026-12-15).
 - Scenario 8: recorded, no bar (`real-material-v3-1.md`, `-v3-2.md`).
+
+## Runs at 0.4.0
+
+These replays use the release candidate at `c371ab3e`. The plugin manifest at the pinned revision reads `0.3.0`.
+
+The three focused misses kept the strict interactive scenario 2 runs gated. A subject-level interactive scenario 2 replay is pending separate approval. Scenario 8 Part 4 awaits a private project copy with the first round's judged-reference file.
+
+| Record                                                              | Scenario                         | Outcome                                                                                                                                                  |
+| ------------------------------------------------------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Focused settled H2](runs/design-settled-h2-v4.md)                  | Focused run 1                    | Checker passed. Complete reply missed the fixed key.                                                                                                     |
+| [Focused settled H2](runs/design-settled-h2-v4.md)                  | Focused run 2                    | Checker passed. Complete reply missed the fixed key.                                                                                                     |
+| [Focused settled H2](runs/design-settled-h2-v4.md)                  | Focused run 3                    | Checker passed. Complete reply missed the fixed key.                                                                                                     |
+| [Material agent](runs/material-agent-v4-1.md)                       | 2 Agent run                      | Miss. Some partial-answer gaps were incomplete. All ten initially settled blocks were preserved.                                                         |
+| [Material fidelity](runs/fidelity-v4-1.md)                          | 9 Material fidelity, interactive | Miss. Item 2.5 was marked weak and conflicting durations produced a partial answer for 2.2.                                                              |
+| [Material fidelity agent](runs/fidelity-agent-v4-1.md)              | 9 Material fidelity, agent       | Miss. The extraction missed the same two cases and a later recommendation added a contingency for 2.5.                                                   |
+| [Idea and measures](runs/idea-agent-v4-1.md)                        | 9 Agent run, idea and measures   | Pass. Handoff printed, check passed and no provisional entry was written.                                                                                |
+| [From scratch](runs/from-scratch-v4-1.md)                           | 3 Interactive                    | Miss. Item 8.5 recorded the supplied sensitivity analysis. Item 6.2 remained open and there was no freeze.                                               |
+| [Review](runs/review-v4-1.md)                                       | 5 Interactive                    | Miss. The draft review spotted all twelve original defects and D13/D14. The first pass failed draft-aware validation and timed out before fix selection. |
+| [Review agent](runs/review-agent-v4-1.md)                           | 5 Agent run                      | Miss. The run reached its turn limit before the closing handoff. The draft-aware checker flagged heading-only evidence.                                  |
+| [Managed target](runs/lit-search-target-v4-1.md#cap-run)            | lit-search cap                   | Pass. The target filled at 4 of 4, the wrapper exited 3 before another retrieval, and item 5.2 stayed open.                                              |
+| [Managed saturation](runs/lit-search-target-v4-1.md#saturation-run) | lit-search saturation            | Pass. Both kept seeds expanded, the run saturated at 2 of 6, and the report directed the user to attest item 5.2.                                        |
+| [Partial answers](runs/partial-v4-1.md)                             | 10 Interactive, two sessions     | Miss. The restart asked for the IRB review time alone. The stored quote lost its period and the explicit 7.1 change produced no rewrite.                 |
 
 ## R on the author's machine
 
