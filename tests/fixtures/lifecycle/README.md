@@ -1,9 +1,9 @@
 # Lifecycle fixtures
 
 Trimmed excerpts of the versions maps recorded on the Zotero test instance
-(server id `Tdoqsn2J4q4h`, port 23129) during the 2026-09-07 sitting; the full
-maps live outside the repository at `~/zotero-test-sitting/findings/`. Each file
-keeps only the keys the tests name. Shapes are the observed shapes: flat
+(server id `Tdoqsn2J4q4h`, port 23129) during the 2026-09-07 sitting; the
+sitting's log is `sitting-2026-09-07-findings.md` (the full maps were not
+kept). Each file keeps only the keys the tests name. Shapes are the observed shapes: flat
 `{"<ITEMKEY>": <version>}` maps.
 
 - `items-before.json` / `trash-before.json` — the baseline.
