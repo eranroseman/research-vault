@@ -2943,3 +2943,24 @@ def test_a_machine_json_that_exists_but_will_not_parse_holds_the_profile_rows(
     assert by["plugins"] == doctor.Probe(
         "plugins", Result.SKIPPED, "zotero_profile not configured"
     )
+
+
+def test_an_unresolvable_auto_export_still_lets_the_next_one_be_judged(
+    tmp_vault, tmp_path, monkeypatch
+):
+    """One export whose path cannot be resolved is an outage for that export
+    alone; the next export that targets a machine surface is still a failure."""
+
+    real_run = subprocess.run
+
+    def no_wslpath(argv, *args, **kwargs):
+        if argv[0] == "wslpath":
+            raise FileNotFoundError("wslpath")
+        return real_run(argv, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", no_wslpath)
+    probe = _exports_probe(
+        tmp_vault, tmp_path, monkeypatch, "Q:\\elsewhere\\a.bib", "D:\\Zotero\\log.md"
+    )
+    assert probe.result is Result.UNMATCHED, probe
+    assert probe.facts == ((BBT, ("auto-export targets log.md",)),)
