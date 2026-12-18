@@ -89,6 +89,20 @@ Recorded in each evidence file's "Standards as applied" section, in the order th
 
 The task deviations, as the task reports gave them and the commits landed them: Task 1 D1–D5 (the seed stages in a unique directory, claims its target with an exclusive `mkdir`, and skips a symlinked `.obsidian/`); Task 2 D1–D9 (the root and `inbox/` fallbacks report a block a BOM or blank line hides; the declaration reader recognises a header by its whole row and splits accepted literals on backticks; the register row, R47 and R49); Task 3 D1–D9 (SPDX `AND`/`OR` expressions, the holder from a Copyright line, a `main.js` copyleft banner demotes, `SOURCE.json` removed before a rewrite, the vendored files `-text`, the duplicate gate skips them); Task 4 D1–D10 (a `mode.json` without `mode` reads generic; a config file of the wrong JSON type is UNMATCHED, not UNREACHABLE; a recommended manifest is read for presence only; D8: the version note compares the declaration's pin, which a test holds equal to `SOURCE.json`'s tag, not the tag itself as §6.3 says); the #306 follow-up D1–D3 (a stale lockfile is refused; with no lockfile the closure is walked through the npm registry at range floors); Task 6 D1–D9 (the cold open's corrections in §4.2, §4.3 and §8, and the review of its range). Issues filed: #306 (closed), #308, #309, #310, #311 and #312. Issues closed: #161, #202 and #306, and #308 with Plan E's close.
 
+*Plan D departures and rulings, recorded 2026-12-18.* Plan D (`docs/superpowers/plans/2026-10-24-substrate-components-d-zotero-declaration.md`) shipped the two-table declaration (§3, §6.1), doctor's effective values, floor, `advisory` and auto-export check (§6.1, §6.2), component findings at capture (§6.4) and the Zotero live legs (§8). It applied these rulings:
+
+- R36: arXiv Workflow stays `optional` until #292 lands and its merge leg re-runs clean (§6.4, Plan D's first amendment (e)).
+- R37: MarkDB-Connect's keys are read from its 0.2.4 xpi, and its source folder is declared with the new `set` token (the same amendment, (a) and (b)).
+- R38: `_advisory_probe` kept its Zotero-profile signature in Plan D; Plan E widened it (above).
+- R39 (supersedes DP37): a component row capture files this run sets exit 1 like any record; a row the shared `inbox` function skips sets nothing.
+- R40 (supersedes DP39): `advisory` is warn-only everywhere and joins no closing set.
+- R61: §3.2's MarkDB-Connect row names its six declared values and why the file filter is declared.
+- R62: no mutation survivor in the declaration's grammar (`addons.py`), doctor's `_setting_findings`, `_bbt_git_probe`, `_advisory_addons` and `cold_rows`, or `inbox.component_standing` and `component_rows` is accepted without a killing test or a stated reason.
+- R71 (#313): `setup-vault` says a compile-tool or mode finding holds publish until acknowledged, because verify replays the queued row; #313 carries the redesign.
+- R72: the 110 Plan D keys the baseline carried as pending were re-measured at Task 5 and each is killed or reasoned; none is pending.
+
+The whole-plan review (2026-12-18) fixed five defects: a `prefs.js` token the reader cannot decode is kept as written (`addons.Undecoded`), so it never passes `set` or equals a declared string; a declaration row that lost its leading pipe raises; Better BibTeX's bare `push` and `push = 'true'` count as opt-ins; the auto-export check reads ruling 1's roster from doctor's guard-pinned copy; and a `machine.json` that exists but will not parse holds the profile rows instead of reading as unconfigured. It deferred three: #363 (capture files no UNREACHABLE component row), #364 (a multi-line `pref(` call) and #365 (two more records quote the unlicensed gist).
+
 ______________________________________________________________________
 
 ## 3. Zotero add-ons
