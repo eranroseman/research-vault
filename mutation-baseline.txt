@@ -766,16 +766,6 @@ research_vault/doctor.py::func/_bbt_probe::-        return Probe("bbt", Result.U
 research_vault/doctor.py::func/_bbt_probe::-        return Probe("bbt", Result.UNMATCHED, "Better BibTeX version missing")\n+        return Probe("bbt", Result.UNMATCHED, "XXBetter BibTeX version missingXX")
 research_vault/doctor.py::func/_bbt_probe::-        return Probe("bbt", Result.UNMATCHED, "Better BibTeX version missing")\n+        return Probe("bbt", Result.UNMATCHED, "better bibtex version missing")
 research_vault/doctor.py::func/_bbt_probe::-        return Probe("bbt", Result.UNMATCHED, "Better BibTeX version missing")\n+        return Probe("bbt", Result.UNMATCHED, None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_compile_mode::-        mode = json.loads(path.read_text(encoding="utf-8")).get("mode", "generic")\n+        mode = json.loads(path.read_text(encoding="UTF-8")).get("mode", "generic")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_compile_mode::-        mode = json.loads(path.read_text(encoding="utf-8")).get("mode", "generic")\n+        mode = json.loads(path.read_text(encoding=None)).get("mode", "generic")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_compile_mode::-    shown = mode if isinstance(mode, str) else json.dumps(mode)\n+    shown = mode if isinstance(mode, str) else json.dumps(None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_config_json::-        document = json.loads((folder / relative).read_text(encoding="utf-8"))\n+        document = json.loads((folder / relative).read_text(encoding="UTF-8"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_config_json::-        document = json.loads((folder / relative).read_text(encoding="utf-8"))\n+        document = json.loads((folder / relative).read_text(encoding=None))
 # reason: equivalent: Python codec names are case-insensitive, so read_text(encoding="UTF-8") at doctor.py:989 selects the same utf-8 codec
 research_vault/doctor.py::func/_deny_rules_probe::-        document = json.loads(settings.read_text(encoding="utf-8"))\n+        document = json.loads(settings.read_text(encoding="UTF-8"))
 research_vault/doctor.py::func/_first_stored_attachment::-            reported = header(headers, "Total-Results")\n+            reported = header(headers, "TOTAL-RESULTS")
@@ -798,44 +788,6 @@ research_vault/doctor.py::func/_machine_config::-    mailto = config.get("mailto
 research_vault/doctor.py::func/_machine_config::-    mailto = config.get("mailto")\n+    mailto = config.get("XXmailtoXX")
 research_vault/doctor.py::func/_machine_config::-    mailto = config.get("mailto")\n+    mailto = config.get(None)
 research_vault/doctor.py::func/_machine_config::-    return config, Probe("machine-config", Result.MATCHED, f"mailto {mailto.strip()}")\n+    return config, Probe("machine-config", None, f"mailto {mailto.strip()}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_held::-            return Probe("obsidian", Result.SKIPPED, f"{name}: {'; '.join(notes)}")\n+            return Probe("obsidian", Result.SKIPPED, f"{name}: {'XX; XX'.join(notes)}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_held::-        "; ".join(notes)\n+        "XX; XX".join(notes)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-                    continue\n+                    break
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-                continue  # a seeded plugin that is off is not read at all (R57)\n+                break  # a seeded plugin that is off is not read at all (R57)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-                continue\n+                break
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n+            "OBSIDIAN", Result.UNMATCHED, f"plugin declaration malformed: {error}"
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n+            "XXobsidianXX", Result.UNMATCHED, f"plugin declaration malformed: {error}"
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n+            "obsidian", None, f"plugin declaration malformed: {error}"
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n+            "obsidian", Result.UNMATCHED, None
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n+            "obsidian", f"plugin declaration malformed: {error}"
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n+            None, Result.UNMATCHED, f"plugin declaration malformed: {error}"
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n+            Result.UNMATCHED, f"plugin declaration malformed: {error}"
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n-        )\n+            "obsidian", Result.UNMATCHED, )
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            judged = True\n+            judged = False
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            judged = True\n+            judged = None
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-        shown = "; ".join(f"{names[c]} {text}" for c, _fact, text in found)\n+        shown = "XX; XX".join(f"{names[c]} {text}" for c, _fact, text in found)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-    judged = seeded  # whether the row read anything it could match\n+    judged = None  # whether the row read anything it could match
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-    seed = _OBSIDIAN_SEED.joinpath("core-plugins.json").read_text(encoding="utf-8")\n+    seed = _OBSIDIAN_SEED.joinpath("core-plugins.json").read_text(encoding="UTF-8")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-    seed = _OBSIDIAN_SEED.joinpath("core-plugins.json").read_text(encoding="utf-8")\n+    seed = _OBSIDIAN_SEED.joinpath("core-plugins.json").read_text(encoding=None)
 research_vault/doctor.py::func/_path_shim_probe::-            "path-shim", Result.SKIPPED, f"stored attachment {key} has no file URL"\n+            "PATH-SHIM", Result.SKIPPED, f"stored attachment {key} has no file URL"
 research_vault/doctor.py::func/_path_shim_probe::-            "path-shim", Result.SKIPPED, f"stored attachment {key} has no file URL"\n+            "XXpath-shimXX", Result.SKIPPED, f"stored attachment {key} has no file URL"
 research_vault/doctor.py::func/_path_shim_probe::-            "path-shim", Result.SKIPPED, f"stored attachment {key} has no file URL"\n+            "path-shim", None, f"stored attachment {key} has no file URL"
@@ -1829,134 +1781,8 @@ research_vault/markers.py::func/clear_marker_for::-        claim_id = target.spl
 research_vault/markers.py::func/clear_marker_for::-        claim_id = target.split("#^", 1)[1]\n+        claim_id = target.split("#^", 2)[1]
 # reason: equivalent on the grammar: first_only is only read via a truthiness test (if first_only: break), and False and None are equally falsy
 research_vault/markers.py::func/clear_marker_for::-        if _rewrite_marker_lines(path, check, matcher, clear=True, first_only=False):\n+        if _rewrite_marker_lines(path, check, matcher, clear=True, first_only=None):
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_code::-    if cell in {"", _NONE}:\n+    if cell in {"XXXX", _NONE}:
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_code::-    if cell.startswith("`") and cell.endswith("`") and len(cell) > 2:\n+    if cell.startswith("`") and cell.endswith("`") and len(cell) >= 2:
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_code::-    if cell.startswith("`") and cell.endswith("`") and len(cell) > 2:\n+    if cell.startswith("`") and cell.endswith("`") or len(cell) > 2:
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_code::-    if cell.startswith("`") and cell.endswith("`") and len(cell) > 2:\n+    if cell.startswith("`") or cell.endswith("`") and len(cell) > 2:
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_code::-    raise _fault(line, f"cell {cell!r}")\n+    raise _fault(None, f"cell {cell!r}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_code::-    raise _fault(line, f"cell {cell!r}")\n+    raise _fault(f"cell {cell!r}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_fault::-    detail = f" ({why})" if why else ""\n+    detail = f" ({why})" if why else "XXXX"
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_fault::-def _fault(line: str, why: str = "") -> ValueError:\n+def _fault(line: str, why: str = "XXXX") -> ValueError:
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-        raise _fault(line, f"accepted literal {text!r}") from error\n+        raise _fault(None, f"accepted literal {text!r}") from error
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-        raise _fault(line, f"accepted literal {text!r}") from error\n+        raise _fault(f"accepted literal {text!r}") from error
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(value, ensure_ascii=False, sort_keys=False, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(value, ensure_ascii=False, sort_keys=None, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", "XX:XX"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(value, ensure_ascii=None, sort_keys=True, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(value, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_literal::-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(value, sort_keys=True, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plain::-    return None if cell in {"", _NONE} else cell\n+    return None if cell in {"XXXX", _NONE} else cell
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        _plain(match.group("licence")),\n+        None,
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        _plain(match.group("licence")),\n+        _plain(None),
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        match.group("workflows"),\n+        None,
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line)\n+        raise _fault(None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no id")\n+        raise _fault("no id")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no id")\n+        raise _fault(None, "no id")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no id")\n+        raise _fault(line, "NO ID")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no id")\n+        raise _fault(line, "XXno idXX")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no id")\n+        raise _fault(line, )
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no id")\n+        raise _fault(line, None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no pin")\n+        raise _fault("no pin")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no pin")\n+        raise _fault(None, "no pin")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, "no pin")\n+        raise _fault(line, "XXno pinXX")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, f"need {need!r}")\n+        raise _fault(None, f"need {need!r}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-        raise _fault(line, f"need {need!r}")\n+        raise _fault(f"need {need!r}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_plugin_row::-    plugin_id = _code(match.group("id"), line)\n+    plugin_id = _code(match.group("id"), None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line)\n+        raise _fault(None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "accepted literals")\n+        raise _fault("accepted literals")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "accepted literals")\n+        raise _fault(None, "accepted literals")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "accepted literals")\n+        raise _fault(line, "XXaccepted literalsXX")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "file or key")\n+        raise _fault("file or key")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "file or key")\n+        raise _fault(None, "file or key")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "file or key")\n+        raise _fault(line, "FILE OR KEY")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "file or key")\n+        raise _fault(line, "XXfile or keyXX")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "file or key")\n+        raise _fault(line, )
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, "file or key")\n+        raise _fault(line, None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, f"{plugin} cannot declare {file}")\n+        raise _fault(None, f"{plugin} cannot declare {file}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-        raise _fault(line, f"{plugin} cannot declare {file}")\n+        raise _fault(f"{plugin} cannot declare {file}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-    accepted = [_literal(literal, line) for literal in literals]\n+    accepted = [_literal(literal, None) for literal in literals]
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-    file = _code(match.group("file"), line)\n+    file = _code(match.group("file"), None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-    if not file or not file.endswith(".json") or not key:\n+    if not file and not file.endswith(".json") or not key:
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-    if not file or not file.endswith(".json") or not key:\n+    if not file or not file.endswith(".json") and not key:
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/_setting_row::-    key = _code(match.group("key"), line)\n+    key = _code(match.group("key"), None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/declared::-        raise ValueError(f"{_SOURCE}: not UTF-8: {error}") from error\n+        raise ValueError(None) from error
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/declared::-        text = source.read_text(encoding="utf-8")\n+        text = source.read_text(encoding="UTF-8")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/declared::-        text = source.read_text(encoding="utf-8")\n+        text = source.read_text(encoding=None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/declared::-    source = resources.files("research_vault").joinpath(f"templates/{_SOURCE}")\n+    source = resources.files(None).joinpath(f"templates/{_SOURCE}")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/parse::-            raise ValueError(f"{_SOURCE}: a table row outside a known table: {line!r}")\n+            raise ValueError(None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
+# reason: equivalent: `table` is read only by the three equality tests against the section names (obsidian_plugins.py:220,224,228), and None and "" equal none of them, so a row before any `### ` heading reaches the same outside-a-known-table refusal
 research_vault/obsidian_plugins.py::func/parse::-    table = None\n+    table = ""
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/read_key::-        document = json.loads(Path(path).read_text(encoding="utf-8"))\n+        document = json.loads(Path(path).read_text(encoding="UTF-8"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/read_key::-        document = json.loads(Path(path).read_text(encoding="utf-8"))\n+        document = json.loads(Path(path).read_text(encoding=None))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/read_key::-    return json.dumps(node, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(node, ensure_ascii=False, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/read_key::-    return json.dumps(node, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(node, ensure_ascii=False, sort_keys=False, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/read_key::-    return json.dumps(node, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(node, ensure_ascii=False, sort_keys=None, separators=(",", ":"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/read_key::-    return json.dumps(node, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(node, ensure_ascii=False, sort_keys=True, separators=(",", "XX:XX"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/obsidian_plugins.py::func/read_key::-    return json.dumps(node, ensure_ascii=False, sort_keys=True, separators=(",", ":"))\n+    return json.dumps(node, ensure_ascii=None, sort_keys=True, separators=(",", ":"))
 research_vault/okf.py::func/_day_lines::-        _data, body = frontmatter.parse(day_file.read_text(encoding="utf-8"))\n+        _data, body = frontmatter.parse(day_file.read_text(encoding="UTF-8"))
 research_vault/okf.py::func/_day_lines::-        _data, body = frontmatter.parse(day_file.read_text(encoding="utf-8"))\n+        _data, body = frontmatter.parse(day_file.read_text(encoding=None))
 research_vault/okf.py::func/regenerate_log::-def regenerate_log(vault_root, tail_entries: int = 20) -> str:\n+def regenerate_log(vault_root, tail_entries: int = 21) -> str:
@@ -2291,20 +2117,6 @@ research_vault/scaffold.py::func/_add_empty_root_sentinels::-        directory.m
 research_vault/scaffold.py::func/_commit_created_paths::-        "--",
 research_vault/scaffold.py::func/_commit_created_paths::-        "--only",
 research_vault/scaffold.py::func/_commit_created_paths::-    _git(vault, "add", "--", *trackable)\n+    _git(vault, "add", *trackable)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_copy_obsidian_seed::-        shutil.rmtree(staging, ignore_errors=True)\n+        shutil.rmtree(staging, )
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_copy_obsidian_seed::-        shutil.rmtree(staging, ignore_errors=True)\n+        shutil.rmtree(staging, ignore_errors=False)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_copy_obsidian_seed::-        shutil.rmtree(staging, ignore_errors=True)\n+        shutil.rmtree(staging, ignore_errors=None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_copy_obsidian_seed::-        tempfile.mkdtemp(dir=vault, prefix=f"{OBSIDIAN_DIR}.research-vault-seed-")\n+        tempfile.mkdtemp(dir=None, prefix=f"{OBSIDIAN_DIR}.research-vault-seed-")
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_copy_obsidian_seed::-        tempfile.mkdtemp(dir=vault, prefix=f"{OBSIDIAN_DIR}.research-vault-seed-")\n+        tempfile.mkdtemp(dir=vault, )
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_copy_obsidian_seed::-        tempfile.mkdtemp(dir=vault, prefix=f"{OBSIDIAN_DIR}.research-vault-seed-")\n+        tempfile.mkdtemp(dir=vault, prefix=None)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_copy_obsidian_seed::-        tempfile.mkdtemp(dir=vault, prefix=f"{OBSIDIAN_DIR}.research-vault-seed-")\n+        tempfile.mkdtemp(prefix=f"{OBSIDIAN_DIR}.research-vault-seed-")
 research_vault/scaffold.py::func/_git::-        check=check,
 research_vault/scaffold.py::func/_git::-        check=check,\n+        check=None,
 research_vault/scaffold.py::func/_git::-def _git(vault: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:\n+def _git(vault: Path, *args: str, check: bool = False) -> subprocess.CompletedProcess:
@@ -2319,10 +2131,6 @@ research_vault/scaffold.py::func/_owned_paths::-    owned.extend((".research-vau
 research_vault/scaffold.py::func/_owned_paths::-    owned.extend((".research-vault/machine.json", ".git/hooks/pre-commit"))\n+    owned.extend((".research-vault/machine.json", ".GIT/HOOKS/PRE-COMMIT"))
 research_vault/scaffold.py::func/_owned_paths::-    owned.extend((".research-vault/machine.json", ".git/hooks/pre-commit"))\n+    owned.extend((".research-vault/machine.json", "XX.git/hooks/pre-commitXX"))
 research_vault/scaffold.py::func/_owned_paths::-    owned.extend((".research-vault/machine.json", ".git/hooks/pre-commit"))\n+    owned.extend(("XX.research-vault/machine.jsonXX", ".git/hooks/pre-commit"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_preflight_conflicts::-    if with_obsidian and not (target.exists() or target.is_symlink()):\n+    if with_obsidian and not (target.exists() and target.is_symlink()):
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_preflight_conflicts::-    if with_obsidian and not (target.exists() or target.is_symlink()):\n+    if with_obsidian or not (target.exists() or target.is_symlink()):
 research_vault/scaffold.py::func/_prepare_repository::-            "reads where git would resolve it"\n+            "READS WHERE GIT WOULD RESOLVE IT"
 research_vault/scaffold.py::func/_prepare_repository::-            "reads where git would resolve it"\n+            "XXreads where git would resolve itXX"
 research_vault/scaffold.py::func/_prepare_repository::-            "scaffold destination's git directory is not its own: "\n+            "XXscaffold destination's git directory is not its own: XX"
@@ -2341,8 +2149,6 @@ research_vault/scaffold.py::func/_prepare_repository::-    if hooks_path.returnc
 research_vault/scaffold.py::func/_render_glossary_if_absent::-    target.parent.mkdir(parents=True, exist_ok=True)\n+    target.parent.mkdir(exist_ok=True)
 research_vault/scaffold.py::func/_render_glossary_if_absent::-    target.parent.mkdir(parents=True, exist_ok=True)\n+    target.parent.mkdir(parents=False, exist_ok=True)
 research_vault/scaffold.py::func/_render_glossary_if_absent::-    target.parent.mkdir(parents=True, exist_ok=True)\n+    target.parent.mkdir(parents=None, exist_ok=True)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/scaffold.py::func/_seed_root::-    return resources.files("research_vault").joinpath("templates", OBSIDIAN_TEMPLATE)\n+    return resources.files(None).joinpath("templates", OBSIDIAN_TEMPLATE)
 research_vault/scaffold.py::func/_template_files::-    for child in sorted(root.iterdir(), key=lambda item: item.name):\n+    for child in sorted(root.iterdir(), ):
 research_vault/scaffold.py::func/_template_files::-    for child in sorted(root.iterdir(), key=lambda item: item.name):\n+    for child in sorted(root.iterdir(), key=None):
 research_vault/scaffold.py::func/_trackable_paths::-            continue\n+            break
@@ -2501,12 +2307,8 @@ research_vault/selectors.py::func/pdf_text::-        return "\n".join(page.extra
 research_vault/selectors.py::func/pdf_text::-        return "\n".join(page.extract_text() or "" for page in reader.pages)\n+        return "\n".join(None)
 research_vault/selectors.py::func/pdf_text::-        return "\n".join(page.extract_text() or "" for page in reader.pages)\n+        return "\n".join(page.extract_text() and "" for page in reader.pages)
 research_vault/selectors.py::func/pdf_text::-        return "\n".join(page.extract_text() or "" for page in reader.pages)\n+        return "\n".join(page.extract_text() or "XXXX" for page in reader.pages)
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/stamp.py::func/_near_block::-    return text.lstrip("\ufeff \t\r\n").startswith(("---\n", "---\r\n"))\n+    return text.lstrip("XX\ufeff \t\r\nXX").startswith(("---\n", "---\r\n"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
+# reason: equivalent: "\uFEFF" and "\ufeff" are one escape (Python reads \u hex digits case-insensitively), so the strip set is the same str
 research_vault/stamp.py::func/_near_block::-    return text.lstrip("\ufeff \t\r\n").startswith(("---\n", "---\r\n"))\n+    return text.lstrip("\uFEFF \t\r\n").startswith(("---\n", "---\r\n"))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/stamp.py::func/_near_block::-    return text.lstrip("\ufeff \t\r\n").startswith(("---\n", "---\r\n"))\n+    return text.lstrip("\ufeff \t\r\n").startswith(("---\n", "XX---\r\nXX"))
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
 research_vault/stamp.py::func/_read_text::-    with path.open("r", encoding="utf-8", newline="") as handle:\n+    with path.open("r", encoding="UTF-8", newline="") as handle:
 # reason: encoding alias: encoding=None resolves through locale.getpreferredencoding to UTF-8 in this environment (LANG=C.UTF-8, measured 2026-09-20), the same codec as the explicit "utf-8" this line names
