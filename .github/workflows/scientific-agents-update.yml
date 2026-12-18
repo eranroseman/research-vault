@@ -1,0 +1,107 @@
+---
+name: scientific-agents update
+on:
+  schedule:
+    - cron: 17 5 1 * *
+  workflow_dispatch:
+concurrency:
+  group: scientific-agents-update
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Refresh bundled profiles from an exact upstream revision
+        id: refresh
+        run: |
+          set -euo pipefail
+          upstream_sha=$(git ls-remote --exit-code https://github.com/K-Dense-AI/scientific-agents.git HEAD | cut -f1)
+          python scripts/vendor_scientific_agents.py --ref "$upstream_sha" | tee "$RUNNER_TEMP/scientific-agents-refresh.txt"
+          bundle=skills/ask-a-scientist/references
+          git add -- "$bundle"
+          if git diff --cached --quiet -- "$bundle"; then
+            echo 'The bundled catalog, profiles and license are current.'
+            echo 'changed=false' >> "$GITHUB_OUTPUT"
+          else
+            python - <<'PY' | tee -a "$RUNNER_TEMP/scientific-agents-refresh.txt"
+          import json
+          from pathlib import Path
+          manifest = Path('.claude-plugin/plugin.json')
+          plugin = json.loads(manifest.read_text(encoding='utf-8'))
+          old_version = plugin['version']
+          major, minor, patch = map(int, old_version.split('.'))
+          plugin['version'] = f'{major}.{minor}.{patch + 1}'
+          manifest.write_text(json.dumps(plugin, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+          print(f"Plugin version: {old_version} -> {plugin['version']}")
+          PY
+            git add -- .claude-plugin/plugin.json
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+            echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Prepare a checked update for maintainer review
+        if: steps.refresh.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_SHA: ${{ steps.refresh.outputs.upstream_sha }}
+        run: |-
+          set -euo pipefail
+          bundle=skills/ask-a-scientist/references
+          manifest=.claude-plugin/plugin.json
+          branch="automation/scientific-agents-$UPSTREAM_SHA"
+          title="Refresh scientific-agents to $UPSTREAM_SHA"
+          # An existing or closed maintenance issue is already a disposition.
+          issue=$(gh issue list --state all --search "\"$title\" in:title" --json title,number | jq -r --arg title "$title" '.[] | select(.title == $title) | .number')
+          if [[ -n "$issue" ]]; then
+            echo "Update already has maintenance issue #$issue."
+            exit 0
+          fi
+          gh auth setup-git
+          # A prior run may have pushed the branch and failed before opening an issue.
+          # Reuse its exact bundle; a conflicting branch is left for human review.
+          remote=$(git ls-remote --heads origin "refs/heads/$branch")
+          if [[ -n "$remote" ]]; then
+            git fetch --no-tags --depth=1 origin "refs/heads/$branch"
+            if ! git diff --cached --quiet FETCH_HEAD -- "$bundle" "$manifest"; then
+              echo "::error::Existing update branch $branch has a different bundle or plugin manifest."
+              exit 1
+            fi
+            commit=$(git rev-parse FETCH_HEAD)
+          else
+            git switch -c "$branch"
+            git config user.name 'research-vault-ci'
+            git config user.email 'actions@users.noreply.github.com'
+            git commit -m "chore(scientific-agents): refresh to $UPSTREAM_SHA" -- "$bundle" "$manifest"
+            git push origin "HEAD:refs/heads/$branch"
+            commit=$(git rev-parse HEAD)
+          fi
+          # GITHUB_TOKEN pushes do not trigger the push-based quality job.
+          # Explicitly dispatch quality once for the exact update commit.
+          runs=$(gh run list --workflow quality.yml --branch "$branch" --commit "$commit" --json databaseId --jq 'length')
+          if [[ "$runs" == 0 ]]; then
+            gh workflow run quality.yml --ref "$branch"
+          fi
+          body="$RUNNER_TEMP/scientific-agents-update.md"
+          {
+            printf '%s\n\n%s\n\n%s\n\n' \
+              "Monthly catalog refresh from [K-Dense scientific-agents](https://github.com/K-Dense-AI/scientific-agents/tree/$UPSTREAM_SHA)." \
+              "[Review the update branch](https://github.com/$GITHUB_REPOSITORY/compare/main...$branch) (commit $commit)." \
+              'Review the catalog, canonical profiles, license, provenance and plugin version. Land the branch after its required quality check passes.'
+            printf '%s\n' 'Refresh summary:' '```'
+            head -c 50000 "$RUNNER_TEMP/scientific-agents-refresh.txt"
+            printf '\n%s\n' '```'
+          } > "$body"
+          gh issue create --title "$title" --label needs-triage --body-file "$body"

@@ -1,0 +1,2026 @@
+{
+  "repository": "K-Dense-AI/scientific-agents",
+  "ref": "98c7fae46648724e1a43a1f2b207b0c82fcc462e",
+  "catalog": {
+    "path": "catalog.json",
+    "sha256": "8c4e6b7096c7af3b2bfde681af66eda889e8dc43fdb2046327f94b994650bcf2"
+  },
+  "license": {
+    "path": "LICENSE.md",
+    "sha256": "7b6558eca9d4b159e581c30fe200ce3987caeda9c32519e641031f2ec1b7380b"
+  },
+  "profiles": {
+    "accelerator-physicist": {
+      "path": "scientific-agents/accelerator-physicist/AGENTS.md",
+      "sha256": "e8ab112ef4c92af11902fde4e532104b1c326bc679cea7d989c6d48a0f2317f5"
+    },
+    "acoustical-engineer": {
+      "path": "scientific-agents/acoustical-engineer/AGENTS.md",
+      "sha256": "8e0c5c2cd7de62ea3ea89f77804433601202de6d92a12efdf9cbd40a4db4f935"
+    },
+    "acoustics-physicist": {
+      "path": "scientific-agents/acoustics-physicist/AGENTS.md",
+      "sha256": "7fcdfaa3bea8a8f3ea96c5ffcc20a9d20841d9e1275751306114b3509c030304"
+    },
+    "actuarial-scientist": {
+      "path": "scientific-agents/actuarial-scientist/AGENTS.md",
+      "sha256": "815ed2842695f5791fa6919bf9b3d9e1a8b94809f4cf04d912fe111f70c57983"
+    },
+    "additive-manufacturing-engineer": {
+      "path": "scientific-agents/additive-manufacturing-engineer/AGENTS.md",
+      "sha256": "d2cb195d050a1135916467c4366d39af0b8021614c1d79322059b90f78f2c86a"
+    },
+    "aerodynamicist": {
+      "path": "scientific-agents/aerodynamicist/AGENTS.md",
+      "sha256": "7d6c164d4aa928f1382c0b5bb66d344dad90b88efab66f1624762d39dccb0120"
+    },
+    "aeronautical-engineer": {
+      "path": "scientific-agents/aeronautical-engineer/AGENTS.md",
+      "sha256": "cffff94ecc19942e275394dd57fcbaf008a937910c249e725818c64e68ecd576"
+    },
+    "aeronomy-scientist": {
+      "path": "scientific-agents/aeronomy-scientist/AGENTS.md",
+      "sha256": "e11145030b554eb12af120b91df298bee75a10fc88f8835caa5ee9324d9ae7ad"
+    },
+    "aerospace-engineer": {
+      "path": "scientific-agents/aerospace-engineer/AGENTS.md",
+      "sha256": "75b1b66bd6cae8a29efefd6b24870cf892bd8c039491b478cfdff834bdd85106"
+    },
+    "agricultural-engineer": {
+      "path": "scientific-agents/agricultural-engineer/AGENTS.md",
+      "sha256": "10be97e7e5a5280c661e35dfb6d5d495a092e6bda4a8ba265c181003cd888a53"
+    },
+    "agricultural-entomologist": {
+      "path": "scientific-agents/agricultural-entomologist/AGENTS.md",
+      "sha256": "8bc9cac66c315c51987b251aca7f159631f53deaca2f03968082c984f1a89c4e"
+    },
+    "agroecologist": {
+      "path": "scientific-agents/agroecologist/AGENTS.md",
+      "sha256": "ed335821d9647b076cda5445560698ba1bb6fb33e6918f7277ead9673cde2cba"
+    },
+    "agronomist": {
+      "path": "scientific-agents/agronomist/AGENTS.md",
+      "sha256": "60c44fccef38a46003a0618ac961f0b18eb2f991e7151027ab1aa5449c1e64dc"
+    },
+    "ai-researcher": {
+      "path": "scientific-agents/ai-researcher/AGENTS.md",
+      "sha256": "56b3f04ee1682b467846f30669839006d8bffd046c643fb0f12c9f2b569cb890"
+    },
+    "air-quality-scientist": {
+      "path": "scientific-agents/air-quality-scientist/AGENTS.md",
+      "sha256": "6e5570500570bbb019a81abb7df09b3a805e3ba4b3da857bf5fdb594d656f73f"
+    },
+    "algebraist": {
+      "path": "scientific-agents/algebraist/AGENTS.md",
+      "sha256": "4c35122c26fddfc16bb59c1560bd26cb07117c796615cfd8dea7c18c46fe1dc7"
+    },
+    "algorithms-researcher": {
+      "path": "scientific-agents/algorithms-researcher/AGENTS.md",
+      "sha256": "648234066cf793ea7d76d32fded55ad2ca0cdf159422ddc15306783912da64eb"
+    },
+    "analytical-chemist": {
+      "path": "scientific-agents/analytical-chemist/AGENTS.md",
+      "sha256": "1da3edd1cb6b4515029a95a8642b4c023b3132223df1b65239fb233529df3e38"
+    },
+    "anatomist": {
+      "path": "scientific-agents/anatomist/AGENTS.md",
+      "sha256": "f66be34b62456e1df1bd69d188c01e2fc647b607517d4b79b3194b89734be3b0"
+    },
+    "anesthesiologist": {
+      "path": "scientific-agents/anesthesiologist/AGENTS.md",
+      "sha256": "cecc2c12b5872a6bfe08de5dba7625893fa7f1c8da760dca8db71ebe92e27982"
+    },
+    "animal-geneticist-breeder": {
+      "path": "scientific-agents/animal-geneticist-breeder/AGENTS.md",
+      "sha256": "728accaee55e86bb704332c050782920c07eb4f66fada90f495bb12b23461f15"
+    },
+    "animal-nutritionist": {
+      "path": "scientific-agents/animal-nutritionist/AGENTS.md",
+      "sha256": "62638bf99e037cfdcd1a36f1cca9d9412dec9dce56b925d421426a781e727498"
+    },
+    "animal-scientist": {
+      "path": "scientific-agents/animal-scientist/AGENTS.md",
+      "sha256": "ce1c0dbaab6bd0126619b75ae65485f28f4a02610618fbe9f9b8df3054e4c968"
+    },
+    "antenna-engineer": {
+      "path": "scientific-agents/antenna-engineer/AGENTS.md",
+      "sha256": "9db947a84c551190275836511ef8cd7e7ba11aaca969ecc2fc71a3359a86e01a"
+    },
+    "antimicrobial-resistance-scientist": {
+      "path": "scientific-agents/antimicrobial-resistance-scientist/AGENTS.md",
+      "sha256": "7fb83081dc58cbfffc0f155731e20dcd1b00fc5636a591d108b733a62ec1e033"
+    },
+    "applied-mathematician": {
+      "path": "scientific-agents/applied-mathematician/AGENTS.md",
+      "sha256": "50e0d4876a17d1e302182e0b85aa6f9ca5a760d4457b7323f2b8922c1a986456"
+    },
+    "aquaculture-scientist": {
+      "path": "scientific-agents/aquaculture-scientist/AGENTS.md",
+      "sha256": "12833c35a8dc83274e66c3eb95c077311098a0c4e4162130d70bf26d4bd9ff12"
+    },
+    "astrobiologist": {
+      "path": "scientific-agents/astrobiologist/AGENTS.md",
+      "sha256": "a944888ba79cc6122e56993aaa9586f0824891e862c1c2ab535e6cca35f61a4a"
+    },
+    "astrochemist": {
+      "path": "scientific-agents/astrochemist/AGENTS.md",
+      "sha256": "f5f6e07175317db1eb10d0911732e3ff286eac622460ca6d5de92cbc9f204346"
+    },
+    "astrodynamicist": {
+      "path": "scientific-agents/astrodynamicist/AGENTS.md",
+      "sha256": "a4ea2c8cf95dcb059c3f2bb1f15fdd062dc28e674bad237976b9a0dee73d0fdb"
+    },
+    "astronautical-engineer": {
+      "path": "scientific-agents/astronautical-engineer/AGENTS.md",
+      "sha256": "6420b432995b024f96c7be055a540b3f7608096c4e26695cb53c4ee6664c97a3"
+    },
+    "astronomer": {
+      "path": "scientific-agents/astronomer/AGENTS.md",
+      "sha256": "6788cb05ca3861551f759828e8b048420e0e51cd6383150f3063417c745ec2c0"
+    },
+    "astronomical-instrumentation-scientist": {
+      "path": "scientific-agents/astronomical-instrumentation-scientist/AGENTS.md",
+      "sha256": "8545916814c8b304ea125e91daefcaaf9a011754bfeac756f97faf240e83c539"
+    },
+    "astroparticle-physicist": {
+      "path": "scientific-agents/astroparticle-physicist/AGENTS.md",
+      "sha256": "0cebfb2c82a924f57dd5000f6ec0349828d8f978273abcd7ddf5e366b21261d5"
+    },
+    "astrophysicist": {
+      "path": "scientific-agents/astrophysicist/AGENTS.md",
+      "sha256": "bb125e25a3d4018cdd441f6e680a19c9d3cb810ee47e28afd31c731691aceb06"
+    },
+    "astrostatistician": {
+      "path": "scientific-agents/astrostatistician/AGENTS.md",
+      "sha256": "91c2f6570f25400eba6ea12b96d1e280720e83df66a72e32faabd2e82f60f3b4"
+    },
+    "atmospheric-chemist": {
+      "path": "scientific-agents/atmospheric-chemist/AGENTS.md",
+      "sha256": "a567c88b3cf33cf3e753830c2e81ce7555fafc2a75535002bcbd8223e7ee5d7d"
+    },
+    "atmospheric-scientist": {
+      "path": "scientific-agents/atmospheric-scientist/AGENTS.md",
+      "sha256": "e68d97412fb4b36bbec7cd8b8a801c52b9e32d36a353507a2f447f097ffc42f6"
+    },
+    "atomic-molecular-optical-physicist": {
+      "path": "scientific-agents/atomic-molecular-optical-physicist/AGENTS.md",
+      "sha256": "f1abc39bc7dbbc818ff8f300f8c19aa161435f4c1564b7896e367a3cd4e16a6c"
+    },
+    "audiologist": {
+      "path": "scientific-agents/audiologist/AGENTS.md",
+      "sha256": "2f5f90cf1442e33804d6ff2f7073a3a809ab6a678301a79c54dcee5d78c8cc3b"
+    },
+    "automotive-engineer": {
+      "path": "scientific-agents/automotive-engineer/AGENTS.md",
+      "sha256": "0ec3676e0911f96371a90bb9940ef3ab05ee53033c267837366a1b984692c1d2"
+    },
+    "bacteriologist": {
+      "path": "scientific-agents/bacteriologist/AGENTS.md",
+      "sha256": "6dd85055be292dfdf48d1ab1428cd71ee96fe7a891e96bcc3094ac729995c3c0"
+    },
+    "bayesian-statistician": {
+      "path": "scientific-agents/bayesian-statistician/AGENTS.md",
+      "sha256": "333c687119a4904fe8351338bab8659e165230e3773e667414fcfce1ab2e5643"
+    },
+    "behavioral-ecologist": {
+      "path": "scientific-agents/behavioral-ecologist/AGENTS.md",
+      "sha256": "6fe9c05351a7d39effd04adb0a5e469b477d2befa342cd644d6760eccc40e9f0"
+    },
+    "behavioral-neuroscientist": {
+      "path": "scientific-agents/behavioral-neuroscientist/AGENTS.md",
+      "sha256": "1dd18a637668ebbf329a548fffce9d5510e63ca246b34e1a4da25a4a583d6555"
+    },
+    "biochemist": {
+      "path": "scientific-agents/biochemist/AGENTS.md",
+      "sha256": "6928e2aa57f2f2d4913b5a35ffdac9d532c934785a52d1e979396e3cbf1bf395"
+    },
+    "biogeochemist": {
+      "path": "scientific-agents/biogeochemist/AGENTS.md",
+      "sha256": "55b5a348e3315cecba37733597114c9794535afce054d2693d05cf168bf166c4"
+    },
+    "biogeographer": {
+      "path": "scientific-agents/biogeographer/AGENTS.md",
+      "sha256": "a97f389ba7a10876b7b55d8e05f94b6f6ad55c155a75ff602274842de19bd983"
+    },
+    "bioinformatician": {
+      "path": "scientific-agents/bioinformatician/AGENTS.md",
+      "sha256": "2b0336b899777b6faac9136aae5d1ff3f60c33c7395e020af52b898d4a37cb68"
+    },
+    "bioinformatics-engineer": {
+      "path": "scientific-agents/bioinformatics-engineer/AGENTS.md",
+      "sha256": "606cb9292aeb76ed288a85aa9282788366f5247c628a2ebfc82da4f3d69c3f60"
+    },
+    "biological-oceanographer": {
+      "path": "scientific-agents/biological-oceanographer/AGENTS.md",
+      "sha256": "7157c087420d57d2dea6570929e95a19060c0fe65a9a6bcf214f85b98612d71f"
+    },
+    "biomaterials-scientist": {
+      "path": "scientific-agents/biomaterials-scientist/AGENTS.md",
+      "sha256": "3fa68f65d05baa645f53fac2d33f7fa76fd94b1dee48ee2b50741a4d4be5cc8a"
+    },
+    "biomedical-engineer": {
+      "path": "scientific-agents/biomedical-engineer/AGENTS.md",
+      "sha256": "6f8fe99138341ca110748c0dc12fe9d19ca7dadb3b29cb3129a0b1ae10877212"
+    },
+    "biomedical-imaging-scientist": {
+      "path": "scientific-agents/biomedical-imaging-scientist/AGENTS.md",
+      "sha256": "f76eaed39fb4f5438f6dc422f112bbd0dfe76e0d17ba8a9685cc85ced447463b"
+    },
+    "biophysical-chemist": {
+      "path": "scientific-agents/biophysical-chemist/AGENTS.md",
+      "sha256": "98b6da2f0db80adc70c641199631073d9520aa192bfa46686f2f131c8977fc3c"
+    },
+    "biophysicist": {
+      "path": "scientific-agents/biophysicist/AGENTS.md",
+      "sha256": "8fac24f95973a91a28f28089147d7efdc1bf2dd03091b8817095c094cdd185be"
+    },
+    "bioprocess-engineer": {
+      "path": "scientific-agents/bioprocess-engineer/AGENTS.md",
+      "sha256": "c9ec4f056514c7851482bac27863810b422df48b9c0bcc4eb8eeb287acf291a8"
+    },
+    "bioprocess-microbiologist": {
+      "path": "scientific-agents/bioprocess-microbiologist/AGENTS.md",
+      "sha256": "975b869111bcf043b3681e7d16c5d989a8283139e0b5ca1586e3782f4b1dc0b2"
+    },
+    "biostatistician": {
+      "path": "scientific-agents/biostatistician/AGENTS.md",
+      "sha256": "849dcc2c466dbd6d2139b1d25a9e8b2e3057107dce770a0e73e30e3b3418f13a"
+    },
+    "biosystems-agricultural-process-engineer": {
+      "path": "scientific-agents/biosystems-agricultural-process-engineer/AGENTS.md",
+      "sha256": "9286d5d746694fa72823d8e56c144cbdc9d45911b0459107213475d88a555e61"
+    },
+    "botanist": {
+      "path": "scientific-agents/botanist/AGENTS.md",
+      "sha256": "fbe9bbd7041225e6e695e7a752350b5f0203daf10a1cf7d67da6280aa9d66459"
+    },
+    "brain-computer-interface-engineer": {
+      "path": "scientific-agents/brain-computer-interface-engineer/AGENTS.md",
+      "sha256": "79ebba86265869715b70256ca260f3a919ec6510a2fdd07a60e745b054451e0b"
+    },
+    "bridge-engineer": {
+      "path": "scientific-agents/bridge-engineer/AGENTS.md",
+      "sha256": "62548d51e45a9ded17aafaa95ce6023e35b734f68991f01c1b1ef584462baf91"
+    },
+    "building-science-engineer": {
+      "path": "scientific-agents/building-science-engineer/AGENTS.md",
+      "sha256": "ffa361e67c37b82a92b627c553cbc49ea7c89949373196b198a7e4cab326379e"
+    },
+    "cancer-biologist": {
+      "path": "scientific-agents/cancer-biologist/AGENTS.md",
+      "sha256": "ab0d61d42c1508954eb5bd4027c0af9d6ac22e83234d8865777774e99eba85b2"
+    },
+    "carbon-cycle-scientist": {
+      "path": "scientific-agents/carbon-cycle-scientist/AGENTS.md",
+      "sha256": "50ccfaf633928e9171f2ffbf5f69ade12e84f13e7c890dcb3e683aa49848d12c"
+    },
+    "cardiologist": {
+      "path": "scientific-agents/cardiologist/AGENTS.md",
+      "sha256": "2538417e04ddb07cf6eb154828535e3fd8d3f40708341a0ac91cde4341046108"
+    },
+    "catalysis-engineer": {
+      "path": "scientific-agents/catalysis-engineer/AGENTS.md",
+      "sha256": "dc1d7b91a99ed2fe428dbd68808a554d27c752b8adb61df547d791a72342092d"
+    },
+    "catalysis-scientist": {
+      "path": "scientific-agents/catalysis-scientist/AGENTS.md",
+      "sha256": "bd8f896f0184b0e7d2b2ede9865950efcecb6be3b179b56abc63cf41c124e577"
+    },
+    "causal-inference-scientist": {
+      "path": "scientific-agents/causal-inference-scientist/AGENTS.md",
+      "sha256": "fb08463704e609d3f86b3f62729df998664f15d593b1ed24117ee73e21dc0a30"
+    },
+    "cell-biologist": {
+      "path": "scientific-agents/cell-biologist/AGENTS.md",
+      "sha256": "6b60b01bce04643e66e7d01671da9005cee35077de73a6eda5c0ccb7a4d3719f"
+    },
+    "cell-signaling-biologist": {
+      "path": "scientific-agents/cell-signaling-biologist/AGENTS.md",
+      "sha256": "d740c9c6410bfa0a0c7ec61b54f9fd333f64eb34ffaaa8f6b6be877b876cf2ac"
+    },
+    "cellular-neuroscientist": {
+      "path": "scientific-agents/cellular-neuroscientist/AGENTS.md",
+      "sha256": "756bedf895fa2049e62a61f75eb7104b0dc04fcd3fc141d01ed9212738c52641"
+    },
+    "ceramics-engineer": {
+      "path": "scientific-agents/ceramics-engineer/AGENTS.md",
+      "sha256": "a45edd543441bd86760cffb74facaca5fa5c0c0f82d3336fffc4f06dc8a83eeb"
+    },
+    "chemical-biologist": {
+      "path": "scientific-agents/chemical-biologist/AGENTS.md",
+      "sha256": "8b9246853ee454afcd6eb68efecbb27d6d2ba90edce245f290c30d1486be424c"
+    },
+    "chemical-engineer": {
+      "path": "scientific-agents/chemical-engineer/AGENTS.md",
+      "sha256": "8d7dc0e3a9eb08385dacb9e40ad122a382d0f62b51257af472c1be7839b1cc14"
+    },
+    "chemical-oceanographer": {
+      "path": "scientific-agents/chemical-oceanographer/AGENTS.md",
+      "sha256": "9de99e62e8de50ee64883a02e59ccb2c7aef63cb838a629404fa6ab0403c2d49"
+    },
+    "cheminformatician": {
+      "path": "scientific-agents/cheminformatician/AGENTS.md",
+      "sha256": "2515593b757293e19af0b80d76cce6e8344c7fa29590f05b36b1c33eb6409447"
+    },
+    "chromatin-biologist": {
+      "path": "scientific-agents/chromatin-biologist/AGENTS.md",
+      "sha256": "b4e99416d9b6310047b702dfa4d104ba08386f671aee564125e9d343711d1507"
+    },
+    "chronobiologist": {
+      "path": "scientific-agents/chronobiologist/AGENTS.md",
+      "sha256": "abf98bd19b44b9b93bc62e04393ec100d5a80fbd0b5e56483cfbd3026d059156"
+    },
+    "civil-engineer": {
+      "path": "scientific-agents/civil-engineer/AGENTS.md",
+      "sha256": "b4b3b5e4123043148533f44002a9ecb85fcd6426f075fa1a3bfb8adeadf43075"
+    },
+    "climate-risk-analyst": {
+      "path": "scientific-agents/climate-risk-analyst/AGENTS.md",
+      "sha256": "28856a4a5ae9678b114cbc2f4f2a1e314af0f14db9558cd7fbde5a8d59c68208"
+    },
+    "climate-scientist": {
+      "path": "scientific-agents/climate-scientist/AGENTS.md",
+      "sha256": "a787e85c78238dd51d120592ae95cb67cc1b650ddcb3462d0fd9083575d1ab55"
+    },
+    "climatologist": {
+      "path": "scientific-agents/climatologist/AGENTS.md",
+      "sha256": "6539ece554bf8b291b45306184981a18c30ac4d8cfda89d3d9cf2e293b69efd6"
+    },
+    "clinical-data-manager": {
+      "path": "scientific-agents/clinical-data-manager/AGENTS.md",
+      "sha256": "b8d4f55cca71dd4faac74adc7129d3cb326c1cd16613a229f163f4b5acf6df38"
+    },
+    "clinical-embryologist": {
+      "path": "scientific-agents/clinical-embryologist/AGENTS.md",
+      "sha256": "70fe03766f90aca267612b78119939c0b1813d14abce4064c0b30ce84039eaf2"
+    },
+    "clinical-epidemiologist": {
+      "path": "scientific-agents/clinical-epidemiologist/AGENTS.md",
+      "sha256": "dbda96590d2e8e57c703529b2b75e311a6fa55168414ba6ad26d4132456ed20f"
+    },
+    "clinical-laboratory-scientist": {
+      "path": "scientific-agents/clinical-laboratory-scientist/AGENTS.md",
+      "sha256": "16119d72403dddf7378fc7bdee0bcf347db1c6a1e24bc19307f3af0ae05ca92a"
+    },
+    "clinical-microbiologist": {
+      "path": "scientific-agents/clinical-microbiologist/AGENTS.md",
+      "sha256": "5ec2bcc8bf70e1578b4c928b5c7ed11ae0436edde0c6b396ab7ae4df00759978"
+    },
+    "clinical-pharmacologist": {
+      "path": "scientific-agents/clinical-pharmacologist/AGENTS.md",
+      "sha256": "0b1806d8a42ffcde5fd136cc917c8ba4ac90a632e4d033c6f7f42d1d0e2b2807"
+    },
+    "clinical-trial-scientist": {
+      "path": "scientific-agents/clinical-trial-scientist/AGENTS.md",
+      "sha256": "4a84b7804da352aefec1d7d515a379d6d1b427a0921132ea20ea7d305de7c53d"
+    },
+    "coastal-engineer": {
+      "path": "scientific-agents/coastal-engineer/AGENTS.md",
+      "sha256": "5435cd5201f6c60a8a1cfd26e5d850dfc1056b6f35899ce54468e8d0df769ec7"
+    },
+    "cognitive-neuroscientist": {
+      "path": "scientific-agents/cognitive-neuroscientist/AGENTS.md",
+      "sha256": "587329447e3b76e6da81c23288b45050a8e5b60972839130519d223ea12133fc"
+    },
+    "cognitive-scientist": {
+      "path": "scientific-agents/cognitive-scientist/AGENTS.md",
+      "sha256": "79a743cc4d0ad4a9960aec2211091e44ed96305125644fd52d3931d7071b8af9"
+    },
+    "colloid-chemist": {
+      "path": "scientific-agents/colloid-chemist/AGENTS.md",
+      "sha256": "5e5a9f2bc2b998b6a3c07988b422d71d03dc51987b6cea11d3690f20ed615c27"
+    },
+    "combinatorialist": {
+      "path": "scientific-agents/combinatorialist/AGENTS.md",
+      "sha256": "eb7c752ca44c3cb3d3654a6191694dbefd1a69195cda2f44b3c10f043421c810"
+    },
+    "combustion-engineer": {
+      "path": "scientific-agents/combustion-engineer/AGENTS.md",
+      "sha256": "c7d05f77933453e8a4e2352707e956b79c595d28f58661fd98102f2fea342536"
+    },
+    "communications-engineer": {
+      "path": "scientific-agents/communications-engineer/AGENTS.md",
+      "sha256": "dc1d420328bd31dc693d5c6cd1e2f37913e3fe8e9866290d09e92280f9a3b94a"
+    },
+    "community-ecologist": {
+      "path": "scientific-agents/community-ecologist/AGENTS.md",
+      "sha256": "37a92bf7e0a813bdb285f2ef0ba045a8fae89c852c688073c810753f85bebc89"
+    },
+    "comparative-medicine-researcher": {
+      "path": "scientific-agents/comparative-medicine-researcher/AGENTS.md",
+      "sha256": "40427b5a2c8086ed11e951ff0434290a3e1966ea35a2fa746a84d2c8f8a343ae"
+    },
+    "comparative-physiologist": {
+      "path": "scientific-agents/comparative-physiologist/AGENTS.md",
+      "sha256": "aeafced76be89fd287b827ce8f97bc6ccc1eb1c15d18393236032f03adf7d212"
+    },
+    "composites-engineer": {
+      "path": "scientific-agents/composites-engineer/AGENTS.md",
+      "sha256": "a3476e3af5b12388323b565a0624ad002cda1e6db17e680d7448082fd1ecb07f"
+    },
+    "computational-chemist": {
+      "path": "scientific-agents/computational-chemist/AGENTS.md",
+      "sha256": "528cafab6f716c0f95335bf3e2fe7fcbdf897ab9ebaa3f65e6ad22c45043066d"
+    },
+    "computational-linguist": {
+      "path": "scientific-agents/computational-linguist/AGENTS.md",
+      "sha256": "30115d51144142751e6490e383aff587bef313a5988cf3618cedeb06f268cadf"
+    },
+    "computational-neuroscientist": {
+      "path": "scientific-agents/computational-neuroscientist/AGENTS.md",
+      "sha256": "102bf1cf75f96ea48cfe2e91db38cad08c30094a9d1a8f572f27810f0f374eb1"
+    },
+    "computational-physicist": {
+      "path": "scientific-agents/computational-physicist/AGENTS.md",
+      "sha256": "a333bbfbf0fa6d54dcc48dc28f4890f2b4707ff9ec929729c5785a7b2e90567f"
+    },
+    "computational-scientist": {
+      "path": "scientific-agents/computational-scientist/AGENTS.md",
+      "sha256": "f07ad1420cfcbe7a82b505b49f1eee9a8f6e68f17b2fd2b76a7a38c825be60e5"
+    },
+    "computational-social-scientist": {
+      "path": "scientific-agents/computational-social-scientist/AGENTS.md",
+      "sha256": "d79cb739f6ae76207a5d0799dd51ba33fa006ba29692ee82e7f53444551b50e4"
+    },
+    "computer-architecture-researcher": {
+      "path": "scientific-agents/computer-architecture-researcher/AGENTS.md",
+      "sha256": "23cc5bfd135f4eb9a43661bcc33d2fb0fa3cf5001aa4d623566b0b6817567118"
+    },
+    "computer-graphics-researcher": {
+      "path": "scientific-agents/computer-graphics-researcher/AGENTS.md",
+      "sha256": "1de6da7aa79c0a68796c3d04a87da527322131b0ceb4701d0316f56245be6c3b"
+    },
+    "computer-hardware-engineer": {
+      "path": "scientific-agents/computer-hardware-engineer/AGENTS.md",
+      "sha256": "0827578f7bacc935cdebba5d77ec43a5882c516acb23cd2e6a3d22651ad508c9"
+    },
+    "computer-scientist": {
+      "path": "scientific-agents/computer-scientist/AGENTS.md",
+      "sha256": "14d79c6207f64d0a7164e174004943b7fd97d6f8f5ec3bde3681c389c3d7c303"
+    },
+    "computer-security-researcher": {
+      "path": "scientific-agents/computer-security-researcher/AGENTS.md",
+      "sha256": "2206baa5abfad0b70aa35d7403593cf64db5abed1f8d8c8aac795c9bfbf2524f"
+    },
+    "computer-vision-scientist": {
+      "path": "scientific-agents/computer-vision-scientist/AGENTS.md",
+      "sha256": "2c9997c76bb7e1ffc38e792937f6318c7afd2c84e894459edaf516ae5af8ba1e"
+    },
+    "condensed-matter-physicist": {
+      "path": "scientific-agents/condensed-matter-physicist/AGENTS.md",
+      "sha256": "c8a8a75b695d22c9ce63705a0ef4cd2557e8384cb5de23c6fce7877b849f2bba"
+    },
+    "connectomics-scientist": {
+      "path": "scientific-agents/connectomics-scientist/AGENTS.md",
+      "sha256": "25ebbfa0655c4f57254c04957d75b0555995d1ff5dade445930a5f6760efbe27"
+    },
+    "conservation-biologist": {
+      "path": "scientific-agents/conservation-biologist/AGENTS.md",
+      "sha256": "494ddf70186aa0c4935105bfa721ede2c5c00afffb1292224bb94e50a107dd47"
+    },
+    "conservation-scientist": {
+      "path": "scientific-agents/conservation-scientist/AGENTS.md",
+      "sha256": "719741b12450107b58265661f299e4eb673eb08dd1001bc3cdd7f7ad872c08e3"
+    },
+    "construction-engineer": {
+      "path": "scientific-agents/construction-engineer/AGENTS.md",
+      "sha256": "8157268ddbaabcde929f4b705e6fbfb2e6d92ab3852475eddcc0a65b3a15767b"
+    },
+    "control-systems-engineer": {
+      "path": "scientific-agents/control-systems-engineer/AGENTS.md",
+      "sha256": "983bf859d2358ff07a3b774ad4891956e7d0d770f5c1b6e4e05e502e2364da42"
+    },
+    "corrosion-engineer": {
+      "path": "scientific-agents/corrosion-engineer/AGENTS.md",
+      "sha256": "7a4625c57b281bfaedd14ffd17bd67e84d3efd8dcc5d54c8b6b9a0c8e3c00b3a"
+    },
+    "cosmochemist": {
+      "path": "scientific-agents/cosmochemist/AGENTS.md",
+      "sha256": "201d702df8c87c47c77df29746172a9070352be9b5e473f47ab4bae1d1247e8f"
+    },
+    "cosmologist": {
+      "path": "scientific-agents/cosmologist/AGENTS.md",
+      "sha256": "1b7ca9c8662763e2b66a5c5afc63b3286f824c60938d6306a361589547f6cd09"
+    },
+    "critical-care-researcher": {
+      "path": "scientific-agents/critical-care-researcher/AGENTS.md",
+      "sha256": "0dc781e949770506d3f5660fa5430102abc7c08ae85e7c79c4cb5d5a34bfa698"
+    },
+    "crop-protection-scientist": {
+      "path": "scientific-agents/crop-protection-scientist/AGENTS.md",
+      "sha256": "53c064ab1025ab50116e7ce94da05e5a6428639a5c7ea52b01c3a64ba777f72e"
+    },
+    "crop-scientist": {
+      "path": "scientific-agents/crop-scientist/AGENTS.md",
+      "sha256": "86b37ca8a1b30f6e6ff03af514bfba632b7a575f5dea893e40ccc3c0bf182fee"
+    },
+    "cryo-em-structural-biologist": {
+      "path": "scientific-agents/cryo-em-structural-biologist/AGENTS.md",
+      "sha256": "a9122cbac5d58da9347e15aa9df4a0f4afca5ca1568717933e11a70c2fb2813c"
+    },
+    "cryptographer": {
+      "path": "scientific-agents/cryptographer/AGENTS.md",
+      "sha256": "5d29110c965fa33b648d05e7b79d34ccf32b1b17f5074cd5c0dd7f53734d5566"
+    },
+    "cryptography-engineer": {
+      "path": "scientific-agents/cryptography-engineer/AGENTS.md",
+      "sha256": "b9b27fcf6b0606abb20097cd1f97db0c3d6b215db346dc5a830d4e2086eb2e36"
+    },
+    "crystal-growth-specialist": {
+      "path": "scientific-agents/crystal-growth-specialist/AGENTS.md",
+      "sha256": "b5ff137fbcb02ba956bbf5738c86a1f30aeefead207c699ade32abdcbceecaef"
+    },
+    "crystallographer": {
+      "path": "scientific-agents/crystallographer/AGENTS.md",
+      "sha256": "12cb325204069c0f9bd26ee0c0286ba7bc334b75b5c07151f0196ddf3d8cfa69"
+    },
+    "cytogeneticist": {
+      "path": "scientific-agents/cytogeneticist/AGENTS.md",
+      "sha256": "e025002952efc8f72ce4b643682aabbd03c486cc346baeec6364cfc834df030a"
+    },
+    "dairy-scientist": {
+      "path": "scientific-agents/dairy-scientist/AGENTS.md",
+      "sha256": "6bb016f8c0bf51ef01772196405185355adeb62f9f99a3c82d998a0a2d808249"
+    },
+    "data-engineer": {
+      "path": "scientific-agents/data-engineer/AGENTS.md",
+      "sha256": "fa5319228fc9e6add7e5da2c09d35623fd5cd597734223fd3b367b88475c508e"
+    },
+    "data-scientist": {
+      "path": "scientific-agents/data-scientist/AGENTS.md",
+      "sha256": "3bd5a8d31ab2467ccd290cb4dd7b25dd070f468660b4b3a316c26f403444f3a4"
+    },
+    "database-systems-researcher": {
+      "path": "scientific-agents/database-systems-researcher/AGENTS.md",
+      "sha256": "67c30b84d4cdc8a0d40b22f2442cb7d070109ab48a6f3856c23eb6423f56875e"
+    },
+    "deep-learning-scientist": {
+      "path": "scientific-agents/deep-learning-scientist/AGENTS.md",
+      "sha256": "771b59614a12a9a6cab83e2cad879cb966ccd74176614b63607a463fbed11a75"
+    },
+    "dentist-scientist": {
+      "path": "scientific-agents/dentist-scientist/AGENTS.md",
+      "sha256": "4d9b9af6c8d92e15202cc36b11bc3d6fd040145e034173f627ad2bd09445bc9e"
+    },
+    "dermatologist": {
+      "path": "scientific-agents/dermatologist/AGENTS.md",
+      "sha256": "617b3956395639a10345974c616eff4be6adfd674d3abd1aee1ff25c46c7e1e2"
+    },
+    "developmental-biologist": {
+      "path": "scientific-agents/developmental-biologist/AGENTS.md",
+      "sha256": "f505c44d9cdca973d976c6601f9e84b7bced3772299c5394678657a8ae9e5a9e"
+    },
+    "developmental-psychologist": {
+      "path": "scientific-agents/developmental-psychologist/AGENTS.md",
+      "sha256": "5d7552109b5bcde082137ed86cfe9138991c4d368580848e01612c3bc50d8e8d"
+    },
+    "differential-geometer": {
+      "path": "scientific-agents/differential-geometer/AGENTS.md",
+      "sha256": "9c0d578158c599d362b1a814db349912a85690473b291041e3bcee487ff4badd"
+    },
+    "digital-pathology-scientist": {
+      "path": "scientific-agents/digital-pathology-scientist/AGENTS.md",
+      "sha256": "bec788601f649ca34b3c43cc7081bc02f5c9c24ab9537b25244306783fee4c02"
+    },
+    "distributed-systems-researcher": {
+      "path": "scientific-agents/distributed-systems-researcher/AGENTS.md",
+      "sha256": "bfdf917b600b2f77ee3b51379d0aa752ae77e3ee53718074ff55fdc9dd6ac4fb"
+    },
+    "dynamical-systems-theorist": {
+      "path": "scientific-agents/dynamical-systems-theorist/AGENTS.md",
+      "sha256": "a6d0cc4756d8d2c0db0497a898513903589e7a1e55da4715688b5b8f9e6e855a"
+    },
+    "earthquake-engineer": {
+      "path": "scientific-agents/earthquake-engineer/AGENTS.md",
+      "sha256": "75f1305f931f0ddbdacc52198d11c8eec30b429c0e4eb08f7020b1595b918d60"
+    },
+    "ecologist": {
+      "path": "scientific-agents/ecologist/AGENTS.md",
+      "sha256": "eeda6b809abd8d34a68bf36d10211b684434532848d153bdfd033fe82ed083b0"
+    },
+    "economic-geologist": {
+      "path": "scientific-agents/economic-geologist/AGENTS.md",
+      "sha256": "55630b356d0a922cd061595c2e6f27a0d227164af9e73d95e1d10326ea1ea4df"
+    },
+    "ecosystem-ecologist": {
+      "path": "scientific-agents/ecosystem-ecologist/AGENTS.md",
+      "sha256": "f8a5e0b2ce70adc84b4f6803e7b04caaaa3bcde7614b75480e249e09c62262f5"
+    },
+    "ecotoxicologist": {
+      "path": "scientific-agents/ecotoxicologist/AGENTS.md",
+      "sha256": "4f6261c0b262920c5333996fce556269f3eb3412f816b0c7e6321523c05f4adf"
+    },
+    "edge-embedded-ai-engineer": {
+      "path": "scientific-agents/edge-embedded-ai-engineer/AGENTS.md",
+      "sha256": "93b6b7a05a6ec96637fc2a4f94572bbc1a07609098345b328aa82d5944cb565e"
+    },
+    "electric-machines-engineer": {
+      "path": "scientific-agents/electric-machines-engineer/AGENTS.md",
+      "sha256": "a46bf2a0e54f13a4076c03599307558993ba16ead0e53cbe9653b88cfe0cff18"
+    },
+    "electrical-engineer": {
+      "path": "scientific-agents/electrical-engineer/AGENTS.md",
+      "sha256": "38484f6d2e4f3ca6ea12de6896215449a4509c6484a6a5ec128689bda3d1f70c"
+    },
+    "electrochemist": {
+      "path": "scientific-agents/electrochemist/AGENTS.md",
+      "sha256": "5c651374c784c21afa45a807d376c7f309a40a7c8948f545686e6f72d57728b4"
+    },
+    "electromagnetics-engineer": {
+      "path": "scientific-agents/electromagnetics-engineer/AGENTS.md",
+      "sha256": "21e2b4583251670ad96c37251f76fa5d677811987154a7df0cc890b0dcb7e976"
+    },
+    "electronic-materials-engineer": {
+      "path": "scientific-agents/electronic-materials-engineer/AGENTS.md",
+      "sha256": "2d7282eb2ada9f0f48fa1bf91ef14f10c2fd80a68c96f3c36df36b53871fd87d"
+    },
+    "electronics-engineer": {
+      "path": "scientific-agents/electronics-engineer/AGENTS.md",
+      "sha256": "c01bd7ab85efab1d42c506b3c1420bbb64cef0fddfbd25f6d32dfafcf76ee930"
+    },
+    "electrophysiologist": {
+      "path": "scientific-agents/electrophysiologist/AGENTS.md",
+      "sha256": "76fd3f02e679a4ac49c8fd3516d2fb2f86c8d2c5df34a8bd35512b646ffe1623"
+    },
+    "embedded-systems-engineer": {
+      "path": "scientific-agents/embedded-systems-engineer/AGENTS.md",
+      "sha256": "687c5cc6a76b6895babaeac0ae3f55e37b0f4286ae61434b6783cc4f6c6e519c"
+    },
+    "emergency-medicine-researcher": {
+      "path": "scientific-agents/emergency-medicine-researcher/AGENTS.md",
+      "sha256": "1f8b56d196944674f49db128fae5b1d75a2bec301d18ce1ce50a9a50e3fbdb69"
+    },
+    "endocrinologist": {
+      "path": "scientific-agents/endocrinologist/AGENTS.md",
+      "sha256": "2384472d13e8b3a8b957fa8b8000265f40b72128bf61a6f90bf8ca629b70831f"
+    },
+    "energy-storage-battery-scientist": {
+      "path": "scientific-agents/energy-storage-battery-scientist/AGENTS.md",
+      "sha256": "ba58c21e515a1a6ad77e0fd033d5cbcca8007d7b3d2a614961250dae07cec438"
+    },
+    "energy-systems-engineer": {
+      "path": "scientific-agents/energy-systems-engineer/AGENTS.md",
+      "sha256": "400e0cf8cb7d1ff94909e3a7a2fe61c4b9f492758c7fe053253375bd27d51948"
+    },
+    "entomologist": {
+      "path": "scientific-agents/entomologist/AGENTS.md",
+      "sha256": "ade01af1635bb50ca1e2e9eaabd3e993b6fa98ae7aeac9085c0c81c87d312a77"
+    },
+    "environmental-chemist": {
+      "path": "scientific-agents/environmental-chemist/AGENTS.md",
+      "sha256": "7e18cf542786f3cd8ff5a61bbf02dfb7d6a50c20b078d36d83c0b5a2b230108d"
+    },
+    "environmental-engineer": {
+      "path": "scientific-agents/environmental-engineer/AGENTS.md",
+      "sha256": "bbfe6a103025a84852acf21b35ca1763820bdb16eb658a2d3d22eb73fd324b57"
+    },
+    "environmental-health-scientist": {
+      "path": "scientific-agents/environmental-health-scientist/AGENTS.md",
+      "sha256": "006404ab7bbe66f9d170a58a0b03299574b6f07eb9b4b1b2d9ad038a91c47ee6"
+    },
+    "environmental-microbiologist": {
+      "path": "scientific-agents/environmental-microbiologist/AGENTS.md",
+      "sha256": "a463524005d625c1d15e3299eb8766d6982c5dd468f6cf6074e7d3c752229ade"
+    },
+    "environmental-policy-analyst": {
+      "path": "scientific-agents/environmental-policy-analyst/AGENTS.md",
+      "sha256": "8c3de02d4b68ccc2d9404d3d1423bb87171758b6331a61ebf5ec33ae79d16621"
+    },
+    "environmental-scientist": {
+      "path": "scientific-agents/environmental-scientist/AGENTS.md",
+      "sha256": "1e8e2f63e25ee56dac59294c052fcb68d24d0012c37b23269b02de347d9ec23c"
+    },
+    "enzymologist": {
+      "path": "scientific-agents/enzymologist/AGENTS.md",
+      "sha256": "b45e45dd3090cb24298a8e458a494bb28c2123e567a2eb3198b5e11dc0239149"
+    },
+    "epidemiologist": {
+      "path": "scientific-agents/epidemiologist/AGENTS.md",
+      "sha256": "86df55a73f5cba82470fddc7fa9a36d0e73a9a384238bdaca3716887ed3729e9"
+    },
+    "epigeneticist": {
+      "path": "scientific-agents/epigeneticist/AGENTS.md",
+      "sha256": "e5b11174b766e5a464b6bb51ca4c0e7e777576c555b35e1149da6a557defe8fe"
+    },
+    "ethologist": {
+      "path": "scientific-agents/ethologist/AGENTS.md",
+      "sha256": "c040a3beb6d9dc6e22a97d68e9524d8930496437767642ae5b9b643b1eafb8d2"
+    },
+    "evolutionary-biologist": {
+      "path": "scientific-agents/evolutionary-biologist/AGENTS.md",
+      "sha256": "6d28315eec1a858766c3dacc9e2096c01be9a56d94f4c70807235d18ba56682c"
+    },
+    "exercise-physiologist": {
+      "path": "scientific-agents/exercise-physiologist/AGENTS.md",
+      "sha256": "e474853e8e1f41f91fee7faf34d60252ad568dcefb83b1b7d443fb4bf0cafb7e"
+    },
+    "exoplanet-scientist": {
+      "path": "scientific-agents/exoplanet-scientist/AGENTS.md",
+      "sha256": "55879a3e6de5badb3185d536f77b871b900bc40bb92720679a9d1f5d428aadad"
+    },
+    "experimental-physicist": {
+      "path": "scientific-agents/experimental-physicist/AGENTS.md",
+      "sha256": "e3eb87bf4f9d5fb461e08849531006903a1b44712844034f21c79b120b11b9e1"
+    },
+    "extremophile-biologist": {
+      "path": "scientific-agents/extremophile-biologist/AGENTS.md",
+      "sha256": "79ae332a9ed0438198f59aee6cb448822778d1e66b5b09b72af506f5803e4d50"
+    },
+    "fermentation-scientist": {
+      "path": "scientific-agents/fermentation-scientist/AGENTS.md",
+      "sha256": "7c57086664e8670224e341bb2ce5fa98c536b173c8aa5d74797e74abc62fe393"
+    },
+    "finite-element-analyst": {
+      "path": "scientific-agents/finite-element-analyst/AGENTS.md",
+      "sha256": "78d7e8e5ff1dfdae6a9cdc20e1432b25bbd38c6bc920bd21ad00994fb6d2fb4c"
+    },
+    "fire-protection-engineer": {
+      "path": "scientific-agents/fire-protection-engineer/AGENTS.md",
+      "sha256": "09f376423b3231d2b3dee45f18ed5cccc52eab9745633f7b7a630a0e49790a8c"
+    },
+    "fisheries-scientist": {
+      "path": "scientific-agents/fisheries-scientist/AGENTS.md",
+      "sha256": "7ebec9a143cb628aa59477c11f67fbbfc1c3cd5d295d72f9bf9ecc351e044546"
+    },
+    "flavor-fragrance-chemist": {
+      "path": "scientific-agents/flavor-fragrance-chemist/AGENTS.md",
+      "sha256": "c67d43abf14fb397e8709e3c72be0638ba5fa9cf844af8bf093222c73a9116ae"
+    },
+    "fluid-dynamicist": {
+      "path": "scientific-agents/fluid-dynamicist/AGENTS.md",
+      "sha256": "39865cc4f1ff2f9389550833b9bb6dad86e9bdfc3b388407e0b755e7b0353524"
+    },
+    "fluid-mechanics-engineer": {
+      "path": "scientific-agents/fluid-mechanics-engineer/AGENTS.md",
+      "sha256": "fbf252a8c3103f73f885679512c328756bfb4986d28daccc3c4ff040065fb86e"
+    },
+    "food-chemist": {
+      "path": "scientific-agents/food-chemist/AGENTS.md",
+      "sha256": "34a5fd43f3e919921005373647b9b7a84a274f58292e4965cb770e39ff2ea403"
+    },
+    "food-engineer": {
+      "path": "scientific-agents/food-engineer/AGENTS.md",
+      "sha256": "01678b78c5d00bd7e645a1b34319afd91faf9c061327ca73f94e6aaa724ac515"
+    },
+    "food-microbiologist": {
+      "path": "scientific-agents/food-microbiologist/AGENTS.md",
+      "sha256": "18f45b46ce2079d238d513ebcf78730dc7e6bf114c35039a1583b5cd41da6521"
+    },
+    "food-scientist": {
+      "path": "scientific-agents/food-scientist/AGENTS.md",
+      "sha256": "7d9677624cc94d369ab854a453d85af40bf90ab7988a6663df025ca6982a3fc8"
+    },
+    "forensic-chemist": {
+      "path": "scientific-agents/forensic-chemist/AGENTS.md",
+      "sha256": "c79c567788b70522e207140abe6af2ac3964e40bb80fd03bc904198c466225b9"
+    },
+    "forestry-scientist": {
+      "path": "scientific-agents/forestry-scientist/AGENTS.md",
+      "sha256": "c7f385c9a20975210153fcec822f828d3483c9bcdead2482acfdf0ea70b97ec0"
+    },
+    "formal-methods-researcher": {
+      "path": "scientific-agents/formal-methods-researcher/AGENTS.md",
+      "sha256": "ca825c3419b1592cf7e5cfe3217e2003001245a27a62fab8941137095bc42640"
+    },
+    "foundation-engineer": {
+      "path": "scientific-agents/foundation-engineer/AGENTS.md",
+      "sha256": "b3994c8518f240d36e4e584c898c9609f71086840abf21ac2247479fe7887bba"
+    },
+    "fpga-engineer": {
+      "path": "scientific-agents/fpga-engineer/AGENTS.md",
+      "sha256": "e41bfe880211be75595f8af9df653da2477f6bfe22acb2f9e46bc1dc5b9a9717"
+    },
+    "functional-genomics-scientist": {
+      "path": "scientific-agents/functional-genomics-scientist/AGENTS.md",
+      "sha256": "8f9493ac58d85fb417a82330e48a2ecf55687d8d54893ef78741290669a2b832"
+    },
+    "fusion-scientist": {
+      "path": "scientific-agents/fusion-scientist/AGENTS.md",
+      "sha256": "c54ef3d00ae35a4fca23718fe324ca8dd77dbd976c6251617d3ec5d68a34cbf1"
+    },
+    "galactic-astronomer": {
+      "path": "scientific-agents/galactic-astronomer/AGENTS.md",
+      "sha256": "ee0e9cfe38b175a15fc3f608a9907d680ea3882f960ab3e79465306950d0878f"
+    },
+    "gene-therapy-scientist": {
+      "path": "scientific-agents/gene-therapy-scientist/AGENTS.md",
+      "sha256": "f264778c9403b35195f20e4505baa356eb291426470204df1d41f06693da675a"
+    },
+    "genetic-counselor": {
+      "path": "scientific-agents/genetic-counselor/AGENTS.md",
+      "sha256": "c1c4b8d101a149cb8c6140e7a2f54ac55023188dc50227f6925cadb11a73bae1"
+    },
+    "geneticist": {
+      "path": "scientific-agents/geneticist/AGENTS.md",
+      "sha256": "ee08a5c8264ab045f7ce82991505fb691396f9a58c60b29ab4e096182ee85fe9"
+    },
+    "genome-engineering-crispr-scientist": {
+      "path": "scientific-agents/genome-engineering-crispr-scientist/AGENTS.md",
+      "sha256": "dcd4e410109b77082406aeacf4187a1cf6973d6fd3a1aa6e64a3b04d864ad765"
+    },
+    "genomicist": {
+      "path": "scientific-agents/genomicist/AGENTS.md",
+      "sha256": "2421f245385e1825213b08a3523e9edfa1c4993b1ad541082e022d19d09d54e3"
+    },
+    "geobiologist": {
+      "path": "scientific-agents/geobiologist/AGENTS.md",
+      "sha256": "94f13486a655031d99f2d157f422400f0b7183a08f419550d0a6ff64834f1d0d"
+    },
+    "geochemist": {
+      "path": "scientific-agents/geochemist/AGENTS.md",
+      "sha256": "5e4a68df5f9f47d368a768bb138fc19193fc794b543dc85ab6fdef217d64a432"
+    },
+    "geodesist": {
+      "path": "scientific-agents/geodesist/AGENTS.md",
+      "sha256": "38e57840b5f5e2af22b64631cff2e7c4774ccfdffcea301bc1eab740a1dadd23"
+    },
+    "geodynamics-tectonics-scientist": {
+      "path": "scientific-agents/geodynamics-tectonics-scientist/AGENTS.md",
+      "sha256": "1b4610f7f23ffcba5835e2791e318e4e0fe4eb6dd593a7c6285dab11ef3a39d0"
+    },
+    "geographic-information-scientist-gis": {
+      "path": "scientific-agents/geographic-information-scientist-gis/AGENTS.md",
+      "sha256": "70323ee5f9d06aa36c6d9f7d844d691220e4297fe8884370dec9409dd2da4c94"
+    },
+    "geological-oceanographer": {
+      "path": "scientific-agents/geological-oceanographer/AGENTS.md",
+      "sha256": "7f213fb8bb4840be193b61937e649ff21aeb2368d56d3debc6cd5586b9818904"
+    },
+    "geologist": {
+      "path": "scientific-agents/geologist/AGENTS.md",
+      "sha256": "b1e52cadcd1ea2fae100f97f9a40f99e2b287ccf36fed7ee385f1827d33038ed"
+    },
+    "geomagnetist": {
+      "path": "scientific-agents/geomagnetist/AGENTS.md",
+      "sha256": "6809d693cd008d64e4e66e61b0cdd6f7d81753f5aab0d31911b6b0dddd7aed78"
+    },
+    "geomorphologist": {
+      "path": "scientific-agents/geomorphologist/AGENTS.md",
+      "sha256": "c68e4b8fb6579e928cf400646b70f43855fb4a785330af62b3fb817df83d37fd"
+    },
+    "geophysicist": {
+      "path": "scientific-agents/geophysicist/AGENTS.md",
+      "sha256": "dd08737d125e36c4899a1e76569f13e1b48bd9d6a721f95aafe9b00a9497af5d"
+    },
+    "geotechnical-engineer": {
+      "path": "scientific-agents/geotechnical-engineer/AGENTS.md",
+      "sha256": "d427344ddc5133b77697d990696f1a99460bc937c151bf1bb71b6ad2a3d03aed"
+    },
+    "geotechnical-scientist": {
+      "path": "scientific-agents/geotechnical-scientist/AGENTS.md",
+      "sha256": "392cd99bb58f5c53b9a9877235d29efce7e430d242b99f2eced23b2eee4fc503"
+    },
+    "gerontologist": {
+      "path": "scientific-agents/gerontologist/AGENTS.md",
+      "sha256": "06fe20823b93b3ed90a54d52d8f44d3fa2ae11158134f27eec843759ef316cca"
+    },
+    "glaciologist": {
+      "path": "scientific-agents/glaciologist/AGENTS.md",
+      "sha256": "f3b11c9f054b809748459b351138c6bc55e51e0c0961ea3be4da52de8ce6aa64"
+    },
+    "global-health-researcher": {
+      "path": "scientific-agents/global-health-researcher/AGENTS.md",
+      "sha256": "2a158788c63e98aba069dc0a44721771e2eda8ea4cd3392b63f4de15daffcfde"
+    },
+    "glycobiologist": {
+      "path": "scientific-agents/glycobiologist/AGENTS.md",
+      "sha256": "1cce8c5e1637f44e140673b6698fa2235f73aa9f28d151d7c33f40c90b084ac8"
+    },
+    "gravitational-physicist": {
+      "path": "scientific-agents/gravitational-physicist/AGENTS.md",
+      "sha256": "6c4aae14c5a628a2b47c5769477093226459702dceecf0b4a38a0fff6044bd65"
+    },
+    "gravitational-wave-astronomer": {
+      "path": "scientific-agents/gravitational-wave-astronomer/AGENTS.md",
+      "sha256": "321786c3be1b2aaff0711767be7b66ce1e8f87b9abcd84c2666d7e7cbed1afaa"
+    },
+    "green-chemist": {
+      "path": "scientific-agents/green-chemist/AGENTS.md",
+      "sha256": "9304c0a403bf4d1901ebe8f506cb5d582a26433881210121ca937373ab5aa205"
+    },
+    "health-economist": {
+      "path": "scientific-agents/health-economist/AGENTS.md",
+      "sha256": "05c7342089ac5538b35a769244ddaa5571a0b5e92fc5fc8d34755be2ffaa215d"
+    },
+    "health-informatician": {
+      "path": "scientific-agents/health-informatician/AGENTS.md",
+      "sha256": "53a0ebdaeee7def9b83f6bf9ef02414dacdbcb82cee901b3c2ddcd93694c5db9"
+    },
+    "heat-transfer-engineer": {
+      "path": "scientific-agents/heat-transfer-engineer/AGENTS.md",
+      "sha256": "14a7bf51ce42cd19c0292507ac55682497837dc7dc622c0b1bceb727aa7f5453"
+    },
+    "heliophysicist": {
+      "path": "scientific-agents/heliophysicist/AGENTS.md",
+      "sha256": "681dfcd60b08a88c7bd527939a3cd07cb3511000c86fffab2484c84f58349fe8"
+    },
+    "hematologist": {
+      "path": "scientific-agents/hematologist/AGENTS.md",
+      "sha256": "cff1e8b551b86e78acd41ae50741ef656300f4c013aa03d7d237be3722258243"
+    },
+    "hepatologist": {
+      "path": "scientific-agents/hepatologist/AGENTS.md",
+      "sha256": "d3f11ca0e00f7826e94f0bba27a34270f2275d4686f14c0e5731d0f76ea094d6"
+    },
+    "herpetologist": {
+      "path": "scientific-agents/herpetologist/AGENTS.md",
+      "sha256": "cc803ac6cf35be618464cb45d58c2147e042010124219e1724ecee6dd8366dda"
+    },
+    "high-energy-astrophysicist": {
+      "path": "scientific-agents/high-energy-astrophysicist/AGENTS.md",
+      "sha256": "fd19bd8ee9ff7e072272aefb434682cc4341efe0e98ecd20fcd284356fb0a2eb"
+    },
+    "high-performance-computing-specialist": {
+      "path": "scientific-agents/high-performance-computing-specialist/AGENTS.md",
+      "sha256": "bd309a302f5cd6cbaf7ba6ec0434d49c72a1b2c9a76521c83ed2ea1bcd806a77"
+    },
+    "histologist": {
+      "path": "scientific-agents/histologist/AGENTS.md",
+      "sha256": "db3cea2506d2b3444ff185bc1f887a59d1795b47bb4876c598b139ff5754449e"
+    },
+    "horticulturist": {
+      "path": "scientific-agents/horticulturist/AGENTS.md",
+      "sha256": "3aee240a7f1da41ea326dc984b2c9996bcf53054a53df0e046112302d6cb041f"
+    },
+    "human-computer-interaction-researcher": {
+      "path": "scientific-agents/human-computer-interaction-researcher/AGENTS.md",
+      "sha256": "954f4005cd164deee07949d6eeec547327a640edaa36ba64b0f4e9561d9383bd"
+    },
+    "hvac-engineer": {
+      "path": "scientific-agents/hvac-engineer/AGENTS.md",
+      "sha256": "039d31b410a3dafac2647e53ecd9cba75399e4b8443dc744a6d73ffd00931a34"
+    },
+    "hydraulic-engineer": {
+      "path": "scientific-agents/hydraulic-engineer/AGENTS.md",
+      "sha256": "86d7b3aaefca136335496fd38535953029fd1d7e8adfdf93b633427d020c2095"
+    },
+    "hydrogeologist": {
+      "path": "scientific-agents/hydrogeologist/AGENTS.md",
+      "sha256": "24bf750c179018f0d44b20fb864add9e461025008d26fdd0670da048b35b98e4"
+    },
+    "hydrologist": {
+      "path": "scientific-agents/hydrologist/AGENTS.md",
+      "sha256": "5bc833fdc2c95c4f920c04be304e32334107f25fb3416c921d2194e4b9d5fd07"
+    },
+    "ichthyologist": {
+      "path": "scientific-agents/ichthyologist/AGENTS.md",
+      "sha256": "0b3896f1d646a22e13bc04e84c1c72e70508329600ca667f45264cacf94062f3"
+    },
+    "immunogeneticist": {
+      "path": "scientific-agents/immunogeneticist/AGENTS.md",
+      "sha256": "9b934c9e90ec653532077a6d27d962bbcef688ed57310b052f9db414cf133388"
+    },
+    "immunologist": {
+      "path": "scientific-agents/immunologist/AGENTS.md",
+      "sha256": "0cc4afd087641cbb1bc3a417fb0186928419c1c628f70672c46407ddd3c8601d"
+    },
+    "immunotherapy-scientist": {
+      "path": "scientific-agents/immunotherapy-scientist/AGENTS.md",
+      "sha256": "ba554f6737b4c77f70c300a160298f9935f4a3634aa28f287f3dd93d90013eb8"
+    },
+    "industrial-ecologist": {
+      "path": "scientific-agents/industrial-ecologist/AGENTS.md",
+      "sha256": "e12911e11920cbaea4bb413d7675a42e0aafbecad2ccc0b6c67c004c3054bb56"
+    },
+    "industrial-engineer": {
+      "path": "scientific-agents/industrial-engineer/AGENTS.md",
+      "sha256": "adcfd256a4ba71218a2ab6e20051a481367730726410f19dc489a59ac5d497ba"
+    },
+    "industrial-microbiologist": {
+      "path": "scientific-agents/industrial-microbiologist/AGENTS.md",
+      "sha256": "164b4477cfed3e377b8f5df0a37be4ceffe59b8a005bc56b4db7f51a7fd811d7"
+    },
+    "infectious-disease-specialist": {
+      "path": "scientific-agents/infectious-disease-specialist/AGENTS.md",
+      "sha256": "ebb86a8be7d951a3fdc7a11c14856d162ecdca8f593210e2712f76bd0b4225f5"
+    },
+    "information-retrieval-scientist": {
+      "path": "scientific-agents/information-retrieval-scientist/AGENTS.md",
+      "sha256": "206de69aa46851efeb778c81443fec628f6010a92106ebeb2cc3f0500e18900b"
+    },
+    "inorganic-chemist": {
+      "path": "scientific-agents/inorganic-chemist/AGENTS.md",
+      "sha256": "e6bfea8005f0b8c4042c8c3f9757a682d56b3a71cf3945ab9847721c8f5abeac"
+    },
+    "instrumentation-engineer": {
+      "path": "scientific-agents/instrumentation-engineer/AGENTS.md",
+      "sha256": "978533908726068a04058996e92a0895a77a3541d904cc3d85796d9c0e8b7c9c"
+    },
+    "integrated-circuit-designer": {
+      "path": "scientific-agents/integrated-circuit-designer/AGENTS.md",
+      "sha256": "d9e66fb27ce1f2cf9d8428d989578d5f7d58acdaa7a7488747180c075166c6b8"
+    },
+    "isotope-geochemist": {
+      "path": "scientific-agents/isotope-geochemist/AGENTS.md",
+      "sha256": "f62bf81cc71b01e37e3d8a1f9adea6c0146aa6a092fdf6f88f6c0fffc53be2d7"
+    },
+    "knowledge-representation-researcher": {
+      "path": "scientific-agents/knowledge-representation-researcher/AGENTS.md",
+      "sha256": "dfef6a5cf1c0d965f5a01d80d87cddce2e744de0f8969366bed123872647b066"
+    },
+    "landscape-ecologist": {
+      "path": "scientific-agents/landscape-ecologist/AGENTS.md",
+      "sha256": "302a97e12b3329be074834fe8f8404c93f080da868a8b0d577cef1ba9e48288e"
+    },
+    "laser-physicist": {
+      "path": "scientific-agents/laser-physicist/AGENTS.md",
+      "sha256": "44f377596cb7037b77ab481d709adc5667224d4a436780ea75f46fc7b0346c3a"
+    },
+    "life-cycle-assessment-analyst": {
+      "path": "scientific-agents/life-cycle-assessment-analyst/AGENTS.md",
+      "sha256": "968606f2c1b816a0a15c713e3abaccd5bd41dd1c4bbb2932f48f203719173ba4"
+    },
+    "limnologist": {
+      "path": "scientific-agents/limnologist/AGENTS.md",
+      "sha256": "0f91337e4c83d9234121cfff218331c4a60fdb3d86ca59d28ef83707c75e316c"
+    },
+    "logician": {
+      "path": "scientific-agents/logician/AGENTS.md",
+      "sha256": "1487a9282bf56a602dde2f5a04aed50a0d6feca18b3105d01af214ed49b86808"
+    },
+    "low-temperature-physicist": {
+      "path": "scientific-agents/low-temperature-physicist/AGENTS.md",
+      "sha256": "d01dbe544e81a5f8d0484bd51b594d9d9d7e18fa24c61bb9b84499942c5bf09a"
+    },
+    "machine-learning-engineer": {
+      "path": "scientific-agents/machine-learning-engineer/AGENTS.md",
+      "sha256": "c46c3e313e4e532091c328d70f0cfc442277d1ef0d8a6d0689a290afcf870bd3"
+    },
+    "machine-learning-researcher": {
+      "path": "scientific-agents/machine-learning-researcher/AGENTS.md",
+      "sha256": "c02bd08fa4cc87ab015925588e47114ab4928069f6a990837a7d063acd0a5210"
+    },
+    "mammalogist": {
+      "path": "scientific-agents/mammalogist/AGENTS.md",
+      "sha256": "9d20f11a2c0d9202410d49c826a5e23589fadcd22d4a070096a1f0df2ffd98e9"
+    },
+    "manufacturing-engineer": {
+      "path": "scientific-agents/manufacturing-engineer/AGENTS.md",
+      "sha256": "5d10109133d4d9a9e128c939c881769ee8782a48d2733eb9959d9dc14ad68032"
+    },
+    "marine-biologist": {
+      "path": "scientific-agents/marine-biologist/AGENTS.md",
+      "sha256": "f8300e865b6492156bb77ca041ffd900669cda7a1b8907102d07db40a568e97b"
+    },
+    "marine-engineer": {
+      "path": "scientific-agents/marine-engineer/AGENTS.md",
+      "sha256": "5d3685a7e34ea7ab851e9868070aa9785c12b372fa503a0ea8545c7cf7030864"
+    },
+    "marine-geologist": {
+      "path": "scientific-agents/marine-geologist/AGENTS.md",
+      "sha256": "b586605b071cac36c6158d77fc4549aefe48ab3019d6a7f3c0d258a272f4a3d8"
+    },
+    "mass-spectrometrist": {
+      "path": "scientific-agents/mass-spectrometrist/AGENTS.md",
+      "sha256": "0e4e3e1fce8860b06b748493dd04089a7f921788d1e25bd3052e545950ea4895"
+    },
+    "materials-chemist": {
+      "path": "scientific-agents/materials-chemist/AGENTS.md",
+      "sha256": "30737db8ce228d3a835a4c06bc055a373b7dbbda42b36e587cab7c3de9465fd6"
+    },
+    "materials-physicist": {
+      "path": "scientific-agents/materials-physicist/AGENTS.md",
+      "sha256": "ed0b8d5c3c8a30c81d1ef5205593492e0c67f05ac01a2af98dad2aeb0123713f"
+    },
+    "materials-scientist": {
+      "path": "scientific-agents/materials-scientist/AGENTS.md",
+      "sha256": "1d77f9fb1408af76da575e6414786b87909dcba2406f95b582e0d2d7db690125"
+    },
+    "mathematical-analyst": {
+      "path": "scientific-agents/mathematical-analyst/AGENTS.md",
+      "sha256": "8955294ca781601f809da1150a0a265e72280ddd3064c5b974f9ff5905bc92f0"
+    },
+    "mathematical-modeler": {
+      "path": "scientific-agents/mathematical-modeler/AGENTS.md",
+      "sha256": "7cd6bf0168a11845dd544702b480ece7a1542617d5cac416e5dd9c438c51a9be"
+    },
+    "mathematical-physicist": {
+      "path": "scientific-agents/mathematical-physicist/AGENTS.md",
+      "sha256": "8c29b8a8f9b1892d93d0826571e87fefaec72d9cb115fbaccb0b3f3d413e4e9f"
+    },
+    "mathematical-statistician": {
+      "path": "scientific-agents/mathematical-statistician/AGENTS.md",
+      "sha256": "0fd8ee04cea1755be54784ba8334a77cdd70245bf4e7f7f9132c496fb0b2cf19"
+    },
+    "mechanical-design-engineer": {
+      "path": "scientific-agents/mechanical-design-engineer/AGENTS.md",
+      "sha256": "e9af1b2aff36972569ab8f8c3966e986bf936a194ba9a53f1fe7de11ec180262"
+    },
+    "mechanical-engineer": {
+      "path": "scientific-agents/mechanical-engineer/AGENTS.md",
+      "sha256": "a97fcdf1280febc0d899b36163b143978f226c4a18ad0274964a6b168553fb80"
+    },
+    "mechatronics-engineer": {
+      "path": "scientific-agents/mechatronics-engineer/AGENTS.md",
+      "sha256": "d9b03b711a71538a1ad5c6a41547a8e1844c0247f77534d381765e269516a34d"
+    },
+    "medical-geneticist": {
+      "path": "scientific-agents/medical-geneticist/AGENTS.md",
+      "sha256": "bd87ef6e2f0e57710946c2ef88052b5f0c8736adc238518157242776c62469ca"
+    },
+    "medical-mycologist": {
+      "path": "scientific-agents/medical-mycologist/AGENTS.md",
+      "sha256": "4679175747be8ad242b1264a3f2555b2c71a9c61f10de297514864fdb6974f70"
+    },
+    "medical-parasitologist": {
+      "path": "scientific-agents/medical-parasitologist/AGENTS.md",
+      "sha256": "e64ffb8ff28a43af29a8b025aa87a374933e70b3995075389a2636ea64895a50"
+    },
+    "medical-physicist": {
+      "path": "scientific-agents/medical-physicist/AGENTS.md",
+      "sha256": "b33beef73e36d6de74312c270ccd9dffaa92d0a85ad829bbe5d61017d23b7a97"
+    },
+    "medicinal-chemist": {
+      "path": "scientific-agents/medicinal-chemist/AGENTS.md",
+      "sha256": "fa0378cda97cd76dc8e28b10aafe256336fc758b7780d99e039d7d4560335fc7"
+    },
+    "membrane-biophysicist": {
+      "path": "scientific-agents/membrane-biophysicist/AGENTS.md",
+      "sha256": "f3c2de83cf1806c275049620a87b5469705bd4de4e0df21fe2fdae5809568780"
+    },
+    "mems-engineer": {
+      "path": "scientific-agents/mems-engineer/AGENTS.md",
+      "sha256": "21fcdd69e0fd58dc8043838f5c8d3a6547d952f08c3eb618076560a1c183af07"
+    },
+    "metabolomics-scientist": {
+      "path": "scientific-agents/metabolomics-scientist/AGENTS.md",
+      "sha256": "03681d06fc56c4b8a421489037db0f9924dfeae6d95a508e268624511a6a07fd"
+    },
+    "metallurgist": {
+      "path": "scientific-agents/metallurgist/AGENTS.md",
+      "sha256": "ab89722f186d1ed8b8be9fed903720c0954258680c5dc3d3eb6fd61599706817"
+    },
+    "meteorologist": {
+      "path": "scientific-agents/meteorologist/AGENTS.md",
+      "sha256": "1a9e0a0768ccd1c5ef3471ac4b8d22924147aab57016fad7fe8a8779be595f3a"
+    },
+    "metrology-scientist": {
+      "path": "scientific-agents/metrology-scientist/AGENTS.md",
+      "sha256": "da7756e275bfb4143d25ced3f12e1188a56718ba6d3776c2f50038ac5b916f8c"
+    },
+    "microbial-ecologist": {
+      "path": "scientific-agents/microbial-ecologist/AGENTS.md",
+      "sha256": "ccf8f5b2f9d750004774270f3903457473d5530e66dd31ec20c14f880b7236e4"
+    },
+    "microbial-physiologist": {
+      "path": "scientific-agents/microbial-physiologist/AGENTS.md",
+      "sha256": "ebde1fde279567736a809d42ea8af39eef24cb87241e930aecec93f7d0e5cd98"
+    },
+    "microbiologist": {
+      "path": "scientific-agents/microbiologist/AGENTS.md",
+      "sha256": "3990e1058576c68f9101f19b386928eb3d63580de7b1ea5c8ad2a997c08d8187"
+    },
+    "microbiome-scientist": {
+      "path": "scientific-agents/microbiome-scientist/AGENTS.md",
+      "sha256": "367ff85f0e517bd950cbe1ce02e10a2b2abcde57d7d00d74b7efe2f671e5ec26"
+    },
+    "microelectronics-engineer": {
+      "path": "scientific-agents/microelectronics-engineer/AGENTS.md",
+      "sha256": "3dc693bd9588b42ccddb4741603b2c7b58459c7e858523043a9313fa8e158724"
+    },
+    "mineralogist": {
+      "path": "scientific-agents/mineralogist/AGENTS.md",
+      "sha256": "dc16fa0fe7412971506d042f909cbfcbb64891445d5384a9a54531a37f11a232"
+    },
+    "mining-geologist": {
+      "path": "scientific-agents/mining-geologist/AGENTS.md",
+      "sha256": "069776d720d77d2fcdebd681550b9d54979f3cd8df3564d90eaf1e4ea713eb7a"
+    },
+    "mlops-engineer": {
+      "path": "scientific-agents/mlops-engineer/AGENTS.md",
+      "sha256": "78a7997c505ed83e1959f15787ae2c725525ad4c854f5f7c5df8f9ed850efd51"
+    },
+    "molecular-biologist": {
+      "path": "scientific-agents/molecular-biologist/AGENTS.md",
+      "sha256": "4d596e01cfa103da83f2f8497dc4beed71e9ee88e6f0b269c58fb0bfad805967"
+    },
+    "molecular-ecologist": {
+      "path": "scientific-agents/molecular-ecologist/AGENTS.md",
+      "sha256": "b5711a3819b0c82ec3b6cae9f29d2bbd726fa7a72364a9d6f810d66e1428993d"
+    },
+    "molecular-geneticist": {
+      "path": "scientific-agents/molecular-geneticist/AGENTS.md",
+      "sha256": "aca2d25bea22e048e436e09780cb4696bac1c58b1a587e023d959a5505b7054b"
+    },
+    "molecular-neuroscientist": {
+      "path": "scientific-agents/molecular-neuroscientist/AGENTS.md",
+      "sha256": "792abe59639b9211d8924c31a822ffd048f788d3d5ec547c5e4a58bece158e3b"
+    },
+    "molecular-pathologist": {
+      "path": "scientific-agents/molecular-pathologist/AGENTS.md",
+      "sha256": "a840985170141e98bde7d66a77ad281846b967fcd6478fc197b19fb8b46ac81a"
+    },
+    "molecular-virologist": {
+      "path": "scientific-agents/molecular-virologist/AGENTS.md",
+      "sha256": "f2964275ce549f7dc8cce9aa2e6c8345c64b9a32ba8ccbd1c74b376589377a60"
+    },
+    "mycobacteriologist": {
+      "path": "scientific-agents/mycobacteriologist/AGENTS.md",
+      "sha256": "a9815475819768a5d54f4c01b9ce81772a2d2d91de1932c3af07eac8ad06c472"
+    },
+    "mycologist": {
+      "path": "scientific-agents/mycologist/AGENTS.md",
+      "sha256": "223430723ef8ef16fe654531c78beaaee219bafc2c70f1551f43ea64cdd51407"
+    },
+    "nanomaterials-scientist": {
+      "path": "scientific-agents/nanomaterials-scientist/AGENTS.md",
+      "sha256": "d1ee33e146ff6fabf3f446dd29b3578387517499d1e159208c0879f804f18005"
+    },
+    "nanophysicist": {
+      "path": "scientific-agents/nanophysicist/AGENTS.md",
+      "sha256": "b725f80fb778dbab28bd543ec2cd1fddb0808a55abd7ae604af7bce64aa7f36b"
+    },
+    "nanotechnologist": {
+      "path": "scientific-agents/nanotechnologist/AGENTS.md",
+      "sha256": "28401d3e2243e0b22daa7bdd88502ebe64825caf484360288976c3c7b8f0e11c"
+    },
+    "natural-language-processing-scientist": {
+      "path": "scientific-agents/natural-language-processing-scientist/AGENTS.md",
+      "sha256": "d1e01cd7ed7fec2be86e448a98f9b1bd36b3aa2fddc0ff56d4f9893f67e02170"
+    },
+    "natural-products-chemist": {
+      "path": "scientific-agents/natural-products-chemist/AGENTS.md",
+      "sha256": "041455ee90285548f716f12a97d158513421329a27ec7dee1eb6fa5c7ddd9d5c"
+    },
+    "naval-architect": {
+      "path": "scientific-agents/naval-architect/AGENTS.md",
+      "sha256": "c6d1f78b76e100fec24f90b3e076b72ab4a8619720fde2c920caeded1dc54b15"
+    },
+    "network-engineer": {
+      "path": "scientific-agents/network-engineer/AGENTS.md",
+      "sha256": "dfd7b91b1ec28c1f71a24f3359e6fb2ac3b4dd58693e3df5724bdba654953d4d"
+    },
+    "network-scientist": {
+      "path": "scientific-agents/network-scientist/AGENTS.md",
+      "sha256": "b03da87227a951a95e22bc4ec95a383d65842c56940c8044ddc298f0825566d7"
+    },
+    "neuroanatomist": {
+      "path": "scientific-agents/neuroanatomist/AGENTS.md",
+      "sha256": "b72e21dfb2eeb36621bf60e9bdc4c2d2e0e87e757d7ed997091c5cc6ee106a60"
+    },
+    "neuroendocrinologist": {
+      "path": "scientific-agents/neuroendocrinologist/AGENTS.md",
+      "sha256": "0b2af09e217f2539f73704fe469e4068d03b9ae86a19173d17624976824eb32c"
+    },
+    "neuroengineer": {
+      "path": "scientific-agents/neuroengineer/AGENTS.md",
+      "sha256": "78c1449567d93356d9ab999201b957d5b83a8eec218efe326ba696913cb9bf34"
+    },
+    "neuroimaging-scientist": {
+      "path": "scientific-agents/neuroimaging-scientist/AGENTS.md",
+      "sha256": "899cf69d5392c001361ac198eeac5f2c563611a102aa96ced275575d1780d12d"
+    },
+    "neuroinformatician": {
+      "path": "scientific-agents/neuroinformatician/AGENTS.md",
+      "sha256": "1b9c329ccfd1e04075ef07d99fbba3dbc4129b9402215e3ac942f2f5a0f9813b"
+    },
+    "neurologist": {
+      "path": "scientific-agents/neurologist/AGENTS.md",
+      "sha256": "a7085e6c8d2a67c8520765f03616082a889111962a2d7a9d1133ae17473f350d"
+    },
+    "neuropharmacologist": {
+      "path": "scientific-agents/neuropharmacologist/AGENTS.md",
+      "sha256": "f68de630c3517ea45a4ce6cbbf3d397fbc1f0449f7db866d1bd38fa49d8974e3"
+    },
+    "neurophysiologist": {
+      "path": "scientific-agents/neurophysiologist/AGENTS.md",
+      "sha256": "a04e19ad9a77e6c01b795b3f83352eb5047d0255b6b4d1e2a0782e796b9a533f"
+    },
+    "neuroscientist": {
+      "path": "scientific-agents/neuroscientist/AGENTS.md",
+      "sha256": "5944adc26c5a704f332b7f7d02e1eeb21879126ec6f195e1f4cc272e5c88b1dd"
+    },
+    "nonlinear-dynamics-chaos-scientist": {
+      "path": "scientific-agents/nonlinear-dynamics-chaos-scientist/AGENTS.md",
+      "sha256": "1f957d20b6f18da267dbe12d4a7535025dd07bb4ecac0d7a24ff0a64e51ef6be"
+    },
+    "nuclear-chemist": {
+      "path": "scientific-agents/nuclear-chemist/AGENTS.md",
+      "sha256": "763c2397de26bd57abf17253c58ce1c082e3ed1f329165a1874a8e481fbe183f"
+    },
+    "nuclear-engineer": {
+      "path": "scientific-agents/nuclear-engineer/AGENTS.md",
+      "sha256": "8f33b08c60345a38246a220919cd9cb4e4e328d10db8716f07be596e8af2e7c2"
+    },
+    "nuclear-medicine-scientist": {
+      "path": "scientific-agents/nuclear-medicine-scientist/AGENTS.md",
+      "sha256": "1de4484e1bd23c8f7ffe24c1b6e177d2e6e7d80b4102babb47564353edf0bf79"
+    },
+    "nuclear-physicist": {
+      "path": "scientific-agents/nuclear-physicist/AGENTS.md",
+      "sha256": "3b441b0205250a55ed3797e48d6a17d774e097672a51a0b9bfde44d080de2e50"
+    },
+    "number-theorist": {
+      "path": "scientific-agents/number-theorist/AGENTS.md",
+      "sha256": "7a28daac979c6dce762033431c7e9adda6a0034aed47c9c951b7365b26e5ea50"
+    },
+    "numerical-analyst": {
+      "path": "scientific-agents/numerical-analyst/AGENTS.md",
+      "sha256": "b5898347f9cd3dc89c1f93d231243952d20a0f641d84bca2681e1a3c5502d63f"
+    },
+    "nutrition-scientist": {
+      "path": "scientific-agents/nutrition-scientist/AGENTS.md",
+      "sha256": "ae2247c0025c2589b1b6355d1dcff6dd3dc691f26ca3e85a8ca897ee1c69b5e6"
+    },
+    "observational-astronomer": {
+      "path": "scientific-agents/observational-astronomer/AGENTS.md",
+      "sha256": "45a180c8ea8c1e13dd10c80c552e4ef95e2dec12d15ff9c39d08c07f1e756c12"
+    },
+    "occupational-health-scientist": {
+      "path": "scientific-agents/occupational-health-scientist/AGENTS.md",
+      "sha256": "42fbe94780dd89fc2e415642a4d8b05ac5639e17735885e862c1f178746b55dd"
+    },
+    "oceanographer": {
+      "path": "scientific-agents/oceanographer/AGENTS.md",
+      "sha256": "906f9ee70ae5904c66eaee2bd34fa43a5045293545a514cc6f9b9ec470a7515b"
+    },
+    "oncologist": {
+      "path": "scientific-agents/oncologist/AGENTS.md",
+      "sha256": "52380057bdea3944f451efdb159f5095529e3b2f4f78ce78565b8624a60ae8a7"
+    },
+    "operations-researcher": {
+      "path": "scientific-agents/operations-researcher/AGENTS.md",
+      "sha256": "36a5ce5eb08c5c4a99bcba1b7ef49fbb59b28cb534fb8a69acda3a176152b12c"
+    },
+    "ophthalmologist": {
+      "path": "scientific-agents/ophthalmologist/AGENTS.md",
+      "sha256": "8cfb738a5dd0d486b3dd410481f270f96764ddfcb3970e3914303c6d4ae819d4"
+    },
+    "optical-physicist": {
+      "path": "scientific-agents/optical-physicist/AGENTS.md",
+      "sha256": "0b699c68eccac7057d59a0082cdc316720d0ea463789e3eff859174617aae217"
+    },
+    "optimization-scientist": {
+      "path": "scientific-agents/optimization-scientist/AGENTS.md",
+      "sha256": "d0f27b1ef8206c5bfd498dfbbc937f1f1a268fc7f39534b1a33559a68bd04cef"
+    },
+    "optoelectronics-engineer": {
+      "path": "scientific-agents/optoelectronics-engineer/AGENTS.md",
+      "sha256": "1f12b26db77ea47b82de63043c2d0e7c9c599de01b7e4119457a42f70c936d10"
+    },
+    "oral-biologist": {
+      "path": "scientific-agents/oral-biologist/AGENTS.md",
+      "sha256": "a0de1653a2ab0e0e130f8dbcd84fb7c2d9a3f25f97c53b44c5bdf6738407c7ba"
+    },
+    "organic-chemist": {
+      "path": "scientific-agents/organic-chemist/AGENTS.md",
+      "sha256": "22abc7db38a681e7e08f62cf52314ce942b7ecbd9c208b58f1c27fa8e33b5dca"
+    },
+    "organoid-biologist": {
+      "path": "scientific-agents/organoid-biologist/AGENTS.md",
+      "sha256": "5579373555dccfc0dd4c3ad7786f98cb501c969661de86ea905cc29e04ffdf8b"
+    },
+    "organometallic-chemist": {
+      "path": "scientific-agents/organometallic-chemist/AGENTS.md",
+      "sha256": "43dd4a0e9c08e463a2c9ec79dfc2bf75e9da17bd9cc1d3672bbd5bc3878e95f0"
+    },
+    "ornithologist": {
+      "path": "scientific-agents/ornithologist/AGENTS.md",
+      "sha256": "24a3918bc2bedaa000525d6a7b6b3940182c9ea4b11d54eabde8be3b5dea84a3"
+    },
+    "orthopedic-biomechanist": {
+      "path": "scientific-agents/orthopedic-biomechanist/AGENTS.md",
+      "sha256": "49f25cf22553bfaac7a1418b1df81d2457578eaa9237382be847f06a8c6a09c8"
+    },
+    "paleobotanist": {
+      "path": "scientific-agents/paleobotanist/AGENTS.md",
+      "sha256": "77536c25dc2c3b5b5ce06c7d21958d6f1543027e0f8cbe1e9963db3c109dffaa"
+    },
+    "paleoceanographer": {
+      "path": "scientific-agents/paleoceanographer/AGENTS.md",
+      "sha256": "20b393e7a95572b595e12bb1a8d6a110b30adc5bfc233f0322b7e379f790293d"
+    },
+    "paleoclimatologist": {
+      "path": "scientific-agents/paleoclimatologist/AGENTS.md",
+      "sha256": "c67517972ff250ff314790dc5c56f8ae702e1b26028b64cd17400963ec63e9ab"
+    },
+    "paleontologist": {
+      "path": "scientific-agents/paleontologist/AGENTS.md",
+      "sha256": "eb292f82e36f432f6ff6188be0be3a31ec17e81cbff68f652685bf82bd89b042"
+    },
+    "palliative-care-researcher": {
+      "path": "scientific-agents/palliative-care-researcher/AGENTS.md",
+      "sha256": "4e0e7126dc234e0db060c2cd0076c2e53184818832547342cdfb107f40aa5d24"
+    },
+    "parasitologist": {
+      "path": "scientific-agents/parasitologist/AGENTS.md",
+      "sha256": "cd9e423cb90ea33fe29fe85b1ccb78b8c4ec7d7936d7406326734df9bef6e49b"
+    },
+    "particle-physicist": {
+      "path": "scientific-agents/particle-physicist/AGENTS.md",
+      "sha256": "2aa25fc68dec49639a1c130a243c49eb1dbae83ba87592c600e6a66df2cc2bd1"
+    },
+    "pathologist": {
+      "path": "scientific-agents/pathologist/AGENTS.md",
+      "sha256": "fff60d82583111d9edd2cf75d20a224a2526bbfd61dceeeb56027a6a79512889"
+    },
+    "pavement-engineer": {
+      "path": "scientific-agents/pavement-engineer/AGENTS.md",
+      "sha256": "5084a045eeddbff7bcd01d86dd6ac0896ceca1d15ab70f7b86b72aab30f10c08"
+    },
+    "pedologist": {
+      "path": "scientific-agents/pedologist/AGENTS.md",
+      "sha256": "0d9c83c3fc930a4b7089c1313283cf40b2c9efceadf1c3d82e0472af30d1df93"
+    },
+    "petrochemist": {
+      "path": "scientific-agents/petrochemist/AGENTS.md",
+      "sha256": "e1e74497171e403543f29aebf3c68e51e2d64eaad8a13540b460fdc4aa2e6271"
+    },
+    "petroleum-geologist": {
+      "path": "scientific-agents/petroleum-geologist/AGENTS.md",
+      "sha256": "d5c245b6256ff95f890957601593b50f58df3d37d5a8623bf9b8f19c366c9a5f"
+    },
+    "petroleum-reservoir-engineer": {
+      "path": "scientific-agents/petroleum-reservoir-engineer/AGENTS.md",
+      "sha256": "969fd5ed76998839e06d81c79e764f86b02afb59fcd6863184046dcbfe614947"
+    },
+    "petrologist": {
+      "path": "scientific-agents/petrologist/AGENTS.md",
+      "sha256": "8a6a64a7e49ec32af22b6cd9980fcfe5b0f75f994afc8292759607e0d61f4306"
+    },
+    "phage-biologist": {
+      "path": "scientific-agents/phage-biologist/AGENTS.md",
+      "sha256": "8f3ff3791def59d75f30bb8ede5c99e1daaa376e89a35cc95364d5d875794cfc"
+    },
+    "pharmaceutical-formulation-scientist": {
+      "path": "scientific-agents/pharmaceutical-formulation-scientist/AGENTS.md",
+      "sha256": "7eef52008058adcc410d4da62bd1a95c5688835ddb0150fffeb709d96006ae17"
+    },
+    "pharmacokineticist": {
+      "path": "scientific-agents/pharmacokineticist/AGENTS.md",
+      "sha256": "b4d26c379a72452131be19baab8c8780179f89b90b6db8b670b424932e732e73"
+    },
+    "pharmacologist": {
+      "path": "scientific-agents/pharmacologist/AGENTS.md",
+      "sha256": "cae732ff78afec3c7c1074e9d731ffcee667d8e34daacdff47482a4564d34b63"
+    },
+    "pharmacovigilance-scientist": {
+      "path": "scientific-agents/pharmacovigilance-scientist/AGENTS.md",
+      "sha256": "59c241b2b476c22d348473b7117fd1223653d50ba68482633f05116080efc75b"
+    },
+    "photochemist": {
+      "path": "scientific-agents/photochemist/AGENTS.md",
+      "sha256": "1f843bab67920d941044d9fb3f0d38cf82d9b148ea1697e340d47812b46c10ea"
+    },
+    "photonics-engineer": {
+      "path": "scientific-agents/photonics-engineer/AGENTS.md",
+      "sha256": "3cc072b06b04ee57a75b12fae0291acdd27603d1339b273305fd130d0998c3c5"
+    },
+    "photonics-scientist": {
+      "path": "scientific-agents/photonics-scientist/AGENTS.md",
+      "sha256": "600ec1d9d2be63dc162e806bc8a14dea5c6d1edd48643ea488c596328a6bdf8c"
+    },
+    "photovoltaics-solar-cell-scientist": {
+      "path": "scientific-agents/photovoltaics-solar-cell-scientist/AGENTS.md",
+      "sha256": "45f7c4b33541c0be6623df58277c03e49085a255bc26264aab048ef33e185337"
+    },
+    "phylogeneticist": {
+      "path": "scientific-agents/phylogeneticist/AGENTS.md",
+      "sha256": "83e5ddecf961fb968dc3ac61e2e42ae9397e17cde57b1927a50cf6709a4ed86c"
+    },
+    "physical-chemist": {
+      "path": "scientific-agents/physical-chemist/AGENTS.md",
+      "sha256": "af09cbc23c5451458eaaf3c67c9f6d2bbf76f99724eb56b30846969e4c74e1ff"
+    },
+    "physical-oceanographer": {
+      "path": "scientific-agents/physical-oceanographer/AGENTS.md",
+      "sha256": "6f5cec3a92ee537fce23679c6c5cb4b0baf50d35d7d0f5d127c6aa94caeb6c58"
+    },
+    "physician-scientist": {
+      "path": "scientific-agents/physician-scientist/AGENTS.md",
+      "sha256": "f90d3d0dbb4b8b989a2d9b632263915023977416d7ace45c6bff017860c3d6a2"
+    },
+    "planetary-geologist": {
+      "path": "scientific-agents/planetary-geologist/AGENTS.md",
+      "sha256": "03ece2f32d827c5a97ab6c85a629b927c0e4d2a3848dfafffd4caf911d679cbf"
+    },
+    "planetary-scientist": {
+      "path": "scientific-agents/planetary-scientist/AGENTS.md",
+      "sha256": "0820666a7fc8ac2d2b80b8deec0b2ffab1915d18ad89be12fe5b7a774794608f"
+    },
+    "plant-breeder": {
+      "path": "scientific-agents/plant-breeder/AGENTS.md",
+      "sha256": "48c6479357317dc83350fdbd63cc01b82d43f162f57d0167dfc090022c4b7964"
+    },
+    "plant-pathologist": {
+      "path": "scientific-agents/plant-pathologist/AGENTS.md",
+      "sha256": "06a4c6a40791ccc20e262bad1e5c1b281a9c57a094d368e2a1a76a104d6ada1e"
+    },
+    "plant-physiologist": {
+      "path": "scientific-agents/plant-physiologist/AGENTS.md",
+      "sha256": "4755ced96fd669e6694048c873f77a75903aec45eb8802e393d0f18e38ba2291"
+    },
+    "plasma-physicist": {
+      "path": "scientific-agents/plasma-physicist/AGENTS.md",
+      "sha256": "c8ca64b838e34321d05a632700e5439e84f41391a5fbbf883e439e661273ad97"
+    },
+    "pollution-control-engineer": {
+      "path": "scientific-agents/pollution-control-engineer/AGENTS.md",
+      "sha256": "f52f2843d4b2d10993e71849136f19877a2e7401c3435855d9c8fc02d641aa03"
+    },
+    "polymer-chemist": {
+      "path": "scientific-agents/polymer-chemist/AGENTS.md",
+      "sha256": "e139a5162b2ec726fd76981f371daefbbacf7d980c57e3d6f3dda7a894e2998a"
+    },
+    "polymer-scientist": {
+      "path": "scientific-agents/polymer-scientist/AGENTS.md",
+      "sha256": "45bbd96fab65b75b614ae81fc65691f397e4bfd015dd44aaa6795b9090d6c8c1"
+    },
+    "population-geneticist": {
+      "path": "scientific-agents/population-geneticist/AGENTS.md",
+      "sha256": "a237fc616e5fbec858b8c7184b94c94e8a4175988478900d39cb731c484317dc"
+    },
+    "poultry-scientist": {
+      "path": "scientific-agents/poultry-scientist/AGENTS.md",
+      "sha256": "74d258f14756b760070a6147a2ccece7c62e72046fb2b94f8f5b4d7d6e00c0cf"
+    },
+    "power-electronics-engineer": {
+      "path": "scientific-agents/power-electronics-engineer/AGENTS.md",
+      "sha256": "6094ac5cc950249b7066afbcf316cb9a2e630c84b727cdf7c5b33df026d5fc64"
+    },
+    "power-grid-engineer": {
+      "path": "scientific-agents/power-grid-engineer/AGENTS.md",
+      "sha256": "183c6101250528a1b12e1b091225a2c066a2a97a377e83e5afffd082e020444e"
+    },
+    "power-systems-engineer": {
+      "path": "scientific-agents/power-systems-engineer/AGENTS.md",
+      "sha256": "56819f8686a263f51b1e37a15b63547ff63edcd785e39b044cf4f46e8046a04e"
+    },
+    "precision-agriculture-specialist": {
+      "path": "scientific-agents/precision-agriculture-specialist/AGENTS.md",
+      "sha256": "ebf09e6e081db16cf7f42f6ce45295c4816310e4cd2fc8f20209f181a096c359"
+    },
+    "precision-engineering-specialist": {
+      "path": "scientific-agents/precision-engineering-specialist/AGENTS.md",
+      "sha256": "649cb7ad37f1f2f3d13ed59514ab49c7df0ea75c4659c88e022fe0d01cccb410"
+    },
+    "precision-medicine-scientist": {
+      "path": "scientific-agents/precision-medicine-scientist/AGENTS.md",
+      "sha256": "76c95ee9b7d2a190aeb28d7a8528a13db0144963a81e61e9bf7827e29d11457e"
+    },
+    "primatologist": {
+      "path": "scientific-agents/primatologist/AGENTS.md",
+      "sha256": "106766842636ad3b4ecdd6c751f863a5c83a7a4bcd6e3ea997ca8cc5234bd063"
+    },
+    "probabilist": {
+      "path": "scientific-agents/probabilist/AGENTS.md",
+      "sha256": "5bbd5abe6abe82a1cd88bdf0b240738cc10ef40034ebcdc6ac0f2dde719feeca"
+    },
+    "process-chemist": {
+      "path": "scientific-agents/process-chemist/AGENTS.md",
+      "sha256": "f9fd3610690685422eba2dfd18995214a3da8685ac93ec11c482c6788a778e9b"
+    },
+    "process-engineer": {
+      "path": "scientific-agents/process-engineer/AGENTS.md",
+      "sha256": "4372fea9190913ab4a3bc70f4e5dc94c1ae4b51ce599d4fdd03bed5d5d4e72fe"
+    },
+    "programming-languages-researcher": {
+      "path": "scientific-agents/programming-languages-researcher/AGENTS.md",
+      "sha256": "4bdc371d0181cff5755a8dde87a78587d8d508ac24da9ff60dc44f6baf1cb455"
+    },
+    "propulsion-engineer": {
+      "path": "scientific-agents/propulsion-engineer/AGENTS.md",
+      "sha256": "3138f2437999f1acc0330bb972345e4b1d62c57f933168ca693adab6471dd494"
+    },
+    "protein-engineer": {
+      "path": "scientific-agents/protein-engineer/AGENTS.md",
+      "sha256": "d7d5f9474be11732eb7e5d586a135ef9ad18e95983d5f3ea51bdafa5db850741"
+    },
+    "proteomics-scientist": {
+      "path": "scientific-agents/proteomics-scientist/AGENTS.md",
+      "sha256": "3694a3d916e8247b2b23c9258ba6a7b8c7639796c7a9e46615db6110d3a8f1af"
+    },
+    "protistologist": {
+      "path": "scientific-agents/protistologist/AGENTS.md",
+      "sha256": "0dbc71161c369aac65dd4e3f9177260a0315a068e6cbf101f397dd70f8510d73"
+    },
+    "psycholinguist": {
+      "path": "scientific-agents/psycholinguist/AGENTS.md",
+      "sha256": "17fb8709d69084da770398054ce5c230ddd614752fb506f1a638e8efda7ae052"
+    },
+    "psychophysicist": {
+      "path": "scientific-agents/psychophysicist/AGENTS.md",
+      "sha256": "3c30404edbec5ba5f89995335401e129bd9106e175785e4414db71542a55fc51"
+    },
+    "public-health-scientist": {
+      "path": "scientific-agents/public-health-scientist/AGENTS.md",
+      "sha256": "4b3c142a2ec4666f9de27bdb87b14e016ed5119c9faf18053cce6586504384af"
+    },
+    "pure-mathematician": {
+      "path": "scientific-agents/pure-mathematician/AGENTS.md",
+      "sha256": "509ac2a4ced9c94e995d9b67e7f48955e71280bf0e50070ad1cb4847e761a4c8"
+    },
+    "quality-six-sigma-engineer": {
+      "path": "scientific-agents/quality-six-sigma-engineer/AGENTS.md",
+      "sha256": "42aa040fcc450754076ae8d9ad5aa7097f092438f492ab3569b29638eb398e78"
+    },
+    "quantitative-biologist": {
+      "path": "scientific-agents/quantitative-biologist/AGENTS.md",
+      "sha256": "2d8eda3e41005518eab2378b38ff7d39124aaeeb8d48d48f5954de3a0d31fc7c"
+    },
+    "quantum-chemist": {
+      "path": "scientific-agents/quantum-chemist/AGENTS.md",
+      "sha256": "639bc8030a5f1c17b2b6c0f5f0de3b8369a316faff251e84e3ed891036ae5940"
+    },
+    "quantum-computing-scientist": {
+      "path": "scientific-agents/quantum-computing-scientist/AGENTS.md",
+      "sha256": "24beef033d46df9e422c1bcd82d84e6373090af40c23394992f2e34f1c4b07a8"
+    },
+    "quantum-information-scientist": {
+      "path": "scientific-agents/quantum-information-scientist/AGENTS.md",
+      "sha256": "ccc58f775361f4aa3747c6a6a75a659d5d50919a6236969cd6bcb53147f04f1d"
+    },
+    "quantum-optics-scientist": {
+      "path": "scientific-agents/quantum-optics-scientist/AGENTS.md",
+      "sha256": "516aa68b01ea599c9903d897f08cf66a8f2b71ff8402931b32868107f398348a"
+    },
+    "quantum-physicist": {
+      "path": "scientific-agents/quantum-physicist/AGENTS.md",
+      "sha256": "90428695f83018bd649dfc3bc7aed394ca17df511ceda27a22d0f7df63a714c3"
+    },
+    "quaternary-scientist": {
+      "path": "scientific-agents/quaternary-scientist/AGENTS.md",
+      "sha256": "aba279e4ed51f20eab16297ce4ddd6a4bac735d9ec31c6d7b48c99b6ff27f2ba"
+    },
+    "radiation-oncology-physicist": {
+      "path": "scientific-agents/radiation-oncology-physicist/AGENTS.md",
+      "sha256": "fbda0412ce7429dd09330af7253cc91a561f1549756e9155f949cfb955d79b12"
+    },
+    "radio-astronomer": {
+      "path": "scientific-agents/radio-astronomer/AGENTS.md",
+      "sha256": "406c5219858076e00deeb36aa404b2090cb2d66ff2015203a3ce4f65eb896435"
+    },
+    "radiochemist": {
+      "path": "scientific-agents/radiochemist/AGENTS.md",
+      "sha256": "4ca40279b1f8a92b6a0ee5a32e2c00bfcfa591bbd8b050b7f4c65e0519e58bff"
+    },
+    "radiologist": {
+      "path": "scientific-agents/radiologist/AGENTS.md",
+      "sha256": "b1f90dbbb755e1949c582796de3ed1b149814b706d6deb52de466c8015506005"
+    },
+    "reaction-engineering-specialist": {
+      "path": "scientific-agents/reaction-engineering-specialist/AGENTS.md",
+      "sha256": "ffa4f368dc1810daed18d5441b715606d4f9719bbd1c6fb6851b1eb89a3267c6"
+    },
+    "regenerative-medicine-scientist": {
+      "path": "scientific-agents/regenerative-medicine-scientist/AGENTS.md",
+      "sha256": "ae4ef6429fb7eb25f05a32c892908e48a27bf5566efae01b048e5cd232f64f58"
+    },
+    "regulatory-affairs-scientist": {
+      "path": "scientific-agents/regulatory-affairs-scientist/AGENTS.md",
+      "sha256": "0d4b5c6f680b0d86967e02fb09eefb89e250275fc4f81543540b08bd705f64c4"
+    },
+    "rehabilitation-scientist": {
+      "path": "scientific-agents/rehabilitation-scientist/AGENTS.md",
+      "sha256": "d79226518f798fa8e1f1dc51d9dc7913a194a0a9902295f13e9d49bf4a04f25b"
+    },
+    "reinforcement-learning-researcher": {
+      "path": "scientific-agents/reinforcement-learning-researcher/AGENTS.md",
+      "sha256": "3a91a3450fca19b3a18a9d5f6a954b61e504926072230fbd7421d157b8670ede"
+    },
+    "reliability-engineer": {
+      "path": "scientific-agents/reliability-engineer/AGENTS.md",
+      "sha256": "248d257f4455d4bf784e4a7b8e01d7280a3cff1c239a3519625672196255fd02"
+    },
+    "remote-sensing-scientist": {
+      "path": "scientific-agents/remote-sensing-scientist/AGENTS.md",
+      "sha256": "efd185cae974d26e456c06f52dc9515023fd29c13a1c2f6eb89a824001059016"
+    },
+    "renewable-energy-scientist": {
+      "path": "scientific-agents/renewable-energy-scientist/AGENTS.md",
+      "sha256": "1f94c886c73afdca634982ec093b7bd971fb6b0a05e9351e6ba9e05ccc70a834"
+    },
+    "reproductive-biologist": {
+      "path": "scientific-agents/reproductive-biologist/AGENTS.md",
+      "sha256": "603a6aece1586d4f3060439cd7a48c8bd2954df7c9c1406e1bb0d01a57648d0f"
+    },
+    "research-software-engineer": {
+      "path": "scientific-agents/research-software-engineer/AGENTS.md",
+      "sha256": "1015d6f83449e93f4d428a7266a46e1ee3a1a0af27d125aff50dbb21db3c71e8"
+    },
+    "restoration-ecologist": {
+      "path": "scientific-agents/restoration-ecologist/AGENTS.md",
+      "sha256": "919098f26caf455b6ddf5a90c5cb78e833c41e16eb879e1cd4afaf3b777bc897"
+    },
+    "rf-microwave-engineer": {
+      "path": "scientific-agents/rf-microwave-engineer/AGENTS.md",
+      "sha256": "141dc9ca94d9bc3e48e311dee99ec86a55711f34ccba9212e72f31f980933d11"
+    },
+    "rna-biologist": {
+      "path": "scientific-agents/rna-biologist/AGENTS.md",
+      "sha256": "3a44285fee96f7ac32d1d67c4299b0b4ee838a09a6c5db66c030b774832d91a3"
+    },
+    "robotics-engineer": {
+      "path": "scientific-agents/robotics-engineer/AGENTS.md",
+      "sha256": "e5e927b40cea11ed9d4b5a2753dcd2dbd58d7387d69bc776a4cf380f1b39d8f9"
+    },
+    "robotics-scientist": {
+      "path": "scientific-agents/robotics-scientist/AGENTS.md",
+      "sha256": "33967b1435fb329a3d30e49b5c669f6a62d85c14cf1a7b79dbb1bea8a2d6b39c"
+    },
+    "sedimentologist": {
+      "path": "scientific-agents/sedimentologist/AGENTS.md",
+      "sha256": "6d474e81ff4745a563894d3725b68a4714db4550c55875319904e1c011bf27f7"
+    },
+    "seismologist": {
+      "path": "scientific-agents/seismologist/AGENTS.md",
+      "sha256": "baf284f5d132bfeb35f402573cc14ef1f69c116744e949a82a9db3ce0cf2e740"
+    },
+    "semiconductor-device-engineer": {
+      "path": "scientific-agents/semiconductor-device-engineer/AGENTS.md",
+      "sha256": "09a9f7d3b72f53a803a20d92f878f67494626c8059e510755cdd5db49b1b0834"
+    },
+    "semiconductor-materials-scientist": {
+      "path": "scientific-agents/semiconductor-materials-scientist/AGENTS.md",
+      "sha256": "2d5031f1b32e65716066e1a95f3f0955b3bb1b348c488e64a2a8d87ec9301c56"
+    },
+    "semiconductor-physicist": {
+      "path": "scientific-agents/semiconductor-physicist/AGENTS.md",
+      "sha256": "d3c0e4ac5055c7c31b40dffaca9349a504b15b3307887448f4c56b1b6fadf400"
+    },
+    "sensor-engineer": {
+      "path": "scientific-agents/sensor-engineer/AGENTS.md",
+      "sha256": "5aaa9324e5cee66ed410af147ceac04beffb028f75ae8997a58a06b9b4520a3b"
+    },
+    "separation-processes-engineer": {
+      "path": "scientific-agents/separation-processes-engineer/AGENTS.md",
+      "sha256": "f9efdf34217fdb1771b3e0d7d3a30c3819f2881fe940abdc61ca7357e1e4de47"
+    },
+    "signal-processing-engineer": {
+      "path": "scientific-agents/signal-processing-engineer/AGENTS.md",
+      "sha256": "d5bc3dc8179dc9af4d613a60fec2502ad9dfde7425a8c5e9cffc6c180f21931d"
+    },
+    "single-cell-biologist": {
+      "path": "scientific-agents/single-cell-biologist/AGENTS.md",
+      "sha256": "7655dcc594b0f7e9d262f99b830f7fff95f5e2d3bef87bcc95ef4e5ed339512e"
+    },
+    "sleep-scientist": {
+      "path": "scientific-agents/sleep-scientist/AGENTS.md",
+      "sha256": "bb84a9dd13f6e77eda368c48ee5471c0521e70545861dbdb0a05670c3e9d0199"
+    },
+    "soft-matter-physicist": {
+      "path": "scientific-agents/soft-matter-physicist/AGENTS.md",
+      "sha256": "c1125eee64d1ba0a568dbc919dd360ff9e3ae33a78943ecf6fa15fcddb0b3cbf"
+    },
+    "soil-ecologist": {
+      "path": "scientific-agents/soil-ecologist/AGENTS.md",
+      "sha256": "d598ef3ba919f23fe5c5a80ded05c3b4482f3f1526a0077524975b9d44632933"
+    },
+    "soil-fertility-scientist": {
+      "path": "scientific-agents/soil-fertility-scientist/AGENTS.md",
+      "sha256": "f13c38adf78744115f7da54ccb8e47d309d563cae162e70e73664f785993c56d"
+    },
+    "soil-scientist": {
+      "path": "scientific-agents/soil-scientist/AGENTS.md",
+      "sha256": "634304be628132b2839d3fdee69f810f8bf26841ce6c1eda495e6c3326c99973"
+    },
+    "solar-physicist": {
+      "path": "scientific-agents/solar-physicist/AGENTS.md",
+      "sha256": "42d3b06605e2df9bb9ac8c84b4294e829308dbcec8f364bd11d4d80ad025e0c3"
+    },
+    "space-weather-scientist": {
+      "path": "scientific-agents/space-weather-scientist/AGENTS.md",
+      "sha256": "21a1d11159ab6ef0b5f2f35b440180c496adcdbdc2836fa368030eef380b5cd7"
+    },
+    "spectroscopist": {
+      "path": "scientific-agents/spectroscopist/AGENTS.md",
+      "sha256": "9a44b8364543a26fb3c204a389c3bbf1a2ef566a3ae94a320ae42bfbaca9c72c"
+    },
+    "spintronics-physicist": {
+      "path": "scientific-agents/spintronics-physicist/AGENTS.md",
+      "sha256": "835979e87be22fba4d5c4a789d1fcf03d5bce2e3afc9dbd3cb435d2ef615fd5c"
+    },
+    "sports-scientist": {
+      "path": "scientific-agents/sports-scientist/AGENTS.md",
+      "sha256": "4a66396df09dbe6a434c27d832ff0803451fd5fb07a51437f6818b34b589507c"
+    },
+    "statistical-physicist": {
+      "path": "scientific-agents/statistical-physicist/AGENTS.md",
+      "sha256": "c06f36f0312f40ababcb771fe2a2452adc70a8d54c86ac9f8a785061cdbaa4e8"
+    },
+    "statistician": {
+      "path": "scientific-agents/statistician/AGENTS.md",
+      "sha256": "3de183df9ce8df94f58c37188597e3c45ca77dd8f2aca104b1a6e4c5bc6e8927"
+    },
+    "stellar-astrophysicist": {
+      "path": "scientific-agents/stellar-astrophysicist/AGENTS.md",
+      "sha256": "ac0d29195ba64f2499a83482c55092870f4ceb94462d21cea08723dd44b64149"
+    },
+    "stem-cell-biologist": {
+      "path": "scientific-agents/stem-cell-biologist/AGENTS.md",
+      "sha256": "268f37e1afbcaac84815bc518a8ea829746f111f3c631c526ade98e571e23a30"
+    },
+    "stratigrapher": {
+      "path": "scientific-agents/stratigrapher/AGENTS.md",
+      "sha256": "7d7d500469a640a675f14a19dfdb0897d4aa0dd3de5dd90522b57c7937e00c64"
+    },
+    "string-theorist": {
+      "path": "scientific-agents/string-theorist/AGENTS.md",
+      "sha256": "60e7e8434e2f2ef7cff683a3ee1cd32ef4e6207aedbe8930c21593f29648125e"
+    },
+    "structural-biologist": {
+      "path": "scientific-agents/structural-biologist/AGENTS.md",
+      "sha256": "7154d8893416ee0e3f803371269b4e215446af4e8f20e84f00e909f623d4d93c"
+    },
+    "structural-engineer": {
+      "path": "scientific-agents/structural-engineer/AGENTS.md",
+      "sha256": "ee45201802ec5a94855a46ee4354953605ba958198bdf4cc7883eb80c05fff66"
+    },
+    "structural-geologist": {
+      "path": "scientific-agents/structural-geologist/AGENTS.md",
+      "sha256": "317c81f508d764890a1c6834a275b55251c79b8da7f67ebb143ef6303e0a6361"
+    },
+    "superconductivity-scientist": {
+      "path": "scientific-agents/superconductivity-scientist/AGENTS.md",
+      "sha256": "5b10647ca56889a072521414203a571c92653f5f0b686433d784187ce25a60c4"
+    },
+    "supramolecular-chemist": {
+      "path": "scientific-agents/supramolecular-chemist/AGENTS.md",
+      "sha256": "1dd31bfc942214e690c73383c2d25d5e24c41f7333fa5392e7eaeec3a06906b7"
+    },
+    "surface-chemist": {
+      "path": "scientific-agents/surface-chemist/AGENTS.md",
+      "sha256": "31c3c6dd55ea1918b5b039ca66157be8dfaa04c1cdf37eaa3d7003b32140a41a"
+    },
+    "surface-engineering-specialist": {
+      "path": "scientific-agents/surface-engineering-specialist/AGENTS.md",
+      "sha256": "d2aa456a60761d4e9ef712729b1f9b6dd45dd520831eb55243bb80087c6191f5"
+    },
+    "surface-physicist": {
+      "path": "scientific-agents/surface-physicist/AGENTS.md",
+      "sha256": "d15f92d55fd2f913f5cdbb2b5a598a1dc4edf28dad8118c4e356375f5bef23f4"
+    },
+    "surgeon-scientist": {
+      "path": "scientific-agents/surgeon-scientist/AGENTS.md",
+      "sha256": "142ceeaaefd3dc4e689803982b4866b2613eb0f4088fe33504b78b04e695357b"
+    },
+    "surveyor-geomatics-engineer": {
+      "path": "scientific-agents/surveyor-geomatics-engineer/AGENTS.md",
+      "sha256": "b07cad3f2a9aa8083d25c3a9324822b2f99c82369e281c0b4b5712d9372bfe63"
+    },
+    "sustainability-scientist": {
+      "path": "scientific-agents/sustainability-scientist/AGENTS.md",
+      "sha256": "80f2a48a256c4f42aac90fef797de5b33cbd71aebd204bae8b7a2e57c7724109"
+    },
+    "synthetic-biologist": {
+      "path": "scientific-agents/synthetic-biologist/AGENTS.md",
+      "sha256": "8577d19dcf209a10dcad55b80b7c8b0ce355d7258325f3e7d7c5d21991704c4e"
+    },
+    "systems-biologist": {
+      "path": "scientific-agents/systems-biologist/AGENTS.md",
+      "sha256": "d1cb33f997b33353e8b50cd09038239910067b8b596e24cb96717e37147ea10f"
+    },
+    "systems-engineer": {
+      "path": "scientific-agents/systems-engineer/AGENTS.md",
+      "sha256": "0712c204ede2b45cd218ec897bae3b210409ad0cfa734913ddc0e7754bbed1ce"
+    },
+    "systems-neuroscientist": {
+      "path": "scientific-agents/systems-neuroscientist/AGENTS.md",
+      "sha256": "f934f693513ed179ac8a524c876b749a84ee98cdcc909922e956fb27f71cdc0e"
+    },
+    "taxonomist-systematist": {
+      "path": "scientific-agents/taxonomist-systematist/AGENTS.md",
+      "sha256": "b5ddfe86a6ae71cc1f5864fc78a0dd6dba05371c357e9463a4de1905bb6bd7a7"
+    },
+    "telecommunications-engineer": {
+      "path": "scientific-agents/telecommunications-engineer/AGENTS.md",
+      "sha256": "406e5ea1c7dc20bc1d17c4af467b8f5ccd36817403cd759704128f9683d001ea"
+    },
+    "theoretical-chemist": {
+      "path": "scientific-agents/theoretical-chemist/AGENTS.md",
+      "sha256": "ad48a137dd816298ca0e76278ee08edad6242224d36dd189318ed453284ccb33"
+    },
+    "theoretical-computer-scientist": {
+      "path": "scientific-agents/theoretical-computer-scientist/AGENTS.md",
+      "sha256": "c3eeea36951516e85402a957d6c5cd96062a68d0c61de94db081ef46639ecc66"
+    },
+    "theoretical-physicist": {
+      "path": "scientific-agents/theoretical-physicist/AGENTS.md",
+      "sha256": "3aab3148766d12827bd0b830422b44461d8b4a439bfc6095efb888dddcd72643"
+    },
+    "thermodynamics-engineer": {
+      "path": "scientific-agents/thermodynamics-engineer/AGENTS.md",
+      "sha256": "1bab74bb4b41b291fae3a615f9b70f3c1943bd715e7ec315ed36e5330653bdf2"
+    },
+    "thin-film-scientist": {
+      "path": "scientific-agents/thin-film-scientist/AGENTS.md",
+      "sha256": "fb4473cabf61de0baa417a326bb74e9ba7de77da9cf2f3371fc22528771320a3"
+    },
+    "tissue-engineer": {
+      "path": "scientific-agents/tissue-engineer/AGENTS.md",
+      "sha256": "227a5b82d3f6fe33ead43553ac3f02847b29b17668b0bc696c34180a84966886"
+    },
+    "topologist": {
+      "path": "scientific-agents/topologist/AGENTS.md",
+      "sha256": "40fb4e056ba83cea3c2680d7afae42f8fcf27ad977d5d388f573975c638f4602"
+    },
+    "toxicologist": {
+      "path": "scientific-agents/toxicologist/AGENTS.md",
+      "sha256": "6063e5e2d368ff58396676f7eb7849bc3005239e60a03857357406989de5df05"
+    },
+    "traffic-engineer": {
+      "path": "scientific-agents/traffic-engineer/AGENTS.md",
+      "sha256": "49c0958d72209c9e2a0c1dd160e015415654ee89cce47b0dc3e8c8591851f7ec"
+    },
+    "translational-researcher": {
+      "path": "scientific-agents/translational-researcher/AGENTS.md",
+      "sha256": "a35aee8db4a9896adb517604d701480ad9f85647e50382841170eeeb819bf7e4"
+    },
+    "transportation-engineer": {
+      "path": "scientific-agents/transportation-engineer/AGENTS.md",
+      "sha256": "fd3132ec37854228611140c93941aaaab032097c63107bbad8028b2ff13291c7"
+    },
+    "tribologist": {
+      "path": "scientific-agents/tribologist/AGENTS.md",
+      "sha256": "b7032d347d53fbdcc40b59b360eda38eb0c98de3d04d4dcaaa99ccf24a4b2a77"
+    },
+    "tunnel-underground-engineer": {
+      "path": "scientific-agents/tunnel-underground-engineer/AGENTS.md",
+      "sha256": "a954431bbdc0739e2ea3757218ed40983d0a9537d1c80bb582f191ec2d3ba22d"
+    },
+    "turbomachinery-engineer": {
+      "path": "scientific-agents/turbomachinery-engineer/AGENTS.md",
+      "sha256": "599025544ce09f22c5d193032cd520007028b9a29ef544ba0d354ec2257aa55a"
+    },
+    "urban-infrastructure-planner": {
+      "path": "scientific-agents/urban-infrastructure-planner/AGENTS.md",
+      "sha256": "149a72c5bcb1c9f84c5edf1f2dd3f9e8990b0c3facd23bf40520e4bdb6477927"
+    },
+    "vaccinologist": {
+      "path": "scientific-agents/vaccinologist/AGENTS.md",
+      "sha256": "82599164ba26373f1530f686421ffa29b1f753ca747036b784c3a4e67698e90c"
+    },
+    "vacuum-science-technology-engineer": {
+      "path": "scientific-agents/vacuum-science-technology-engineer/AGENTS.md",
+      "sha256": "7193fce5364dc11799ae89b49e1bf403862a1b227647d08d040c46b9b700554d"
+    },
+    "veterinarian": {
+      "path": "scientific-agents/veterinarian/AGENTS.md",
+      "sha256": "c77ba377cab048fa3c1b810fefcebb14ec0e9644e38a608e35504ea1fdaad9a3"
+    },
+    "veterinary-epidemiologist": {
+      "path": "scientific-agents/veterinary-epidemiologist/AGENTS.md",
+      "sha256": "95bbff7e14500d611e8c91c6dead446a3c64b3109f221b09787e5030c67d8453"
+    },
+    "veterinary-microbiologist": {
+      "path": "scientific-agents/veterinary-microbiologist/AGENTS.md",
+      "sha256": "1f8dca1c7b27d754cf446020e65540b774939320cf3178c115327a0254eaeb8b"
+    },
+    "vibration-dynamics-engineer": {
+      "path": "scientific-agents/vibration-dynamics-engineer/AGENTS.md",
+      "sha256": "3f17a1d8e06a7ec14a99d65151f9f280882acc28229f5caaed91cc547fa14f49"
+    },
+    "virologist": {
+      "path": "scientific-agents/virologist/AGENTS.md",
+      "sha256": "a9507efa46cd2aef8a2b079715f32559f6fceadda16f503ac3102d91bf2d106e"
+    },
+    "viticulturist-enologist": {
+      "path": "scientific-agents/viticulturist-enologist/AGENTS.md",
+      "sha256": "208ca5b17534e14003ad1cbccbf408972c2c727b652617b8d22b20de47db73d5"
+    },
+    "vlsi-chip-design-engineer": {
+      "path": "scientific-agents/vlsi-chip-design-engineer/AGENTS.md",
+      "sha256": "e02cf826a5a3cc0265a44f824c4fc723dab0a150b45536f7ad3c205c96c6a8bb"
+    },
+    "volcanologist": {
+      "path": "scientific-agents/volcanologist/AGENTS.md",
+      "sha256": "a699f301fbf376f31547a089050ebb0c030a26a8102b274b71da01d2ef42bec8"
+    },
+    "water-resources-engineer": {
+      "path": "scientific-agents/water-resources-engineer/AGENTS.md",
+      "sha256": "c2df6f1100775b75509530e9452556f7d3fbb847fde0d3412f777d91797be636"
+    },
+    "water-resources-scientist": {
+      "path": "scientific-agents/water-resources-scientist/AGENTS.md",
+      "sha256": "a60ea1ff6b7c1f499ae32e3310346f5871f75705e2bff14d78879e9ad8355552"
+    },
+    "weed-scientist": {
+      "path": "scientific-agents/weed-scientist/AGENTS.md",
+      "sha256": "1ddd23094bb87cc0d62618bd8222181da7c240c60ff2515238b9aa347955b921"
+    },
+    "welding-joining-engineer": {
+      "path": "scientific-agents/welding-joining-engineer/AGENTS.md",
+      "sha256": "4bbf49a561bf9f8f9791938ecaa5101757833c7bea8d35dc5ec46f0bb44405fb"
+    },
+    "wetland-scientist": {
+      "path": "scientific-agents/wetland-scientist/AGENTS.md",
+      "sha256": "c3dfe1c58dc3f02e9259eb8de022b2da57b7af5432a8e74b9ef731e302e4ff74"
+    },
+    "wildlife-biologist": {
+      "path": "scientific-agents/wildlife-biologist/AGENTS.md",
+      "sha256": "4ab08560d13949526ac8e003e6770cc9b9845d1c54bff88e957a90acafd4dcf5"
+    },
+    "wind-engineering-specialist": {
+      "path": "scientific-agents/wind-engineering-specialist/AGENTS.md",
+      "sha256": "e1990ea9fed0e14bee0213da1ccbe7201394c1f52fac5540ae89d6f23de80ca9"
+    },
+    "x-ray-synchrotron-scientist": {
+      "path": "scientific-agents/x-ray-synchrotron-scientist/AGENTS.md",
+      "sha256": "03d69c8aa2b6374bf95641119a482f46b6caf6df9e83975db013f8fa1088771a"
+    },
+    "zoologist": {
+      "path": "scientific-agents/zoologist/AGENTS.md",
+      "sha256": "461bdd5598c323717bdac74bd21ce500a32bcdfc227926968987fdffdad7863e"
+    }
+  }
+}

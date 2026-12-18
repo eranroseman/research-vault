@@ -222,6 +222,9 @@ def test_disposition_marker_is_historical_or_superseded(path):
 # environment facts are not written down); in a public repository it is also
 # the author's. `~/…` or `$HOME/…` spell the same path without the name.
 _HOME_LITERAL = re.compile(r"/home/[A-Za-z][A-Za-z0-9._-]*")
+# The path component of a web URL names a remote resource. Leave query and
+# fragment values visible to the scan, as well as local paths and file URIs.
+_WEB_URL_PATH = re.compile(r"https?://[^\s<>()`\"'?#]+", re.IGNORECASE)
 # The same fact, spelled the Windows way, natively (`C:\Users\<user>\…`) or
 # through a WSL mount (`/mnt/c/Users/<user>/…`); `C:\Users\<user>\…` or `/mnt/
 # c/Users/<user>/…` is the spelling that carries the same information without
@@ -259,12 +262,26 @@ def test_no_home_directory_literal():
         except UnicodeDecodeError:
             continue  # a binary fixture
         for number, line in enumerate(text.splitlines(), 1):
+            local_text = _WEB_URL_PATH.sub("", line)
             hits.extend(
                 f"{path.relative_to(ROOT)}:{number}: {pattern.pattern} — {line.strip()[:100]}"
                 for pattern in (_HOME_LITERAL, _WINDOWS_HOME_LITERAL)
-                if pattern.search(line)
+                if pattern.search(local_text)
             )
     assert hits == [], "\n".join(hits)
+
+
+def test_home_literal_scan_recognizes_web_url_paths():
+    # Upstream profile reference links can include a web site's /home/ section.
+    web_url = "https://example.test/us/en/home/life-science"
+    local_path = "/home/" + "someuser"
+    assert not _HOME_LITERAL.search(_WEB_URL_PATH.sub("", web_url))
+    for text in (
+        f"{web_url} {local_path}",
+        f"{web_url}?path={local_path}",
+        f"file://{local_path}",
+    ):
+        assert _HOME_LITERAL.search(_WEB_URL_PATH.sub("", text))
 
 
 def test_the_tracked_scan_reads_every_tracked_name(tmp_path):

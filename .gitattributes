@@ -2,6 +2,9 @@
 # no checkout may convert their line endings.
 research_vault/templates/obsidian/plugins/** -text
 
+# The scientific-agents bundle preserves upstream bytes, hashed in SOURCE.json.
+skills/ask-a-scientist/references/** -text
+
 # The experiment-proposal vendor pins also cover raw bytes.
 plugins/experiment-proposal/agents/hci-researcher.md -text
 plugins/experiment-proposal/skills/the-ethics-board/SKILL.md -text

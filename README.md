@@ -84,11 +84,18 @@ Contradiction is preserved, not resolved. When a new claim contradicts one alrea
 | Search         | `find-sources`            | Literature search upstream of Zotero, logged PRISMA-S style; terminates at the person's selection                                                                                                                         |
 | Catalog        | `capture-source`          | Add an item to Zotero, capture it into `literature/` and `fulltext/`, propagate a citation-key change                                                                                                                     |
 | Critique       | `paper-critical-analysis` | Critical analysis of one paper: read everything it ships including released code and data, check every number, judge nine dimensions in a fresh context, edit, machine-check, then verify every locator and outside claim |
+| Consult        | `ask-a-scientist`         | Select relevant AI scientists and engineers from a bundled catalog, consult independent specialist subagents, and synthesize their advice during any research task.                                                       |
 | Verify         | `verify-citations`        | Run the deterministic suite and report it grouped by check id                                                                                                                                                             |
 | Factcheck      | `factcheck-draft`         | Non-blocking LLM adjudication of selected claims                                                                                                                                                                          |
 | Publish        | `publish`                 | The armed gate and its disposition menu                                                                                                                                                                                   |
 
 Skills route the need actually stated, never an enlarged version of it. "Capture this paper" is not "capture it and rebuild the concept page."
+
+### Ask a scientist
+
+Users and agents can invoke `ask-a-scientist` for scientific or engineering advice at any stage, including outside a vault. Ask a question (for example, "Consult a scientist about analyzing censored survival data") or name an expert by profession ("Ask a biostatistician how to analyze the primary endpoint"). The skill chooses the relevant experts from the complete [scientist catalog](skills/ask-a-scientist/references/catalog.json), consults each in a fresh subagent and attributes the recommendations, uncertainties and disagreements. Advice is AI reasoning, and any resulting claims in the vault follow the ordinary source and citation workflow.
+
+The catalog and one canonical profile per specialist come from [K-Dense-AI/scientific-agents](https://github.com/K-Dense-AI/scientific-agents) under its MIT license. Profile lookup works offline. A monthly GitHub Actions check prepares an update branch with an incremented plugin version, dispatches the required quality check and opens a maintenance issue when upstream data changes. Maintainers can also dispatch the workflow on demand or refresh a chosen revision with `python3 scripts/vendor_scientific_agents.py --ref <full-commit-sha>`, increment the plugin version and submit the changes for review. The current revision and content digests are recorded in [SOURCE.json](skills/ask-a-scientist/references/SOURCE.json). Users receive refreshed profiles with research-vault plugin updates.
 
 ## Publishing
 
