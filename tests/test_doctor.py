@@ -2896,3 +2896,50 @@ def test_plugins_judges_the_next_add_on_after_one_that_is_absent(tmp_path, monke
         "Better BibTeX missing",
         facts=((BBT, ("missing",)),),
     )
+
+
+@pytest.mark.parametrize(
+    "line", ["\tpush\n", "\tpush = 'true'\n", '\tpush = "true"\n', "\tPUSH=TRUE ; on\n"]
+)
+def test_every_push_spelling_better_bibtexs_ini_reads_as_true_opts_in(line):
+    """Better BibTeX 9.0.77's ini reader (better-bibtex.js) takes a bare key as
+    true and unquotes 'true' or "true"; each is an opt-in, never a pass."""
+    assert doctor._bbt_opts_in('[zotero "betterbibtex"]\n' + line)
+    assert not doctor._bbt_opts_in('[zotero "betterbibtex"]\n\tpush = false\n')
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        "D:\\Zotero\\system\\compiled-pages.json",
+        "D:\\Zotero\\.vault-meta\\research-vault\\seals.bib",
+    ],
+)
+def test_an_auto_export_into_any_roster_surface_fails(
+    tmp_vault, tmp_path, monkeypatch, target
+):
+    """Ruling 1's roster is the guard's: Plan C's compiled-page record (R44) and
+    R45's seal store are machine surfaces an export must not target."""
+    probe = _exports_probe(tmp_vault, tmp_path, monkeypatch, target)
+    assert probe.result is Result.UNMATCHED, probe
+
+
+def test_a_machine_json_that_exists_but_will_not_parse_holds_the_profile_rows(
+    tmp_vault, tmp_path
+):
+    """An unread zotero_profile is never `not configured`: each profile row
+    carries the machine-config fault, so capture files it; an absent
+    machine.json is still SKIPPED."""
+    profile = _profile(tmp_path)
+    vault = _profiled_vault(tmp_vault, tmp_path, profile)
+    machine = vault / ".research-vault" / "machine.json"
+    machine.write_text(f'{{"zotero_profile": "{profile}",}}')
+    by = {p.check: p for p in doctor.cold_rows(vault)}
+    for check in ("fulltext-sync", "bbt-git", "plugins", "advisory"):
+        assert by[check].result is Result.UNMATCHED, by[check]
+        assert by[check].reason.startswith("machine config unreadable: "), by[check]
+    machine.unlink()
+    by = {p.check: p for p in doctor.cold_rows(vault)}
+    assert by["plugins"] == doctor.Probe(
+        "plugins", Result.SKIPPED, "zotero_profile not configured"
+    )

@@ -731,3 +731,39 @@ def test_a_single_quoted_string_reads_as_its_text_unless_it_escapes_or_nests(
     """JavaScript's single-quoted string; one carrying a backslash or a quote
     keeps its token, which no declared literal matches."""
     assert addons._string_pref(raw) == expected
+
+
+@pytest.mark.parametrize(
+    "token",
+    ["null", "addonly", "1.5", "--5", '"C:\\p"', "'it\\'s'"],
+)
+def test_a_prefs_js_token_the_reader_cannot_decode_never_reads_as_a_string(
+    tmp_path, token
+):
+    """Spec §6.1: an unread value is never a pass. A bare word must not equal
+    the declared string literal it spells, and no undecoded token passes `set`;
+    one such line costs only its own key, never the whole file."""
+    key = "extensions.zotero.mdbc.removetags"
+    (tmp_path / "prefs.js").write_text(
+        f"user_pref({json.dumps(key)}, {token});\n"
+        'user_pref("extensions.zotero.pmcid.auto", true);\n'
+    )
+    prefs = addons.read_prefs(tmp_path)
+    assert prefs["extensions.zotero.pmcid.auto"] is True
+    value = addons.effective_value(prefs, {}, key, None)
+    assert value == token
+    assert not addons.accepts(("set",), value)
+    assert not addons.accepts(('"addonly"',), value)
+
+
+def test_a_row_that_lost_its_leading_pipe_raises_rather_than_vanishing(
+    monkeypatch, tmp_path
+):
+    """GFM's outer pipes are optional: a row without its leading pipe is still
+    a row, and a typo must never delete a check silently."""
+    row = next(
+        line for line in _GOOD.splitlines() if line.startswith("| Better BibTeX ")
+    )
+    _packaged(monkeypatch, tmp_path, must_replace(_GOOD, row, row[1:].lstrip()))
+    with pytest.raises(ValueError, match=r"zotero-addons\.md: unreadable row"):
+        addons.declared()

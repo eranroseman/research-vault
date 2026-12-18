@@ -2959,3 +2959,20 @@ def test_component_rows_keep_one_row_per_target_and_per_hash(tmp_vault):
         ("doi-fix@zotero.org", "abcdef0123456789"),
         ("zoplicate@chenglongma.com", "abcdef0123456789"),
     ]
+
+
+def test_an_aborted_run_runs_no_cold_rows(tmp_vault, monkeypatch):
+    """§6.4: the cold rows run only after a run that reached its end; an
+    aborted one returns its abort row and reads no component."""
+    ran = []
+    monkeypatch.setattr(
+        capture.doctor, "cold_rows", lambda vault: ran.append(vault) or []
+    )
+    fake = _canned_run(canned_item(FakeZotero()))
+    client = _client(monkeypatch, fake)
+    capture.capture(tmp_vault, client, ["E352DFS8"])
+    assert ran == [tmp_vault]
+    fake.server_id = "Tdoqsn2J4q4h"
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8"])
+    assert outcomes[-1].reason.startswith("database-changed — ")
+    assert ran == [tmp_vault]

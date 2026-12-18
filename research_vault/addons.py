@@ -144,7 +144,9 @@ def declared() -> Declaration:
         if line.startswith("### "):
             table = line[4:].strip().lower()
             continue
-        if not line.startswith("|") or set(line) <= {"|", "-", " "}:
+        # GFM's outer pipes are optional, so any line holding one is a row: a
+        # row that lost its leading pipe raises rather than vanishing.
+        if "|" not in line or set(line) <= {"|", "-", " "}:
             continue
         if table == "add-ons":
             addon = _addon_row(line)
@@ -186,7 +188,16 @@ def observe(profile_dir: Path) -> dict[str, dict]:
     return observed
 
 
+class Undecoded(str):
+    """A prefs.js value token the reader could not decode (`null`, a bare
+    word, a float, a string JSON refuses), kept exactly as written. `literal`
+    returns it unchanged, so it never reads as a decoded string: it matches
+    no declared string literal and never passes `set` (spec §6.1)."""
+
+
 def read_prefs(profile_dir: Path) -> dict[str, str | bool | int]:
+    """Each readable prefs.js line, key → a bool, an int, a decoded string, or
+    the `Undecoded` token."""
     prefs: dict[str, str | bool | int] = {}
     for line in (
         (Path(profile_dir) / "prefs.js").read_text(encoding="utf-8").splitlines()
@@ -198,10 +209,11 @@ def read_prefs(profile_dir: Path) -> dict[str, str | bool | int]:
         value: str | bool | int
         if raw in {"true", "false"}:
             value = raw == "true"
-        elif raw.lstrip("-").isdigit():
+        elif re.fullmatch(r"-?[0-9]+", raw):
             value = int(raw)
         else:
-            value = _string_pref(raw)
+            decoded = _string_pref(raw)
+            value = Undecoded(raw) if decoded == raw else decoded
         prefs[match.group("name")] = value
     return prefs
 
@@ -245,7 +257,9 @@ class DefaultsUnreadableError(RuntimeError):
 
 
 def literal(value: str | bool | int) -> str:
-    """A decoded preference as prefs.js spells it."""
+    """A decoded preference as prefs.js spells it; an `Undecoded` token as written."""
+    if isinstance(value, Undecoded):
+        return str(value)
     if isinstance(value, bool):
         return "true" if value else "false"
     if isinstance(value, int):

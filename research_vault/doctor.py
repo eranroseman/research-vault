@@ -30,6 +30,9 @@ class Probe(NamedTuple):
     facts: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
+_MACHINE_UNREAD = "machine config unreadable"
+
+
 def _machine_config(vault: Path) -> tuple[dict, Probe]:
     path = vault / ".research-vault" / "machine.json"
     try:
@@ -38,7 +41,7 @@ def _machine_config(vault: Path) -> tuple[dict, Probe]:
             raise ValueError("expected an object")
     except (OSError, UnicodeError, ValueError) as error:
         return {}, Probe(
-            "machine-config", Result.UNMATCHED, f"machine config unreadable: {error}"
+            "machine-config", Result.UNMATCHED, f"{_MACHINE_UNREAD}: {error}"
         )
     mailto = config.get("mailto")
     if (
@@ -229,6 +232,20 @@ def _profile_facts(config) -> _ProfileFacts | _ProfileHold:
     return _ProfileFacts(path, prefs, unreadable)
 
 
+def _profile_of(
+    vault: Path, config: dict, machine: Probe
+) -> _ProfileFacts | _ProfileHold:
+    """The profile the component rows read. A machine.json that exists but
+    cannot be read holds them with its own fault: an unread `zotero_profile`
+    is never `not configured`, so capture files the hold (four-state rule)."""
+    if (
+        machine.reason.startswith(_MACHINE_UNREAD)
+        and (vault / ".research-vault" / "machine.json").exists()
+    ):
+        return _ProfileHold(Result.UNMATCHED, machine.reason)
+    return _profile_facts(config)
+
+
 def _fulltext_sync_probe(profile: _ProfileFacts | _ProfileHold) -> Probe:
     if isinstance(profile, _ProfileHold):
         return Probe("fulltext-sync", profile.result, profile.reason)
@@ -250,7 +267,10 @@ _GIT_RISK = "Better BibTeX may run git inside an export target"
 # spelling, so a doubtful line reads as an opt-in, never as a pass.
 _SECTION = re.compile(r"^\s*\[(?P<name>[^\]]*)\]")
 _BBT_SECTION = re.compile(r'^\s*zotero\s+"betterbibtex"\s*$', re.IGNORECASE)
-_PUSH_TRUE = re.compile(r"^\s*push\s*=\s*\"?true\"?\s*(?:[;#].*)?$", re.IGNORECASE)
+# Its ini reader takes a bare `push` as true and unquotes 'true' or "true".
+_PUSH_TRUE = re.compile(
+    r"""^\s*push\s*(?:=\s*(?:true|"true"|'true'))?\s*(?:[;#].*)?$""", re.IGNORECASE
+)
 
 
 def _bbt_opts_in(config: str) -> bool:
@@ -265,17 +285,6 @@ def _bbt_opts_in(config: str) -> bool:
     return False
 
 
-# Ruling 1's roster as vault-relative prefixes a Better BibTeX export must not target.
-_MACHINE_FOLDERS = (
-    "literature/",
-    "wiki/",
-    "log/",
-    "fulltext/",
-    "system/propagations/",
-    "log.md",
-    "inbox/review-queue.md",
-    "system/bibliography.json",
-)
 _WINDOWS_PATH = re.compile(r"^[A-Za-z]:[\\/]|^\\\\")
 
 
@@ -377,9 +386,12 @@ def _export_targets_vault(export: dict, vault: Path) -> str | None:
         relative = target.relative_to(root).as_posix()
     except ValueError:
         return None
-    for entry in _MACHINE_FOLDERS:
-        if relative == entry or (entry.endswith("/") and relative.startswith(entry)):
-            return relative
+    # Ruling 1's roster, from doctor's guard-pinned copy (test_templates pins it).
+    folders = (*_ROSTER_DIR_NAMES, *_ROSTER_PREFIXES)
+    if relative in _ROSTER_FILES or any(
+        relative.startswith(f"{folder}/") for folder in folders
+    ):
+        return relative
     return None
 
 
@@ -1143,8 +1155,8 @@ def cold_rows(vault_root) -> list[Probe]:
     """The component probes alone: no network client, no repair; reads
     ``machine.json`` and the profile cold."""
     vault = Path(vault_root)
-    config, _machine = _machine_config(vault)
-    profile = _profile_facts(config)
+    config, machine = _machine_config(vault)
+    profile = _profile_of(vault, config, machine)
     probes = (
         ("fulltext-sync", lambda: _fulltext_sync_probe(profile)),
         ("bbt-git", lambda: _bbt_git_probe(profile, vault)),
@@ -1180,7 +1192,7 @@ def doctor(vault_root, client=None) -> list[Probe]:
     client = ZoteroClient() if client is None else client
     zotero_probe = _zotero_probe(client)
     skip = _local_api_skip(zotero_probe)
-    profile = _profile_facts(config)
+    profile = _profile_of(vault, config, machine)
     return [
         tree,
         machine,
