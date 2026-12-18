@@ -47,7 +47,7 @@ Capture runs the lifecycle linter first, then for each item reads the item, its 
 
 Capture also runs doctor's cold rows and files one review record per add-on or tool off its declared settings, under check ids `plugins`, `advisory`, `bbt-git`, `compile-tool` and `obsidian`. Each is an `UNMATCHED <component> — mismatch — …` line. A newly filed one makes the run exit 1 like any other record; one already open or acknowledged files nothing and leaves the exit alone. `plugins`, `bbt-git`, `compile-tool` and `obsidian` rows hold publish: fix the setting, then acknowledge the row. An `advisory` row is warn-only and holds nothing.
 
-Every UNMATCHED and UNREACHABLE line already filed its own review record under check id `capture`; a SKIPPED line is never filed (the fourth state is automatic-only, never a finding). Never file one for a failed capture yourself. If stderr carries `warning: review record refused:`, say so out loud.
+Every other UNMATCHED and UNREACHABLE line already filed its own review record under check id `capture`; a SKIPPED line is never filed (the fourth state is automatic-only, never a finding). Never file one for a failed capture yourself. If stderr carries `warning: review record refused:`, say so out loud.
 
 A recapture that changed a held value, an attachment or its `md5` holds the next commit with one `capture-monitor` row per change: confirm each change in Zotero and acknowledge it through `project-flow`'s `ack`. A note whose tag fields moved and no held value becomes the non-blocking summary row instead.
 
