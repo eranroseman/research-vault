@@ -4,8 +4,6 @@
 research_vault/__main__.py::func/_hold::-    target_kind: str = "identifier",\n+    target_kind: str = "IDENTIFIER",
 # reason: a default that equals the passed value: _hold's only caller, _hold_outcome (__main__.py:175), always passes target_kind=outcome.target_kind, so the default is never read
 research_vault/__main__.py::func/_hold::-    target_kind: str = "identifier",\n+    target_kind: str = "XXidentifierXX",
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/__main__.py::func/_print_and_hold::-            continue\n+            break
 research_vault/__main__.py::func/cmd_ack::-        print(f"acknowledgment refused: {error}", file=sys.stderr)\n+        print(None, file=sys.stderr)
 research_vault/__main__.py::func/cmd_ack::-        print(f"acknowledgment refused: {error}", file=sys.stderr)\n+        print(f"acknowledgment refused: {error}", )
 research_vault/__main__.py::func/cmd_ack::-        print(f"acknowledgment refused: {error}", file=sys.stderr)\n+        print(f"acknowledgment refused: {error}", file=None)
@@ -23,8 +21,6 @@ research_vault/__main__.py::func/cmd_disarm_publish::-    print("disarmed" if re
 research_vault/__main__.py::func/cmd_disarm_publish::-    print("disarmed" if removed else "not armed")\n+    print("disarmed" if removed else "NOT ARMED")
 research_vault/__main__.py::func/cmd_disarm_publish::-    print("disarmed" if removed else "not armed")\n+    print("disarmed" if removed else "XXnot armedXX")
 research_vault/__main__.py::func/cmd_disarm_publish::-    print("disarmed" if removed else "not armed")\n+    print(None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/__main__.py::func/cmd_propagate::-            continue\n+            break
 research_vault/__main__.py::func/cmd_search_log::-                    "search-log refused: --not-admitted requires --reason",\n+                    "XXsearch-log refused: --not-admitted requires --reasonXX",
 research_vault/__main__.py::func/cmd_search_log::-                actor=actor,\n-            )\n+                )
 research_vault/__main__.py::func/cmd_search_log::-                date=args.date,
@@ -119,107 +115,29 @@ research_vault/__main__.py::func/record_finding::-            "record it"\n+    
 research_vault/__main__.py::func/record_finding::-            reason,\n+            None,
 research_vault/__main__.py::func/record_finding::-            reason,\n-        )\n+            )
 research_vault/__main__.py::func/record_finding::-        return 2, str(error)\n+        return 2, str(None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_addon_row::-        None if minimum in {"", _NONE} else minimum,\n+        None if minimum in {"XXXX", _NONE} else minimum,
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_addon_row::-        raise ValueError(f"zotero-addons.md: unreadable row {line!r} (no id)")\n+        raise ValueError(None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_addon_row::-        raise ValueError(f"zotero-addons.md: unreadable row {line!r}")\n+        raise ValueError(None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_code::-    if cell in {"", _NONE}:\n+    if cell in {"XXXX", _NONE}:
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_code::-    if cell.startswith("`") and cell.endswith("`") and len(cell) > 2:\n+    if cell.startswith("`") and cell.endswith("`") and len(cell) > 3:
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_code::-    if cell.startswith("`") and cell.endswith("`") and len(cell) > 2:\n+    if cell.startswith("`") and cell.endswith("`") and len(cell) >= 2:
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_code::-    if cell.startswith("`") and cell.endswith("`") and len(cell) > 2:\n+    if cell.startswith("`") or cell.endswith("`") and len(cell) > 2:
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw in {"TRUE", "false"} or raw.lstrip("-").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw in {"XXtrueXX", "false"} or raw.lstrip("-").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw in {"true", "FALSE"} or raw.lstrip("-").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw in {"true", "XXfalseXX"} or raw.lstrip("-").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw in {"true", "false"} and raw.lstrip("-").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw in {"true", "false"} or raw.lstrip("XX-XX").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw in {"true", "false"} or raw.lstrip(None).isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw in {"true", "false"} or raw.rstrip("-").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    if raw in {"true", "false"} or raw.lstrip("-").isdigit():\n+    if raw not in {"true", "false"} or raw.lstrip("-").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_literal_token::-    return literal(_string_pref(raw)) if raw.startswith('"') else raw\n+    return literal(_string_pref(raw)) if raw.startswith('XX"XX') else raw
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/_setting_row::-        raise ValueError(f"zotero-addons.md: unreadable row {line!r}")\n+        raise ValueError(None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/bbt_auto_exports::-            value = _string_pref(value)\n+            value = None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/bbt_auto_exports::-            value = _string_pref(value)\n+            value = _string_pref(None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/bbt_auto_exports::-        if isinstance(value, str) and value.startswith('"'):\n+        if isinstance(value, str) and value.startswith('XX"XX'):
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/bbt_auto_exports::-        if isinstance(value, str) and value.startswith('"'):\n+        if isinstance(value, str) or value.startswith('"'):
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
 research_vault/addons.py::func/declared::-        text = declaration.read_text(encoding="utf-8")\n+        text = declaration.read_text(encoding="UTF-8")
 # reason: encoding alias: encoding=None resolves through locale.getpreferredencoding to UTF-8 in this environment (LANG=C.UTF-8, measured 2026-09-20), the same codec as the explicit "utf-8" this line names
 research_vault/addons.py::func/declared::-        text = declaration.read_text(encoding="utf-8")\n+        text = declaration.read_text(encoding=None)
 # reason: equivalent on the grammar: importlib.resources.files(anchor=None) defaults to the calling module's own package, and declared() is defined in research_vault.addons whose __package__ is exactly "research_vault" -- the literal string argument and the None default resolve to the identical anchor
 research_vault/addons.py::func/declared::-    declaration = resources.files("research_vault").joinpath(\n+    declaration = resources.files(None).joinpath(
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: None and "" both fall to the else branch, so a table row before any `### ` header raises either way
 research_vault/addons.py::func/declared::-    table = None\n+    table = ""
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/literal::-    return json.dumps(value, ensure_ascii=False)\n+    return json.dumps(value, )
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: json.dumps reads a falsy ensure_ascii as False
 research_vault/addons.py::func/literal::-    return json.dumps(value, ensure_ascii=False)\n+    return json.dumps(value, ensure_ascii=None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/literal::-    return json.dumps(value, ensure_ascii=False)\n+    return json.dumps(value, ensure_ascii=True)
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
 research_vault/addons.py::func/observe::-        (Path(profile_dir) / "extensions.json").read_text(encoding="utf-8")\n+        (Path(profile_dir) / "extensions.json").read_text(encoding="UTF-8")
 # reason: encoding alias: encoding=None resolves through locale.getpreferredencoding to UTF-8 in this environment (LANG=C.UTF-8, measured 2026-09-20), the same codec as the explicit "utf-8" this line names
 research_vault/addons.py::func/observe::-        (Path(profile_dir) / "extensions.json").read_text(encoding="utf-8")\n+        (Path(profile_dir) / "extensions.json").read_text(encoding=None)
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
 research_vault/addons.py::func/read_prefs::-        (Path(profile_dir) / "prefs.js").read_text(encoding="utf-8").splitlines()\n+        (Path(profile_dir) / "prefs.js").read_text(encoding="UTF-8").splitlines()
-# reason: encoding alias: encoding=None resolves through locale.getpreferredencoding to UTF-8 in this environment (LANG=C.UTF-8, measured 2026-09-20), the same codec as the explicit "utf-8" this line names
-research_vault/addons.py::func/read_prefs::-        (Path(profile_dir) / "prefs.js").read_text(encoding="utf-8").splitlines()\n+        (Path(profile_dir) / "prefs.js").read_text(encoding=None).splitlines()
-# reason: equivalent on the grammar: a prefs.js numeric literal reaching this branch starts with a digit or "-", never "X", so wrapping the strip charset with X changes nothing
-research_vault/addons.py::func/read_prefs::-        elif raw.lstrip("-").isdigit():\n+        elif raw.lstrip("XX-XX").isdigit():
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: Python's codec lookup ignores case, so UTF-8 is utf-8
 research_vault/addons.py::func/unreadable_pref_lines::-        (Path(profile_dir) / "prefs.js").read_text(encoding="utf-8").splitlines()\n+        (Path(profile_dir) / "prefs.js").read_text(encoding="UTF-8").splitlines()
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/unreadable_pref_lines::-        (Path(profile_dir) / "prefs.js").read_text(encoding="utf-8").splitlines()\n+        (Path(profile_dir) / "prefs.js").read_text(encoding=None).splitlines()
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/unreadable_pref_lines::-        if not stripped or stripped.startswith(("//", "/*", "*")):\n+        if not stripped or stripped.startswith(("//", "/*", "XX*XX")):
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/unreadable_pref_lines::-        if not stripped or stripped.startswith(("//", "/*", "*")):\n+        if not stripped or stripped.startswith(("//", "XX/*XX", "*")):
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/version_at_least::-        for segment in text.split("."):\n+        for segment in text.split("XX.XX"):
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: extra trailing zeros on one side change no list comparison against the other padded to width: equal over width, the longer list still compares greater or equal
 research_vault/addons.py::func/version_at_least::-    have += [0] * (width - len(have))\n+    have += [0] * (width + len(have))
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/version_at_least::-    have += [0] * (width - len(have))\n+    have += [1] * (width - len(have))
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/version_at_least::-    want += [0] * (width - len(want))\n+    want += [1] * (width - len(want))
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/xpi_defaults::-                        continue\n+                        break
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/xpi_defaults::-                    if not stripped.startswith(("pref(", "user_pref(")):\n+                    if not stripped.startswith(("pref(", "USER_PREF(")):
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/xpi_defaults::-                    if not stripped.startswith(("pref(", "user_pref(")):\n+                    if not stripped.startswith(("pref(", "XXuser_pref(XX")):
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/xpi_defaults::-                or (n.startswith("defaults/preferences/") and n.endswith(".js"))\n+                or (n.startswith("defaults/preferences/") or n.endswith(".js"))
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: Python's codec lookup ignores case, so UTF-8 is utf-8
 research_vault/addons.py::func/xpi_defaults::-                text = archive.read(name).decode("utf-8", errors="replace")\n+                text = archive.read(name).decode("UTF-8", errors="replace")
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/xpi_defaults::-                text = archive.read(name).decode("utf-8", errors="replace")\n+                text = archive.read(name).decode("utf-8", )
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/xpi_defaults::-                text = archive.read(name).decode("utf-8", errors="replace")\n+                text = archive.read(name).decode("utf-8", errors="REPLACE")
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/addons.py::func/xpi_defaults::-                text = archive.read(name).decode("utf-8", errors="replace")\n+                text = archive.read(name).decode("utf-8", errors="XXreplaceXX")
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: bytes.decode defaults to utf-8
 research_vault/addons.py::func/xpi_defaults::-                text = archive.read(name).decode("utf-8", errors="replace")\n+                text = archive.read(name).decode(errors="replace")
 research_vault/appendlog.py::func/_escape_field_value::-    return value.replace("\\", "\\\\").replace("]", r"\]")\n+    return value.replace("XX\\XX", "\\\\").replace("]", r"\]")
 research_vault/appendlog.py::func/_sync_directory::-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)\n+    flags = os.O_RDONLY & getattr(os, "O_DIRECTORY", 0)
@@ -305,11 +223,7 @@ research_vault/capture.py::func/_capture_one::-        with path.open("w", encod
 research_vault/capture.py::func/_capture_one::-        with path.open("w", encoding="utf-8", newline="") as handle:\n+        with path.open("w", newline="") as handle:
 # reason: equivalent on the grammar: existing's only `is not None` use is immediately conjoined with a content-equality check (content_changed / the projection comparison) that a freshly captured item's real content can never satisfy against empty prior state, so None and "" reach the same else branch
 research_vault/capture.py::func/_capture_one::-    existing = None\n+    existing = ""
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/capture.py::func/_component_findings::-                    f"mismatch — {component}: {'; '.join(facts)}",\n+                    f"mismatch — {component}: {'XX; XX'.join(facts)}",
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/capture.py::func/_component_findings::-            digest = hashlib.sha256("\n".join(facts).encode("utf-8")).hexdigest()[:16]\n+            digest = hashlib.sha256("XX\nXX".join(facts).encode("utf-8")).hexdigest()[:16]
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: Python's codec lookup ignores case, so UTF-8 is utf-8
 research_vault/capture.py::func/_component_findings::-            digest = hashlib.sha256("\n".join(facts).encode("utf-8")).hexdigest()[:16]\n+            digest = hashlib.sha256("\n".join(facts).encode("UTF-8")).hexdigest()[:16]
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
 research_vault/capture.py::func/_every_note::-            data, _body = frontmatter.parse(path.read_text(encoding="utf-8"))\n+            data, _body = frontmatter.parse(path.read_text(encoding="UTF-8"))
@@ -834,84 +748,20 @@ research_vault/compiled.py::func/write_record::-        temporary.unlink(missing
 research_vault/compiled.py::func/write_record::-        temporary.unlink(missing_ok=True)\n+        temporary.unlink(missing_ok=None)
 # reason: equivalent: write_record's only caller, seal (compiled.py:1039), calls it only when sealed > 0, which needs a file under vault/wiki or an entry in vault's own record, so the vault exists and system/ is the only level mkdir has to create
 research_vault/compiled.py::func/write_record::-    path.parent.mkdir(parents=True, exist_ok=True)\n+    path.parent.mkdir(exist_ok=True)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_advisory_addons::-            "advisory", Result.SKIPPED, f"plugins row carries the fault: {error}"\n+            "advisory", Result.SKIPPED, None
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_advisory_probe::-        "no appDisabled recommended add-on, no active excluded add-on, "\n+        "NO APPDISABLED RECOMMENDED ADD-ON, NO ACTIVE EXCLUDED ADD-ON, "
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_advisory_probe::-        "no appDisabled recommended add-on, no active excluded add-on, "\n+        "XXno appDisabled recommended add-on, no active excluded add-on, XX"
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_advisory_probe::-        "no appDisabled recommended add-on, no active excluded add-on, "\n+        "no appdisabled recommended add-on, no active excluded add-on, "
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_advisory_probe::-        "no appDisabled recommended add-on, no active excluded add-on, "\n-        "no enabled excluded Obsidian plugin",\n+        None,
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_advisory_probe::-        "no enabled excluded Obsidian plugin",\n+        "NO ENABLED EXCLUDED OBSIDIAN PLUGIN",
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_advisory_probe::-        "no enabled excluded Obsidian plugin",\n+        "XXno enabled excluded Obsidian pluginXX",
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_advisory_probe::-        "no enabled excluded Obsidian plugin",\n+        "no enabled excluded obsidian plugin",
 research_vault/doctor.py::func/_backup_probe::-        return Probe("backup", Result.MATCHED, backup.strip())\n+        return Probe("backup", None, backup.strip())
 research_vault/doctor.py::func/_backup_probe::-        return Probe("backup", Result.MATCHED, backup.strip())\n+        return Probe("backup", Result.MATCHED, None)
 research_vault/doctor.py::func/_backup_probe::-    backup = config.get("zotero_backup")\n+    backup = None
 research_vault/doctor.py::func/_backup_probe::-    backup = config.get("zotero_backup")\n+    backup = config.get("XXzotero_backupXX")
 research_vault/doctor.py::func/_backup_probe::-    backup = config.get("zotero_backup")\n+    backup = config.get("ZOTERO_BACKUP")
 research_vault/doctor.py::func/_backup_probe::-    backup = config.get("zotero_backup")\n+    backup = config.get(None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"\n+                "BBT-GIT", Result.UNREACHABLE, f".git/config unreadable: {error}"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"\n+                "XXbbt-gitXX", Result.UNREACHABLE, f".git/config unreadable: {error}"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"\n+                "bbt-git", None, f".git/config unreadable: {error}"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"\n+                "bbt-git", Result.UNREACHABLE, None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"\n+                "bbt-git", f".git/config unreadable: {error}"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"\n+                None, Result.UNREACHABLE, f".git/config unreadable: {error}"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"\n+                Result.UNREACHABLE, f".git/config unreadable: {error}"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"\n-            )\n+                "bbt-git", Result.UNREACHABLE, )
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                "git=config, no Better BibTeX opt-in in .git/config",\n+                "git=config, no better bibtex opt-in in .git/config",
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                key_prefix=addons.BBT_PREFIX,\n+                key_prefix=None,
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                key_prefix=addons.BBT_PREFIX,\n-            )\n+                )
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                keys=(_BBT_GIT,),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-                keys=(_BBT_GIT,),\n+                keys=None,
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"\n+            "BBT-GIT", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"\n+            "XXbbt-gitXX", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"\n+            "bbt-git", None, f"prefs.js line naming {_BBT_GIT} unreadable"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"\n+            "bbt-git", Result.UNREACHABLE, None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"\n+            "bbt-git", f"prefs.js line naming {_BBT_GIT} unreadable"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"\n+            None, Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"\n+            Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            "bbt-git", Result.UNREACHABLE, f"prefs.js line naming {_BBT_GIT} unreadable"\n-        )\n+            "bbt-git", Result.UNREACHABLE, )
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: _bbt_opts_in finds no section header in "XXXX", so it answers False as for ""
 research_vault/doctor.py::func/_bbt_git_probe::-            config = ""\n+            config = "XXXX"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            config = ""\n+            config = None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: Python's codec lookup ignores case, so UTF-8 is utf-8
 research_vault/doctor.py::func/_bbt_git_probe::-            config = (vault / ".git" / "config").read_text(encoding="utf-8")\n+            config = (vault / ".git" / "config").read_text(encoding="UTF-8")
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-            config = (vault / ".git" / "config").read_text(encoding="utf-8")\n+            config = (vault / ".git" / "config").read_text(encoding=None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-        profile.unreadable, _BBT_GIT, addons.BBT_PREFIX\n+        profile.unreadable, _BBT_GIT, None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: the initial value is read only when git is in prefs.js, and effective_value returns the prefs.js value before it looks at the defaults
 research_vault/doctor.py::func/_bbt_git_probe::-    defaults: dict[str, str] = {}\n+    defaults: dict[str, str] = None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_bbt_git_probe::-    if _BBT_GIT not in profile.prefs and _names_key(\n+    if _BBT_GIT in profile.prefs and _names_key(
+# reason: an equivalent mutant: None is falsy like False, and `inside` is read only as a truth value
+research_vault/doctor.py::func/_bbt_opts_in::-    inside = False\n+    inside = None
 research_vault/doctor.py::func/_bbt_probe::-        return Probe("bbt", Result.UNMATCHED, "Better BibTeX version missing")\n+        return Probe("bbt", Result.UNMATCHED, "BETTER BIBTEX VERSION MISSING")
 research_vault/doctor.py::func/_bbt_probe::-        return Probe("bbt", Result.UNMATCHED, "Better BibTeX version missing")\n+        return Probe("bbt", Result.UNMATCHED, "XXBetter BibTeX version missingXX")
 research_vault/doctor.py::func/_bbt_probe::-        return Probe("bbt", Result.UNMATCHED, "Better BibTeX version missing")\n+        return Probe("bbt", Result.UNMATCHED, "better bibtex version missing")
@@ -928,19 +778,13 @@ research_vault/doctor.py::func/_config_json::-        document = json.loads((fol
 research_vault/doctor.py::func/_config_json::-        document = json.loads((folder / relative).read_text(encoding="utf-8"))\n+        document = json.loads((folder / relative).read_text(encoding=None))
 # reason: equivalent: Python codec names are case-insensitive, so read_text(encoding="UTF-8") at doctor.py:989 selects the same utf-8 codec
 research_vault/doctor.py::func/_deny_rules_probe::-        document = json.loads(settings.read_text(encoding="utf-8"))\n+        document = json.loads(settings.read_text(encoding="UTF-8"))
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_export_targets_vault::-        raise paths.PathError(f"{raw!r}: {error}") from error\n+        raise paths.PathError(None) from error
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_export_targets_vault::-    if not isinstance(raw, str) or not raw:\n+    if not isinstance(raw, str) and not raw:
 research_vault/doctor.py::func/_first_stored_attachment::-            reported = header(headers, "Total-Results")\n+            reported = header(headers, "TOTAL-RESULTS")
 research_vault/doctor.py::func/_first_stored_attachment::-            reported = header(headers, "Total-Results")\n+            reported = header(headers, "total-results")
 research_vault/doctor.py::func/_first_stored_attachment::-    total: str | None = None\n+    total: str | None = ""
 research_vault/doctor.py::func/_installed_plugins::-        data = json.loads(path.read_text(encoding="utf-8"))\n+        data = json.loads(path.read_text(encoding="UTF-8"))
 research_vault/doctor.py::func/_installed_plugins::-        data = json.loads(path.read_text(encoding="utf-8"))\n+        data = json.loads(path.read_text(encoding=None))
-research_vault/doctor.py::func/_machine_config::-            "machine-config", Result.UNMATCHED, f"machine config unreadable: {error}"\n+            "machine-config", Result.UNMATCHED, None
 research_vault/doctor.py::func/_machine_config::-            "mailto is missing or still uses you@example.edu",\n+            "MAILTO IS MISSING OR STILL USES YOU@EXAMPLE.EDU",
 research_vault/doctor.py::func/_machine_config::-            "mailto is missing or still uses you@example.edu",\n+            "XXmailto is missing or still uses you@example.eduXX",
-research_vault/doctor.py::func/_machine_config::-            "mailto is missing or still uses you@example.edu",\n+            None,
 research_vault/doctor.py::func/_machine_config::-            raise ValueError("expected an object")\n+            raise ValueError("EXPECTED AN OBJECT")
 research_vault/doctor.py::func/_machine_config::-            raise ValueError("expected an object")\n+            raise ValueError("XXexpected an objectXX")
 research_vault/doctor.py::func/_machine_config::-            raise ValueError("expected an object")\n+            raise ValueError(None)
@@ -954,13 +798,14 @@ research_vault/doctor.py::func/_machine_config::-    mailto = config.get("mailto
 research_vault/doctor.py::func/_machine_config::-    mailto = config.get("mailto")\n+    mailto = config.get("XXmailtoXX")
 research_vault/doctor.py::func/_machine_config::-    mailto = config.get("mailto")\n+    mailto = config.get(None)
 research_vault/doctor.py::func/_machine_config::-    return config, Probe("machine-config", Result.MATCHED, f"mailto {mailto.strip()}")\n+    return config, Probe("machine-config", None, f"mailto {mailto.strip()}")
-research_vault/doctor.py::func/_machine_config::-    return config, Probe("machine-config", Result.MATCHED, f"mailto {mailto.strip()}")\n+    return config, Probe("machine-config", Result.MATCHED, None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_names_key::-    return any(addons.line_names_key(line, (key,), key_prefix) for line in lines)\n+    return any(addons.line_names_key(line, (key,), None) for line in lines)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_names_key::-    return any(addons.line_names_key(line, (key,), key_prefix) for line in lines)\n+    return any(addons.line_names_key(line, None, key_prefix) for line in lines)
+# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
+research_vault/doctor.py::func/_obsidian_held::-            return Probe("obsidian", Result.SKIPPED, f"{name}: {'; '.join(notes)}")\n+            return Probe("obsidian", Result.SKIPPED, f"{name}: {'XX; XX'.join(notes)}")
+# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
+research_vault/doctor.py::func/_obsidian_held::-        "; ".join(notes)\n+        "XX; XX".join(notes)
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
 research_vault/doctor.py::func/_obsidian_probe::-                    continue\n+                    break
+# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
+research_vault/doctor.py::func/_obsidian_probe::-                continue  # a seeded plugin that is off is not read at all (R57)\n+                break  # a seeded plugin that is off is not read at all (R57)
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
 research_vault/doctor.py::func/_obsidian_probe::-                continue\n+                break
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
@@ -980,15 +825,13 @@ research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
 research_vault/doctor.py::func/_obsidian_probe::-            "obsidian", Result.UNMATCHED, f"plugin declaration malformed: {error}"\n-        )\n+            "obsidian", Result.UNMATCHED, )
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian",\n+            "OBSIDIAN",
+research_vault/doctor.py::func/_obsidian_probe::-            judged = True\n+            judged = False
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian",\n+            "XXobsidianXX",
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-            "obsidian",\n+            None,
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_obsidian_probe::-        "; ".join(notes_out)\n+        "XX; XX".join(notes_out)
+research_vault/doctor.py::func/_obsidian_probe::-            judged = True\n+            judged = None
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
 research_vault/doctor.py::func/_obsidian_probe::-        shown = "; ".join(f"{names[c]} {text}" for c, _fact, text in found)\n+        shown = "XX; XX".join(f"{names[c]} {text}" for c, _fact, text in found)
+# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
+research_vault/doctor.py::func/_obsidian_probe::-    judged = seeded  # whether the row read anything it could match\n+    judged = None  # whether the row read anything it could match
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
 research_vault/doctor.py::func/_obsidian_probe::-    seed = _OBSIDIAN_SEED.joinpath("core-plugins.json").read_text(encoding="utf-8")\n+    seed = _OBSIDIAN_SEED.joinpath("core-plugins.json").read_text(encoding="UTF-8")
 # reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
@@ -1001,7 +844,6 @@ research_vault/doctor.py::func/_path_shim_probe::-            "path-shim", Resul
 research_vault/doctor.py::func/_path_shim_probe::-            "path-shim", Result.SKIPPED, f"stored attachment {key} has no file URL"\n+            None, Result.SKIPPED, f"stored attachment {key} has no file URL"
 research_vault/doctor.py::func/_path_shim_probe::-            "path-shim", Result.SKIPPED, f"stored attachment {key} has no file URL"\n+            Result.SKIPPED, f"stored attachment {key} has no file URL"
 research_vault/doctor.py::func/_path_shim_probe::-            "path-shim", Result.SKIPPED, f"stored attachment {key} has no file URL"\n-        )\n+            "path-shim", Result.SKIPPED, )
-research_vault/doctor.py::func/_path_shim_probe::-        return Probe("path-shim", Result.MATCHED, str(local))\n+        return Probe("path-shim", Result.MATCHED, str(None))
 research_vault/doctor.py::func/_path_shim_probe::-        return Probe("path-shim", Result.UNREACHABLE, f"file URL for {key}: {error}")\n+        return Probe("PATH-SHIM", Result.UNREACHABLE, f"file URL for {key}: {error}")
 research_vault/doctor.py::func/_path_shim_probe::-        return Probe("path-shim", Result.UNREACHABLE, f"file URL for {key}: {error}")\n+        return Probe("XXpath-shimXX", Result.UNREACHABLE, f"file URL for {key}: {error}")
 research_vault/doctor.py::func/_path_shim_probe::-        return Probe("path-shim", Result.UNREACHABLE, f"file URL for {key}: {error}")\n+        return Probe("path-shim", None, f"file URL for {key}: {error}")
@@ -1010,46 +852,18 @@ research_vault/doctor.py::func/_path_shim_probe::-        return Probe("path-shi
 research_vault/doctor.py::func/_path_shim_probe::-        return Probe("path-shim", Result.UNREACHABLE, f"file URL for {key}: {error}")\n+        return Probe("path-shim", f"file URL for {key}: {error}")
 research_vault/doctor.py::func/_path_shim_probe::-        return Probe("path-shim", Result.UNREACHABLE, f"file URL for {key}: {error}")\n+        return Probe(None, Result.UNREACHABLE, f"file URL for {key}: {error}")
 research_vault/doctor.py::func/_path_shim_probe::-        return Probe("path-shim", Result.UNREACHABLE, f"file URL for {key}: {error}")\n+        return Probe(Result.UNREACHABLE, f"file URL for {key}: {error}")
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_plugins_probe::-            continue\n+            break
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: the fallback applies only to a None version; version_at_least reads "" and "XXXX" alike as None, and the shown text quotes seen["version"], so the "below" text that reads `version` is never reached
 research_vault/doctor.py::func/_plugins_probe::-            version = seen["version"] or ""\n+            version = seen["version"] or "XXXX"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_plugins_probe::-        if addon.need == "excluded":\n+        if addon.need == "EXCLUDED":
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_plugins_probe::-        if addon.need == "excluded":\n+        if addon.need == "XXexcludedXX":
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_plugins_probe::-        return Probe("plugins", Result.UNREACHABLE, "; ".join(unreachable))\n+        return Probe("plugins", Result.UNREACHABLE, "XX; XX".join(unreachable))
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_plugins_probe::-        shown = "; ".join(\n+        shown = "XX; XX".join(
 research_vault/doctor.py::func/_plugins_probe::-    return Probe("plugins", Result.MATCHED, "; ".join(notes_out))\n+    return Probe("plugins", Result.MATCHED, "XX; XX".join(notes_out))
 research_vault/doctor.py::func/_remote_probe::-        result = _git(vault, "remote", check=False)\n+        result = _git(vault, "remote", )
 research_vault/doctor.py::func/_remote_probe::-        result = _git(vault, "remote", check=False)\n+        result = _git(vault, "remote", check=None)
 research_vault/doctor.py::func/_remote_probe::-        result = _git(vault, "remote", check=False)\n+        result = _git(vault, "remote", check=True)
 research_vault/doctor.py::func/_remote_probe::-        return Probe("remote", Result.UNREACHABLE, f"Git remote unreadable: {error}")\n+        return Probe("remote", None, f"Git remote unreadable: {error}")
 research_vault/doctor.py::func/_remote_probe::-        return Probe("remote", Result.UNREACHABLE, f"Git remote unreadable: {error}")\n+        return Probe("remote", Result.UNREACHABLE, None)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-                continue\n+                break
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-            accepted = ", ".join(setting.accepted)\n+            accepted = "XX, XX".join(setting.accepted)
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-            if _names_key(profile.unreadable, setting.pref, addon.key_prefix):\n+            if _names_key(profile.unreadable, setting.pref, None):
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-            profile.path, addon.addon_id, keys=keys, key_prefix=addon.key_prefix\n+            profile.path, addon.addon_id, key_prefix=addon.key_prefix
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-            profile.path, addon.addon_id, keys=keys, key_prefix=addon.key_prefix\n+            profile.path, addon.addon_id, keys=None, key_prefix=addon.key_prefix
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-            profile.path, addon.addon_id, keys=keys, key_prefix=addon.key_prefix\n+            profile.path, addon.addon_id, keys=keys, key_prefix=None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-            profile.path, addon.addon_id, keys=keys, key_prefix=addon.key_prefix\n-        )\n+            profile.path, addon.addon_id, keys=keys, )
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-            profile.prefs, defaults or {}, setting.pref, addon.key_prefix\n+            profile.prefs, defaults or {}, setting.pref, None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: defaults_error is read only when defaults is None, and that branch assigns it str(error) first
 research_vault/doctor.py::func/_setting_findings::-    defaults_error = ""\n+    defaults_error = "XXXX"
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
+# reason: an equivalent mutant: defaults_error is read only when defaults is None, and that branch assigns it str(error) first
 research_vault/doctor.py::func/_setting_findings::-    defaults_error = ""\n+    defaults_error = None
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/_setting_findings::-    keys = tuple(setting.pref for setting in settings)\n+    keys = None
 research_vault/doctor.py::func/_translator_formats_probe::-            "translator formats still answer 500 (closed route)",\n+            "TRANSLATOR FORMATS STILL ANSWER 500 (CLOSED ROUTE)",
 research_vault/doctor.py::func/_translator_formats_probe::-            "translator formats still answer 500 (closed route)",\n+            "XXtranslator formats still answer 500 (closed route)XX",
 research_vault/doctor.py::func/_translator_formats_probe::-            "translator formats still answer 500 (closed route)",\n+            None,
@@ -1092,36 +906,6 @@ research_vault/doctor.py::func/_zotero_probe::-            "local API preference
 research_vault/doctor.py::func/_zotero_probe::-            "local API preference is off — enable it in Settings, Advanced",\n+            "local api preference is off — enable it in settings, advanced",
 research_vault/doctor.py::func/_zotero_probe::-        return Probe("zotero", Result.UNREACHABLE, str(error))\n+        return Probe("zotero", Result.UNREACHABLE, None)
 research_vault/doctor.py::func/_zotero_probe::-        return Probe("zotero", Result.UNREACHABLE, str(error))\n+        return Probe("zotero", Result.UNREACHABLE, str(None))
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("advisory", lambda: _advisory_probe(profile, vault, config)),\n+        ("ADVISORY", lambda: _advisory_probe(profile, vault, config)),
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("advisory", lambda: _advisory_probe(profile, vault, config)),\n+        ("XXadvisoryXX", lambda: _advisory_probe(profile, vault, config)),
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("advisory", lambda: _advisory_probe(profile, vault, config)),\n+        ("advisory", lambda: _advisory_probe(None, vault, config)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("bbt-git", lambda: _bbt_git_probe(profile, vault)),\n+        ("BBT-GIT", lambda: _bbt_git_probe(profile, vault)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("bbt-git", lambda: _bbt_git_probe(profile, vault)),\n+        ("XXbbt-gitXX", lambda: _bbt_git_probe(profile, vault)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("bbt-git", lambda: _bbt_git_probe(profile, vault)),\n+        ("bbt-git", lambda: _bbt_git_probe(profile, None)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("compile-tool", lambda: _compile_tool_probe(vault)),\n+        ("COMPILE-TOOL", lambda: _compile_tool_probe(vault)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("compile-tool", lambda: _compile_tool_probe(vault)),\n+        ("XXcompile-toolXX", lambda: _compile_tool_probe(vault)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("compile-tool", lambda: _compile_tool_probe(vault)),\n+        ("compile-tool", lambda: _compile_tool_probe(None)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("fulltext-sync", lambda: _fulltext_sync_probe(profile)),\n+        ("FULLTEXT-SYNC", lambda: _fulltext_sync_probe(profile)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("fulltext-sync", lambda: _fulltext_sync_probe(profile)),\n+        ("XXfulltext-syncXX", lambda: _fulltext_sync_probe(profile)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("fulltext-sync", lambda: _fulltext_sync_probe(profile)),\n+        ("fulltext-sync", lambda: _fulltext_sync_probe(None)),
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("obsidian", lambda: _obsidian_probe(vault, config)),\n+        ("OBSIDIAN", lambda: _obsidian_probe(vault, config)),
-# reason: pending — Plan E code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("obsidian", lambda: _obsidian_probe(vault, config)),\n+        ("XXobsidianXX", lambda: _obsidian_probe(vault, config)),
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/doctor.py::func/cold_rows::-        ("plugins", lambda: _plugins_probe(profile, vault)),\n+        ("plugins", lambda: _plugins_probe(profile, None)),
 # reason: equivalent on the reachable inputs: guard_path always ends in .py (doctor.py:961), and importlib.util.spec_from_file_location returns a spec with a SourceFileLoader for any .py path, so spec and spec.loader are never None and line 966 never runs
 research_vault/doctor.py::func/expected_deny_rules::-            raise ImportError(f"cannot load {guard_path}")\n+            raise ImportError(None)
 # reason: equivalent on the reachable inputs: guard_path always ends in .py (doctor.py:961), and importlib.util.spec_from_file_location returns a spec with a SourceFileLoader for any .py path, so spec and spec.loader are never None and line 966 never runs
@@ -1745,10 +1529,6 @@ research_vault/inbox.py::func/append_entry::-    with queue_path.open("a", encod
 research_vault/inbox.py::func/append_entry::-    with queue_path.open("a", encoding="utf-8", newline="") as queue:\n+    with queue_path.open("a", encoding="utf-8", newline=None) as queue:
 research_vault/inbox.py::func/append_entry::-    with queue_path.open("a", encoding="utf-8", newline="") as queue:\n+    with queue_path.open("a", encoding=None, newline="") as queue:
 research_vault/inbox.py::func/append_entry::-    with queue_path.open("a", encoding="utf-8", newline="") as queue:\n+    with queue_path.open("a", newline="") as queue:
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/inbox.py::func/component_rows::-            rows[scope_id(entry.check, entry.target, entry.target_hash)] = entry\n+            rows[scope_id(entry.check, None, entry.target_hash)] = entry
-# reason: pending — Plan D code, re-measured and triaged at that plan's close (R72)
-research_vault/inbox.py::func/component_rows::-            rows[scope_id(entry.check, entry.target, entry.target_hash)] = entry\n+            rows[scope_id(entry.check, entry.target, None)] = entry
 research_vault/inbox.py::func/load::-                        "acknowledgment must reference one hash/fingerprint-coherent finding"\n+                        "ACKNOWLEDGMENT MUST REFERENCE ONE HASH/FINGERPRINT-COHERENT FINDING"
 research_vault/inbox.py::func/load::-                        "acknowledgment must reference one hash/fingerprint-coherent finding"\n+                        "XXacknowledgment must reference one hash/fingerprint-coherent findingXX"
 research_vault/inbox.py::func/load::-                        "acknowledgment must reference one hash/fingerprint-coherent finding"\n+                        None
@@ -2897,8 +2677,6 @@ research_vault/verify.py::func/_snapshot_path_hash::-        "special",\n+      
 research_vault/verify.py::func/_snapshot_path_hash::-        data = candidate_image.data or b""\n+        data = candidate_image.data or b"XXXX"
 # reason: equivalent: _git reads check only as `if check and result.returncode != 0` (gitstate.py:128), and None and False are both falsy
 research_vault/verify.py::func/_tracked_texts::-    listed = gitstate._git(repository, "ls-files", "-z", "--", "fulltext", check=False)\n+    listed = gitstate._git(repository, "ls-files", "-z", "--", "fulltext", check=None)
-# reason: equivalent: without the pathspec, ls-files lists every tracked path, but _tracked_texts' only consumer, check_tree, keeps only paths that start with b"fulltext/" (structure.py:486-487), so no row changes
-research_vault/verify.py::func/_tracked_texts::-    listed = gitstate._git(repository, "ls-files", "-z", "--", "fulltext", check=False)\n+    listed = gitstate._git(repository, "ls-files", "-z", "--", check=False)
 # reason: equivalent: ls-files exits 0 on a pathspec that matches nothing, so `XX--XX` only adds a pathspec that matches nothing (or, if such a root path exists, one that check_tree's b"fulltext/" filter at structure.py:486-487 drops); and without `--`, `fulltext` is still read as a pathspec, since no option or revision has that name
 research_vault/verify.py::func/_tracked_texts::-    listed = gitstate._git(repository, "ls-files", "-z", "--", "fulltext", check=False)\n+    listed = gitstate._git(repository, "ls-files", "-z", "XX--XX", "fulltext", check=False)
 # reason: equivalent: `git ls-files` takes no revision arguments, so every non-option argument is a pathspec and `fulltext` is read as one with or without `--` (checked with git 2.43.0, 2026-11-28: same -z output, exit 0 also on a pathspec that matches nothing)
