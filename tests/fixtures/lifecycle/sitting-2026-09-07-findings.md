@@ -1,6 +1,6 @@
 # Zotero test-instance sitting
 
-- server id: `Tdoqsn2J4q4h`  (production: `6LpvURP2E933`)
+- server id: `Tdoqsn2J4q4h` (production: `6LpvURP2E933`)
 - baseline Last-Modified-Version: 1707
 - authorize: key returned, remember=True
 - GUI edit on `ALKT2NF7`: version 0 -> 1708 (confirms §9)
