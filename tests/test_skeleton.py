@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 import research_vault
@@ -20,7 +21,10 @@ def test_version_and_result_enum():
 def test_plugin_manifest_valid():
     manifest = json.loads((REPO / ".claude-plugin" / "plugin.json").read_text())
     assert manifest["name"] == "research-vault"
-    assert manifest["version"] == "0.1.0"
+    # Plugin releases carry their own patch versions for marketplace updates.
+    assert re.fullmatch(
+        r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", manifest["version"]
+    )
     for key in ("description", "author", "license"):
         assert key in manifest
 

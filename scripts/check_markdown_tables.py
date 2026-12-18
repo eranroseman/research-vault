@@ -12,7 +12,12 @@ from markdown_it.rules_block.table import escapedSplit
 from mdit_py_plugins.front_matter import front_matter_plugin
 
 EXCLUDED_FILES = ("research_vault/templates/vault/index.md",)
-EXCLUDED_DIRS = (".superpowers", ".worktrees", ".claude/worktrees")
+EXCLUDED_DIRS = (
+    ".superpowers",
+    ".worktrees",
+    ".claude/worktrees",
+    "skills/ask-a-scientist/references",
+)
 
 PIPE = re.compile(r"(?<!\\)\|")
 BACKTICKS = re.compile(r"`+")

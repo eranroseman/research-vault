@@ -24,7 +24,7 @@ PACKAGE_DIR = REPOSITORY / "research_vault"
 
 # Control model (spec §7/§8): entry skills ship
 # `disable-model-invocation: true` so they never enter the model catalog;
-# every other shipped skill is a guard/reference skill, model-invoked AND
+# every other shipped skill is model-invocable AND
 # user-invocable, so it carries neither `disable-model-invocation` nor
 # `user-invocable`. This list grows by one name as each entry skill ships,
 # and shrinks only when a spec retires one (critical-analysis-report merged
@@ -128,8 +128,8 @@ def test_invocation_flags_match_the_ruled_control_model(skill_md):
         )
     else:
         assert "disable-model-invocation" not in data, (
-            f"{name} is a guard/reference skill (model-invoked AND "
-            "user-invocable) and must not ship disable-model-invocation"
+            f"{name} is model-invocable and "
+            "user-invocable and must not ship disable-model-invocation"
         )
     # Reserved for future machine contracts; no skill ships it yet (spec §7).
     assert "user-invocable" not in data, (

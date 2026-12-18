@@ -45,8 +45,9 @@ repos:
       # this markdown is read RAW by agents and carries numeric cross-references;
       # mdformat's default collapses ordered lists to all `1.`, so "item 6" would
       # point at nothing. It owns every tracked Markdown file except the ephemeral
-      # `.superpowers/`, `.worktrees/`, and `.claude/worktrees/` workspaces, plus
-      # the vault index below. A staged Markdown file joins this set automatically.
+      # `.superpowers/`, `.worktrees/`, and `.claude/worktrees/` workspaces, the
+      # exact upstream scientific-agents reference bundle, and the vault index
+      # below. A staged Markdown file joins this set automatically.
       # This hook is the scope authority; pyproject.toml's mdformat pin refers here
       # for upgrade review rather than copying a path list that could drift.
       # Vault-dialect templates (wikilinks, managed-region markers, Base embeds)
@@ -67,6 +68,7 @@ repos:
         entry: bash -c 'mdformat --number --wrap keep $(git ls-files -- "*.md" |
           grep -v -e "^\\.superpowers/" -e "^\\.worktrees/" -e
           "^\\.claude/worktrees/" -e
+          "^skills/ask-a-scientist/references/" -e
           "^research_vault/templates/vault/index\\.md$")'
         pass_filenames: false
         always_run: true

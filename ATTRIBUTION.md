@@ -4,7 +4,7 @@ research-vault is an original work, MIT licensed. The following third-party
 guidelines, tools, and source informed or are carried by its design. Every
 entry states what was taken and what was not.
 
-A vendored text file carries its provenance header at the top, or directly after the YAML frontmatter when the file must open with one (a skill or agent file). A vendored Obsidian plugin is byte for byte its upstream release and cannot carry a header: its record is `SOURCE.json` beside it (repository, tag, commit, asset hashes, licence, bundled dependencies, method, date), written only by `scripts/vendor_obsidian_plugin.py`. This document is the index, not the record.
+A vendored text file carries its provenance header at the top, or directly after the YAML frontmatter when the file must open with one (a skill or agent file). A vendored Obsidian plugin is byte for byte its upstream release and cannot carry a header: its record is `SOURCE.json` beside it (repository, tag, commit, asset hashes, licence, bundled dependencies, method, date), written only by `scripts/vendor_obsidian_plugin.py`. The byte-for-byte scientific-agents catalog, canonical profiles and license also have a `SOURCE.json` record, maintained by `scripts/vendor_scientific_agents.py`. This document is the index, not the record.
 
 ______________________________________________________________________
 
@@ -67,6 +67,8 @@ questions design asks, a tools line paired with the plugin's scoped Read hook,
 and user and project instructions omitted, four marked local edits. The
 upstream README and `CITATION.cff` ask to be cited; the plugin README repeats the
 request.
+
+The `ask-a-scientist` skill carries the same upstream project's complete catalog and all canonical `AGENTS.md` profiles from the revision recorded in [its provenance manifest](skills/ask-a-scientist/references/SOURCE.json). The canonical files are copied byte for byte under their catalog slugs and renamed as ordinary Markdown references. The bundled [MIT license](skills/ask-a-scientist/references/LICENSE.md) carries the K-Dense copyright and permission notice. The consultation skill itself is this repository's own.
 
 **[hutzelmann/thesis-proposal-skills](https://github.com/hutzelmann/thesis-proposal-skills)**
 — MIT, © 2026 Thomas Hutzelmann, vendored at pin `c7011332` (v0.10.0): the nine upstream

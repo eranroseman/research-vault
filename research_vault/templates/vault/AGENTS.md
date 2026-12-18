@@ -8,7 +8,7 @@ This is a research-vault vault. `literature/`, `log/`, `log.md`, `inbox/review-q
 
 Evidence is added to Zotero and projected into `literature/` — evidence notes exist only by projection, never by hand. Read `wiki/index.md` and recent `log/` entries before editing; review findings live in `inbox/review-queue.md`.
 
-Prefer the two model-invocable research-vault skills over generic drafting, even for free-form requests: run `evidence-conventions` for claim syntax and `synthesis-conventions` for the rules of the compiled layer.
+Prefer the research-vault drafting conventions over generic drafting, even for free-form requests. Run `evidence-conventions` for claim syntax and `synthesis-conventions` for the rules of the compiled layer. Use `ask-a-scientist` for specialist scientific or engineering advice during any task. The person and the agent can invoke these skills.
 
 These eight are the user-invoked entry points — type the name to run one; an agent cannot reach them on its own:
 
