@@ -1226,6 +1226,8 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "run /experiment-proposal:design first" in text
     assert "not frozen" in text
     assert "no quote, no pass" in text.lower()
+    # Issue #361: an interactive run tells the user it is waiting.
+    assert "Steps 2, 3 and 6 wait for the user and say so." in text
     assert "confirmed by the user" in text
     assert "(fix N applied)" in text
     assert "Which fixes" in text
