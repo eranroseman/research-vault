@@ -20,11 +20,13 @@ and cuts the abstract at 1,500. The wrapper uses
 proposal/notes/lit-search-judged.txt in the working directory when it exists.
 --exclude FILE selects another file; --no-exclude disables filtering. The
 judged file may start with # target: N to cap managed keeps. It has
-one record per line `<DOI or title> | <kept or rejected> | <reason>`, of which only the first
-field is read; every record whose DOI or title it holds is dropped, except, in
-search mode, a record whose title is the query itself (compared normalized):
-that search is the title lookup for a source's DOI, and the source is in the
-judged file by its title. --out writes the records to that file instead.
+one record per line `<DOI or title> | <kept or rejected> | <reason>`. The
+exclusion reads only the first field: every record whose DOI or title it holds
+is dropped, except, in search mode, a record whose title is the query itself
+(compared normalized): that search is the title lookup for a source's DOI, and
+the source is in the judged file by its title. A managed round also reads the
+second field: each `kept` counts toward the target. --out writes the records to
+that file instead.
 With --judge and a judged file, save the candidate order and print a round ID.
 Run record-round with that ID and one verdict and reason per candidate before
 the next round. A lock file beside the judged ledger coordinates these calls.
