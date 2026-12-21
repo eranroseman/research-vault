@@ -1111,7 +1111,12 @@ def current_review_defects(
                 "row-quote-verbatim",
                 item_id,
             )
-        if quotes and all(_norm(q.lstrip("# ")) in headings for q in quotes):
+        # Item 3.2 asks for the headings themselves, so a heading is its evidence.
+        if (
+            item_id != "3.2"
+            and quotes
+            and all(_norm(q.lstrip("# ")) in headings for q in quotes)
+        ):
             add(
                 row.line,
                 f"row {item_id} passes on a heading alone; quote the passage that shows the item",

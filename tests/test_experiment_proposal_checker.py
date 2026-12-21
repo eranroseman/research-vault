@@ -3235,6 +3235,14 @@ def test_codex_project_config_line_endings(project, home, newline):
             False,
         ),
         ("10.5", 'pass: "## Design" (line 1)', "row-quote-heading", True),
+        # Item 3.2 asks for the headings themselves, so a heading is its evidence.
+        ("3.2", 'pass: "## Design" (line 1)', "row-quote-heading", False),
+        (
+            "3.2",
+            'pass: "Procedure" (heading) and "Design" (heading).',
+            "row-quote-heading",
+            False,
+        ),
         (
             "10.5",
             'pass: "Design" (heading) and "a quoted passage" (Design)',
