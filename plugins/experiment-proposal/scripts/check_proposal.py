@@ -1781,6 +1781,16 @@ def _citation_numbers(match: re.Match[str]) -> set[int]:
     return numbers
 
 
+def _reversed_ranges(match: re.Match[str]) -> list[str]:
+    """The ranges of one citation that run backward, as written: each names no
+    entry, so it would otherwise vanish from the counts without a word."""
+    return [
+        part
+        for part in re.split(r"\s*,\s*", match.group(1))
+        if (span := RANGE.match(part)) and int(span.group(1)) > int(span.group(2))
+    ]
+
+
 def cited_numbers(text: str) -> set[int]:
     """Every entry number a `[n]`, `[n, m]` or `[n-m]` citation in the text names."""
     numbers: set[int] = set()
@@ -1852,6 +1862,24 @@ def _citation_text(lines: Sequence[str]) -> str:
     return "\n".join(_blank(line, INLINE_CODE) if line else "\0" for line in lines)
 
 
+def _repeated_labels(add: Adder, numbered: Sequence[tuple[int, str]]) -> None:
+    """`[n]` mode: a label on a second entry. The list total counts both
+    entries and a citation can count one, so the counts disagree unexplained."""
+    seen: set[int] = set()
+    for line, text in numbered:
+        if (entry := NUMBERED_ENTRY.match(text)) is None:
+            continue
+        number = int(entry.group(1))
+        if number in seen:
+            add(
+                line,
+                f"references: [{number}] labels more than one entry",
+                "reference-label",
+                "3.3",
+            )
+        seen.add(number)
+
+
 def _count_numbered(
     add: Adder,
     body_lines: Sequence[str],
@@ -1867,6 +1895,13 @@ def _count_numbered(
     for match in CITATION.finditer(body_text):
         line += body_text.count("\n", offset, match.start())
         offset = match.start()
+        for part in _reversed_ranges(match):
+            add(
+                line,
+                f"references: [{part}] is a reversed range and names no entry",
+                "citation-range",
+                "3.3",
+            )
         refs = _citation_numbers(match)
         cited.update(refs)
         if absent := refs - numbers:
@@ -2021,6 +2056,10 @@ def check_draft(
             r_start, r_end = block(review_index)
             section_lines = [clean(line) for line in lines[r_start:r_end]]
             if listed and all(NUMBERED_ENTRY.match(line) for line in listed):
+                _repeated_labels(
+                    add,
+                    [(n, clean(lines[n - 1])) for n in range(start + 1, end + 1)],
+                )
                 cited = _count_numbered(add, body_lines, listed, section_lines)
             else:
                 cited = _count_author_year(entries, " ".join(section_lines), body)

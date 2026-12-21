@@ -2929,6 +2929,40 @@ def test_duplicate_numbered_entries_count_as_one_cited_number(tmp_path):
     assert result.returncode == 1
     assert "references: 15 entries in the list" in result.stderr
     assert "cites 14 of the list's 15 entries" in result.stdout
+    # Issue #359: the repeated label is named, on the second entry's line.
+    line = (
+        text.splitlines().index(
+            "[3] Author 15. 2015. A paper about pointing, number 15. A Journal."
+        )
+        + 1
+    )
+    assert (
+        f"{path}:{line}: references: [3] labels more than one entry [reference-label; item 3.3]"
+        in result.stdout.splitlines()
+    )
+
+
+@pytest.mark.parametrize("written", ["[5-3]", "[1, 5\u20133]"])
+def test_a_reversed_citation_range_is_a_defect_at_its_line(tmp_path, written):
+    """Issue #359: the range names no entry, and the writer is told which."""
+    path = tmp_path / "draft.md"
+    text = _numbered_draft(extra_citation=f", {written}")
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    assert result.returncode == 1
+    line = next(n for n, row in enumerate(text.splitlines(), 1) if written in row)
+    span = written.strip("[]").split(", ")[-1]
+    assert result.stdout.splitlines() == [
+        f"{path}:{line}: references: [{span}] is a reversed range and names no entry [citation-range; item 3.3]"
+    ]
+
+
+def test_a_reversed_range_in_an_appendix_is_ignored(tmp_path):
+    path = tmp_path / "draft.md"
+    text = _numbered_draft().replace("Welcome.", "Welcome. See [5-3].")
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    assert result.returncode == 0, result.stdout
 
 
 @pytest.mark.parametrize(
@@ -3595,6 +3629,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "amendments-last": frozenset([None]),
     "checker-line": frozenset(["3.1"]),
     "citation-no-entry": frozenset(["3.3"]),
+    "citation-range": frozenset(["3.3"]),
     "contributions": frozenset(["4.3"]),
     "decision-length": frozenset(["1.1"]),
     "draft-checker-status": frozenset(["3.1"]),
@@ -3628,6 +3663,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "pass-placeholder": frozenset(["8.9"]),
     "readiness-count": frozenset(["13.5"]),
     "readiness-pass": frozenset(["13.5"]),
+    "reference-label": frozenset(["3.3"]),
     "references-count": frozenset(["5.1"]),
     "references-heading": frozenset(["5.1"]),
     "references-section": frozenset(["5.1"]),
@@ -3664,7 +3700,9 @@ def test_every_rule_names_its_item(tmp_path):
     shape, evidence = _contract_reviews()
     draft_path = tmp_path / "evidence.md"
     draft_path.write_text("## Design\n\na quoted passage\n")
-    numbered = _numbered_draft(cited=8, extra_citation=", [99]")
+    numbered = _numbered_draft(cited=8, extra_citation=", [99], [5-3]").replace(
+        "[28] Author", "[3] Author"
+    )
     cases = [
         ("brief", open_brief, ()),
         ("brief", frozen, ()),
