@@ -951,3 +951,67 @@ def test_a_ledger_without_a_target_has_no_cap(judged_project, capsys):
     )
     assert wrapper.main([*command, '[["kept", "claim"], ["kept", "claim"]]']) == 0
     assert capsys.readouterr().err.endswith("(4 kept, 0 rejected)\n")
+
+
+# --------------------------------------------------------------------------
+# Issue #358: an index's credential stays within the origin it was sent to
+# --------------------------------------------------------------------------
+
+_SENT_TO = "https://api.opencitations.net/index/v2/references/doi:10.1000/x"
+
+
+def _redirected(to: str, headers: dict[str, str]):
+    """The request urllib would send next, from synthetic metadata: no socket."""
+    import email.message
+    import urllib.request
+
+    handler = next(
+        h for h in wrapper.common._OPENER.handlers if isinstance(h, wrapper.OriginBound)
+    )
+    request = urllib.request.Request(_SENT_TO, headers=headers)
+    return handler.redirect_request(
+        request, None, 302, "Found", email.message.Message(), to
+    )
+
+
+@pytest.mark.parametrize(
+    ("to", "kept"),
+    [
+        ("https://api.opencitations.net/index/v2/other", True),
+        ("https://api.opencitations.net:443/index/v2/other", True),
+        ("https://elsewhere.example/index/v2/other", False),
+        ("https://opencitations.net/index/v2/other", False),
+        ("http://api.opencitations.net/index/v2/other", False),
+        ("https://api.opencitations.net:8443/index/v2/other", False),
+    ],
+)
+def test_a_credential_follows_a_redirect_only_within_its_origin(to, kept):
+    new = _redirected(to, {"authorization": "secret", "User-Agent": "ua"})
+    assert new.full_url == to
+    assert new.get_header("User-agent") == "ua"
+    assert (new.get_header("Authorization") == "secret") is kept
+
+
+def test_a_request_without_a_credential_redirects_as_before():
+    new = _redirected("https://elsewhere.example/feed", {"User-Agent": "ua"})
+    assert new.full_url == "https://elsewhere.example/feed"
+    assert new.header_items() == [("User-agent", "ua")]
+
+
+def test_the_vendored_fetch_opens_through_the_opener_the_wrapper_replaces():
+    """The wrapper rebinds the vendored module's opener. If a re-vendor renamed
+    it, the rebinding would bind nothing and the policy would be lost silently."""
+    import urllib.request
+
+    common = wrapper.common
+    assert "_OPENER" in common._get.__code__.co_names
+    cookies = [
+        h
+        for h in common._OPENER.handlers
+        if isinstance(h, urllib.request.HTTPCookieProcessor)
+    ]
+    # The DBLP challenge policy rides the same jar as before.
+    assert [h.cookiejar for h in cookies] == [common._JAR]
+    assert not any(
+        isinstance(h, wrapper.OriginBound) for h in common._PASS_OPENER.handlers
+    )
