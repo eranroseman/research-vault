@@ -8,7 +8,7 @@ Trust-first academic research on a personal knowledge vault: every claim traceab
 
 **Vault**: A private git repository of markdown notes — the researcher's durable knowledge store, built to outlive its tools (ADR 0001) as an OKF bundle.
 
-**Type (OKF)**: A note's kind, derived from its folder — `literature/` → literature, `log/` → log, `daily/` → daily, `inbox/` → fleeting, and only `projects/<name>/draft.md` → project. `wiki/` derives none: the compile tool writes its own `type` values (source, concept, entity, meta). `fulltext/` notes carry `type: fulltext` by construction, and that type is reserved for them: a text file moved anywhere else is refused at commit. Notes under `system/` and at the vault root carry any non-empty type, freely chosen.
+**Type (OKF)**: A note's kind, derived from its folder — `literature/` → literature, `log/` → log, `daily/` → daily, `inbox/` → fleeting, `TaskNotes/` → task, and only `projects/<name>/draft.md` → project. `wiki/` derives none: the compile tool writes its own `type` values (source, concept, entity, meta). `fulltext/` notes carry `type: fulltext` by construction, and that type is reserved for them: a text file moved anywhere else is refused at commit. Notes under `system/` and at the vault root carry any non-empty type, freely chosen.
 
 **Evidence layer**: The vault's machine-projected record of captured sources (`literature/`); never free-written.
 
@@ -27,7 +27,9 @@ _Avoid_: synthesis layer, synthesis note (the layer moved under `wiki/` and took
 
 **Daily note**: The person's diary (`daily/`), typed `daily` at any depth, written by Obsidian's Daily notes. Not a machine surface.
 
-**System folder**: The vault's support artifacts (`system/`): templates, bases, the CSL file (`system/bibliography.json`) and the applied propagation plans (`system/propagations/`).
+**Task note**: One task as a note (`TaskNotes/`), typed `task` at any depth, written by the TaskNotes plugin in its default folders. Not a machine surface; not a fleeting capture.
+
+**System folder**: The vault's support artifacts (`system/`): templates, bases, the CSL file (`system/bibliography.json`), the Obsidian seed record (`system/obsidian-seed.json`) and the applied propagation plans (`system/propagations/`).
 
 **Propagation plan**: The computed description of one re-key pass — the old→new mapping, the item key behind it, the note rename, every surface to rewrite with its hash as it stands — printed for a person to approve and applied only against its own sha256. The applied plan, kept under `system/propagations/` and never rewritten, is the record a reader follows an old key forward through and the residue check reads.
 
