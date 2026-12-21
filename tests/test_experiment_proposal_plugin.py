@@ -1012,7 +1012,7 @@ def _words(path: Path) -> int:
 
 
 WORD_BUDGETS = {
-    "skills/design/SKILL.md": 1750,
+    "skills/design/SKILL.md": 1800,
     "skills/review/SKILL.md": 1300,
     "skills/lit-search/SKILL.md": 900,
     "references/brief.md": 750,
@@ -1047,9 +1047,9 @@ def test_the_brief_shape_names_the_unstated_contingency_and_the_partial_answer()
         "extracted from <file>, <location>",
         "names who supplied each part",
         "a provisional entry or a partial answer",
-        # Ruled 2026-12-21: scenario 3 at 0.4.0 held item 6.2 open on sources
-        # its own Open items command was listed to find.
-        "never a source a listed lit-search command will supply",
+        "the exact words supplied, punctuation included",
+        "every missing required detail",
+        "`design` for this skill's own recommendation",
     ):
         assert phrase in text
 
@@ -1123,7 +1123,19 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
         "Ask only:",
         "states a usable part",
         "once the answer covers what the checklist item requires",
-        "a source such a command will supply is no missing detail",
+        # Ruled 2026-12-21: scenario 3 at 0.4.0 held item 6.2 open on sources
+        # its own Open items command was listed to find. The rule is for an
+        # answer in a round: scenario 2's key keeps 6.2 weak at extraction.
+        "An answer that leaves only sources for such a command to find settles its item",
+        # Scenario 9 at 0.4.0, both runs: 2.5 weakened by 7.9's gap, and a
+        # partial answer written for the contradicted 2.2.
+        "another item's gap never weakens it",
+        "Write no partial answer for it",
+        "every missing required detail",
+        # Scenario 10 at 0.4.0: the change to 7.1 waited on the conflict
+        # question, and the skill's own timeline was credited to the user.
+        "Rewrite that entry in the same turn, and no other",
+        "a recommendation of your own to `design`",
         "is a suggestion the user may decline",
         "Item <ID> partial: confirmed",
         "unless the user asks to change it",

@@ -31,7 +31,7 @@ One entry under Decisions per answered design-tree item (the checklist items who
 - Source: user, round 3
 ```
 
-The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes". Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in. A Source may quote several passages with their locations and names who supplied each part, e.g. `Source: user, round 2 (the criteria); hci-researcher (the screening method)`. Attribute only the user's own words to them. When extracting without a stated contingency write `Would change if: Not stated in the material.`
+The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes". Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, `design` for this skill's own recommendation, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in. A Source may quote several passages with their locations and names who supplied each part, e.g. `Source: user, round 2 (the criteria); hci-researcher (the screening method)`. Attribute only the user's own words to them. When extracting without a stated contingency write `Would change if: Not stated in the material.`
 
 `Status:` is one of three words:
 
@@ -47,7 +47,7 @@ For a fact verified against a source in this session, write `- <fact>: <value> (
 
 ## Open items
 
-A partial answer preserves a confirmed part (the exact words supplied) and a gap (the missing required detail, never a source a listed lit-search command will supply) without a Decision entry. An agent run omits an unsupported decision and names the input needed in its reply. Use `user, round N` or `extracted from <file>, <location>` as source.
+A partial answer preserves a confirmed part (the exact words supplied, punctuation included) and a gap (every missing required detail) without a Decision entry. An agent run omits an unsupported decision and names the input needed in its reply. Use `user, round N` or `extracted from <file>, <location>` as source.
 
 ```text
 1. Item <ID> partial: confirmed "<their words>" (<source>); needs: <the detail>
