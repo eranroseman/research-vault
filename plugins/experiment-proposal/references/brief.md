@@ -47,7 +47,7 @@ For a fact verified against a source in this session, write `- <fact>: <value> (
 
 ## Open items
 
-A partial answer preserves a confirmed part (the exact words supplied) and a gap (the missing required detail) without a Decision entry. An agent run omits an unsupported decision and names the input needed in its reply. Use `user, round N` or `extracted from <file>, <location>` as source.
+A partial answer preserves a confirmed part (the exact words supplied) and a gap (the missing required detail, never a source a listed lit-search command will supply) without a Decision entry. An agent run omits an unsupported decision and names the input needed in its reply. Use `user, round N` or `extracted from <file>, <location>` as source.
 
 ```text
 1. Item <ID> partial: confirmed "<their words>" (<source>); needs: <the detail>
