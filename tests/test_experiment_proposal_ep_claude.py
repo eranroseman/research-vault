@@ -4,7 +4,7 @@ stand-in ``claude`` that prints what it was given.
 Harness: ``docs/research/2026-10-13-experiment-proposal-evals/README.md``. The
 wrapper unsets the variables a parent session passes to its children, and with
 ``--at <rev>`` loads the plugin as committed at ``<rev>``, from a fresh
-private directory, and prints the plugin's tree id.
+private read-only directory the session may read, and prints the plugin's tree id.
 """
 
 import os
@@ -89,9 +89,16 @@ def test_at_loads_the_committed_plugin_not_the_working_copy(scratch):
     (repo / MANIFEST).write_text('{"version": "edited mid-run"}\n')
     result = _run(scratch, "--at", "HEAD", "-p", "hello")
     assert result.returncode == 0, result.stderr
-    flag, plugin_dir, *rest = _args(result.stdout)
+    add_flag, added, flag, plugin_dir, *rest = _args(result.stdout)
     assert (flag, rest) == ("--plugin-dir", ["-p", "hello"])
+    # A restricted session's file tools stop at the working directories, so the
+    # plugin directory is one of them, ahead of --plugin-dir, which ends the
+    # list --add-dir takes; read-only, so a session cannot edit what it loads.
+    assert (add_flag, added) == ("--add-dir", plugin_dir)
     plugin_dir = Path(plugin_dir)
+    assert not any(
+        path.stat().st_mode & 0o222 for path in (plugin_dir, *plugin_dir.rglob("*"))
+    )
     assert plugin_dir.parent == scratch["tmp"]
     assert plugin_dir.name.startswith(f"ep-plugin-{tree}.")
     assert plugin_dir.stat().st_mode & 0o077 == 0
@@ -110,7 +117,7 @@ def test_the_tree_id_outlives_a_commit_that_keeps_the_plugin(scratch):
     after = _run(scratch, "--at", "HEAD")
     assert before.returncode == after.returncode == 0
     assert before.stderr.split("(")[0] == after.stderr.split("(")[0]
-    dirs = [Path(_args(r.stdout)[1]) for r in (before, after)]
+    dirs = [Path(_args(r.stdout)[3]) for r in (before, after)]
     assert dirs[0] != dirs[1]
     assert dirs[0].name[: -len(".XXXXXX")] == dirs[1].name[: -len(".XXXXXX")]
 

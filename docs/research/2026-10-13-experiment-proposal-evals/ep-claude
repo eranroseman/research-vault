@@ -6,8 +6,11 @@
 #   loads the plugin as committed at <rev>, not as it stands in a checkout:
 #   plugins/experiment-proposal at <rev> is extracted into a fresh private
 #   directory and passed as --plugin-dir, so an edit made while a run is going
-#   cannot reach it. The plugin's tree id is printed on stderr; a record cites
-#   it, and it survives a rebase that keeps the plugin's content.
+#   cannot reach it. The directory is made read-only and passed as --add-dir
+#   too, so a --restricted session, whose file tools stop at the working
+#   directories, can read the skill's references and cannot edit them. The
+#   plugin's tree id is printed on stderr; a record cites it, and it survives
+#   a rebase that keeps the plugin's content.
 set -euo pipefail
 
 if [[ ${1-} == --at ]]; then
@@ -30,8 +33,10 @@ if [[ ${1-} == --at ]]; then
   }
   dir=$(mktemp -d "${TMPDIR:-/tmp}/ep-plugin-$tree.XXXXXX")
   git -C "$repo" archive "$tree" | tar -x -C "$dir"
+  chmod -R a-w "$dir"
   echo "ep-claude: plugin tree $tree ($rev)" >&2
-  set -- --plugin-dir "$dir" "$@"
+  # --add-dir takes several directories; --plugin-dir after it ends its list.
+  set -- --add-dir "$dir" --plugin-dir "$dir" "$@"
 fi
 
 exec env -u CLAUDECODE -u CLAUDE_AGENT_SDK_VERSION -u CLAUDE_CODE_CHILD_SESSION \
