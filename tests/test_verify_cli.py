@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections import Counter
@@ -2911,6 +2912,29 @@ def test_ack_clears_the_failed_verification_marker(fixture_vault, capsys):
         == 0
     )
     assert "[failed-verification::" not in draft.read_text()
+
+
+@pytest.mark.parametrize(
+    ("check", "target"),
+    [
+        ("quote", "smith2020#^c-1"),
+        ("citation-key", "smith2020"),
+        ("quote", "path-bytes:projects/draft.md"),
+    ],
+)
+def test_clear_marker_for_leaves_a_file_behind_a_symlinked_folder(
+    tmp_vault, tmp_path_factory, check, target
+):
+    """#299: the clearer rewrote the files behind a symlinked `projects/`."""
+    outside = tmp_path_factory.mktemp("outside") / "draft.md"
+    text = f"- x [@smith2020] [failed-verification:: {check}/2026-08-16] ^c-1\n"
+    outside.write_text(text)
+    folder = tmp_vault / "projects"
+    if folder.is_dir():
+        shutil.rmtree(folder)
+    folder.symlink_to(outside.parent, target_is_directory=True)
+    assert markers.clear_marker_for(tmp_vault, check, target) is False
+    assert outside.read_text() == text
 
 
 def test_clear_marker_for_clears_a_file_target_and_refuses_other_shapes(net_vault):

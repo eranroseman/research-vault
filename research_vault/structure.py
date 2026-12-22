@@ -92,6 +92,33 @@ def is_excluded(path: Path, vault: Path) -> bool:
     )
 
 
+def is_real_folder(vault: Path, relative: str) -> bool:
+    """Whether a walk may start at this folder of the vault (#299).
+
+    `glob` and `rglob` never descend into a nested symlink but do enter a
+    starting path that is one, so a symlinked `wiki/` had files outside the
+    vault read, and by the marker clearer rewritten, as its own. Every walk that
+    starts below the vault root asks this first; a test pins that."""
+    current = vault
+    for part in relative.split("/"):
+        current /= part
+        if current.is_symlink():
+            return False
+    return current.is_dir()
+
+
+def folder_paths(vault: Path, folder: str, pattern: str) -> list[Path]:
+    """The non-excluded paths under one folder of the vault, sorted; none when
+    the folder is a symlink or no directory."""
+    if not is_real_folder(vault, folder):
+        return []
+    return [
+        path
+        for path in sorted((vault / folder).glob(pattern))
+        if not is_excluded(path, vault)
+    ]
+
+
 def is_fleeting(relative: str) -> bool:
     return relative.startswith("inbox/") and relative != "inbox/review-queue.md"
 
@@ -267,7 +294,7 @@ def check_log_dir(vault_root) -> list[Outcome]:
 
     vault = Path(vault_root)
     log_dir = vault / "log"
-    if not log_dir.is_dir():
+    if not is_real_folder(vault, "log"):
         return []
     rows: list[Outcome] = []
     for child in sorted(log_dir.iterdir()):
@@ -449,7 +476,7 @@ def check_tree(
         else Outcome("tree", "vault", Result.MATCHED, "matched")
     ]
     literature = vault / "literature"
-    if literature.is_dir():
+    if is_real_folder(vault, "literature"):
         for child in sorted(literature.iterdir()):
             # One rule for both flat machine folders, log/ and literature/: the
             # sentinel, OS litter and a dot-directory (a sync tool's store, which
@@ -511,7 +538,7 @@ def _committed_texts(vault: Path) -> set[bytes]:
     """Every file under `fulltext/` in a committed candidate's tree: each is a
     tracked text, so no walker predicate filters them."""
     text_layer = vault / _FULLTEXT_DIR
-    if not text_layer.is_dir():
+    if not is_real_folder(vault, _FULLTEXT_DIR):
         return set()
     return {
         os.fsencode(path.relative_to(vault).as_posix())
@@ -542,7 +569,7 @@ def check_text_layer(vault_root) -> list[Outcome]:
 
     vault = Path(vault_root)
     folder = vault / fulltext.FULLTEXT_DIR
-    if not folder.is_dir():
+    if not is_real_folder(vault, fulltext.FULLTEXT_DIR):
         return [
             Outcome(
                 "text-layer",

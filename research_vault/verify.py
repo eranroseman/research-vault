@@ -1175,6 +1175,18 @@ def _compiled_layer_rows(vault, repository, snapshots) -> list:
     return rows
 
 
+def _note_files(vault: Path) -> list[Path]:
+    """The notes `file_outcomes` reads, `literature/` flat as every reader of it
+    globs (`_claim_notes`, the captured set, the linter, `--all`): a nested file
+    is a literature note nowhere, so nothing here stamps a claim
+    `clear_marker_for` cannot reach."""
+    return structure.folder_paths(vault, "literature", "*.md") + [
+        path
+        for folder in ("wiki", "projects")
+        for path in structure.folder_paths(vault, folder, "**/*.md")
+    ]
+
+
 def _plan_state(
     vault_root,
     network=True,
@@ -1214,20 +1226,7 @@ def _plan_state(
                 reason,
             )
         )
-    # `literature/` flat, as every reader of it globs (`_claim_notes`, the
-    # captured set, the linter, `--all`): a nested file is a literature note
-    # nowhere, so nothing here stamps a claim `clear_marker_for` cannot reach.
-    note_files = [
-        path
-        for path in sorted((vault / "literature").glob("*.md"))
-        if not structure.is_excluded(path, vault)
-    ] + [
-        path
-        for folder in ("wiki", "projects")
-        for path in sorted((vault / folder).rglob("*.md"))
-        if not structure.is_excluded(path, vault)
-    ]
-    for path in note_files:
+    for path in _note_files(vault):
         raw.extend(file_outcomes(vault, path, bibliography_universe))
     for path in sorted(vault.rglob("*.md")):
         if structure.is_excluded(path, vault):

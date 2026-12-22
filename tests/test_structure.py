@@ -488,6 +488,139 @@ def test_every_walker_in_the_package_uses_the_one_predicate():
     assert allowed == set(_NOT_NOTE_WALKS), set(_NOT_NOTE_WALKS) - allowed
 
 
+def _folder_walks():
+    """Each live-tree walk that starts at a folder of the vault, with the
+    folder and what it answers when the folder is empty."""
+    from research_vault import (
+        capture,
+        captured,
+        compiled,
+        lifecycle,
+        lints,
+        markers,
+        okf,
+        propagate,
+        verify,
+    )
+    from research_vault import compile as compile_mod
+
+    return {
+        "disputed-links": ("wiki", lints.disputed_claim_links, (set(), [])),
+        "textual": ("wiki", lambda v: captured._textual(v, []), []),
+        "verify-wiki": ("wiki", verify._note_files, []),
+        "compiled": ("wiki", compiled._walk, ({}, {"wiki": "symlink"})),
+        "verify-projects": ("projects", verify._note_files, []),
+        "markers-projects": ("projects", markers._claim_notes, []),
+        "published-paths": (
+            "projects",
+            lambda v: lints._current_paths(v, "projects/brief"),
+            set(),
+        ),
+        "verify-literature": ("literature", verify._note_files, []),
+        "markers-literature": ("literature", markers._claim_notes, []),
+        "captured": ("literature", captured._read_notes, ([], [])),
+        "captured-keys": ("literature", capture._captured_keys, set()),
+        "capture-all": ("literature", capture._every_note, ([], [])),
+        "lifecycle": ("literature", lifecycle._provenances, []),
+        "compile": (
+            "literature",
+            lambda v: list(compile_mod._selected_notes(v, {"out"})),
+            [],
+        ),
+        "tree": (
+            "literature",
+            lambda v: [o for o in structure.check_tree(v) if o.target != "vault"],
+            [],
+        ),
+        "log-dir": ("log", structure.check_log_dir, []),
+        "okf-days": ("log", okf.day_files, []),
+        "text-layer": (
+            "fulltext",
+            lambda v: [o.result for o in structure.check_text_layer(v)],
+            [Result.SKIPPED],
+        ),
+        "records": ("system", propagate.read_records, []),
+    }
+
+
+@pytest.mark.parametrize("walk", sorted(_folder_walks()))
+def test_no_walk_reads_behind_a_symlinked_folder(tmp_path, walk):
+    """#299: `glob` and `rglob` enter a starting path that is a symlink, so a
+    folder pointing out of the vault had its files read as the vault's own."""
+    folder, read, empty = _folder_walks()[walk]
+    vault, outside = tmp_path / "vault", tmp_path / "outside"
+    note = (
+        '---\ntype: "literature"\nzotero-server-id: "S"\nzotero-item-key: "OUTSIDE1"\n'
+        'zotero-item-version: 1\ncitationKey: "out"\nattachments:\nfulltext:\n---\n'
+        "- x [disputes:: y] [supports:: [[out#^c-1]]] [@nobody] ^c-2\n"
+    )
+    for relative in ("out.md", "brief/draft.md", "2026-12-22.md", "stray.pdf"):
+        (outside / relative).parent.mkdir(parents=True, exist_ok=True)
+        (outside / relative).write_text(note)
+    (outside / "bad.md").write_text("---\ntype: [\n---\n")
+    record = outside / "propagations" / "propagate-x.json"
+    record.parent.mkdir()
+    record.write_text("{}")
+    vault.mkdir()
+    (vault / folder).symlink_to(outside, target_is_directory=True)
+    assert read(vault) == empty
+
+
+# Walks that start below the vault root without `structure.is_real_folder`,
+# keyed as `_NOT_NOTE_WALKS` is; each says what stands in for the guard.
+_UNGUARDED_FOLDER_WALKS = {
+    "scaffold.py::_template_files": "the package's own template tree, not a vault",
+    "scaffold.py::_add_empty_root_sentinels": "`_reject_owned_symlinks` has refused a symlinked root",
+    "scaffold.py::_preflight_conflicts": "the same refusal, before any write",
+    "compiled.py::_walk": "reports a symlinked `wiki` as a node of its own",
+    "compiled.py::journal_hashes": "the compile tool's journals under .vault-meta/, no vault folder",
+    "publish.py::project_note": "`project_dir` has refused a symlink at every component",
+}
+
+
+def _walks_the_vault_root(call: ast.Call) -> bool:
+    """`vault.rglob(...)` or `os.walk(vault)`: a walk of the whole vault, which
+    does not descend into a symlinked child."""
+    assert isinstance(call.func, ast.Attribute)
+    start = call.func.value
+    if isinstance(start, ast.Name) and start.id == "os" and call.args:
+        start = call.args[0]
+    return isinstance(start, ast.Name) and start.id == "vault"
+
+
+def test_every_walk_of_a_vault_folder_asks_whether_it_is_real():
+    """#299: every `glob`, `rglob`, `iterdir` and `walk` starts at the vault
+    root, or its function calls `is_real_folder`, or it is listed above."""
+    root = Path(__file__).resolve().parents[1] / "research_vault"
+    offenders, allowed = [], set()
+    for module in sorted(root.glob("*.py")):
+        for function in ast.walk(package_ast(module)):
+            if not isinstance(function, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            calls = [
+                node
+                for node in ast.walk(function)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            ]
+            guarded = any(
+                isinstance(node, ast.Call)
+                and "is_real_folder"
+                in (getattr(node.func, "id", ""), getattr(node.func, "attr", ""))
+                for node in ast.walk(function)
+            )
+            key = f"{module.name}::{function.name}"
+            for call in calls:
+                assert isinstance(call.func, ast.Attribute)
+                if call.func.attr not in _WALK_CALLS or _walks_the_vault_root(call):
+                    continue
+                if key in _UNGUARDED_FOLDER_WALKS:
+                    allowed.add(key)
+                elif not guarded:
+                    offenders.append(f"{module.name}:{call.lineno}")
+    assert offenders == [], offenders
+    assert allowed == set(_UNGUARDED_FOLDER_WALKS)
+
+
 def test_a_plugin_readme_under_the_config_dir_is_not_checked(tmp_path):
     """The #194 report: a community plugin's `.md` under `.obsidian/` was held
     to OKF §11 rules 1-2 and blocked the commit."""

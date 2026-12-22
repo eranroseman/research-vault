@@ -42,9 +42,7 @@ def _read_notes(vault: Path) -> tuple[list[_Entry], list[Outcome]]:
     """
     entries: list[_Entry] = []
     outcomes: list[Outcome] = []
-    for path in sorted((vault / "literature").glob("*.md")):
-        if structure.is_excluded(path, vault):
-            continue
+    for path in structure.folder_paths(vault, "literature", "*.md"):
         relative = f"literature/{path.name}"
         target = RepoPath(os.fsencode(relative))
         try:
@@ -181,14 +179,12 @@ def _reportable(text: str) -> str:
 
 def _textual(vault: Path, entries: list[_Entry]) -> list[Outcome]:
     outcomes: list[Outcome] = []
-    wiki = vault / "wiki"
-    if not wiki.is_dir():
+    pages = structure.folder_paths(vault, "wiki", "**/*.md")
+    if not pages:
         return outcomes
     keys = {p.citation_key for _data, p, _path in entries}
     index = links.Index.build(vault, *_literature_maps(entries))
-    for path in sorted(wiki.rglob("*.md")):
-        if structure.is_excluded(path, vault):
-            continue
+    for path in pages:
         relative = path.relative_to(vault).as_posix()
         reported = _reportable(relative)
         target_path = RepoPath(os.fsencode(relative))

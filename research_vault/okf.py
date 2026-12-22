@@ -19,15 +19,11 @@ WRITER_LINE = re.compile(r"^- \d{2}:\d{2} research_vault/\S+ — .+$")
 def day_files(vault_root) -> list[Path]:
     """``log/<day>.md``, newest first; only calendar-date stems are day files."""
     vault = Path(vault_root)
-    log_dir = vault / "log"
-    if not log_dir.is_dir():
-        return []
     return sorted(
         (
             path
-            for path in log_dir.glob("*.md")
-            if not structure.is_excluded(path, vault)
-            and structure.is_day_stem(path.stem)
+            for path in structure.folder_paths(vault, "log", "*.md")
+            if structure.is_day_stem(path.stem)
         ),
         reverse=True,
     )

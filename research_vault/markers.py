@@ -177,12 +177,9 @@ def _claim_notes(vault: Path) -> list[Path]:
 
     ``literature/`` flat, the same rule as every reader of it.
     """
-    return [
-        path
-        for path in sorted((vault / "projects").rglob("*.md"))
-        + sorted((vault / "literature").glob("*.md"))
-        if not structure.is_excluded(path, vault)
-    ]
+    return structure.folder_paths(
+        vault, "projects", "**/*.md"
+    ) + structure.folder_paths(vault, "literature", "*.md")
 
 
 def clear_marker_for(vault_root, check: str, target: str) -> bool:

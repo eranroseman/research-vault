@@ -366,8 +366,8 @@ def _captured_keys(vault: Path) -> set[str]:
     or parsed this run keeps its entry. Only a key whose note is gone drops."""
     files = {
         path.stem
-        for path in (vault / "literature").glob("*.md")
-        if path.is_file() and not structure.is_excluded(path, vault)
+        for path in structure.folder_paths(vault, "literature", "*.md")
+        if path.is_file()
     }
     return set(captured.captured_set(vault)) | files
 
@@ -380,9 +380,7 @@ def _every_note(vault: Path) -> tuple[list[str], list[Outcome]]:
     """
     keys: list[str] = []
     outcomes: list[Outcome] = []
-    for path in sorted((vault / "literature").glob("*.md")):
-        if structure.is_excluded(path, vault):
-            continue
+    for path in structure.folder_paths(vault, "literature", "*.md"):
         target = RepoPath(os.fsencode(f"literature/{path.name}"))
         try:
             data, _body = frontmatter.parse(path.read_text(encoding="utf-8"))

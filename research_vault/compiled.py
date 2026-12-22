@@ -323,12 +323,7 @@ def propagated_by(
 
     if old == new:
         return None
-    folder = vault / propagate.RECORD_DIR
-    if not folder.is_dir():
-        return None
-    for path in sorted(folder.glob("*.json")):
-        if structure.is_excluded(path, vault):
-            continue
+    for path in structure.folder_paths(vault, propagate.RECORD_DIR, "*.json"):
         try:
             record = propagate.read_plan(path)
         except (OSError, ValueError, KeyError, TypeError):

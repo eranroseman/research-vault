@@ -155,9 +155,7 @@ def _drift_detail(
 
 def _provenances(vault: Path) -> list[tuple[Path, literature_notes.Provenance]]:
     found: list[tuple[Path, literature_notes.Provenance]] = []
-    for path in sorted((vault / "literature").glob("*.md")):
-        if structure.is_excluded(path, vault):
-            continue
+    for path in structure.folder_paths(vault, "literature", "*.md"):
         try:
             provenance = literature_notes.read_provenance(
                 path.read_text(encoding="utf-8")

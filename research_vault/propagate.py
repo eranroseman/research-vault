@@ -760,13 +760,9 @@ def _reseal(vault: Path, rewritten: list[str]) -> list[Outcome]:
 
 
 def read_records(vault_root) -> list[Plan]:
-    directory = Path(vault_root) / RECORD_DIR
-    if not directory.is_dir():
-        return []
     return [
         read_plan(path)
-        for path in sorted(directory.glob("*.json"))
-        if not structure.is_excluded(path, Path(vault_root))
+        for path in structure.folder_paths(Path(vault_root), RECORD_DIR, "*.json")
     ]
 
 
