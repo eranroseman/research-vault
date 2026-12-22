@@ -819,3 +819,72 @@ def test_a_row_that_lost_its_leading_pipe_raises_rather_than_vanishing(
     _packaged(monkeypatch, tmp_path, must_replace(_GOOD, row, row[1:].lstrip()))
     with pytest.raises(ValueError, match=r"zotero-addons\.md: unreadable row"):
         addons.declared()
+
+
+_CITATIONS = "extensions.citationcounts.autoretrieve"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'pref(\n  "{_CITATIONS}",\n  "yes"\n);\n',
+        f'pref("extensions.other.a", 1); pref("{_CITATIONS}", "yes");\n',
+        f'pref("extensions.other.a", ");") ; user_pref ("{_CITATIONS}" , "yes")\n',
+        f'pref("{_CITATIONS}", "yes"); // was "none" (2025)\n',
+        f'pref(\n  // the default\n  "{_CITATIONS}", /* on */\n  "yes")\n',
+        f'pref("extensions.other.a", f(1)\npref("{_CITATIONS}", "yes");\n',
+        f'pref("extensions.other.a", "x";pref("{_CITATIONS}", "yes");\n',
+    ],
+)
+def test_a_statement_reads_whatever_lines_it_spans(tmp_path, text):
+    """Statements are read, not lines (#364): one over many lines, or two on
+    one line, hold the same values as one on each."""
+    _xpi(tmp_path, "counts@x", {"prefs.js": text})
+    defaults = addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,))
+    assert defaults[_CITATIONS] == '"yes"'
+    (tmp_path / "prefs.js").write_text(text)
+    assert addons.read_prefs(tmp_path)[_CITATIONS] == "yes"
+
+
+def test_two_prefs_on_one_line_keep_their_own_values(tmp_path):
+    (tmp_path / "prefs.js").write_text(
+        f'user_pref("a", 1); user_pref("{_CITATIONS}", "y;)"); user_pref("b", true);\n'
+    )
+    assert addons.read_prefs(tmp_path) == {"a": 1, _CITATIONS: "y;)", "b": True}
+    assert addons.unreadable_pref_lines(tmp_path) == ()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'pref(\n  "{_CITATIONS}",\n  "yes;\n);\n',
+        f'pref(\n  {_CITATIONS},\n  "yes"\n);\n',
+        f'pref(\n  "{_CITATIONS}",\n  "yes"\n',
+        f'pref("{_CITATIONS}", f("yes");\n',
+        f'pref("{_CITATIONS}"); pref("extensions.other.a", 1);\n',
+        f'sticky_pref("{_CITATIONS}", "yes");\n',
+    ],
+)
+def test_a_statement_that_names_a_key_and_does_not_read_is_unreadable(tmp_path, text):
+    """Never `unset`: the xpi raises for the key it names, prefs.js lists it,
+    and the statements after it still read."""
+    text += 'pref("extensions.other.b", 2);\n'
+    _xpi(tmp_path, "counts@x", {"prefs.js": text})
+    with pytest.raises(addons.DefaultsUnreadableError, match=re.escape(_CITATIONS)):
+        addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,))
+    other = addons.xpi_defaults(tmp_path, "counts@x", keys=("extensions.other.b",))
+    assert other["extensions.other.b"] == "2"
+    (tmp_path / "prefs.js").write_text(text)
+    assert _CITATIONS not in addons.read_prefs(tmp_path)
+    unreadable = addons.unreadable_pref_lines(tmp_path)
+    assert any(_CITATIONS in line for line in unreadable)
+    assert addons.read_prefs(tmp_path)["extensions.other.b"] == 2
+
+
+def test_a_commented_out_statement_holds_nothing(tmp_path):
+    text = f'// pref("{_CITATIONS}", "a");\n/* x\npref("{_CITATIONS}", "b");\n*/\n'
+    _xpi(tmp_path, "counts@x", {"prefs.js": text})
+    assert addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,)) == {}
+    (tmp_path / "prefs.js").write_text(text)
+    assert addons.read_prefs(tmp_path) == {}
+    assert addons.unreadable_pref_lines(tmp_path) == ()

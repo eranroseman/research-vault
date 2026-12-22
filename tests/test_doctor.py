@@ -3189,3 +3189,21 @@ def test_a_config_file_that_is_not_utf_8_is_unreachable(tmp_path):
     vault = _seeded_vault(tmp_path)
     (vault / ".obsidian" / "app.json").write_bytes(b'{"a": "\xff"}')
     assert doctor._obsidian_probe(vault, {}).result is Result.UNREACHABLE
+
+
+def test_a_multi_line_shipped_default_off_its_declared_value_fails_plugins(tmp_path):
+    """#364: Citation counts shipping auto-retrieve on over several lines read
+    as `unset`, which its row accepts."""
+    counts = "zotero-citation-counts@tangzhao20"
+    key = "extensions.citationcounts.autoretrieve"
+    profile = _profile_with(
+        tmp_path,
+        [_addon(BBT, "9.0.77"), _addon(counts)],
+        [],
+        xpis=[(counts, {"prefs.js": f'pref(\n  "{key}",\n  "yes"\n);\n'})],
+    )
+    probe = doctor._plugins_probe(_facts(profile), tmp_path)
+    assert (probe.result, probe.reason) == (
+        Result.UNMATCHED,
+        f'Citation counts {key}="yes" (accepted "none", unset)',
+    )

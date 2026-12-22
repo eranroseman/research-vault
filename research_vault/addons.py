@@ -41,8 +41,19 @@ _NONE = "—"
 # `pref(...)`, Better BibTeX 9.0.68's without the semicolon, ZotMoov
 # 1.2.32's in single quotes.
 _PREF = re.compile(
-    r"""^(?:user_)?pref\((?P<quote>["'])(?P<name>(?:(?!(?P=quote)).)+)(?P=quote),"""
-    r"""\s*(?P<value>.+?)\);?\s*$"""
+    r"""^(?:user_)?pref\(\s*(?P<quote>["'])(?P<name>(?:(?!(?P=quote)).)+)(?P=quote)"""
+    r"""\s*,\s*(?P<value>.+?)\)\s*;?\s*$"""
+)
+# The JavaScript a preference file holds, as far as finding where a statement
+# ends needs it: a quote that opens no string on its line is an `other`.
+_TOKEN = re.compile(
+    r"""(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))"""
+    r"""|(?P<string>"[^"\\\n]*(?:\\.[^"\\\n]*)*"|'[^'\\\n]*(?:\\.[^'\\\n]*)*')"""
+    r"""|(?P<call>(?:user_)?pref\s*\()"""
+    r"""|(?P<word>[\w$.]+)"""
+    r"""|(?P<open>\()|(?P<close>\)(?P<end>[^\S\n]*;)?)|(?P<stop>;)|(?P<line>\n)"""
+    r"""|(?P<quote>["'])|(?P<other>.)""",
+    re.DOTALL,
 )
 
 
@@ -218,17 +229,82 @@ class Undecoded(str):
     no declared string literal and never passes `set`."""
 
 
-def read_prefs(profile_dir: Path) -> dict[str, str | bool | int]:
-    """Each readable prefs.js line, key → a bool, an int, a decoded string, or
-    the `Undecoded` token."""
-    prefs: dict[str, str | bool | int] = {}
-    for line in (
-        (Path(profile_dir) / "prefs.js").read_text(encoding="utf-8").splitlines()
-    ):
-        match = _PREF.match(line.strip())
-        if not match:
+class _Statement(NamedTuple):
+    """A piece of a preference file: a `pref(` or `user_pref(` statement
+    `_PREF` reads, with its key and value token, or text it refuses, with
+    neither. `call` is whether the text opened as a statement."""
+
+    text: str
+    name: str | None = None
+    value: str = ""
+    call: bool = False
+
+
+def _piece(parts: list[str], *, call: bool, whole: bool) -> list[_Statement]:
+    """The piece `parts` spell, if any; only a `whole` statement can be read."""
+    text = "".join(parts).strip()
+    if not text:
+        return []
+    match = _PREF.match(text) if whole else None
+    if match is None:
+        return [_Statement(text, call=call)]
+    return [_Statement(text, match.group("name"), match.group("value").strip(), True)]
+
+
+def _statements(text: str) -> list[_Statement]:
+    """Every statement of a preference file, whatever lines it spans, and
+    every line of anything else, comments dropped (#364).
+
+    A statement ends at the parenthesis that closes it. One that cannot close
+    (a `;` or another call inside it, a string its line does not end, the end
+    of the file) is refused there and costs only itself: reading starts again
+    after it."""
+    found: list[_Statement] = []
+    parts: list[str] = []
+    depth = 0  # open parentheses of the statement being read; 0 is outside one
+    torn = False  # it holds a quote that opens no string on its line
+
+    def cut(*, whole: bool = False) -> None:
+        nonlocal parts, depth, torn
+        found.extend(_piece(parts, call=depth > 0, whole=whole and not torn))
+        parts, depth, torn = [], 0, False
+
+    for token in _TOKEN.finditer(text):
+        kind, piece = token.lastgroup, token.group()
+        if kind == "comment":
             continue
-        raw = match.group("value").strip()
+        if kind == "call":
+            cut()
+            parts, depth = ["".join(piece.split())], 1
+        elif kind == "line" and (torn or not depth):
+            cut()
+        elif kind == "stop" and not parts:
+            continue  # an empty statement
+        elif kind == "stop" or (
+            kind == "close" and depth and (depth == 1 or piece.endswith(";"))
+        ):
+            parts.append(piece)
+            cut(whole=kind == "close" and depth == 1)
+        else:
+            parts.append(" " if kind == "line" else piece)
+            torn = torn or kind == "quote"
+            depth += bool(depth) * ((kind == "open") - (kind == "close"))
+    cut()
+    return found
+
+
+def _profile_statements(profile_dir: Path) -> list[_Statement]:
+    return _statements((Path(profile_dir) / "prefs.js").read_text(encoding="utf-8"))
+
+
+def read_prefs(profile_dir: Path) -> dict[str, str | bool | int]:
+    """Each readable prefs.js statement, key → a bool, an int, a decoded
+    string, or the `Undecoded` token."""
+    prefs: dict[str, str | bool | int] = {}
+    for statement in _profile_statements(profile_dir):
+        if statement.name is None:
+            continue
+        raw = statement.value
         value: str | bool | int
         if raw in {"true", "false"}:
             value = raw == "true"
@@ -237,7 +313,7 @@ def read_prefs(profile_dir: Path) -> dict[str, str | bool | int]:
         else:
             decoded = _string_pref(raw)
             value = Undecoded(raw) if decoded == raw else decoded
-        prefs[match.group("name")] = value
+        prefs[statement.name] = value
     return prefs
 
 
@@ -261,22 +337,17 @@ def _string_pref(raw: str) -> str:
 
 
 def unreadable_pref_lines(profile_dir: Path) -> tuple[str, ...]:
-    """The prefs.js lines that are neither blank, a comment, nor a line `_PREF`
-    reads. A declared key named on one is UNREACHABLE, never unset."""
-    lines = []
-    for line in (
-        (Path(profile_dir) / "prefs.js").read_text(encoding="utf-8").splitlines()
-    ):
-        stripped = line.strip()
-        if not stripped or stripped.startswith(("//", "/*", "*")):
-            continue
-        if _PREF.match(stripped) is None:
-            lines.append(stripped)
-    return tuple(lines)
+    """The prefs.js text that is neither blank, a comment, nor a statement
+    `_PREF` reads. A declared key named in one is UNREACHABLE, never unset."""
+    return tuple(
+        statement.text
+        for statement in _profile_statements(profile_dir)
+        if statement.name is None
+    )
 
 
 class DefaultsUnreadableError(RuntimeError):
-    """An xpi exists but cannot be read, or a `pref(` line in it cannot be parsed."""
+    """An xpi exists but cannot be read, or a preference in it cannot be parsed."""
 
 
 def literal(value: str | bool | int) -> str:
@@ -313,9 +384,10 @@ def xpi_defaults(
     occurrence of a key wins, so the root `prefs.js` outranks the rest. Keys
     are as written — full, or relative to the add-on's prefix (Better BibTeX).
     `{}` when the xpi is absent. An archive that cannot be opened raises
-    `DefaultsUnreadableError`; so does a `pref(` line the grammar cannot read,
-    when `keys` is None or the line names one of `keys` (in full, or minus
-    `key_prefix`) — a broken line about another key costs nothing.
+    `DefaultsUnreadableError`; so does a `pref(` statement the grammar cannot
+    read, when `keys` is None or it names one of `keys` (in full, or minus
+    `key_prefix`), and any other text that names one of `keys` — broken text
+    about another key costs nothing.
     """
     xpi = Path(profile_dir) / "extensions" / f"{addon_id}.xpi"
     if not xpi.is_file():
@@ -331,21 +403,17 @@ def xpi_defaults(
             ]
             for name in sorted(names, key=lambda n: (n != "prefs.js", n)):
                 text = archive.read(name).decode("utf-8", errors="replace")
-                for line in text.splitlines():
-                    stripped = line.strip()
-                    if not stripped.startswith(("pref(", "user_pref(")):
-                        continue
-                    match = _PREF.match(stripped)
-                    if match is None:
-                        if line_names_key(stripped, keys, key_prefix):
-                            raise DefaultsUnreadableError(
-                                f"{xpi.name}: unreadable preference line {stripped!r}"
-                            )
-                        continue
-                    defaults.setdefault(
-                        match.group("name"),
-                        _literal_token(match.group("value").strip()),
-                    )
+                for statement in _statements(text):
+                    if statement.name is not None:
+                        defaults.setdefault(
+                            statement.name, _literal_token(statement.value)
+                        )
+                    elif (statement.call or keys is not None) and line_names_key(
+                        statement.text, keys, key_prefix
+                    ):
+                        raise DefaultsUnreadableError(
+                            f"{xpi.name}: unreadable preference line {statement.text!r}"
+                        )
     except DefaultsUnreadableError:
         raise
     # zipfile surfaces a damaged or unsupported archive as any of these: a
