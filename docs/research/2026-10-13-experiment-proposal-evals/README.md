@@ -283,6 +283,16 @@ Two replays of 2026-12-22, after `b1af814d` narrowed the Extract sentence on sou
 
 Cost on the eval token: $3.606440.
 
+### Fifth set, at `b09eab3b`
+
+One replay of 2026-12-22, after `b09eab3b` added the checklist's reading rule for `each`. The manifest is `0.4.1`; the 0.4.1 tag is one commit earlier and does not hold the rule.
+
+| Record                                        | Scenario    | Outcome                                                                                                                                                            |
+| --------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Material agent](runs/material-agent-v4-5.md) | 2 Agent run | Pass, on every criterion; 2.2 is `provisional` again. The 6.2 partial gap now covers both hypotheses. The 7.6 gap still omits the rating's operational definition. |
+
+Cost on the eval token: $2.752082.
+
 ## R on the author's machine
 
 Historical: 0.1.0 ran a power simulation in R; 0.2.0 removed it. The record of the 0.1.0 install and dry runs stays below.
