@@ -54,7 +54,15 @@ def mutate(text: str, old: str, new: str) -> str:
     return text.replace(old, new, 1)
 
 
-def valid_brief(status: str = "frozen 2026-10-20", version: str = "0.2.0") -> str:
+def valid_brief(
+    status: str = "frozen 2026-10-20",
+    version: str = "0.2.0",
+    material: tuple[str, ...] | None = None,
+) -> str:
+    """A brief with no defect. `material` gives the values of its `Material:`
+    lines; None writes `Material: none` from 0.5.0 on and no line before."""
+    if material is None:
+        material = () if checker._older_than_shape(version, (0, 5)) else ("none",)
     entries = [
         f"### {item_id} A title\n"
         "- Decision: a decision.\n"
@@ -68,8 +76,11 @@ def valid_brief(status: str = "frozen 2026-10-20", version: str = "0.2.0") -> st
         "# Design brief: a test\n\n"
         "Draft: proposal/draft.md\n"
         f"Status: {status}\n"
-        f"Checklist: experiment-proposal {version}\n\n"
-        "## Decisions\n\n" + "\n".join(entries) + "\n"
+        f"Checklist: experiment-proposal {version}\n"
+        + "".join(f"Material: {value}\n" for value in material)
+        + "\n## Decisions\n\n"
+        + "\n".join(entries)
+        + "\n"
         "## Looked up\n\n- a fact: a value (a source, 2026-10-20)\n\n"
         "## Open items\n\n1. Run `/experiment-proposal:lit-search` for the gap\n"
     )
@@ -4984,7 +4995,12 @@ unexpected
         _amendment("2026-11-03, item 7.1, bad value", data="pilot data"),
         brief=valid_brief(version="0.5.0"),
     )
-    return open_brief, frozen, legacy, amended
+    unlisted = mutate(
+        valid_brief(version="0.5.0", material=()),
+        "- Source: user, round 1",
+        '- Source: extracted from notes.md, "x" (y)',
+    )
+    return open_brief, frozen, legacy, amended, unlisted
 
 
 def _contract_reviews():
@@ -5054,6 +5070,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "handoff": frozenset([None]),
     "header-draft": frozenset([None]),
     "header-line": frozenset([None]),
+    "header-material": frozenset([None]),
     "header-status": frozenset([None]),
     "header-version": frozenset([None]),
     "looked-up-line": frozenset([None]),
@@ -5091,6 +5108,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "section-order": frozenset([None]),
     "section-unknown": frozenset([None]),
     "sections": frozenset(["3.2", None]),
+    "source-material": frozenset(["1.1"]),
     "summary-count": frozenset([None]),
     "summary-shape": frozenset([None]),
     "supervision": frozenset(["12.3"]),
@@ -5103,7 +5121,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
 
 
 def test_every_rule_names_its_item(tmp_path):
-    open_brief, frozen, legacy, amended = _contract_briefs()
+    open_brief, frozen, legacy, amended, unlisted = _contract_briefs()
     shape, evidence = _contract_reviews()
     draft_path = tmp_path / "evidence.md"
     draft_path.write_text("## Design\n\na quoted passage\n")
@@ -5115,6 +5133,7 @@ def test_every_rule_names_its_item(tmp_path):
         ("brief", frozen, ()),
         ("brief", legacy, ()),
         ("brief", amended, ()),
+        ("brief", unlisted, ()),
         ("review", shape, ()),
         ("review", evidence, ("--draft", str(draft_path))),
         (
@@ -5356,6 +5375,262 @@ def test_the_brief_reference_has_a_two_file_source_the_checker_accepts(tmp_path)
     path.write_text(mutate(valid_brief(), "- Source: user, round 1", examples[0]))
     result = run("brief", str(path))
     assert result.returncode == 0, result.stdout
+
+
+# --------------------------------------------------------------------------
+# The material a brief lists, and the sources compared with it (#408)
+# --------------------------------------------------------------------------
+
+
+def _sourced(source: str, text: str) -> str:
+    """The brief `text` with `source` as the Source of its 7.5 entry."""
+    before, entry = text.split("### 7.5 ", 1)
+    return before + "### 7.5 " + mutate(entry, "user, round 1", source)
+
+
+def _partly_sourced(source: str, text: str) -> str:
+    """The open brief `text` with a partial answer for 1.3 from `source`."""
+    line = PARTIAL.replace("user, round 1", source)
+    return mutate(_without_entry(text, "1.3"), "1. Run", line + "\n2. Run")
+
+
+def _checked(tmp_path, text: str) -> list[tuple[str, str, str]]:
+    """(rule, item, message) of each defect the brief check prints."""
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("brief", str(path))
+    lines = result.stdout.splitlines()
+    assert result.returncode == int(bool(lines)), result.stderr
+    matches = [(SUFFIX.search(line), message_of(line)) for line in lines]
+    return [(m["rule"], m["item"], text) for m, text in matches if m]
+
+
+NO_MATERIAL = (
+    "header-material",
+    "none",
+    "header: no `Material:` line; write one per file read, or `Material: none`",
+)
+NONE_BESIDE_A_FILE = (
+    "header-material",
+    "none",
+    "header: `Material: none` stands beside a file",
+)
+STATUSES_OF_A_BRIEF = pytest.mark.parametrize("status", ["open", "frozen 2026-10-20"])
+
+
+@STATUSES_OF_A_BRIEF
+@pytest.mark.parametrize("version", ["0.5.0", "0.10.0", "1.0.0"])
+@pytest.mark.parametrize(
+    ("material", "defects"),
+    [
+        ((), [NO_MATERIAL]),
+        (("",), [NO_MATERIAL]),
+        (("none", "notes.md"), [NONE_BESIDE_A_FILE]),
+        (("notes.md", "none"), [NONE_BESIDE_A_FILE]),
+        (("none",), []),
+        (("body.md", "appendix-a.md"), []),
+    ],
+)
+def test_from_0_5_0_a_header_needs_material_lines(
+    tmp_path, status, version, material, defects
+):
+    """Issue #408."""
+    assert _checked(tmp_path, valid_brief(status, version, material)) == defects
+
+
+@STATUSES_OF_A_BRIEF
+@pytest.mark.parametrize("version", ["0.1.0", "0.2.0", "0.4.2"])
+@pytest.mark.parametrize("material", [(), ("none", "notes.md")])
+def test_before_0_5_0_briefs_pass_without_the_lines_and_with_any_source(
+    tmp_path, status, version, material
+):
+    """Issue #408: briefs under an earlier version keep passing."""
+    text = valid_brief(status, version, material)
+    source = 'extracted from absent.md, "x" (y)'
+    assert _checked(tmp_path, _sourced(source, text)) == []
+
+
+def test_before_0_5_0_a_partial_answer_may_name_any_file(tmp_path):
+    """Issue #408."""
+    text = valid_brief("open", "0.4.2")
+    partial = _partly_sourced("extracted from absent.md, Participants", text)
+    assert _checked(tmp_path, partial) == []
+
+
+@STATUSES_OF_A_BRIEF
+def test_a_source_extracted_from_an_unlisted_file_is_one_defect_naming_item_and_file(
+    tmp_path, status
+):
+    """Issue #408."""
+    text = valid_brief(status, "0.5.0", ("body.md",))
+    source = 'extracted from appendix-b.md, "AB and BA" (Order)'
+    assert _checked(tmp_path, _sourced(source, text)) == [
+        (
+            "source-material",
+            "7.5",
+            ("entry 7.5: Source quotes appendix-b.md, which no `Material:` line lists"),
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("source", "unlisted"),
+    [
+        (
+            'extracted from body.md, "a" (A); extracted from appendix-b.md, "b" (B)',
+            ["appendix-b.md"],
+        ),
+        (
+            'extracted from appendix-b.md, "a" (A); extracted from body.md, "b" (B)',
+            ["appendix-b.md"],
+        ),
+        (
+            'extracted from b.md, "a" (A); extracted from ./b.md, "b" (B)',
+            ["b.md"],
+        ),
+        (
+            'extracted from b.md, "a" (A); extracted from c.md, "b" (B)',
+            ["b.md", "c.md"],
+        ),
+        (
+            'user, round 2 (the order); extracted from b.md, "b" (B)',
+            ["b.md"],
+        ),
+        # an inch mark or a quotation inside a passage does not hide the next file
+        (
+            'extracted from body.md, "a 24" monitor." (A); extracted from b.md, "b" (B)',
+            ["b.md"],
+        ),
+        (
+            'extracted from body.md, "so "AB," then BA" (A); extracted from b.md, "b" (B)',
+            ["b.md"],
+        ),
+    ],
+)
+def test_every_passage_of_a_source_that_quotes_several_is_checked(
+    tmp_path, source, unlisted
+):
+    """Issue #408: one defect per unlisted file per entry."""
+    text = valid_brief(version="0.5.0", material=("body.md",))
+    assert _checked(tmp_path, _sourced(source, text)) == [
+        (
+            "source-material",
+            "7.5",
+            f"entry 7.5: Source quotes {name}, which no `Material:` line lists",
+        )
+        for name in unlisted
+    ]
+
+
+def test_a_partial_answer_extracted_from_an_unlisted_file_is_a_defect(tmp_path):
+    """Issue #408."""
+    text = valid_brief("open", "0.5.0", ("body.md",))
+    source = "extracted from appendix-b.md, Participants"
+    assert _checked(tmp_path, _partly_sourced(source, text)) == [
+        (
+            "source-material",
+            "1.3",
+            (
+                "partial answer 1.3: Source quotes appendix-b.md, which no "
+                "`Material:` line lists"
+            ),
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "user, round 2",
+        "hci-researcher",
+        "design",
+        "agent run, 2026-12-22",
+        'extracted from the arguments, "AB and BA"',
+        'extracted from the design arguments, "phrases from a standard set"',
+        "extracted from the invocation arguments",
+        'extracted from body.md, "phrases extracted from a corpus, in two sets" (A)',
+    ],
+)
+def test_other_sources_are_unaffected(tmp_path, source):
+    """Issue #408: a source that names no file, and a passage that says `extracted
+    from` itself."""
+    text = valid_brief(version="0.5.0", material=("body.md",))
+    assert _checked(tmp_path, _sourced(source, text)) == []
+
+
+def test_a_partial_answer_from_the_arguments_is_unaffected(tmp_path):
+    """Issue #408."""
+    text = valid_brief("open", "0.5.0")
+    source = 'extracted from the arguments, "two experimenters"'
+    assert _checked(tmp_path, _partly_sourced(source, text)) == []
+
+
+ODD_NAMES = pytest.mark.parametrize(
+    "name",
+    [
+        "notes (final), v2.md",
+        "my notes.md",
+        "appendix, consent (signed).md",
+        "(draft) notes.md",
+    ],
+)
+
+
+@ODD_NAMES
+def test_file_names_with_spaces_commas_and_parentheses_work(tmp_path, name):
+    """Issue #408: in an entry and in a partial answer, listed and not."""
+    listed = valid_brief("open", "0.5.0", ("body.md", name))
+    unlisted = valid_brief("open", "0.5.0", ("body.md",))
+    source = f'extracted from {name}, "a, b" (y, z)'
+    assert _checked(tmp_path, _sourced(source, listed)) == []
+    [(rule, item, message)] = _checked(tmp_path, _sourced(source, unlisted))
+    assert (rule, item) == ("source-material", "7.5")
+    assert f"Source quotes {name}, which" in message
+    for path in (name, f"./{name}"):
+        partial = f"extracted from {path}, Participants"
+        assert _checked(tmp_path, _partly_sourced(partial, listed)) == []
+    [(rule, item, _)] = _checked(tmp_path, _partly_sourced(partial, unlisted))
+    assert (rule, item) == ("source-material", "1.3")
+
+
+@pytest.mark.parametrize(
+    ("listed", "quoted"),
+    [
+        ("./notes/material.md", "notes/material.md"),
+        ("notes/material.md", "./notes/material.md"),
+        ("notes/material.md", "notes\\material.md"),
+        ("notes\\material.md", "notes/material.md"),
+        ("notes/drafts/../material.md", "notes//material.md"),
+    ],
+)
+def test_paths_compare_normalised(tmp_path, listed, quoted):
+    """Issue #408."""
+    text = valid_brief(version="0.5.0", material=(listed,))
+    source = f'extracted from {quoted}, "x" (y)'
+    assert _checked(tmp_path, _sourced(source, text)) == []
+
+
+def test_a_listed_name_covers_no_longer_name():
+    """Issue #408: a listed path is matched whole, up to a comma."""
+    source = 'extracted from notes.md.bak, "x" (y)'
+    assert checker.extracted_files(source, ["notes.md"]) == ["notes.md.bak"]
+    source = 'extracted from notes, v2.md, "x" (y)'
+    assert checker.extracted_files(source, ["notes", "notes, v2.md"]) == [
+        "notes, v2.md"
+    ]
+
+
+def test_the_material_lines_are_read_in_order():
+    """Issue #408."""
+    header = ["Draft: proposal/draft.md", "Material: b.md", "", "Material: a b.md"]
+    assert checker.material_of(header) == ["b.md", "a b.md"]
+
+
+def test_the_material_gate_is_its_own_constant():
+    """Issue #408: raising the shape version would switch off entry checks on
+    earlier frozen briefs."""
+    assert checker.MATERIAL_VERSION == (0, 5)
+    assert checker.SHAPE_VERSION == (0, 2)
 
 
 def test_frontier_neighbors_counts_and_waits(tmp_path):

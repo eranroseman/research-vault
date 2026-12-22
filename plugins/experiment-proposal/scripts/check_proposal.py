@@ -46,6 +46,11 @@ comma is tried as one whole heading before it is read as a list. The first line 
 the sections covered, each with its number of listed occurrences, and those
 left out.
 
+A brief's `Material:` header lines list the files design read, or say none.
+From checklist 0.5.0 on they are required, and each file an entry or a partial
+answer is extracted from must be on the list. Names are compared, nothing else:
+that does not prove a file was read or that a quote is accurate.
+
 A review with --draft verifies current-pass evidence against the supplied draft,
 retaining the shape-only check for earlier reviews when no draft is supplied.
 
@@ -99,6 +104,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import posixpath
 import re
 import shlex
 import stat
@@ -131,6 +137,8 @@ ACCEPTED_VERSION = (0, 4)
 PILOT_SOURCE_VERSION = (0, 4, 2)
 # The first version whose amendments must say what data had been seen.
 DATA_LINE_VERSION = (0, 5)
+# The first version whose header lists the material read.
+MATERIAL_VERSION = (0, 5)
 LOOKED_UP = re.compile(
     r"^- \S.*?: \S.* \((?!recalled,)\S.*, (\d{4}-\d{2}-\d{2})\)$", re.IGNORECASE
 )
@@ -151,6 +159,12 @@ BRIEF_SECTIONS = ("Decisions", "Looked up", "Open items")
 HEADER_DRAFT = re.compile(r"^Draft: \S")
 HEADER_STATUS = re.compile(r"^Status: (open|frozen (\d{4}-\d{2}-\d{2}))$")
 HEADER_VERSION = re.compile(r"^Checklist: experiment-proposal \d+\.\d+\.\d+$")
+MATERIAL = re.compile(r"^Material: (.+)$")
+NO_MATERIAL = "none"
+EXTRACTED = re.compile(r"\bextracted from ", re.IGNORECASE)
+# A quoted passage in a Source. A `"` after a digit is an inch mark unless the
+# location, the next part or the end follows it.
+PASSAGE = re.compile(r'''(?<![^\s(])"(?:[^"]|(?<=\d)"(?!\s*(?:[(;,]|$)))*"''')
 ENTRY = re.compile(r"^### (\d{1,2}\.\d{1,2}) (.+)$")
 ITEM_ID = r"\d{1,2}\.\d{1,2}"
 # In the older list form an ID counts only when it stands alone between commas:
@@ -172,10 +186,15 @@ AMENDMENT_SEVERAL = re.compile(
 BLOCK_HEADING = re.compile(rf"(?:\d{{4}}-\d{{2}}-\d{{2}}|{ITEM_ID})\b")
 OPEN_LINE = re.compile(r"^\d+\. (.+)$")
 OPEN_PARTIAL = re.compile(
-    r'^Item (\d{1,2}\.\d{1,2}) partial: confirmed (".+") \(([^()]+)\); needs: (\S.*)$'
+    r'^Item (\d{1,2}\.\d{1,2}) partial: confirmed (".+") '
+    r"\(((?:[^()]|\([^()]*\))+)\); needs: (\S.*)$"
 )
 USER_ROUND = re.compile(r"\buser, round [1-9]\d*\b")
-PARTIAL_SOURCE = re.compile(r"user, round [1-9]\d*|extracted from \S[^()]*, \S[^()]*")
+# A file name may hold parentheses; the location after its comma may not.
+PARTIAL_SOURCE = re.compile(
+    r"user, round [1-9]\d*"
+    r"|extracted from (?=\S)(?:[^()]|\([^()]*\))+, \S[^()]*"
+)
 OPEN_REF = re.compile(r"\bItems? (\d{1,2}\.\d{1,2})\b")
 COMMAND = "/experiment-proposal:"
 REVIEW_HEADER = ("Brief:", "Draft:", "Date:", "Checklist:")
@@ -610,6 +629,76 @@ def _older_than_shape(version: str, shape: tuple[int, ...] = SHAPE_VERSION) -> b
     return parts[: len(shape)] < shape
 
 
+def material_of(header: Sequence[str]) -> list[str]:
+    """The values of the `Material:` lines, in order."""
+    return [match[1].strip() for line in header if (match := MATERIAL.match(line))]
+
+
+def material_defects(add: Adder, header: Sequence[str]) -> None:
+    listed = material_of(header)
+    if not listed:
+        add(
+            1,
+            "header: no `Material:` line; write one per file read, or `Material: none`",
+            "header-material",
+        )
+    elif NO_MATERIAL in listed and set(listed) != {NO_MATERIAL}:
+        add(1, "header: `Material: none` stands beside a file", "header-material")
+
+
+def _same_path(name: str) -> str:
+    """A path as a key: `./a/b.md` and `a\\b.md` both give `a/b.md`."""
+    return posixpath.normpath(name.strip().replace("\\", "/"))
+
+
+def extracted_files(source: str, listed: Sequence[str]) -> list[str]:
+    """The file each `extracted from ` outside a quoted passage names, as written.
+    It is the longest listed path that a comma or the end follows, so a listed name
+    may hold commas; otherwise the text up to the quoted passage, else up to the
+    next comma. The arguments are not a file."""
+    masked = PASSAGE.sub(lambda match: " " * len(match[0]), source)
+    paths = {_same_path(path) for path in listed}
+    marks = list(EXTRACTED.finditer(masked))
+    ends = [mark.start() for mark in marks[1:]] + [len(source)]
+    files = []
+    for mark, end in zip(marks, ends, strict=False):
+        text = source[mark.end() : end]
+        prefixes = [text[: cut.start()] for cut in re.finditer(r",|$", text)]
+        name = next((p for p in reversed(prefixes) if _same_path(p) in paths), None)
+        if name is None:
+            part = text[: len(masked[mark.end() : end].partition(";")[0])]
+            before, quoted, _ = part.partition(', "')
+            name = before if quoted else part.partition(",")[0]
+        name = name.strip()
+        if not name.endswith("arguments"):
+            files.append(name)
+    return files
+
+
+def source_defects(
+    add: Adder,
+    line: int,
+    source: str,
+    listed: Sequence[str] | None,
+    where: str,
+    item: str,
+) -> None:
+    """One defect per file `source` is extracted from that `listed` lacks; none
+    when `listed` is None, on a brief that owes no list."""
+    if listed is None:
+        return
+    seen = {_same_path(path) for path in listed if path != NO_MATERIAL}
+    for name in extracted_files(source, listed):
+        if (path := _same_path(name)) not in seen:
+            seen.add(path)
+            add(
+                line,
+                f"{where}: Source quotes {name}, which no `Material:` line lists",
+                "source-material",
+                item,
+            )
+
+
 def decisions_of(
     add: Adder,
     lines: Sequence[str],
@@ -617,8 +706,10 @@ def decisions_of(
     design_tree: set[str],
     check_accepted: bool,
     check_pilot_source: bool,
+    listed: Sequence[str] | None,
 ) -> dict[str, str]:
-    """The entries under `## Decisions`, checked. Returns item id -> Status value."""
+    """The entries under `## Decisions`, checked. Returns item id -> Status value.
+    `listed` is the material the header lists, None when it owes no list."""
     entries: dict[str, str] = {}
     start, end = span
     for number, heading, body in blocks_of(add, lines, start, end):
@@ -689,6 +780,7 @@ def decisions_of(
                 "pilot-source",
                 item_id,
             )
+        source_defects(add, source_line, source, listed, f"entry {item_id}", item_id)
         if "Decision" in values:
             decision_line, decision = values["Decision"]
             length = len("- Decision: " + decision)
@@ -720,8 +812,10 @@ def open_items_defects(
     span: tuple[int, int],
     entries: dict[str, str],
     design_tree: set[str],
+    listed: Sequence[str] | None,
 ) -> None:
-    """Check that partial answers and all provisional entries precede commands."""
+    """Check that partial answers and all provisional entries precede commands,
+    and that a partial answer comes from `listed` material."""
     start, end = span
     seen_command = False
     referenced: set[str] = set()
@@ -753,6 +847,14 @@ def open_items_defects(
                         "open-partial-entry",
                         partial[1],
                     )
+                source_defects(
+                    add,
+                    number,
+                    partial[3],
+                    listed,
+                    f"partial answer {partial[1]}",
+                    partial[1],
+                )
             continue
         if numbered is not None and COMMAND in numbered.group(1):
             seen_command = True
@@ -907,6 +1009,10 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
     require_data = version is not None and not _older_than_shape(
         version, DATA_LINE_VERSION
     )
+    listed = None
+    if version is not None and not _older_than_shape(version, MATERIAL_VERSION):
+        listed = material_of(header)
+        material_defects(add, header)
     if frozen and version is not None and _older_than_shape(version):
         print(
             f"{path}: brief frozen under checklist {version}; "
@@ -957,13 +1063,16 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
             design_tree,
             check_accepted,
             check_pilot_source,
+            listed,
         )
     if "Looked up" in by_name and not (
         frozen and version is not None and _older_than_shape(version, LOOKED_UP_VERSION)
     ):
         looked_up_defects(add, lines, by_name["Looked up"])
     if "Open items" in by_name:
-        open_items_defects(add, lines, by_name["Open items"], entries, design_tree)
+        open_items_defects(
+            add, lines, by_name["Open items"], entries, design_tree, listed
+        )
     if frozen:
         for item_id in sorted(design_tree - set(entries), key=item_key):
             add(

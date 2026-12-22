@@ -1348,7 +1348,7 @@ def test_designs_unpinned_rules_are_pinned():
         (
             _design_step(6),
             (
-                "Write `proposal/design-brief.md` in the shape `references/brief.md` gives: the three header lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
+                "Write `proposal/design-brief.md` in the shape `references/brief.md` gives: the three header lines and the `Material:` lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
                 "`/experiment-proposal:lit-search` for each gap or hypothesis direction that needs a source",
                 "`/experiment-proposal:the-ethics-board` once items 1.2, 1.3 and 12.3 can be told as a consent story",
                 "Run the checker and fix every line it reports.",
@@ -2118,11 +2118,11 @@ def test_design_reads_several_material_paths_and_nothing_else():
             '"No material at <path as given>; name a path that exists." With several '
             "paths, say the sentence once for every missing path."
         ),
-        # Issue #415 leaves the folder rule of a single path as it was.
+        # Issue #408 replaced the folder rule #415 had left to a single path.
         (
-            "Read the material the arguments or the user name and the folder it points "
-            "at, and nothing else in the project. With several paths, read those files "
-            "and nothing else in the project: the folder rule is for a single path."
+            "Read the material the arguments or the user name, and nothing else in the "
+            "project. A file path means that file only, and a folder path means the "
+            "files in it."
         ),
     ):
         assert sentence in start, sentence
@@ -2154,8 +2154,78 @@ def test_the_readme_shows_design_with_several_material_paths():
         if line.startswith("| `/experiment-proposal:design`")
     )
     assert (
-        "Takes one material path or several, a path with spaces quoted; with several "
-        "it reads those files and nothing else in the project." in row
+        "Takes one material path or several, a path with spaces quoted; a file path "
+        "means that file only, a folder path means the files in it, and it reads "
+        "nothing else in the project." in row
     )
     assert 'claude -p "/experiment-proposal:design agent body.md appendix-a.md"' in text
     assert "in Codex, name the files in the message" in text
+
+
+def test_design_records_the_material_it_read():
+    """Issue #408."""
+    assert "the folder it points at" not in _skill_text("design")
+    assert (
+        "Add the files read on a later resume to its `Material:` lines, replacing "
+        "`Material: none`." in _design_step(1)
+    )
+    extract = _design_step(2)
+    sentence = (
+        "Write one `Material:` line per file actually read, relative to the project "
+        "root, a folder as the files read from it, or `Material: none` when the design "
+        "came only from the arguments or the conversation."
+    )
+    assert sentence in extract
+    assert extract.index(sentence) < extract.index("Write the open brief")
+
+
+def test_the_brief_reference_describes_the_material_lines():
+    """Issue #408."""
+    text = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    header = text.split("\n## Header\n", 1)[1].split("\n## ", 1)[0]
+    for sentence in (
+        "Three lines and the `Material:` lines, before the first section:",
+        "Material: body.md\nMaterial: appendices/consent form.md\n",
+        (
+            "`Material:` names one file `design` read, relative to the project root: "
+            "one line per file, a folder as the files read from it."
+        ),
+        (
+            "`Material: none`, alone, says that the design came only from the arguments "
+            "or the conversation."
+        ),
+        (
+            "On a brief whose `Checklist:` version is 0.5.0 or later the checker "
+            "requires these lines and compares the file named in every `extracted from "
+            "<file>`, in an entry or a partial answer, with them."
+        ),
+        (
+            "It compares names only: it does not prove a file was read or that a quote "
+            "is accurate."
+        ),
+    ):
+        assert sentence in header, sentence
+    entries = text.split("\n## Entries\n", 1)[1].split("\n## ", 1)[0]
+    assert '`extracted from the arguments, "<quote>"`' in entries
+    assert "Name a file as its `Material:` line does." in entries
+
+
+def test_the_readme_describes_the_material_check():
+    """Issue #408."""
+    text = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for sentence in (
+        (
+            "The brief's header lists the material `design` read, one `Material:` line "
+            "per file, or `Material: none`."
+        ),
+        (
+            "Under checklist 0.5.0 or later the checker rejects a header without the "
+            "lines or with `none` beside a file (`header-material`), and an entry or "
+            "partial answer extracted from a file they do not list (`source-material`)."
+        ),
+        (
+            "It compares names only: it does not prove a file was read or that a quote "
+            "is accurate."
+        ),
+    ):
+        assert sentence in text, sentence

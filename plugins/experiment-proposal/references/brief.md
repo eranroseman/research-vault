@@ -4,15 +4,19 @@
 
 ## Header
 
-Three lines before the first section:
+Three lines and the `Material:` lines, before the first section:
 
 ```text
 Draft: proposal/draft.md
 Status: open
 Checklist: experiment-proposal 0.4.2
+Material: body.md
+Material: appendices/consent form.md
 ```
 
 `Draft:` is the path the proposal draft will have. `Status:` is `open` while the rounds run and `frozen YYYY-MM-DD` once the user has approved the brief and it is committed. `Checklist:` carries the plugin's version, read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
+
+`Material:` names one file `design` read, relative to the project root: one line per file, a folder as the files read from it. `Material: none`, alone, says that the design came only from the arguments or the conversation. On a brief whose `Checklist:` version is 0.5.0 or later the checker requires these lines and compares the file named in every `extracted from <file>`, in an entry or a partial answer, with them. It compares names only: it does not prove a file was read or that a quote is accurate.
 
 ## Sections
 
@@ -31,7 +35,7 @@ One entry under Decisions per answered design-tree item (the checklist items who
 - Source: user, round 3
 ```
 
-The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes" alone. Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, `design` for this skill's own recommendation, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in. A Source may quote several passages with their locations and names who supplied each part, e.g. `Source: user, round 2 (the criteria); hci-researcher (the screening method)`. Attribute only the user's own words to them. When extracting without a stated contingency write `Would change if: Not stated in the material.`
+The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes" alone. Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `extracted from the arguments, "<quote>"`, `hci-researcher`, `design` for this skill's own recommendation, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in. Name a file as its `Material:` line does. A Source may quote several passages with their locations and names who supplied each part, e.g. `Source: user, round 2 (the criteria); hci-researcher (the screening method)`. Attribute only the user's own words to them. When extracting without a stated contingency write `Would change if: Not stated in the material.`
 
 When a Source quotes several files, every quoted passage names its own file:
 
