@@ -195,6 +195,23 @@ def test_every_ledger_the_evidence_file_defines_is_admissible_to_the_judge():
         )
 
 
+def test_every_writer_facing_text_cites_in_brackets():
+    """The checker counts an ID only inside a square-bracket group, so a text
+    that shows the parenthesised form sends its reader to an unclosed ledger."""
+    texts = {
+        "SKILL.md": _skill_text(),
+        **{name: _brief(name) for name in BRIEFS},
+        **{
+            path.name: path.read_text(encoding="utf-8")
+            for path in sorted((SKILL_DIR / "templates").glob("*.md"))
+        },
+    }
+    bracketed = re.compile(r"\[[NCWJ]\d+(?:; [NCWJ]\d+)*\]")
+    for name, text in texts.items():
+        assert not re.search(r"\([NCWJ]\d+[,;)]", text), name
+        assert bracketed.search(text), f"{name} never shows the citation form"
+
+
 def test_the_kind_values_match_the_count_the_brief_states():
     """The brief states the count and then lists the values, so a value added
     or removed leaves the number stale."""

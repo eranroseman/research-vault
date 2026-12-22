@@ -8,6 +8,13 @@ The required headings are read from ``templates/report-template.md`` and
 ``templates/evidence-template.md`` beside this script; the templates are the
 single source of truth for structure.
 
+A ledger citation is a square-bracket group holding only N/C/W/J IDs, separated
+by semicolons: ``[W12]`` or ``[J5; C1; W21]``. Every rule below that speaks of
+citing an ID counts only such groups; an ID-shaped token anywhere else is the
+paper's own label (a condition C1, a week W2) and is ignored. Two places name
+IDs bare: the evidence file's ``- W1:`` definitions and Coverage's "Evidence
+file only" line.
+
 Errors (exit status 1):
 
 - a required heading is missing;
@@ -28,9 +35,11 @@ Errors (exit status 1):
 - the ``Evidence file:`` pointer line is missing;
 - a mandated-check slot in the evidence file's External-check list is
   missing, unfilled, or cites an ID the evidence file never defines;
-- the ledger is broken: an ID defined in the evidence file appears neither in
-  the report nor on Coverage's "Evidence file only" line, or the report cites
-  an ID the evidence file never defines;
+- the ledger is broken: an ID defined in the evidence file is neither cited in
+  the report nor listed on Coverage's "Evidence file only" line, or the report
+  cites or lists an ID the evidence file never defines;
+- a citation is written so that Markdown reads it as a link: ``[W12]:`` opening
+  a line is a link definition, and ``[W12](`` is an inline link;
 - the evidence file is missing.
 
 A line inside a fenced code block is never a heading or a placeholder.
@@ -84,7 +93,12 @@ FRONT_MATTER_RE = re.compile(
     r"\b(?:whole paper|title|abstract|author block|keywords)\b", re.IGNORECASE
 )
 ID_RE = re.compile(r"\b[NCWJ]\d+\b")
-CWJ_ID_RE = re.compile(r"\b[CWJ]\d+\b")
+CITATION = r"\[[NCWJ]\d+(?:\s*;\s*[NCWJ]\d+)*\]"
+# Not the inside of a [[wikilink]].
+CITATION_RE = re.compile(rf"(?<!\[){CITATION}(?!\])")
+# A definition may also open a list item or a block quote.
+LINK_DEFINITION_RE = re.compile(rf"^\s*(?:(?:[-*+>]|\d+[.)])\s+)*{CITATION}:")
+INLINE_LINK_RE = re.compile(rf"{CITATION}\(")
 DEFINED_ID_RE = re.compile(r"^- ([NCWJ]\d+):", re.MULTILINE)
 DERIVED_RE = re.compile(r"\bderived\b", re.IGNORECASE)
 # An abbreviation such as p., pp., Fig., Eq., Sect., Sec., Tab., cf., vs.,
@@ -100,9 +114,16 @@ EVIDENCE_LINE_RE = re.compile(r"^Evidence file: ", re.MULTILINE)
 
 
 def _without_key_lines(text: str) -> str:
-    """The ``Key:`` legend names (W12) and "derived" as examples; the ledger
+    """The ``Key:`` legend names [W12] and "derived" as examples; the ledger
     and derived rules must not read the legend as citations."""
     return "\n".join(line for line in text.splitlines() if not line.startswith("Key: "))
+
+
+def cited_ids(text: str) -> list[str]:
+    """The IDs ``text`` cites, in order: those inside a citation group."""
+    return [
+        entry for group in CITATION_RE.findall(text) for entry in ID_RE.findall(group)
+    ]
 
 
 def fenced(lines: list[str]) -> list[bool]:
@@ -294,9 +315,31 @@ def structure_errors(
     return errors
 
 
+def link_errors(label: str, lines: list[str]) -> list[str]:
+    """Citations Markdown would read as a link definition or an inline link,
+    and so drop from the rendered text; fenced code renders as written."""
+    errors: list[str] = []
+    for number, (line, in_fence) in enumerate(
+        zip(lines, fenced(lines), strict=True), start=1
+    ):
+        if in_fence:
+            continue
+        if LINK_DEFINITION_RE.match(line):
+            errors.append(
+                f"{label}: line {number}: Markdown reads a citation opening a line "
+                "and followed by ':' as a link definition; reword the line"
+            )
+        if INLINE_LINK_RE.search(line):
+            errors.append(
+                f"{label}: line {number}: Markdown reads a citation followed by '(' "
+                "as an inline link; put a space between them"
+            )
+    return errors
+
+
 def evidence_errors(found: list[Section]) -> list[str]:
     """Each topic cites a locator, a named front-matter part or an N/C/W/J
-    ID, or says not applicable or not assessable."""
+    ID in brackets, or says not applicable or not assessable."""
     errors: list[str] = []
     for index, (level, heading, _) in enumerate(found):
         if level != 3 or not is_topic(heading):
@@ -305,7 +348,7 @@ def evidence_errors(found: list[Section]) -> list[str]:
         if (
             NOT_APPLICABLE_RE.search(text)
             or LOCATOR_RE.search(text)
-            or ID_RE.search(text)
+            or cited_ids(text)
             or SECTION_NAME_RE.search(text)
             or FRONT_MATTER_RE.search(text)
         ):
@@ -333,7 +376,8 @@ def derived_errors(lines: list[str]) -> list[str]:
             [
                 f"report: line {index + 1}: derived number cites no C, W or J entry"
                 for sentence in SENTENCE_SPLIT_RE.split(line)
-                if DERIVED_RE.search(sentence) and not CWJ_ID_RE.search(sentence)
+                if DERIVED_RE.search(sentence)
+                and not any(entry[0] in "CWJ" for entry in cited_ids(sentence))
             ]
         )
     return errors
@@ -372,20 +416,24 @@ def slot_errors(found: list[Section], defined: set[str]) -> list[str]:
             errors.extend(
                 f"evidence: External-check list '{lead}' slot cites {entry}, "
                 "which the evidence file never defines"
-                for entry in dict.fromkeys(ID_RE.findall(line))
+                for entry in dict.fromkeys(cited_ids(line))
                 if entry not in defined
             )
     return errors
 
 
 def ledger_errors(report_text: str, evidence_text: str) -> list[str]:
-    """Every ID defined in the evidence file appears in the report (the
-    "Evidence file only" line counts); every ID the report cites is defined."""
+    """Every ID defined in the evidence file is cited in the report or listed,
+    without brackets, on Coverage's "Evidence file only" line; every ID the
+    report cites or lists is defined."""
     defined = set(DEFINED_ID_RE.findall(evidence_text))
-    cited = set(ID_RE.findall(_without_key_lines(report_text)))
+    coverage = find_section(sections(report_text.splitlines()), "## 4.") or ""
+    listed = lead_line(coverage, "Evidence file only") or ""
+    cited = {*cited_ids(_without_key_lines(report_text)), *ID_RE.findall(listed)}
     errors = [
         f"report: broken ledger: {entry} is defined in the evidence file and "
-        "appears neither in the report nor on Coverage's 'Evidence file only' line"
+        "neither cited in brackets in the report nor listed on Coverage's "
+        "'Evidence file only' line"
         for entry in sorted(defined - cited)
     ]
     errors.extend(
@@ -410,6 +458,7 @@ def check_report(text: str, evidence_text: str | None) -> tuple[list[str], list[
     lines = text.splitlines()
     found = sections(lines)
     errors = structure_errors("report", lines, found, REPORT_TEMPLATE)
+    errors.extend(link_errors("report", lines))
     errors.extend(evidence_errors(found))
     errors.extend(derived_errors(lines))
     errors.extend(coverage_errors(found))
@@ -440,6 +489,7 @@ def check_evidence(text: str) -> tuple[list[str], list[str]]:
     lines = text.splitlines()
     found = sections(lines)
     errors = structure_errors("evidence", lines, found, EVIDENCE_TEMPLATE)
+    errors.extend(link_errors("evidence", lines))
     errors.extend(slot_errors(found, set(DEFINED_ID_RE.findall(text))))
     return errors, phrase_warnings("evidence", lines)
 

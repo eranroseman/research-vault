@@ -22,7 +22,7 @@ check_report = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(check_report)
 
 KEY_LINE = (
-    "Key: a locator cites the paper; (W12) cites a source outside the paper "
+    "Key: a locator cites the paper; [W12] cites a source outside the paper "
     "through the evidence file; [inferred] marks the writer's own reasoning; "
     'a number marked "derived" cites the C, W or J entry holding its '
     "computation; recalled knowledge appears only under Coverage."
@@ -33,7 +33,7 @@ EVIDENCE_LINE = (
 
 
 def _topic_body(heading: str) -> str:
-    body = "Verdict: the paper holds on this dimension (Table 2; N1). J1 bears here."
+    body = "Verdict: the paper holds on this dimension (Table 2) [N1]. [J1] bears here."
     if heading.startswith("### Credibility"):
         body += " Confidence: medium; an independent replication would raise it."
     return body
@@ -63,12 +63,12 @@ def build_report() -> str:
             lines.append(KEY_LINE)
             lines.append(EVIDENCE_LINE)
         elif heading.startswith("### Verdicts"):
-            lines.append("Nine one-line verdicts stand here (Section 1; W1).")
+            lines.append("Nine one-line verdicts stand here (Section 1) [W1].")
         elif heading.startswith("## 4."):
             lines.append(_coverage_body())
         elif heading.startswith("### 2.3"):
             lines.append(
-                "The rate is 4.2 per day, derived, from C1. CORE ranks it (W1)."
+                "The rate is 4.2 per day, derived, from [C1]. CORE ranks it [W1]."
             )
         elif heading.startswith("###") and check_report.is_topic(heading):
             lines.append(_topic_body(heading))
@@ -93,7 +93,7 @@ def build_evidence() -> str:
         elif heading.startswith("## External-check"):
             lines.append("- W1: venue rigor; CORE; saved copy; ranked A.")
             lines.extend(
-                f"- {lead}: W1." for lead in check_report.external_check_leads()
+                f"- {lead}: [W1]." for lead in check_report.external_check_leads()
             )
         elif heading.startswith("## Judge points"):
             lines.append(
@@ -131,7 +131,7 @@ def test_the_shipped_templates_carry_the_checker_tokens():
     requires them in the filled files. If the template drops one, every run
     fails at stage 6 with no way to comply."""
     report_template = check_report.REPORT_TEMPLATE.read_text(encoding="utf-8")
-    assert "\nKey: " in report_template
+    assert f"\n{KEY_LINE}\n" in report_template
     assert "\nEvidence file: " in report_template
     evidence_template = check_report.EVIDENCE_TEMPLATE.read_text(encoding="utf-8")
     assert "- N1:" in evidence_template
@@ -158,7 +158,7 @@ def _leftover_placeholder(report: str) -> str:
 def _topic_without_evidence(report: str) -> str:
     return report.replace(
         "### Importance\n"
-        "Verdict: the paper holds on this dimension (Table 2; N1). J1 bears here.",
+        "Verdict: the paper holds on this dimension (Table 2) [N1]. [J1] bears here.",
         "### Importance\nVerdict: fine, broadly speaking.",
     )
 
@@ -175,7 +175,7 @@ def _missing_coverage_line(report: str) -> str:
 
 def _derived_without_id(report: str) -> str:
     return report.replace(
-        "The rate is 4.2 per day, derived, from C1.",
+        "The rate is 4.2 per day, derived, from [C1].",
         "The rate is 4.2 per day, derived from the tables.",
     )
 
@@ -220,7 +220,7 @@ def test_an_unused_evidence_id_breaks_the_ledger(tmp_path):
 
 
 def test_a_dangling_report_id_breaks_the_ledger(tmp_path):
-    report = build_report().replace("(Table 2; N1)", "(Table 2; N1; W7)", 1)
+    report = build_report().replace("(Table 2) [N1]", "(Table 2) [N1; W7]", 1)
     status, out = run(report, build_evidence(), tmp_path)
     assert status == 1
     assert "W7" in out
@@ -244,7 +244,7 @@ def test_a_missing_evidence_heading_is_an_error(tmp_path):
 def test_an_unfilled_mandated_check_slot_is_an_error(tmp_path):
     """Run F: a mandated check that silently never ran was invisible because
     the list had no slot-by-slot accounting. The slots make it a hole."""
-    evidence = build_evidence().replace("- Tree forward: W1.\n", "")
+    evidence = build_evidence().replace("- Tree forward: [W1].\n", "")
     status, out = run(build_report(), evidence, tmp_path)
     assert status == 1
     assert "Tree forward" in out
@@ -254,14 +254,14 @@ def test_an_unfilled_mandated_check_slot_is_an_error(tmp_path):
 @pytest.mark.parametrize(
     "replacement",
     [
-        "The rate is 4.2 per day, derived from p. 4 (C1).",
-        "The rate is 4.2 per day, derived (see pp. 12-13, C1).",
+        "The rate is 4.2 per day, derived from p. 4 [C1].",
+        "The rate is 4.2 per day, derived (see pp. 12-13) [C1].",
     ],
 )
 def test_a_locator_abbreviation_does_not_end_a_derived_sentence(tmp_path, replacement):
     """Locator abbreviations like p., pp., Fig., Eq. do not end a sentence."""
     report = build_report().replace(
-        "The rate is 4.2 per day, derived, from C1.", replacement
+        "The rate is 4.2 per day, derived, from [C1].", replacement
     )
     status, out = run(report, build_evidence(), tmp_path)
     assert status == 0, out
@@ -271,8 +271,8 @@ def test_a_sentence_split_at_a_real_period_flagged_derived(tmp_path):
     """A period that is not part of a locator abbreviation does end a sentence;
     if that sentence has 'derived' but no C/W/J, it fails."""
     report = build_report().replace(
-        "The rate is 4.2 per day, derived, from C1.",
-        "The rate is 4.2 per day, derived from p. 4. C1 holds it.",
+        "The rate is 4.2 per day, derived, from [C1].",
+        "The rate is 4.2 per day, derived from p. 4. [C1] holds it.",
     )
     status, out = run(report, build_evidence(), tmp_path)
     assert status == 1
@@ -288,7 +288,7 @@ def _swap(text: str, old: str, new: str) -> str:
 
 IMPORTANCE = "### Importance\n" + _topic_body("### Importance")
 CONFIDENCE = "Confidence: medium; an independent replication would raise it."
-RATE = "The rate is 4.2 per day, derived, from C1."
+RATE = "The rate is 4.2 per day, derived, from [C1]."
 
 
 def test_a_participant_label_is_not_a_ledger_citation(tmp_path):
@@ -296,11 +296,135 @@ def test_a_participant_label_is_not_a_ledger_citation(tmp_path):
     point prefix of P made every such quote a ledger citation."""
     report = _swap(
         build_report(),
-        "CORE ranks it (W1).",
-        "CORE ranks it (W1). Participant P14 said the coach felt human (Section 5).",
+        "CORE ranks it [W1].",
+        "CORE ranks it [W1]. Participant P14 said the coach felt human (Section 5).",
     )
     status, out = run(report, build_evidence(), tmp_path)
     assert status == 0, out
+
+
+CORE = "CORE ranks it [W1]."
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "In week W2 they used condition C7.",
+        "Participant P12 agreed (S1, W2).",
+        "The effect is known [89], and large [inferred].",
+        "See [[W2]], [^W2], [W2, C7] and [the W2 label].",
+    ],
+)
+def test_the_papers_own_labels_are_not_citations(tmp_path, label):
+    """The loud failure: a label the evidence file does not define was a
+    dangling citation, and the writer had to reword correct prose."""
+    report = _swap(build_report(), CORE, f"{CORE} {label}")
+    status, out = run(report, build_evidence(), tmp_path)
+    assert status == 0, out
+
+
+def test_a_paper_label_does_not_close_the_ledger(tmp_path):
+    """The silent failure: a label matching a defined ID counted as its
+    citation, so the entry went uncited and nothing said so."""
+    evidence = _swap(
+        build_evidence(),
+        "- W1: venue rigor; CORE; saved copy; ranked A.",
+        "- W1: venue rigor; CORE; saved copy; ranked A.\n- W2: h-index; x; y; z.",
+    )
+    report = _swap(build_report(), CORE, f"{CORE} In week W2 (S1, W2) they left.")
+    status, out = run(report, evidence, tmp_path)
+    assert status == 1
+    assert "W2 is defined in the evidence file and" in out
+    listed = _swap(report, "- Evidence file only: J2.", "- Evidence file only: J2, W2.")
+    status, out = run(listed, evidence, tmp_path)
+    assert status == 0, out
+
+
+def test_a_multi_id_group_after_a_locator_cites_every_id(tmp_path):
+    evidence = _swap(
+        build_evidence(),
+        "- W1: venue rigor; CORE; saved copy; ranked A.",
+        "- W1: venue rigor; CORE; saved copy; ranked A.\n- W21: h-index; x; y; z.",
+    )
+    report = _swap(
+        build_report(), CORE, f"{CORE} So it is (Section 6.2.2, p. 16) [J2; C1; W21]."
+    )
+    report = _swap(report, "- Evidence file only: J2.", "- Evidence file only: none.")
+    status, out = run(report, evidence, tmp_path)
+    assert status == 0, out
+
+
+def test_an_undefined_id_on_the_evidence_only_line_is_dangling(tmp_path):
+    report = _swap(
+        build_report(), "- Evidence file only: J2.", "- Evidence file only: J2, W8."
+    )
+    status, out = run(report, build_evidence(), tmp_path)
+    assert status == 1
+    assert "W8 is cited and the evidence file never defines it" in out
+
+
+def test_a_derived_sentence_needs_a_bracketed_id(tmp_path):
+    report = _swap(build_report(), RATE, f"{RATE} Week W3 gives 5, derived.")
+    status, out = run(report, build_evidence(), tmp_path)
+    assert status == 1
+    assert "derived number cites no C, W or J entry" in out
+
+
+def test_a_derived_sentence_citing_only_an_n_entry_fails(tmp_path):
+    report = _swap(build_report(), RATE, f"{RATE} It gives 5, derived [N1].")
+    status, out = run(report, build_evidence(), tmp_path)
+    assert status == 1
+    assert "derived number cites no C, W or J entry" in out
+
+
+@pytest.mark.parametrize(("cite", "passes"), [("[N1]", True), ("(N1)", False)])
+def test_a_topic_cites_an_id_only_in_brackets(tmp_path, cite, passes):
+    report = _swap(
+        build_report(), IMPORTANCE, f"### Importance\nVerdict: fine, broadly {cite}."
+    )
+    status, out = run(report, build_evidence(), tmp_path)
+    assert (status == 0) is passes, out
+    assert ("no locator or ID cited" in out) is not passes
+
+
+def test_a_bare_id_in_a_slot_is_ignored(tmp_path):
+    """No warning either: only a bracketed ID is a citation."""
+    evidence = _swap(
+        build_evidence(), "- Tree forward: [W1].", "- Tree forward: week W9 [W1]."
+    )
+    status, out = run(build_report(), evidence, tmp_path)
+    assert (status, out) == (0, "ok\n")
+
+
+@pytest.mark.parametrize(
+    ("line", "hazard"),
+    [
+        ("[W1]: CORE ranks it.", "link definition"),
+        ("[W1; C1]: CORE ranks it.", "link definition"),
+        ("- [W1]: CORE ranks it.", "link definition"),
+        ("CORE ranks it [W1](p. 4).", "inline link"),
+        ("CORE ranks it [W1; C1](p. 4).", "inline link"),
+        ("CORE ranks it [W1] (p. 4).", None),
+        ("CORE says of it [W1]: ranked.", None),
+        ("```\n[W1]: x\n[W1](y)\n```", None),
+    ],
+)
+def test_a_citation_markdown_reads_as_a_link_is_an_error(tmp_path, line, hazard):
+    status, out = run(
+        _swap(build_report(), CORE, f"{CORE}\n\n{line}"), build_evidence(), tmp_path
+    )
+    assert (status == 1) is (hazard is not None), out
+    assert hazard is None or hazard in out
+
+
+def test_a_link_hazard_in_the_evidence_file_is_an_error(tmp_path):
+    evidence = _swap(
+        build_evidence(), "- Tree forward: [W1].", "- Tree forward: [W1](p. 4)."
+    )
+    status, out = run(build_report(), evidence, tmp_path)
+    assert status == 1
+    assert "evidence: line" in out
+    assert "inline link" in out
 
 
 def _template_only(path: Path) -> str:
@@ -330,7 +454,7 @@ def test_a_template_only_pair_fails(tmp_path):
 
 
 def test_an_emptied_slot_is_an_error(tmp_path):
-    evidence = _swap(build_evidence(), "- Tree forward: W1.", "- Tree forward:")
+    evidence = _swap(build_evidence(), "- Tree forward: [W1].", "- Tree forward:")
     status, out = run(build_report(), evidence, tmp_path)
     assert status == 1
     assert "Tree forward" in out
@@ -341,11 +465,13 @@ def test_an_indented_bullet_does_not_fill_a_slot(tmp_path):
     """A W entry's detail sits on indented lines beneath it, and a computed
     entry now carries its figures there; a detail bullet that happens to
     start with a slot's lead is the entry's, not the mandated slot."""
-    evidence = _swap(build_evidence(), "- Reference counts: W1.", "- Reference counts:")
+    evidence = _swap(
+        build_evidence(), "- Reference counts: [W1].", "- Reference counts:"
+    )
     evidence = _swap(
         evidence,
         "- W1: venue rigor; CORE; saved copy; ranked A.",
-        "- W1: venue rigor; CORE; saved copy; ranked A.\n  - Reference counts: W1.",
+        "- W1: venue rigor; CORE; saved copy; ranked A.\n  - Reference counts: [W1].",
     )
     status, out = run(build_report(), evidence, tmp_path)
     assert status == 1
@@ -364,7 +490,7 @@ def test_an_emptied_coverage_line_is_an_error(tmp_path):
 
 
 def test_a_slot_citing_an_undefined_id_is_an_error(tmp_path):
-    evidence = _swap(build_evidence(), "- Tree forward: W1.", "- Tree forward: W9.")
+    evidence = _swap(build_evidence(), "- Tree forward: [W1].", "- Tree forward: [W9].")
     status, out = run(build_report(), evidence, tmp_path)
     assert status == 1
     assert "Tree forward" in out
@@ -462,8 +588,8 @@ def test_a_stated_confidence_level_passes(tmp_path, sentence):
 def test_a_table_header_naming_a_derived_column_is_exempt(tmp_path):
     report = _swap(
         build_report(),
-        "CORE ranks it (W1).",
-        "CORE ranks it (W1).\n\n| Reported | Derived |\n| --- | --- |\n| 4.4 | 4.2 (C1) |",
+        "CORE ranks it [W1].",
+        "CORE ranks it [W1].\n\n| Reported | Derived |\n| --- | --- |\n| 4.4 | 4.2 [C1] |",
     )
     status, out = run(report, build_evidence(), tmp_path)
     assert status == 0, out
@@ -472,8 +598,8 @@ def test_a_table_header_naming_a_derived_column_is_exempt(tmp_path):
 def test_a_table_data_row_is_still_checked(tmp_path):
     report = _swap(
         build_report(),
-        "CORE ranks it (W1).",
-        "CORE ranks it (W1).\n\n| Reported | Value |\n| --- | --- |\n"
+        "CORE ranks it [W1].",
+        "CORE ranks it [W1].\n\n| Reported | Value |\n| --- | --- |\n"
         "| 4.4 | 4.2, derived |",
     )
     status, out = run(report, build_evidence(), tmp_path)
@@ -484,10 +610,10 @@ def test_a_table_data_row_is_still_checked(tmp_path):
 @pytest.mark.parametrize(
     "replacement",
     [
-        "The rate is 4.2 per day, derived; cf. C1.",
-        "The rate is 4.2 per day, derived vs. 4.4 reported (C1).",
-        "The rate is 4.2 per day, derived from Sec. 4 (C1).",
-        "The rate is 4.2 per day, derived from Tab. 2 (C1).",
+        "The rate is 4.2 per day, derived; cf. [C1].",
+        "The rate is 4.2 per day, derived vs. 4.4 reported [C1].",
+        "The rate is 4.2 per day, derived from Sec. 4 [C1].",
+        "The rate is 4.2 per day, derived from Tab. 2 [C1].",
     ],
 )
 def test_more_abbreviations_do_not_end_a_derived_sentence(tmp_path, replacement):
@@ -510,7 +636,7 @@ def test_a_slot_filled_with_a_reason_passes(tmp_path, fill):
     accepted both before the template said so; this pins that."""
     evidence = _swap(
         build_evidence(),
-        "- Headline recomputations: W1.",
+        "- Headline recomputations: [W1].",
         f"- Headline recomputations: {fill}",
     )
     status, out = run(build_report(), evidence, tmp_path)

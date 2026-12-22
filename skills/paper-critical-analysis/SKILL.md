@@ -79,7 +79,7 @@ The deepest findings come only from exhaustive reconciliation and artifact check
   - every concept the paper uses without defining;
   - if code or data are released, the analysis code behind each headline number — every number in the abstract and conclusion — with those numbers recomputed from the released data (`references/released-artifacts.md`).
 
-When a citation index fails, fall back in order: OpenAlex, Crossref, OpenCitations, Semantic Scholar. Each failure becomes a W entry, and any count left incomplete is labelled partial. Record each mandated check above in its slot in the evidence file's External-check list.
+When a citation index fails, fall back in order: OpenAlex, Crossref, OpenCitations, Semantic Scholar. Each failure becomes a W entry, and any count left incomplete is labelled partial. Record each mandated check above in its slot in the evidence file's External-check list, its W IDs in brackets: `[W3; W7]`.
 
 **Done when:** every `Needed:` line is resolved to an entry or to evidence; every number is reconciled or entered in C; every question in section 1 (Context) of `templates/report-template.md` is answered or marked `not checked: <reason>`; every mandated-check slot is filled; every released artifact relevant to a headline number has been examined.
 
@@ -93,7 +93,7 @@ It returns the nine subsections and a Recalled section. The nine, in order: Impo
 
 ## Stage 4 — Write
 
-Write the report in `templates/report-template.md`'s outline, starting from below its first thematic break. Build Context and Summary from the evidence file, going back to the paper only for a slot it does not cover. Write the critical discussion in prose: the Verdicts block first, then the nine topics, placing every J point, tagged with its J ID, under the topic it bears on most; points may merge into paragraphs as long as each keeps its locators and IDs. Then write Coverage, with `Verification: pending: stage 7`; every N, C, W or J ID the report's body does not cite goes on Coverage's `Evidence file only:` line — the checker closes that ledger. There is no length limit at this stage. Save the result as the report, and copy it to the draft path — the draft is what stage 5 is measured against.
+Write the report in `templates/report-template.md`'s outline, starting from below its first thematic break. Build Context and Summary from the evidence file, going back to the paper only for a slot it does not cover. Write the critical discussion in prose: the Verdicts block first, then the nine topics, placing every J point, cited by its J ID, under the topic it bears on most; points may merge into paragraphs as long as each keeps its locators and IDs. Cite an entry as a square-bracket group holding only IDs, separated by semicolons — `[W12]`, `[J5; C1; W21]` — and put a locator in its own parentheses before it: `(Section 6.2.2, p. 16) [J15]`. The checker counts only IDs in such a group, so the paper's own labels (condition C1, week W2) stay as the paper writes them. Then write Coverage, with `Verification: pending: stage 7`; every N, C, W or J ID the report's body does not cite goes, without brackets, on Coverage's `Evidence file only:` line — the checker closes that ledger. There is no length limit at this stage. Save the result as the report, and copy it to the draft path — the draft is what stage 5 is measured against.
 
 **Done when:** every J point is in the report, every heading in `templates/report-template.md` is filled, and the draft is saved.
 

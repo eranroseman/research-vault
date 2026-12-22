@@ -1,12 +1,12 @@
 # Evidence template
 
-`scripts/check_report.py` reads its required headings from this file, so keep them as written and replace every `{{placeholder}}`. A ledger entry starts on its own line — `- N1:`, `- C1:`, `- W1:`, or `- J1:` — and detail may continue on indented lines beneath it; the checker reads IDs from exactly that first-line shape. A computed entry — a recomputation, a reconciliation, a derived rate — carries its inputs and its result on those continuation lines: the inputs with their locators or source, the operation, and the value beside the paper's, as a table where several are compared. A script name alone is not evidence; name the script beside the figures, never in their place. A finding entry puts its five fields one per continuation line, never in one semicolon chain:
+`scripts/check_report.py` reads its required headings from this file, so keep them as written and replace every `{{placeholder}}`. A ledger entry starts on its own line — `- N1:`, `- C1:`, `- W1:`, or `- J1:` — and detail may continue on indented lines beneath it; the checker reads IDs from exactly that first-line shape. Everywhere else in this file an entry is cited as in the report, by a square-bracket group holding only IDs, separated by semicolons — `[W12]`, `[J5; C1; W21]`. A computed entry — a recomputation, a reconciliation, a derived rate — carries its inputs and its result on those continuation lines: the inputs with their locators or source, the operation, and the value beside the paper's, as a table where several are compared. A script name alone is not evidence; name the script beside the figures, never in their place. A finding entry puts its five fields one per continuation line, never in one semicolon chain:
 
 ```
 - J1: <Kind>
   Locator: <locator>
   Observation: <one sentence>
-  Evidence: <admissible items>
+  Evidence: <admissible items, entries as [N7; C2]>
   Why it matters: <one sentence>
 ```
 
@@ -70,7 +70,7 @@ Every place two locations in the paper conflict. One entry per line: `- C1: <bot
 
 One entry per outside check: `- W1: <claim checked>; <source>; <URL>; <saved copy>; <what the source said>`.
 
-Each mandated check fills its slot below with the W IDs that discharged it, with `not checked: <reason>` when the check could not run, or with `not applicable: <reason>` when the paper gives it nothing to check — for a paper whose abstract and conclusion state no number, `Headline recomputations:` reads `not applicable: the abstract and conclusion state no number`. The checker fails an unfilled slot and accepts all three forms:
+Each mandated check fills its slot below with the W IDs that discharged it, in brackets (`[W3; W7]`), with `not checked: <reason>` when the check could not run, or with `not applicable: <reason>` when the paper gives it nothing to check — for a paper whose abstract and conclusion state no number, `Headline recomputations:` reads `not applicable: the abstract and conclusion state no number`. The checker fails an unfilled slot and accepts all three forms:
 
 - Venue rigor:
 - Authors' previous work:

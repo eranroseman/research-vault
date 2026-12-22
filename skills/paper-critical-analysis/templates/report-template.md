@@ -1,6 +1,6 @@
 # Report template
 
-Keep the headings, their order, and their numbering — `scripts/check_report.py` reads its required headings from this file. Each line under a `##` or `###` heading is guidance on what that section holds, its subsections included: answer each bullet's question in prose in the bullet's place; a Coverage bullet keeps its lead (`- Not read:` and the rest) and is filled after the colon. Replace every `{{placeholder}}`, and keep the `Key:` line verbatim — the checker requires it, and requires the `Evidence file:` line too: it names the evidence file by filename, so the pointer survives the report leaving its folder. Reserve the word "derived" for a computed number, in a sentence citing the C, W or J entry that holds its computation: the checker flags every sentence holding the word without such an ID, so write "drawn from" or "based on" where the sense is not a computation. A section whose stage has not run yet reads `pending: stage <n>`, never blank.
+Keep the headings, their order, and their numbering — `scripts/check_report.py` reads its required headings from this file. Each line under a `##` or `###` heading is guidance on what that section holds, its subsections included: answer each bullet's question in prose in the bullet's place; a Coverage bullet keeps its lead (`- Not read:` and the rest) and is filled after the colon. Replace every `{{placeholder}}`, and keep the `Key:` line verbatim — the checker requires it, and requires the `Evidence file:` line too: it names the evidence file by filename, so the pointer survives the report leaving its folder. Cite an evidence-file entry as a square-bracket group holding only IDs, separated by semicolons — `[W12]`, `[J5; C1; W21]` — after any locator's own parentheses, with a space before a `(` that follows and never opening a line before a `:`, since Markdown reads those as links: the checker counts no ID outside such a group, except on Coverage's `Evidence file only:` line. Reserve the word "derived" for a computed number, in a sentence citing the C, W or J entry that holds its computation: the checker flags every sentence holding the word without such a citation, so write "drawn from" or "based on" where the sense is not a computation. A section whose stage has not run yet reads `pending: stage <n>`, never blank.
 
 ______________________________________________________________________
 
@@ -8,7 +8,7 @@ ______________________________________________________________________
 
 {{Authors (year). Title. Venue, pages or DOI.}} Version read: {{preprint and number, or published}}. Report written {{date}}.
 
-Key: a locator cites the paper; (W12) cites a source outside the paper through the evidence file; [inferred] marks the writer's own reasoning; a number marked "derived" cites the C, W or J entry holding its computation; recalled knowledge appears only under Coverage.
+Key: a locator cites the paper; [W12] cites a source outside the paper through the evidence file; [inferred] marks the writer's own reasoning; a number marked "derived" cites the C, W or J entry holding its computation; recalled knowledge appears only under Coverage.
 
 Evidence file: critical-analysis-{{paper slug}}.evidence.md, alongside this report.
 
@@ -98,4 +98,4 @@ Closes with a line `Confidence: <high | medium | low>` and the evidence that wou
 - For the reader to double-check: claims resting on inference or an unconfirmed source.
 - Verification: the verifiers' four counts checked and failed (locators, quotes and numbers; W entries; claims; change-list items), and the checker's final result.
 - Recalled: the judge's recalled knowledge, one line each.
-- Evidence file only: every N, C, W and J ID the body above does not cite.
+- Evidence file only: every N, C, W and J ID the body above does not cite, without brackets.

@@ -8,7 +8,7 @@ You are judging one research paper for a reader deciding whether to trust and us
 ## Inputs
 
 - Paper: {PAPER_PATHS} — the paper and every appendix and supplement stage 0 counted as the paper — and {PAGE_RENDERS} (renders of the pages carrying the numbered displays — figures, tables, equations, algorithms, listings, boxes — the evidence file cites; "none" if none).
-- Evidence file: {EVIDENCE_PATH} — identity, section map, promises, numbered claims, the not-stated list (N1, N2, …), the inconsistency list (C1, C2, …) with its reconciliation log, and the external-check list (W1, W2, …), each W entry a fact outside the paper with the source that settled it, including the related works read and the released-artifact checks.
+- Evidence file: {EVIDENCE_PATH} — identity, section map, promises, numbered claims, the not-stated list (entries N1, N2 and on), the inconsistency list (entries C1, C2 and on) with its reconciliation log, and the external-check list (entries W1, W2 and on), each W entry a fact outside the paper with the source that settled it, including the related works read and the released-artifact checks.
 - Background files: {REFERENCE_PATHS}. These are the background files this paper calls for. A dimension bullet names a file by its references/ path: where this list holds a path ending in that name, open the file before writing the first subsection that names it, and run the checks each bullet assigns it; where the list holds none, skip those checks, since this paper does not call for them.
 
 ## Locator convention
@@ -25,14 +25,14 @@ Each subsection opens with its verdict: one prose sentence in your own words, wh
 
 Then the subsection's points. Every point carries five fields: **Kind**, **Locator**, **Observation**, **Evidence**, **Why it matters**. Kind is one of the five below. Observation and Why it matters are one sentence each; Evidence is a list of admissible items, not prose.
 
-**Admissible evidence** is a locator in the paper, a numbered N-, C- or W- entry, or a numbered claim from the evidence file. Only these are admissible. A background-file criterion or a derived-number script may ride alongside an admissible item; neither stands in for one. Every point you return cites at least one admissible item in its Evidence field.
+**Admissible evidence** is a locator in the paper, a numbered N-, C- or W- entry, cited by its ID in square brackets that hold nothing but IDs (`[N7]`, `[N7; C2]`), or a numbered claim from the evidence file. Only these are admissible. A background-file criterion or a derived-number script may ride alongside an admissible item; neither stands in for one. Every point you return cites at least one admissible item in its Evidence field.
 
 One filled point:
 
 - **Kind**: Potential design or analysis problem.
 - **Locator**: Section 4 (Methods), p. 4.
 - **Observation**: Three measurements are reported per participant and the analysis treats all of them as independent observations.
-- **Evidence**: Section 4; Table 2; N7.
+- **Evidence**: Section 4; Table 2; [N7].
 - **Why it matters**: Every interval and p-value in Table 2 is narrower than the design supports, so the effect may not survive a model that accounts for the repeated measures.
 
 Kind is one of five, and they do not substitute for one another — a missing reporting item is not evidence of misconduct, poor quality, or merit:
