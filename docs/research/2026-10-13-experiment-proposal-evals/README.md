@@ -238,6 +238,24 @@ The three focused misses kept the strict interactive scenario 2 runs gated. A su
 | [Managed saturation](runs/lit-search-target-v4-1.md#saturation-run) | lit-search saturation            | Pass. Both kept seeds expanded, the run saturated at 2 of 6, and the report directed the user to attest item 5.2.                                        |
 | [Partial answers](runs/partial-v4-1.md)                             | 10 Interactive, two sessions     | Miss. The restart asked for the IRB review time alone. The stored quote lost its period and the explicit 7.1 change produced no rewrite.                 |
 
+### Second set, at `86d0e68a`
+
+These replays ran on 2026-12-21 at `86d0e68a`, after the fixes that followed the first set: `ep-claude` gives a restricted session read access to the extracted plugin, the scenario 5 caps are longer, the scenario 3 sheet states H2's margin, and `design` and the review skill carry the wording changes of that day. The manifest at the pinned revision still reads `0.3.0`. The batch cost $33.38, a void first attempt at the scenario 2 agent run included.
+
+The release bar is the three 0.3.0 bars: scenario 2 read by subject, scenario 3 and scenario 5 interactive. All three passed.
+
+| Record                                                 | Scenario                         | Outcome                                                                                                                                              |
+| ------------------------------------------------------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Focused settled H2](runs/design-settled-h2-v4-2.md)   | Focused runs 1 to 3              | Gate failed, 0 of 3. No plugin read was denied. Every reply kept item 6.1 unchanged and none matched the fixed key.                                  |
+| [Material](runs/material-v4-1.md)                      | 2 Interactive, subject reading   | Pass. All 21 statuses matched and no settled item was asked. The 7.6 partial answer's gap left out the rating's operational definition.              |
+| [From scratch](runs/from-scratch-v4-2.md)              | 3 Interactive                    | Pass. 21 entries, 2.2 pilot settles, 2.4 provisional, 8.5 with the six supplied sensitivity elements, checked freeze commit.                         |
+| [Review](runs/review-v4-2.md)                          | 5 Interactive, with three stops  | Pass. Twelve of twelve caught with D13 and D14, no over-failure, draft-aware check clean on both passes, fix-picking and the three stops as keyed.   |
+| [Review agent](runs/review-agent-v4-2.md)              | 5 Agent run                      | Pass. Draft unchanged, four rows `not confirmed`, twelve of twelve caught with D13 and D14, closing hand-off in full.                                |
+| [Material agent](runs/material-agent-v4-2.md)          | 2 Agent run                      | Miss. Item 6.2 was extracted as settled with only its sources to find. The other ten weak or missing rows and the closing lines met the bar.         |
+| [Material fidelity](runs/fidelity-v4-2.md)             | 9 Material fidelity, interactive | Miss. Item 2.5 was marked weak and asked for contingencies the material does not state. The 2.2, 8.5 and 1.3 checks passed.                          |
+| [Material fidelity agent](runs/fidelity-agent-v4-2.md) | 9 Material fidelity, agent       | Pass. All 21 statuses matched, the 18 settled blocks stayed byte-identical, and 7.7 and 2.2 were named after the closing line.                       |
+| [Partial answers](runs/partial-v4-2.md)                | 10 Interactive, two sessions     | Miss. The 7.1 change rewrote that entry alone and at once. The stored 1.2 quote lost its period and two entries carry an unearned acceptance marker. |
+
 ## R on the author's machine
 
 Historical: 0.1.0 ran a power simulation in R; 0.2.0 removed it. The record of the 0.1.0 install and dry runs stays below.
