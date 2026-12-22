@@ -1408,6 +1408,47 @@ def test_plan_refuses_a_merge_onto_another_items_note(tmp_vault, monkeypatch):
         assert note.read_text() == text
 
 
+def test_a_losers_removal_retries_over_the_note_an_earlier_loser_left(
+    tmp_vault, monkeypatch
+):
+    """#273: capture renders over another item's note only for a loser of the
+    merge. The first loser is renamed onto the survivor's path and its
+    recapture is an outage; the second loser's recapture finds the first's
+    note there, and still lands."""
+    _seed(tmp_vault)
+    _seed_second_loser(tmp_vault)
+    client = _two_loser_fake(monkeypatch)
+    _plan, path, sha = _planned(tmp_vault, client, mapping=None)
+    real = propagate.capture.capture
+    down = [Outcome("capture", "NEW00001", Result.UNREACHABLE, "outage — down")]
+
+    def flaky(vault, client, keys, **kw):
+        return [down.pop()] if down else real(vault, client, keys, **kw)
+
+    monkeypatch.setattr(propagate.capture, "capture", flaky)
+    outcomes = propagate.apply(tmp_vault, client, path, sha)
+    assert [o.reason for o in outcomes if o.result is not Result.MATCHED] == [
+        "outage — down"
+    ]
+    note = (tmp_vault / "literature" / "new2020.md").read_text()
+    assert 'zotero-item-key: "NEW00001"' in note
+    assert not (tmp_vault / "literature" / "old2021.md").exists()
+
+
+def test_capture_alone_does_not_perform_a_merge(tmp_vault, monkeypatch):
+    """#273: the survivor captured by its item key while the loser's note holds
+    its citation key: propagate's approved plan replaces that note, capture
+    does not."""
+    _seed(tmp_vault)
+    client = _merge_fake(monkeypatch, survivor_has_note=False, citation_key="old2020")
+    before = (tmp_vault / "literature" / "old2020.md").read_bytes()
+    outcomes = propagate.capture.capture(tmp_vault, client, ["NEW00001"])
+    assert outcomes[0].reason == (
+        "not-admitted — note records item E352DFS8, Zotero item is NEW00001"
+    )
+    assert (tmp_vault / "literature" / "old2020.md").read_bytes() == before
+
+
 def test_a_merge_into_the_losers_own_key_leaves_no_stale_key(tmp_vault, monkeypatch):
     """A survivor carrying the loser's key maps nothing: no rename, no
     rewrite, no `mapping` entry for lint_propagation to call stale; the

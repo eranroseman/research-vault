@@ -196,13 +196,13 @@ research_vault/capture.py::func/_best_attachment::-    href = ((item.get("links"
 # reason: equivalent on the grammar: href's only downstream use is the truthiness test `if href else None`, and "" and None are both falsy
 research_vault/capture.py::func/_best_attachment::-    href = ((item.get("links") or {}).get("attachment") or {}).get("href", "")\n+    href = ((item.get("links") or {}).get("attachment") or {}).get("href", None)
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
-research_vault/capture.py::func/_capture_one::-            with path.open("r", encoding="utf-8", newline="") as handle:\n+            with path.open("r", encoding="UTF-8", newline="") as handle:
+research_vault/capture.py::func/_existing_note::-        with path.open("r", encoding="utf-8", newline="") as handle:\n+        with path.open("r", encoding="UTF-8", newline="") as handle:
 # reason: encoding alias: encoding=None resolves through locale.getpreferredencoding to UTF-8 in this environment (LANG=C.UTF-8, measured 2026-09-20), the same codec as the explicit "utf-8" this line names
-research_vault/capture.py::func/_capture_one::-            with path.open("r", encoding="utf-8", newline="") as handle:\n+            with path.open("r", encoding=None, newline="") as handle:
+research_vault/capture.py::func/_existing_note::-        with path.open("r", encoding="utf-8", newline="") as handle:\n+        with path.open("r", encoding=None, newline="") as handle:
 # reason: encoding alias: encoding=None resolves through locale.getpreferredencoding to UTF-8 in this environment (LANG=C.UTF-8, measured 2026-09-20), the same codec as the explicit "utf-8" this line names
-research_vault/capture.py::func/_capture_one::-            with path.open("r", encoding="utf-8", newline="") as handle:\n+            with path.open("r", newline="") as handle:
+research_vault/capture.py::func/_existing_note::-        with path.open("r", encoding="utf-8", newline="") as handle:\n+        with path.open("r", newline="") as handle:
 # reason: equivalent on the grammar: Path.open's own default mode is "r", so dropping the literal changes nothing
-research_vault/capture.py::func/_capture_one::-            with path.open("r", encoding="utf-8", newline="") as handle:\n+            with path.open(encoding="utf-8", newline="") as handle:
+research_vault/capture.py::func/_existing_note::-        with path.open("r", encoding="utf-8", newline="") as handle:\n+        with path.open(encoding="utf-8", newline="") as handle:
 # reason: equivalent on the grammar: render_note hands base_fields only to _folded_values (via snapshot and the title fold), which reads it as `(base_fields or {})`, so a None default and {} fold identically
 research_vault/capture.py::func/_capture_one::-        base_fields=base_fields.get(item["data"].get("itemType"), {}),\n+        base_fields=base_fields.get(item["data"].get("itemType"), ),
 # reason: equivalent on the grammar: render_note hands base_fields only to _folded_values (via snapshot and the title fold), which reads it as `(base_fields or {})`, so a None default and {} fold identically
@@ -217,8 +217,6 @@ research_vault/capture.py::func/_capture_one::-        with path.open("w", encod
 research_vault/capture.py::func/_capture_one::-        with path.open("w", encoding="utf-8", newline="") as handle:\n+        with path.open("w", encoding=None, newline="") as handle:
 # reason: encoding alias: encoding=None resolves through locale.getpreferredencoding to UTF-8 in this environment (LANG=C.UTF-8, measured 2026-09-20), the same codec as the explicit "utf-8" this line names
 research_vault/capture.py::func/_capture_one::-        with path.open("w", encoding="utf-8", newline="") as handle:\n+        with path.open("w", newline="") as handle:
-# reason: equivalent on the grammar: existing's only `is not None` use is immediately conjoined with a content-equality check (content_changed / the projection comparison) that a freshly captured item's real content can never satisfy against empty prior state, so None and "" reach the same else branch
-research_vault/capture.py::func/_capture_one::-    existing = None\n+    existing = ""
 # reason: an equivalent mutant: Python's codec lookup ignores case, so UTF-8 is utf-8
 research_vault/capture.py::func/_component_findings::-            digest = hashlib.sha256("\n".join(facts).encode("utf-8")).hexdigest()[:16]\n+            digest = hashlib.sha256("\n".join(facts).encode("UTF-8")).hexdigest()[:16]
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
@@ -1826,7 +1824,7 @@ research_vault/paths.py::func/load_machine_config::-        text = f.read_text(e
 # reason: encoding alias: encoding=None resolves through locale.getpreferredencoding to UTF-8 in this environment (LANG=C.UTF-8, measured 2026-09-20), the same codec as the explicit "utf-8" this line names
 research_vault/paths.py::func/load_machine_config::-        text = f.read_text(encoding="utf-8")\n+        text = f.read_text(encoding=None)
 # reason: equivalent: capture reads seal only as the condition of `_sealed(vault) if seal else []` (capture.py:536), and None is falsy like False
-research_vault/propagate.py::func/_apply_entry::-    recapture = capture.capture(vault, client, [approved.item_keys[old]], seal=False)\n+    recapture = capture.capture(vault, client, [approved.item_keys[old]], seal=None)
+research_vault/propagate.py::func/_apply_entry::-        vault, client, [approved.item_keys[old]], seal=False, replaces=replaces\n+        vault, client, [approved.item_keys[old]], seal=None, replaces=replaces
 # reason: equivalent on the grammar: json.dumps's ensure_ascii check is a plain truthiness test, and None/False are both falsy, so they encode identically (verified: json.dumps({"a": "e"}, ensure_ascii=None) == json.dumps({"a": "e"}, ensure_ascii=False))
 research_vault/propagate.py::func/_canonical::-    return json.dumps(document, sort_keys=True, indent=2, ensure_ascii=False) + "\n"\n+    return json.dumps(document, sort_keys=True, indent=2, ensure_ascii=None) + "\n"
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes

@@ -1477,6 +1477,64 @@ def test_capture_one_creates_a_multi_level_missing_vault_directory(tmp_path):
     assert (vault / "literature" / "jakesch.etal2023a.md").is_file()
 
 
+def _held_note(server_id, item_key, citation_key="jakesch.etal2023a", tuple_=True):
+    """A note some other item wrote; without ``tuple_`` its tuple is damaged
+    (no item version), and ``zotero-item-key`` still names its item."""
+    version = "zotero-item-version: 7\n" if tuple_ else ""
+    return (
+        f'---\ntype: "literature"\ntitle: "Held"\nzotero-server-id: "{server_id}"\n'
+        f'zotero-item-key: "{item_key}"\n{version}citationKey: "{citation_key}"\n'
+        "attachments:\nfulltext:\n---\n## Item\n"
+    )
+
+
+@pytest.mark.parametrize("tuple_", [True, False])
+def test_capture_never_renders_over_another_items_note(tmp_vault, monkeypatch, tuple_):
+    """#273, ADR 0003: a new item that received a deleted item's citation key
+    is refused; the note, its CSL entry and `fulltext/` stay as they stand."""
+    note = tmp_vault / "literature" / "jakesch.etal2023a.md"
+    note.write_text(_held_note("6LpvURP2E933", "DELETED1", tuple_=tuple_))
+    bibliography.write(tmp_vault, [{"id": "jakesch.etal2023a", "title": "Held"}])
+    csl = tmp_vault / "system" / "bibliography.json"
+    before = (note.read_bytes(), csl.read_bytes())
+    fake = _canned_run(canned_item(FakeZotero()))
+    client = _client(monkeypatch, fake)
+
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8"])
+
+    assert (outcomes[0].target, outcomes[0].result, outcomes[0].reason) == (
+        "jakesch.etal2023a",
+        Result.UNMATCHED,
+        "not-admitted — note records item DELETED1, Zotero item is E352DFS8",
+    )
+    assert (note.read_bytes(), csl.read_bytes()) == before
+    assert not (tmp_vault / "fulltext").exists()
+
+
+def test_capture_never_renders_over_another_databases_note_of_the_same_item_key(
+    tmp_vault, monkeypatch
+):
+    """#273: an item key is unique in one database only. A second note of the
+    same item key hides the linter's database-changed verdict on the first
+    (the standing is joined by item key), so the render itself refuses."""
+    note = tmp_vault / "literature" / "jakesch.etal2023a.md"
+    note.write_text(_held_note("Tdoqsn2J4q4h", "E352DFS8"))
+    before = note.read_bytes()
+    twin = tmp_vault / "literature" / "twin.md"
+    twin.write_text(_held_note("6LpvURP2E933", "E352DFS8"))
+    fake = _canned_run(canned_item(FakeZotero()))
+    client = _client(monkeypatch, fake)
+
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8"])
+
+    assert (outcomes[0].target, outcomes[0].result, outcomes[0].reason) == (
+        "jakesch.etal2023a",
+        Result.UNMATCHED,
+        "database-changed — note records Tdoqsn2J4q4h",
+    )
+    assert note.read_bytes() == before
+
+
 def test_standing_by_item_key_keys_an_unjoined_target_by_itself():
     """A `linted` outcome whose target has no item-key match stays keyed by
     its own target string, not folded to `None` alongside every other

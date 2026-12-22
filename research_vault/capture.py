@@ -184,6 +184,63 @@ def _tags_moved_and_nothing_held(existing: str, candidate: str) -> bool:
     ) and not lints.monitor_reasons(before, after)
 
 
+def _existing_note(path: Path, citation_key: str) -> str | Outcome | None:
+    """The note already at ``path``, None when there is none, or the item's own
+    row when nobody can read it: that note is a record, and nothing is written
+    over it."""
+    if not path.is_file():
+        return None
+    try:
+        with path.open("r", encoding="utf-8", newline="") as handle:
+            return handle.read()
+    except OSError as error:
+        return Outcome(CHECK, citation_key, Result.UNREACHABLE, f"outage — {error}")
+    except UnicodeError as error:
+        return Outcome(
+            CHECK,
+            citation_key,
+            Result.UNMATCHED,
+            f"schema-violation — not UTF-8: {error}",
+        )
+
+
+def _another_items_note(
+    existing: str,
+    citation_key: str,
+    server_id: str,
+    item_key: str,
+    replaces: frozenset[str],
+) -> Outcome | None:
+    """The refusal when the note at the path records another item, or None.
+
+    A new item can receive a deleted item's citation key, and the deleted
+    item's note is a record (ADR 0003, #273). Identity is the server id and the
+    item key, read off the frontmatter one by one, so a note whose tuple is
+    damaged keeps the half it still states; a note that states neither is an
+    older vault's, captured to acquire them. ``replaces`` names the item keys
+    an approved merge replaces: propagate's recapture of the survivor.
+    """
+    recorded = frontmatter.parse(existing)[0]
+    recorded_server = recorded.get("zotero-server-id")
+    if recorded_server and recorded_server != server_id:
+        return Outcome(
+            CHECK,
+            citation_key,
+            Result.UNMATCHED,
+            f"database-changed — note records {recorded_server}",
+        )
+    recorded_item = recorded.get("zotero-item-key")
+    if recorded_item and recorded_item != item_key and recorded_item not in replaces:
+        return Outcome(
+            CHECK,
+            citation_key,
+            Result.UNMATCHED,
+            f"not-admitted — note records item {recorded_item}, "
+            f"Zotero item is {item_key}",
+        )
+    return None
+
+
 def _capture_one(
     vault: Path,
     read: ItemRead,
@@ -191,11 +248,22 @@ def _capture_one(
     now: datetime.datetime,
     base_fields: Mapping[str, Mapping[str, str]],
     entry: dict,
+    replaces: frozenset[str] = frozenset(),
 ) -> list[Outcome]:
     item = read.item
     citation_key = item["data"].get("citationKey")
-    # Resolved before anything is written: an unsafe key refuses the whole item.
+    # Resolved before anything is written: an unsafe key, a note nobody can
+    # read and another item's note each refuse the whole item.
     path = literature_notes.note_path(vault, citation_key)
+    existing = _existing_note(path, citation_key)
+    if isinstance(existing, Outcome):
+        return [existing]
+    if existing:
+        refusal = _another_items_note(
+            existing, citation_key, server_id, item["key"], replaces
+        )
+        if refusal is not None:
+            return [refusal]
     entries, usable, reasons = _write_texts(vault, read)
     best = _best_attachment(item, usable)
     digest_by_key = {e["attachment-key"]: e["sha256"] for e in entries}
@@ -214,26 +282,6 @@ def _capture_one(
         # A tuple field, so a changed entry moves the projection and breaks NOOP.
         csl_sha256=bibliography.entry_sha256(entry),
     )
-    existing = None
-    if path.is_file():
-        # The note that is already there is a record: one nobody can read is
-        # this item's own row, and nothing is written over it.
-        try:
-            with path.open("r", encoding="utf-8", newline="") as handle:
-                existing = handle.read()
-        except OSError as error:
-            return [
-                Outcome(CHECK, citation_key, Result.UNREACHABLE, f"outage — {error}")
-            ]
-        except UnicodeError as error:
-            return [
-                Outcome(
-                    CHECK,
-                    citation_key,
-                    Result.UNMATCHED,
-                    f"schema-violation — not UTF-8: {error}",
-                )
-            ]
     child_notes = [
         c for c in read.children if c.get("data", {}).get("itemType") == "note"
     ]
@@ -332,6 +380,7 @@ def _capture_exported(
     now: datetime.datetime,
     base_fields: Mapping[str, Mapping[str, str]],
     rendered_entries: dict[str, dict],
+    replaces: frozenset[str] = frozenset(),
 ) -> list[Outcome]:
     """Export the item's entry, then render it (#196). The entry joins
     `rendered_entries` only when the note now records its hash (written or
@@ -342,7 +391,7 @@ def _capture_exported(
     entry = _export_entry(client, requested_key, citation_key)
     if isinstance(entry, Outcome):
         return [entry]
-    rows = _capture_one(vault, read, server_id, now, base_fields, entry)
+    rows = _capture_one(vault, read, server_id, now, base_fields, entry, replaces)
     if rows[0].result is Result.MATCHED:
         rendered_entries[citation_key] = entry
     return rows
@@ -510,6 +559,7 @@ def capture(
     refresh_all: bool = False,
     key_wait_seconds: float = KEY_WAIT_SECONDS,
     seal: bool = True,
+    replaces: frozenset[str] = frozenset(),
 ) -> list[Outcome]:
     """The capture verb: the linter first, then one read, one CSL
     export and one render per requested item, then the rendered entries into
@@ -517,6 +567,8 @@ def capture(
 
     ``keys`` are item keys or citation keys (``resolve_keys``); ``refresh_all``
     adds every note under ``literature/`` by its recorded ``citationKey``.
+    ``replaces`` are the item keys an approved propagation merges into the
+    requested one: only their notes may be rendered over (#273).
     Returns one ``Outcome`` per requested item — plus a ``vault`` row when a
     vault-level read or refusal ends the run, and the CSL file's row when the
     run reached it. Nothing is written for a refused, unkeyed or unreadable
@@ -620,6 +672,7 @@ def capture(
                     now,
                     base_fields,
                     rendered_entries,
+                    replaces,
                 )
             )
         except DatabaseChangedError as error:

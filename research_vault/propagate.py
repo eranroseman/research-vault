@@ -547,6 +547,23 @@ def rewrite_surfaces(vault_root, old: str, new: str) -> list[str]:
     return changed
 
 
+def _losers(
+    approved: Plan,
+    sources: dict[str, tuple[Path, literature_notes.Provenance]],
+    old: str,
+) -> frozenset[str]:
+    """The item keys merged into the survivor that ``old`` is recaptured as:
+    the notes that recapture may render over. All of them, not ``old``'s alone:
+    the note at the survivor's path can still be an earlier loser's, when that
+    entry's recapture was an outage. Empty for a re-key."""
+    survivor = approved.merges.get(old)
+    return frozenset(
+        sources[loser][1].item_key
+        for loser, item_key in approved.merges.items()
+        if item_key == survivor
+    )
+
+
 def _apply_entry(
     vault: Path,
     client,
@@ -556,6 +573,7 @@ def _apply_entry(
     source: Path,
     document: dict,
     rewritten: list[str] | None = None,
+    replaces: frozenset[str] = frozenset(),
 ) -> list[Outcome]:
     """One entry of an approved plan; what it did joins the record ``document``.
 
@@ -568,7 +586,9 @@ def _apply_entry(
     note's condition is that the survivor's note is re-rendered in the same
     act, so the loser's note goes only once capture's row for the survivor's
     note is MATCHED (written, or already current), and stays — reported —
-    otherwise. A text-check row after the render does not hold the removal. ADR 0003's scope note of 2026-11-07 covers the
+    otherwise. ``replaces`` (``_losers``) lets that recapture render over a
+    loser's note and no other item's. A text-check row after the render does
+    not hold the removal. ADR 0003's scope note of 2026-11-07 covers the
     deletion; the applied record under system/propagations/ names it.
     """
     removal = approved.removes.get(old)
@@ -593,7 +613,9 @@ def _apply_entry(
         rewritten.extend(changed)
     # No seal inside the recapture: the pages just rewritten are sealed by
     # apply once the record that names the rewrite exists.
-    recapture = capture.capture(vault, client, [approved.item_keys[old]], seal=False)
+    recapture = capture.capture(
+        vault, client, [approved.item_keys[old]], seal=False, replaces=replaces
+    )
     outcomes = [
         Outcome(
             CHECK,
@@ -714,6 +736,7 @@ def apply(
                 sources[old][0],
                 document,
                 rewritten,
+                _losers(approved, sources, old),
             )
         )
     document["removed"].sort()
