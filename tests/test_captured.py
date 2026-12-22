@@ -651,6 +651,33 @@ def test_an_embed_of_an_existing_image_pdf_or_base_is_not_a_finding(tmp_vault):
     ] == []
 
 
+def test_an_angle_bracketed_or_titled_destination_is_reported_only_when_dead(
+    tmp_vault,
+):
+    """#267: neither form was read, or was read with its brackets kept, so a
+    dead one went unreported and a live one was called dead."""
+    _note(tmp_vault, "smith2020", "SMITH001")
+    pages = tmp_vault / "wiki" / "sources"
+    pages.mkdir(parents=True)
+    (pages / "a b.md").write_text("---\ntype: source\n---\n")
+    (pages / "A.md").write_text(
+        "---\ntype: source\n---\n[l](<a b.md>) [l](</wiki/sources/a b.md>) "
+        '[l](a%20b.md "t") [l](</literature/smith2020.md> "t") [l](<https://x.org/a b>)\n'
+        "[d](<gone away.md>) [d](gone.md \"t\") ![d](<gone.png> 't')\n"
+    )
+    rows = [
+        o for o in captured.lint_captured_set(tmp_vault) if o.result is Result.UNMATCHED
+    ]
+    assert [(o.check, o.reason) for o in rows] == [
+        ("dead-link", f"dead-link — wiki/sources/A.md {written}, which no file matches")
+        for written in (
+            "links [d](<gone away.md>)",
+            'links [d](gone.md "t")',
+            "embeds ![d](<gone.png> 't')",
+        )
+    ]
+
+
 def test_a_dead_embed_or_path_link_is_a_dead_link_row_not_a_not_captured_row(
     tmp_vault,
 ):

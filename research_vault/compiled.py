@@ -299,11 +299,12 @@ def only_link_targets_changed(
     for a, b in zip(old_links, new_links, strict=True):
         if old[cursor_old : a.start] != new[cursor_new : b.start]:
             return False
-        if (a.kind, a.embed, a.alias, a.subpath) != (
+        if (a.kind, a.embed, a.alias, a.subpath, a.title) != (
             b.kind,
             b.embed,
             b.alias,
             b.subpath,
+            b.title,
         ):
             return False
         if a.target != b.target and (

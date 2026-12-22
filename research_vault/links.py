@@ -76,11 +76,16 @@ _WIKI = re.compile(r"(?P<embed>!?)\[\[(?P<inner>[^\[\]\n]+?)\]\]")
 # its cells. `\|` separates the alias as `|` does, and its `\` is no part of
 # the target, which `_fold` would otherwise turn into a folder's `/`.
 _ALIAS_SEPARATOR = re.compile(r"\\?\|")
-# A destination is one run without whitespace, with one level of balanced
-# parentheses (Obsidian writes `a%20(b)` unencoded); a `[x](dest "title")`
-# form is not a link this module reads.
+# A bare destination is one run without whitespace, with one level of balanced
+# parentheses (Obsidian writes `a%20(b)` unencoded); one in angle brackets
+# (`<a b.md>`) holds anything but `<`, `>` and a line end. Either may be
+# followed by a title in CommonMark's three quotings, kept as written.
+_BARE_DEST = r"(?!<)[^()\s]*(?:\([^()\s]*\)[^()\s]*)*"
+_TITLE = r"[ \t]+(?:\"(?:\\.|[^\"\\\n])*\"|'(?:\\.|[^'\\\n])*'|\((?:\\.|[^()\\\n])*\))"
 _MARKDOWN = re.compile(
-    r"(?P<embed>!?)\[(?P<text>[^\]\n]*)\]\((?P<dest>[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)"
+    r"(?P<embed>!?)\[(?P<text>[^\]\n]*)\]"
+    rf"\((?:<(?P<angled>[^<>\n]*)>|(?P<dest>{_BARE_DEST}))"
+    rf"(?P<title>{_TITLE})?[ \t]*\)"
 )
 _URI = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 # `generateMarkdownLink`'s encoder (`YE`, app.js @1254563): only `\`, control
@@ -97,6 +102,8 @@ class Link:
     alias: str | None
     start: int
     end: int
+    # A markdown link's title as written, its leading whitespace included.
+    title: str = ""
 
 
 def is_uri(target: str) -> bool:
@@ -204,7 +211,8 @@ def find_links(text: str) -> list[Link]:
             )
         )
     for match in _MARKDOWN.finditer(text):
-        dest = match.group("dest")
+        angled = match.group("angled")
+        dest = match.group("dest") if angled is None else angled
         if is_uri(dest):
             target, subpath = dest, ""
         else:
@@ -219,6 +227,7 @@ def find_links(text: str) -> list[Link]:
                 match.group("text"),
                 match.start(),
                 match.end(),
+                match.group("title") or "",
             )
         )
     return sorted(found, key=lambda link: link.start)
@@ -318,13 +327,24 @@ def encode_path(path: str) -> str:
     return _ENCODE.sub(lambda m: f"%{ord(m.group(0)):02X}", path)
 
 
+def _destination(link: Link, path: str) -> str:
+    """What stands between a link's parentheses when it points at ``path``: the
+    ``/``-led destination with ``link``'s subpath and title. A path the bare
+    form cannot spell (an unbalanced parenthesis) is put in angle brackets."""
+    destination = "/" + encode_path(path) + encode_path(link.subpath)
+    if re.fullmatch(_BARE_DEST, destination) is None:
+        escaped = destination.replace("<", "%3C").replace(">", "%3E")
+        destination = f"<{escaped}>"
+    return destination + link.title
+
+
 def render_markdown(link: Link, path: str) -> str:
-    """``[[x]]`` → ``[basename](/p/x.md)``; alias and subpath carried; embeds
+    """``[[x]]`` → ``[basename](/p/x.md)``; alias, subpath and title carried; embeds
     keep only their alias (a size such as ``480``) as the text. With no
     alias, a target written as anything but the file's basename (with or
     without ``.md``) — a title, an alias, another case, a path — stays the
     text, so the link reads as it did."""
-    destination = "/" + encode_path(path) + encode_path(link.subpath)
+    destination = _destination(link, path)
     if link.embed:
         return f"![{link.alias or ''}]({destination})"
     if link.alias is not None:
@@ -598,7 +618,7 @@ def link_names_note(link: Link, key: str, *, source: str) -> bool:
 def rewrite_key(text: str, old: str, new: str, *, source: str) -> str:
     """Rename every link naming ``old``: a wikilink keeps its form (a table's
     ``\\|`` included), a markdown
-    link is re-pointed at ``/literature/<new>.md`` with its subpath, and a
+    link is re-pointed at ``/literature/<new>.md`` with its subpath and title, and a
     display text equal to the old key, or starting ``<old> > `` as the
     normaliser renders a subpath link, has the key renamed."""
     pieces: list[str] = []
@@ -617,9 +637,7 @@ def rewrite_key(text: str, old: str, new: str, *, source: str) -> str:
             shown = link.alias or ""
             if shown == old or shown.startswith(f"{old} > "):
                 shown = new + shown[len(old) :]
-            destination = (
-                f"/literature/{encode_path(new)}.md{encode_path(link.subpath)}"
-            )
+            destination = _destination(link, f"literature/{new}.md")
             replacement = f"{bang}[{shown}]({destination})"
         pieces.append(text[cursor : link.start])
         pieces.append(replacement)

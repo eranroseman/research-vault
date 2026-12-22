@@ -1543,8 +1543,12 @@ def link_index(wiki_vault):
             "See [B](/wiki/concepts/B.md) and [B](/wiki/concepts/B.md).\n",
         ),
         ("plain\n", "plain\n"),
+        (
+            'See [B](/wiki/concepts/B.md "a").\n',
+            'See [B](/wiki/concepts/B.md "b").\n',
+        ),
     ],
-    ids=["prose-between", "first-character", "link-count", "no-links"],
+    ids=["prose-between", "first-character", "link-count", "no-links", "title"],
 )
 def test_a_change_outside_the_link_destinations_is_not_link_only(link_index, old, new):
     """Prose that differs, from the very first character; a link added; and

@@ -966,3 +966,89 @@ def test_normalize_masks_the_last_line_of_a_long_fence(tmp_path):
         expected,
         [],
     )
+
+
+# --- angle-bracketed and titled destinations (#267) -------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "target", "subpath", "title"),
+    [
+        ("[x](<a b.md>)", "a b.md", "", ""),
+        ("[x](<a.md>)", "a.md", "", ""),
+        ("[x](<a%20(b.md#H 1>)", "a (b.md", "#H 1", ""),
+        ('[x](a.md "title")', "a.md", "", ' "title"'),
+        ("[x](a.md 'it (is) \"so\"')", "a.md", "", " 'it (is) \"so\"'"),
+        ("[x](a%20(b).md#^c-1\t(title))", "a (b).md", "#^c-1", "\t(title)"),
+        (r'[x](<a b.md>  "a \"b\" c" )', "a b.md", "", r'  "a \"b\" c"'),
+        ("[x](<https://a.b/c d>)", "https://a.b/c d", "", ""),
+    ],
+)
+def test_find_links_reads_angle_bracketed_and_titled_destinations(
+    text, target, subpath, title
+):
+    (link,) = links.find_links(f"see {text} end")
+    assert (link.kind, link.alias) == ("markdown", "x")
+    assert (link.target, link.subpath, link.title) == (target, subpath, title)
+    assert (link.start, link.end) == (4, 4 + len(text))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[x](a b.md)",
+        "[x](<a.md)",
+        "[x](<a\nb.md>)",
+        '[x](a.md "title)',
+        "[x](a.md title)",
+    ],
+)
+def test_find_links_reads_no_link_where_commonmark_reads_none(text):
+    assert links.find_links(text) == []
+
+
+def test_normalize_resolves_and_rewrites_both_forms(tmp_path):
+    """A live one is led with `/` and keeps its title, a dead one is reported
+    as written, and a URL is neither."""
+    index = _index(tmp_path)
+    text = (
+        '[a](<wiki/concepts/Only Here.md>) [b](concepts/Foo.md#^c-1 "the title") '
+        "[c](<./Foo.md>) [d](<https://x.org/a b>) "
+        "[e](<no where.md>) [f](nowhere.md 'gone')\n"
+    )
+    out, problems = links.normalize(text, index, source="wiki/concepts/Other.md")
+    assert out == (
+        '[a](/wiki/concepts/Only%20Here.md) [b](/wiki/concepts/Foo.md#^c-1 "the title") '
+        "[c](<./Foo.md>) [d](<https://x.org/a b>) "
+        "[e](<no where.md>) [f](nowhere.md 'gone')\n"
+    )
+    assert [(p.kind, p.written) for p in problems] == [
+        ("dead", "[e](<no where.md>)"),
+        ("dead", "[f](nowhere.md 'gone')"),
+    ]
+    assert links.normalize(out, index, source="wiki/concepts/Other.md")[0] == out
+
+
+@pytest.mark.parametrize("name", ["a (b.md", "a ((b)).md", "a<b (c.md", "a\u00a0b.md"])
+def test_a_rewritten_destination_reads_back_as_the_same_path(name):
+    """A path the bare form cannot spell is written in angle brackets, so the
+    rewrite never turns a live link into text."""
+    index = links.Index([f"wiki/{name}"], {}, {})
+    for text in (f"[x](<wiki/{name}>)", f"[[{name}]]"):
+        if "<" in name and text.startswith("[x]"):
+            continue  # `<` cannot stand inside `<…>`
+        out, problems = links.normalize(text, index, source="projects/p/draft.md")
+        assert problems == []
+        (link,) = links.find_links(out)
+        assert link.target == f"/wiki/{name}"
+
+
+def test_rewrite_key_repoints_both_forms_and_keeps_the_title():
+    text = (
+        '[old2020](<literature/old2020.md>) [x](/literature/old2020.md#^c-1 "why")'
+        " ![](<../literature/old2020.md> (t))\n"
+    )
+    assert links.rewrite_key(text, "old2020", "new2020", source="projects/a.md") == (
+        '[new2020](/literature/new2020.md) [x](/literature/new2020.md#^c-1 "why")'
+        " ![](/literature/new2020.md (t))\n"
+    )
