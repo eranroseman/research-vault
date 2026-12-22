@@ -189,12 +189,13 @@ PASSAGE = re.compile(
 # A location, or a note on who supplied what.
 NOTE = re.compile(r"\((?:[^()]|\([^()]*\))*\)")
 # Where a Source, its passages and notes blanked, names a file: `extracted from `
-# opening a part, or before `<name>.<ext>, "` anywhere, and that name alone opening
-# a later part (the short form).
+# opening a part, or before a name with an extension anywhere, and `<name>.<ext>, "`
+# alone opening a later part (the short form).
 FILE_NAMED = re.compile(
     r"""(?:^|;|["”)](?:[.,]|\s+and\b))\s*(?:and\s+)?extracted\ from[ ]
-    |\bextracted\ from\ (?=[^;"“]*\.[a-z]\w*,\ ["“])
-    |(?:;|["”)](?:,|[.,]?\s+and\b))\s*(?:and\s+)?
+    |\bextracted\ from\ (?=[^;"“]*\.[a-z]\w*,\ ["“]
+      |[^;,"“]*\.[a-z]\w*(?:[,;]|\s+and\b|\s*$))
+    |(?:;|["”)](?:,|[.,]?\s+and\b))\s*(?:(?:and|also|from)\s+){0,3}
      (?![^;"“”]*\bextracted\ from\ |user,\ |hci-researcher[ ,]|design,\ |agent\ run,\ )
      (?=[^\s;"“”][^;"“”]*\.[a-z]\w*,\ ["“])""",
     re.IGNORECASE | re.VERBOSE,
@@ -202,7 +203,7 @@ FILE_NAMED = re.compile(
 # The words given to the run, in the arguments or a message.
 NOT_A_FILE = re.compile(
     r"(?:\S.* )?arguments"
-    r"|the (?:\S+ )?(?:arguments|conversation|message)(?![\w/-])(?!.*\.[a-z]\w*$).*",
+    r"|the (?:\S+ )?(?:arguments|conversation|message)(?=\s*(?:[(,]|$|before\b))(?!.*\.[a-z]\w*$).*",
     re.IGNORECASE,
 )
 ENTRY = re.compile(r"^### (\d{1,2}\.\d{1,2}) (.+)$")

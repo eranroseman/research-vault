@@ -5555,6 +5555,14 @@ def test_a_source_extracted_from_an_unlisted_file_is_one_defect_naming_item_and_
         ('user, round 2 (the order); design.md, "b" (B)', ["design.md"]),
         # a file named anywhere in the running text, with its passage
         ('extracted from body.md, "a" (A); also extracted from b.md, "b"', ["b.md"]),
+        # or with an unquoted location
+        ("extracted from body.md, Design and extracted from b.md, Order", ["b.md"]),
+        (
+            "agent run, 2026-12-22, design based on item 7.1 and extracted from b.md, D",
+            ["b.md"],
+        ),
+        # a file whose name only starts like the conversation
+        ('extracted from the conversation guide, "b" (S2)', ["the conversation guide"]),
     ],
 )
 def test_every_passage_of_a_source_that_quotes_several_is_checked(
@@ -5572,10 +5580,16 @@ def test_every_passage_of_a_source_that_quotes_several_is_checked(
     ]
 
 
-def test_a_partial_answer_extracted_from_an_unlisted_file_is_a_defect(tmp_path):
+@pytest.mark.parametrize(
+    "source",
+    [
+        "extracted from appendix-b.md, Participants",
+        "extracted from body.md, Design and extracted from appendix-b.md, Order",
+    ],
+)
+def test_a_partial_answer_extracted_from_an_unlisted_file_is_a_defect(tmp_path, source):
     """Issue #408."""
     text = valid_brief("open", "0.5.0", ("body.md",))
-    source = "extracted from appendix-b.md, Participants"
     assert _checked(tmp_path, _partly_sourced(source, text)) == [
         (
             "source-material",
@@ -5604,6 +5618,9 @@ def test_a_partial_answer_extracted_from_an_unlisted_file_is_a_defect(tmp_path):
         "user, round 2 (the order; extracted from the MacKenzie set)",
         "hci-researcher (criteria extracted from Soukoreff 2003)",
         "hci-researcher, criteria extracted from Soukoreff 2003",
+        'extracted from body.md, "a" (S1); from body.md, "b" (S2)',
+        'extracted from body.md, "a" (S1); also body.md, "b" (S2)',
+        'extracted from body.md, "a" (S1) and also from body.md, "b" (S2)',
         'extracted from the conversation, "x"',
         'extracted from the message, "x"',
         'extracted from the invoking message, "x y"',
