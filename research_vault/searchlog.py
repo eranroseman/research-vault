@@ -177,7 +177,7 @@ def append_not_admitted(
     durable: bool = False,
 ) -> NotAdmittedEntry:
     """Append one not-admitted-candidate entry with a governed reason code."""
-    inbox.validate_reason(reason)
+    reason = inbox.validate_reason(reason)
     entry = NotAdmittedEntry(
         candidate=_validate_text("candidate", candidate),
         reason=reason,

@@ -6,6 +6,7 @@ import stat
 import pytest
 
 from research_vault import AGENT_ACTOR, Result, inbox
+from research_vault.outcome import Outcome
 from research_vault.pathcodec import encode_repo_path
 
 INBOX_HEADER = '---\ntype: "review-queue"\n---\n'
@@ -1659,3 +1660,42 @@ def test_load_names_an_undecodable_queue(tmp_vault):
     queue.write_bytes(b"\xff\xfe")
     with pytest.raises(inbox.InboxError, match=r"review-queue\.md"):
         inbox.load(tmp_vault)
+
+
+def test_a_reason_holding_a_lone_surrogate_is_filed_as_plain_text(fixture_vault):
+    """#264: a file name that is not UTF-8 decodes to a lone surrogate, which
+    the queue's strict write refuses. The reason is rendered before the id is
+    computed, so the row reads back whole and a retry names the same finding."""
+    reason = "manual — literature/caf\udce9.pdf] kept"
+
+    def file(date="2026-12-22"):
+        return inbox.append_entry(
+            fixture_vault,
+            "publish-gate",
+            "projects/brief",
+            Result.UNMATCHED,
+            reason,
+            date=date,
+        )
+
+    first, again = file(), file()
+    assert first == again
+    assert first.reason == "manual — literature/caf\\udce9.pdf] kept"
+    assert inbox.load(fixture_vault)[-2:] == [first, again]
+
+
+def test_an_acknowledgment_reason_holding_a_lone_surrogate_is_filed(fixture_vault):
+    finding = inbox.append_entry(
+        fixture_vault, "tree", "vault", Result.UNMATCHED, "schema-violation — x"
+    )
+    ack = inbox.append_ack(
+        fixture_vault, finding.id, "manual — caf\udce9", "human:tester"
+    )
+    assert ack.reason == "manual — caf\\udce9"
+    assert inbox.load(fixture_vault)[-1] == ack
+
+
+def test_an_outcome_carries_the_reason_the_queue_will_hold():
+    """Every printer and hash reads the outcome's reason too, not only the queue."""
+    row = Outcome("tree", "vault", Result.UNMATCHED, "schema-violation — caf\udce9")
+    assert row.reason == "schema-violation — caf\\udce9"

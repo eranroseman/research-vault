@@ -767,6 +767,47 @@ def test_stamp_type_takes_paths_a_paths_file_and_staged(tmp_path, capsys):
     assert (vault / "inbox" / "d.md").read_text() == typed + "more\n"
 
 
+def test_stamp_type_names_a_non_utf8_note_on_a_strict_stdout(tmp_path):
+    """#264: the line printed after the write raised, so the hook refused every
+    commit staging the note with "fixer exited with status 1". A child process:
+    the captured stdout of this one is not the strict stream."""
+    vault = tmp_path / "vault"
+    assert main(["scaffold", "--vault", str(vault)]) == 0
+    name = os.fsdecode(b"caf\xe9.md")
+    try:
+        (vault / "inbox" / name).write_text("bare\n")
+    except OSError:
+        pytest.skip("the filesystem refuses a name that is not UTF-8")
+    (vault / "literature" / "smith2020.md").write_text(
+        '---\ntype: "literature"\nzotero-server-id: "S"\n'
+        'zotero-item-key: "SMITH020"\nzotero-item-version: 1\n'
+        'citationKey: "smith2020"\nattachments:\nfulltext:\n---\n'
+    )
+    (vault / "projects" / name).write_text('---\ntype: "x"\n---\n[[smith2020]]\n')
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "research_vault",
+            "stamp-type",
+            "--vault",
+            str(vault),
+            "--paths",
+            f"inbox/{name}",
+            f"projects/{name}",
+        ],
+        env={**os.environ, "PYTHONIOENCODING": "utf-8:strict"},
+        capture_output=True,
+        check=False,
+    )
+    assert (run.returncode, run.stderr) == (0, b"")
+    assert run.stdout.splitlines() == [
+        rb"stamped inbox/caf\udce9.md",
+        rb"normalised projects/caf\udce9.md",
+    ]
+    assert (vault / "inbox" / name).read_text() == '---\ntype: "fleeting"\n---\nbare\n'
+
+
 def test_stamp_type_exits_4_without_pyyaml(tmp_path, monkeypatch, capsys):
     import research_vault.__main__ as cli
     from research_vault import fixer, frontmatter

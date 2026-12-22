@@ -200,7 +200,8 @@ def _survivor_behind_its_loser(
         CHECK,
         old,
         Result.UNMATCHED,
-        f"merged — survivor {survivor}'s note is at literature/{name} and "
+        f"merged — survivor {survivor}'s note is at "
+        f"literature/{literature_notes.display_text(name)} and "
         f"literature/{new}.md holds merged-away item {held[0]}'s; rename "
         f"literature/{new}.md to another name under literature/ and run "
         "propagate again",
@@ -295,7 +296,9 @@ def _sources(
         if len(candidates) == 1:
             found[old] = candidates[0]
         elif candidates:
-            names = ", ".join(sorted(path.name for path, _ in candidates))
+            names = ", ".join(
+                sorted(literature_notes.display_text(p.name) for p, _ in candidates)
+            )
             outcomes.append(
                 _refusal(
                     old, f"{len(candidates)} notes record citationKey {old}: {names}"
@@ -591,7 +594,8 @@ def _apply_entry(
             CHECK,
             new,
             Result.MATCHED,
-            "matched — rewrote " + (", ".join(changed) or "nothing"),
+            "matched — rewrote "
+            + (", ".join(map(literature_notes.display_text, changed)) or "nothing"),
         )
     ]
     outcomes.extend(o for o in recapture if o.result is not Result.MATCHED)
@@ -603,7 +607,7 @@ def _apply_entry(
                 CHECK,
                 old,
                 Result.UNMATCHED,
-                f"merged — kept {removal}: item {approved.item_keys[old]}'s "
+                f"merged — kept {literature_notes.display_text(removal)}: item {approved.item_keys[old]}'s "
                 "recapture did not match; run propagate again",
             )
         )
@@ -646,7 +650,8 @@ def apply(
                 CHECK,
                 str(plan_path),
                 Result.UNMATCHED,
-                f"schema-violation — unreadable plan: {error}",
+                "schema-violation — unreadable plan: "
+                f"{literature_notes.display_text(error)}",
             )
         ]
     if plan_sha256(approved) != approved_sha256:
@@ -802,7 +807,8 @@ def lint_propagation(vault_root) -> list[Outcome]:
                 CHECK,
                 RepoPath(os.fsencode(RECORD_DIR)),
                 Result.UNMATCHED,
-                f"schema-violation — unreadable propagation record: {error}",
+                "schema-violation — unreadable propagation record: "
+                f"{literature_notes.display_text(error)}",
             )
         ]
     if not records:

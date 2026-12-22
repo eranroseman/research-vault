@@ -172,6 +172,11 @@ def validate_reason(reason: str) -> str:
     a code-prefixed reason straight onto a durable line and bricked the
     append-only queue. The check below is ``_validate_text``'s, deliberately
     spelled the same way: whatever the writer accepts, ``load`` must read back.
+
+    The returned reason is valid UTF-8: a file name that is not reaches Python
+    as a lone surrogate, which the strict write and every hash refuse, so it is
+    rendered ``backslashreplace`` here, before an id is computed (#264). Callers
+    use the return value, never the argument.
     """
     if (
         not isinstance(reason, str)
@@ -183,7 +188,7 @@ def validate_reason(reason: str) -> str:
             "reason must be a supported code, optionally followed by free text: "
             f"{reason!r}"
         )
-    return reason
+    return reason.encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def _validate_target_kind(target: str, target_kind) -> str:
@@ -371,7 +376,7 @@ def append_entry(
         raise ValueError("target is not a canonical repo path") from error
     if not isinstance(result, Result):
         raise TypeError("result must be a Result")
-    validate_reason(reason)
+    reason = validate_reason(reason)
     actor = _validate_text("actor", actor)
     target_hash = _validate_optional_text("target_hash", target_hash)
     date = _validate_date("date", clock.today() if date is None else date)
@@ -451,7 +456,7 @@ def append_ack(
     actor = _validate_text("actor", actor)
     if not actor.startswith("human:") or not actor.removeprefix("human:").strip():
         raise ValueError(f"acknowledgment requires a human: actor, got {actor!r}")
-    validate_reason(reason)
+    reason = validate_reason(reason)
     target_hash = _validate_optional_text("target_hash", target_hash)
     notice_class, notice_type, notice_date, _ = _validate_notice_fingerprint(
         "update-notice" if notice_class is not None or notice_type is not None else "",

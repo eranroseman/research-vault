@@ -1,6 +1,7 @@
 """CLI surface consumed by hooks and skills."""
 
 import argparse
+import io
 import json
 import os
 import sys
@@ -655,7 +656,7 @@ def record_finding(
             "record it"
         )
     try:
-        inbox.validate_reason(reason)
+        reason = inbox.validate_reason(reason)
     except ValueError as error:
         return 2, str(error)
     actor = AGENT_ACTOR if actor is None else actor
@@ -958,7 +959,18 @@ def cmd_doctor(args):
     return 0
 
 
+def _tolerate_undecodable_names() -> None:
+    """Print a file name that is not UTF-8 as a backslash escape (#264).
+
+    A verb prints vault paths after it has written, so a strict stdout turned a
+    done act into a traceback; stderr already escapes. A stream that is not
+    strict (the C locale's `surrogateescape`) keeps its own handler."""
+    if isinstance(sys.stdout, io.TextIOWrapper) and sys.stdout.errors == "strict":
+        sys.stdout.reconfigure(errors="backslashreplace")
+
+
 def main(argv=None):
+    _tolerate_undecodable_names()
     # A shared parent accepts --base before or after each subcommand.
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--base", default=argparse.SUPPRESS)

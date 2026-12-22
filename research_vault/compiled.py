@@ -112,12 +112,23 @@ def parse_record(data: bytes) -> dict[str, str]:
         or document.get("schema") != SCHEMA
         or not isinstance(pages, dict)
         or not all(
-            isinstance(k, str) and structure._is_plain_text(k) and isinstance(v, str)
+            isinstance(k, str) and _sealable(k) and isinstance(v, str)
             for k, v in pages.items()
         )
     ):
         raise RecordError(f"compiled-page record unreadable: not a {SCHEMA} document")
     return dict(pages)
+
+
+def _sealable(relative: str) -> bool:
+    """A page name the record can hold: UTF-8 text without CR, LF or NUL. Wider
+    than `structure._is_plain_text`, which asks what a one-line row can carry:
+    a page named with, say, U+2028 is sealed, and only its reason is `_shown`."""
+    try:
+        relative.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return not any(character in relative for character in "\r\n\0")
 
 
 def write_record(vault_root, pages: Mapping[str, str]) -> Path:
@@ -680,8 +691,8 @@ def _store(repository: Path, data: bytes) -> None:
 
 
 def _shown(relative: str) -> str:
-    """`relative` as a reason may carry it: a name that is not plain UTF-8
-    text would crash the queue's strict write, and the target names it."""
+    """`relative` as a reason may carry it: a name that is not one line of
+    UTF-8 text would end the run at the row, and the target names it."""
     return relative if structure._is_plain_text(relative) else "this file"
 
 
@@ -728,7 +739,7 @@ def _absent(relative: str) -> Outcome:
 
 
 def _unsealed(relative: str) -> Outcome:
-    if not structure._is_plain_text(relative):
+    if not _sealable(relative):
         return _row(
             Result.UNMATCHED,
             relative,
@@ -738,7 +749,7 @@ def _unsealed(relative: str) -> Outcome:
     return _row(
         Result.UNMATCHED,
         relative,
-        f"drift — {relative} is not sealed: no complete compile wrote "
+        f"drift — {_shown(relative)} is not sealed: no complete compile wrote "
         f"these bytes; {UNSEALED_REMEDY}",
     )
 
@@ -985,7 +996,7 @@ def seal(
             elif relative in record:
                 refusals.append(_absent(relative))
             continue
-        if not structure._is_plain_text(relative):
+        if not _sealable(relative):
             # The record is UTF-8 JSON: a name that is not UTF-8 text has no
             # entry to hold it. Renaming the file is the remedy.
             refusals.append(_unsealed(relative))
@@ -1017,7 +1028,7 @@ def seal(
                     _row(
                         Result.UNMATCHED,
                         relative,
-                        f"schema-violation — {relative}: frontmatter is not valid "
+                        f"schema-violation — {_shown(relative)}: frontmatter is not valid "
                         f"YAML ({' '.join(str(error).split())})",
                     )
                 )

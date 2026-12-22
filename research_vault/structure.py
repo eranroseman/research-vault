@@ -127,16 +127,24 @@ def expected_type(relative: str) -> str | None:
 
 
 def _is_plain_text(name: str) -> bool:
-    """A name that can ride as a single-line `str` target: UTF-8 encodable, no newline."""
+    """A name that can ride in a row's text, a `str` target or a reason: UTF-8
+    encodable, no NUL, and one line to `str.splitlines`, which is how the
+    review queue is read back (a form feed or U+2028 breaks a line too)."""
     try:
         name.encode("utf-8")
     except UnicodeEncodeError:
         return False
-    return not any(character in name for character in "\r\n\0")
+    return "\0" not in name and name.splitlines() == [name]
 
 
 def _repo_path(relative: str) -> RepoPath:
     return RepoPath(os.fsencode(relative))
+
+
+def _directory_target(relative: str) -> str | RepoPath:
+    """A stray directory's row target: the identifier `<relative>/` (a trailing
+    slash is no RepoPath), or the encoded path when the name is no plain text."""
+    return f"{relative}/" if _is_plain_text(relative) else _repo_path(relative)
 
 
 def check_note_frontmatter(vault_root, path) -> list[Outcome]:
@@ -268,7 +276,7 @@ def check_log_dir(vault_root) -> list[Outcome]:
         # Obsidian ignores; #194) are no entry. Any other directory is a
         # `tree` row; every other file, a dot-named one too, meets the
         # folder's name rule (#204, #211). Reasons carry no path: a raw name
-        # may not be UTF-8, and a file's encoded target names it.
+        # may not be UTF-8, and the target names it (`_directory_target`).
         if child.name == ".gitkeep" or is_os_litter(child.name):
             continue
         relative = f"log/{child.name}"
@@ -277,7 +285,7 @@ def check_log_dir(vault_root) -> list[Outcome]:
                 rows.append(
                     Outcome(
                         "tree",
-                        f"{relative}/",
+                        _directory_target(relative),
                         Result.UNMATCHED,
                         "schema-violation — log/ is flat",
                     )
@@ -448,7 +456,7 @@ def check_tree(
             # Obsidian ignores; #194) are no entry. Any other directory is a
             # `tree` row; every other file, a dot-named one too, meets the
             # folder's name rule (#204, #211). Reasons carry no path: a raw name
-            # may not be UTF-8, and a file's encoded target names it.
+            # may not be UTF-8, and the target names it (`_directory_target`).
             if child.name == ".gitkeep" or is_os_litter(child.name):
                 continue
             excluded = is_excluded(child, vault)
@@ -458,7 +466,7 @@ def check_tree(
                     rows.append(
                         Outcome(
                             "tree",
-                            f"{relative}/",
+                            _directory_target(relative),
                             Result.UNMATCHED,
                             "schema-violation — literature/ is flat",
                         )
@@ -559,13 +567,10 @@ def check_text_layer(vault_root) -> list[Outcome]:
             or not fulltext.ITEM_KEY.match(child.stem)
         ):
             # Reasons carry no path: a raw name may not be UTF-8, and the
-            # target names it. A directory is an identifier ending in `/`, as
-            # `check_tree` names one under `literature/` (a trailing slash is
-            # no RepoPath); a name that is not plain UTF-8 text falls back to
-            # the encoded path.
-            target: str | RepoPath = _repo_path(relative)
-            if child.is_dir() and _is_plain_text(relative):
-                target = f"{relative}/"
+            # target names it.
+            target = (
+                _directory_target(relative) if child.is_dir() else _repo_path(relative)
+            )
             rows.append(
                 Outcome(
                     "text-layer",

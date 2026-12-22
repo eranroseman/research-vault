@@ -449,6 +449,29 @@ def test_a_name_that_is_not_utf8_is_a_row_and_never_sealed(wiki_vault):
     assert compiled.load_record(wiki_vault) == {}
 
 
+def test_a_name_holding_a_line_separator_seals_and_is_this_file_in_a_reason(wiki_vault):
+    """#264: U+2028 is text the JSON record holds, but a reason is one line."""
+    page = wiki_vault / "wiki" / "a\u2028b.md"
+    try:
+        page.write_bytes(b"x\n")
+    except OSError:
+        pytest.skip("the filesystem refuses the name")
+    (row,) = compiled.lint_compiled_layer(wiki_vault)
+    assert (row.target, row.reason) == (
+        "path-bytes:wiki/a%E2%80%A8b.md",
+        "drift — this file is not sealed: no complete compile wrote these bytes; "
+        + compiled.UNSEALED_REMEDY,
+    )
+    relative = "wiki/a\u2028b.md"
+    compiled.write_record(wiki_vault, {relative: compiled._sha(b"x\n")})
+    assert [o.result for o in compiled.lint_compiled_layer(wiki_vault)] == [
+        Result.MATCHED
+    ]
+    page.write_bytes(b"y\n")
+    (row,) = compiled.lint_compiled_layer(wiki_vault)
+    assert row.reason.startswith("drift — this file differs from the compiled-page")
+
+
 def test_a_symlink_whose_name_is_not_utf8_is_this_file_in_the_reason(
     wiki_vault, tmp_path_factory
 ):

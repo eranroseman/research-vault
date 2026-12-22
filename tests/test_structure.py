@@ -917,6 +917,117 @@ def test_a_stray_with_a_non_utf8_name_is_a_row_not_a_crash(tmp_path):
     )
 
 
+def _odd_name(raw: bytes) -> str:
+    return os.fsdecode(raw)
+
+
+# Names a queue row cannot hold as written: not UTF-8, or holding a character
+# `str.splitlines` breaks at (the queue is read back a line at a time).
+_ODD_NAMES = {
+    "not-utf-8": (b"caf\xe9", "caf%E9"),
+    "newline": (b"a\nb", "a%0Ab"),
+    "form-feed": (b"a\x0cb", "a%0Cb"),
+    "line-separator": ("a\u2028b".encode(), "a%E2%80%A8b"),
+}
+
+
+@pytest.mark.parametrize("folder", ["literature", "log"])
+@pytest.mark.parametrize(("raw", "encoded"), _ODD_NAMES.values(), ids=_ODD_NAMES)
+def test_a_stray_directory_no_row_can_name_as_text_is_filed_encoded(
+    tmp_vault, folder, raw, encoded
+):
+    """#264: the target was the plain `<folder>/<name>/`, which either the
+    outcome refused (a newline) or the queue could not write."""
+    from research_vault import inbox, verify
+
+    try:
+        (tmp_vault / folder / _odd_name(raw)).mkdir()
+    except OSError:
+        pytest.skip("the filesystem refuses the name")
+    (tmp_vault / folder / "plain").mkdir()
+    verify.verify_state(tmp_vault, network=False)
+    assert [
+        (entry.target, entry.target_kind, entry.reason)
+        for entry in inbox.load(tmp_vault)
+        if entry.check == "tree"
+    ] == [
+        (
+            f"path-bytes:{folder}/{encoded}",
+            "repo-path",
+            f"schema-violation — {folder}/ is flat",
+        ),
+        (f"{folder}/plain/", "identifier", f"schema-violation — {folder}/ is flat"),
+    ]
+
+
+def test_the_reported_non_utf8_literature_directory_files_a_row(tmp_vault):
+    """#298's own reproduction."""
+    from research_vault import verify
+
+    try:
+        (tmp_vault / "literature" / _odd_name(b"dir-\xfe")).mkdir()
+    except OSError:
+        pytest.skip("the filesystem refuses a name that is not UTF-8")
+    report, *_ = verify.verify_state(tmp_vault, network=False)
+    assert "path-bytes:literature/dir-%FE" in [
+        o.target for o in report["outcomes"] if o.check == "tree"
+    ]
+
+
+@pytest.mark.parametrize(("raw", "encoded"), _ODD_NAMES.values(), ids=_ODD_NAMES)
+def test_an_odd_file_name_in_any_folder_ends_no_verify(fixture_vault, raw, encoded):
+    """#264's audit: no reason site carries a raw name the queue refuses. Each
+    folder holds the note, the unreadable record and the page that reach the
+    sites which name a path in the reason."""
+    from research_vault import inbox, verify
+
+    name = _odd_name(raw)
+    note = (fixture_vault / "literature" / "smith2020.md").read_text()
+    page = '---\ntype: "x"\n---\n\nA [@nobody] claim, [[ghost]] and [[ open\n'
+    recorded = note.replace("accessed:", f'csl-sha256: "{"0" * 64}"\naccessed:', 1)
+    recorded = recorded.replace('"smith2020"', '"smith2020odd"')
+    for relative, text in {
+        f"literature/{name}.md": recorded,
+        f"literature/{name}.pdf": "x",
+        f"log/{name}.md": page,
+        f"wiki/{name}.md": page,
+        f"wiki/{name}/p.md": page,
+        f"projects/brief/{name}.md": page,
+        f"daily/{name}.md": page,
+        f"system/{name}.md": page,
+        f"system/propagations/{name}.json": "{}",
+        f"fulltext/{name}.pdf": "x",
+        f"fulltext/{name}/p.md": page,
+        f"{name}.md": page,
+    }.items():
+        path = fixture_vault / relative
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        except OSError:
+            pytest.skip("the filesystem refuses the name")
+    for candidate in ("worktree", "index"):
+        subprocess.run(["git", "add", "-Af"], cwd=fixture_vault, check=True)
+        report, *_ = verify.verify_state(
+            fixture_vault, network=False, git_candidate=candidate
+        )
+        for outcome in report["outcomes"]:
+            verify.row_line(outcome).encode("utf-8")
+        filed = inbox.load(fixture_vault)
+        reasons = {
+            entry.reason
+            for entry in filed
+            if entry.target == f"path-bytes:literature/{encoded}.md"
+        }
+        assert any("records csl-sha256 but" in reason for reason in reasons)
+        assert any(
+            entry.reason.startswith(
+                "schema-violation — unreadable propagation record: not a propagation"
+            )
+            for entry in filed
+        )
+
+
 @pytest.mark.parametrize(
     "relative", ["wiki/x.md", "inbox/moved.md", "projects/p/text.md", "D7EJ9FTG.md"]
 )

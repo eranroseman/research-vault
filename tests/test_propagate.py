@@ -2536,3 +2536,35 @@ def test_apply_seals_a_compiled_page_before_it_rewrites_it(
         for o in compiled.lint_compiled_layer(tmp_vault)
         if o.target == "path-bytes:wiki/sources/A.md"
     ] == []
+
+
+def test_a_name_with_a_line_break_ends_neither_plan_nor_apply(tmp_vault, monkeypatch):
+    """#264: a refusal's and the summary's reason name files, and a reason is
+    one line; a U+2028 in a name ended the apply after the rename."""
+    odd = "a\u2028b"
+    _seed(tmp_vault)
+    try:
+        (tmp_vault / "wiki" / "sources" / f"{odd}.md").write_text(
+            "---\ntype: source\n---\n[[old2020]]\n"
+        )
+    except OSError:
+        pytest.skip("the filesystem refuses the name")
+    client = _zotero(monkeypatch)
+    monkeypatch.setattr(
+        propagate.capture, "capture", lambda vault, client, keys, **kw: []
+    )
+    _plan, path, digest = _planned(tmp_vault, client)
+    outcomes = propagate.apply(tmp_vault, client, path, digest)
+    assert (
+        "matched — rewrote projects/brief/draft.md, wiki/sources/A.md, wiki/sources/a b.md"
+        in [o.reason for o in outcomes]
+    )
+    for name in (odd, "c"):
+        (tmp_vault / "literature" / f"{name}.md").write_text(
+            _note("TWICE001", "twice2020")
+        )
+    _found, (refusal,) = propagate._sources(tmp_vault, {"twice2020": "new"})
+    assert (
+        refusal.reason
+        == "schema-violation — 2 notes record citationKey twice2020: a b.md, c.md"
+    )

@@ -273,12 +273,12 @@ def _csl_rows(vault: Path, entries: list[_Entry], by_key) -> list[Outcome]:
         entry = by_key.get(provenance.citation_key)
         if entry is None:
             reason = (
-                f"mismatch — {relative} records csl-sha256 but {bibliography.BIB_PATH} "
+                f"mismatch — {_reportable(relative)} records csl-sha256 but {bibliography.BIB_PATH} "
                 f"has no entry for {provenance.citation_key}"
             )
         elif bibliography.entry_sha256(entry) != provenance.csl_sha256:
             reason = (
-                f"mismatch — csl-sha256 of {relative} does not match its "
+                f"mismatch — csl-sha256 of {_reportable(relative)} does not match its "
                 f"{bibliography.BIB_PATH} entry"
             )
         else:
