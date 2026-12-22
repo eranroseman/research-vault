@@ -26,6 +26,7 @@ from . import (
     compiled,
     lifecycle,
     links,
+    lints,
     literature_notes,
     structure,
 )
@@ -37,8 +38,8 @@ PLAN_DIR = ".research-vault/propagate"
 RECORD_DIR = "system/propagations"
 CHECK = "propagation"
 SCHEMA = "research-vault.propagation.v1"
-_SKIP_FILES = {"log.md", "inbox/review-queue.md"}
-_SKIP_DIRS = {"literature", "fulltext", "log"}
+_SKIP_FILES = {"log.md"}
+_SKIP_DIRS = {"literature", "fulltext"}
 
 
 class Surface(NamedTuple):
@@ -94,7 +95,10 @@ def _surfaces(vault: Path) -> Iterator[tuple[Path, str]]:
             structure.is_excluded(path, vault)
             or parts[0] in _SKIP_DIRS
             or relative in _SKIP_FILES
-            or relative.startswith(RECORD_DIR + "/")
+            # The log, the review queue, the records and each project's search
+            # log only grow: a rewritten line is what `append-only` refuses,
+            # and what was recorded named the key as it stood then.
+            or lints._is_append_only_path(os.fsencode(relative))
             # Never written through (stamp.py refuses the same), and verify
             # gives a symlink no content identity, so none is hashed either.
             or path.is_symlink()

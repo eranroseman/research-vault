@@ -2447,8 +2447,11 @@ def test_surface_contract_defaults_to_open_audit_and_explicit_commit_closes(
         ).CLOSING_BY_SURFACE.items()
     } == {
         "audit": frozenset(),
+        # `append-only` closes both surfaces. `claim-immutability` closes none
+        # on purpose: `propagate apply` rewrites citations inside frozen claims.
         "commit": frozenset(
             {
+                "append-only",
                 "citation-key",
                 "evidence-layer",
                 "okf-frontmatter",
@@ -2463,6 +2466,7 @@ def test_surface_contract_defaults_to_open_audit_and_explicit_commit_closes(
         ),
         "publish": frozenset(
             {
+                "append-only",
                 "citation-key",
                 "evidence-layer",
                 "quote",
@@ -9213,3 +9217,130 @@ def test_every_record_is_new_to_a_root_commit(net_vault):
 
     assert vouches(gitstate.Snapshot({}))
     assert not vouches(gitstate.snapshot_tree(net_vault, "HEAD~3"))
+
+
+# `append-only` closes commit and publish; `claim-immutability` closes nothing.
+
+
+def _verify_verb(vault, surface, *args):
+    return main(
+        ["verify", "--vault", str(vault), "--offline", "--surface", surface, *args]
+    )
+
+
+def _open_finding(vault, check):
+    (finding,) = [f for f in inbox.open_entries(vault) if f.check == check]
+    return finding
+
+
+def test_a_bypassed_log_rewrite_holds_publish_until_it_is_acknowledged(
+    net_vault, capsys
+):
+    from research_vault import fixer
+
+    _ack_standing_citation_key(net_vault)
+    base = _commit_all(net_vault, "base")
+    args = ("publish", "--recheck-commits", base)
+    assert _verify_verb(net_vault, *args) == 0
+    day = net_vault / "log" / "2026-08-16.md"
+    day.write_text(must_replace(day.read_text(), "imported smith2020", "edited"))
+    fixer.fix(net_vault, paths=["log/2026-08-16.md"])  # root log.md follows it
+    rewritten = _commit_all(net_vault, "log rewritten, bypassed")
+    capsys.readouterr()
+    assert _verify_verb(net_vault, *args) == 1
+    target = encode_repo_path(b"log/2026-08-16.md")
+    (row,) = [
+        line for line in capsys.readouterr().out.splitlines() if "append-only" in line
+    ]
+    assert row.startswith(f"UNMATCHED append-only {target} — drift")
+    assert rewritten[:7] in row
+    inbox.append_ack(
+        net_vault,
+        _open_finding(net_vault, "append-only").id,
+        "manual — accepted",
+        "human:eran",
+    )
+    assert _verify_verb(net_vault, *args) == 0
+
+
+def test_a_staged_rewrite_of_the_review_queue_holds_the_commit(net_vault, capsys):
+    _ack_standing_citation_key(net_vault)
+    for folder in ("templates", "bases"):  # git, and so the index, holds no empty one
+        (net_vault / "system" / folder / ".gitkeep").touch()
+    _commit_all(net_vault, "base")
+    index = ("commit", "--git-candidate", "index")
+    assert _verify_verb(net_vault, *index) == 0
+    queue = net_vault / inbox.INBOX_PATH
+    queue.write_text(
+        must_replace(queue.read_text(), "manual — accepted", "manual — never mind")
+    )
+    subprocess.run(["git", "add", "-A"], cwd=net_vault, check=True)
+    capsys.readouterr()
+    assert _verify_verb(net_vault, *index) == 1
+    target = encode_repo_path(inbox.INBOX_PATH.encode())
+    assert f"UNMATCHED append-only {target} — drift" in capsys.readouterr().out
+
+
+def test_a_mutated_claim_is_reported_and_closes_nothing(net_vault, capsys):
+    """Deliberate for now: `propagate apply` rewrites `[@old]` inside frozen
+    claims, so a closing row would fail the commit after every such
+    propagation."""
+    _ack_standing_citation_key(net_vault)
+    draft = net_vault / "projects" / "brief" / "frozen.md"
+    claim = '---\ntype: "project"\n---\n- A frozen claim. ^c-77777777\n'
+    draft.write_text(claim)
+    base = _commit_all(net_vault, "base")
+    draft.write_text(must_replace(claim, "A frozen", "A changed"))
+    for args in (("commit",), ("publish", "--recheck-commits", base)):
+        capsys.readouterr()
+        assert _verify_verb(net_vault, *args) == 0
+        rows = [
+            line
+            for line in capsys.readouterr().out.splitlines()
+            # The fixture's standing disputed claim closes nothing either.
+            if line.startswith("UNMATCHED") and "disputed-claim" not in line
+        ]
+        assert len(rows) == 1
+        assert rows[0].startswith("UNMATCHED claim-immutability")
+    assert _open_finding(net_vault, "claim-immutability")
+
+
+def test_the_tools_own_appends_raise_no_append_only_row(net_vault):
+    """The publish log line, a finding, an ack and a search-log entry whose
+    query holds a link and a citation: each grows its file, the search log
+    through the fixer too."""
+    from research_vault import fixer, publish, searchlog
+
+    query = "[[x]] and [@k]"
+    now = datetime.datetime(2026, 8, 16, 12, 0, tzinfo=datetime.UTC)
+
+    def write(target):
+        publish._append_log(net_vault, "a line", date="2026-08-16", now=now)
+        finding = inbox.append_entry(
+            net_vault, "factcheck", target, Result.UNMATCHED, "manual — note"
+        )
+        inbox.append_ack(net_vault, finding.id, "manual — accepted", "human:eran")
+        searchlog.append_search(net_vault, "brief", query, "OpenAlex", 3)
+        fixer.fix(net_vault, paths=["projects/brief/search-log.md"])
+
+    write("x")
+    _commit_all(net_vault, "each file holds an entry")
+    write("y")
+    subprocess.run(["git", "add", "-A"], cwd=net_vault, check=True)
+    changed = subprocess.run(
+        ["git", "diff", "--cached", "--name-only"],
+        cwd=net_vault,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.split()
+    assert {
+        "log/2026-08-16.md",
+        inbox.INBOX_PATH,
+        "projects/brief/search-log.md",
+    } <= set(changed)
+    for candidate in ("index", "worktree"):
+        _report, effective, _hashes, _warning = verify.verify_state(
+            net_vault, network=False, git_candidate=candidate
+        )
+        assert not [o for o in effective if o.check == "append-only"]

@@ -59,12 +59,19 @@ REASON_CODES = frozenset(
 )
 # The governed check-id registry (terminology §4.4). ``append_entry`` itself
 # stays silent on check ids — the deterministic pipeline (verify.py, lints.py)
-# legitimately files ids this registry does not carry (``append-only``,
-# ``claim-immutability``, ``published-drift``, ``publish-gate``), so
-# validating here would break it. The `finding` CLI verb is the boundary
-# where this registry is actually enforced: it is the only writer that takes
-# a check id from outside the process, so it is the only place a typo or an
-# unregistered id can enter.
+# legitimately files two ids this registry does not carry, so validating here
+# would break it:
+# - ``published-drift`` only reports. It fires on any difference between a
+#   published project and its tag, and the publish surface is vault-wide, so a
+#   closing row would hold every other project's publication and
+#   `mark-corrected`, the remedy for drift; closing commit would hold each edit
+#   made while a correction is prepared.
+# - ``publish-gate`` records a human bypass, and only the Stop hook
+#   (hooks/stop_publish_gate.py) writes it. Registered, the `finding` verb could
+#   mint a bypass record, and the hook is meant to be the only path.
+# The `finding` CLI verb is the boundary where this registry is actually
+# enforced: it is the only writer that takes a check id from outside the
+# process, so it is the only place a typo or an unregistered id can enter.
 CHECK_IDS = frozenset(
     {
         "citation-key",
@@ -101,6 +108,10 @@ CHECK_IDS = frozenset(
         "obsidian",
         # The compiled-page record (#212).
         "compiled-layer",
+        # The two history guards (lints.py). `claim-immutability` closes no
+        # surface: `propagate apply` rewrites citations inside frozen claims.
+        "append-only",
+        "claim-immutability",
     }
 )
 # The cold-row probe ids capture and verify file as component findings. All

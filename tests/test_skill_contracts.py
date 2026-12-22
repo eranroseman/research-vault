@@ -324,7 +324,7 @@ def _emitted_check_ids() -> set[str]:
     constant. ``inbox.CHECK_IDS`` is the *registry* — the boundary the
     `finding` verb enforces — and ``inbox.py``'s own comment records that the
     deterministic pipeline legitimately files ids that registry does not
-    carry (``append-only``, ``claim-immutability``, ``published-drift``). So
+    carry (``published-drift``, ``publish-gate``). So
     the registry alone would flag correct prose, and
     the AST is the only honest source for what a `verify` run can emit. Same
     technique and same reason as ``_probe_ids`` in ``test_config_validity``.
@@ -485,8 +485,9 @@ def test_the_emitted_check_id_scan_finds_the_pipelines_own_ids():
     nothing would make the sweep above pass on anything."""
     emitted = _emitted_check_ids()
     assert emitted, "AST scan found no Outcome check ids — the scan itself is broken"
-    # The four the registry does not carry are the whole reason this is an AST
-    # scan rather than `inbox.CHECK_IDS`; losing them is losing the point.
+    # An id the registry does not carry is the whole reason this is an AST scan
+    # rather than `inbox.CHECK_IDS`; losing it is losing the point.
+    assert "published-drift" not in inbox.CHECK_IDS
     assert {
         "append-only",
         "claim-immutability",

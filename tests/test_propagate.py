@@ -673,7 +673,8 @@ def test_canonical_json_is_sorted_two_space_indented_and_keeps_non_ascii():
 
 def test_surfaces_are_every_note_outside_the_skipped_places(tmp_vault):
     """literature/, fulltext/, log/, log.md, the review queue, the
-    propagation records, excluded directories and symlinks are not surfaces;
+    propagation records, a project's search log, excluded directories and
+    symlinks are not surfaces;
     a project note and a wiki page are."""
     _seed(tmp_vault)
     (tmp_vault / ".raw").mkdir(exist_ok=True)
@@ -685,6 +686,7 @@ def test_surfaces_are_every_note_outside_the_skipped_places(tmp_vault):
     (tmp_vault / "inbox" / "review-queue.md").write_text("[@old2020]\n")
     (tmp_vault / "system" / "propagations").mkdir(parents=True, exist_ok=True)
     (tmp_vault / "system" / "propagations" / "note.md").write_text("[@old2020]\n")
+    (tmp_vault / "projects" / "brief" / "search-log.md").write_text("[@old2020]\n")
     (tmp_vault / "wiki" / "link.md").symlink_to(tmp_vault / "wiki" / "sources" / "A.md")
     assert [relative for _path, relative in propagate._surfaces(tmp_vault)] == [
         "projects/brief/draft.md",
@@ -2864,3 +2866,37 @@ def test_a_name_with_a_line_break_ends_neither_plan_nor_apply(tmp_vault, monkeyp
         refusal.reason
         == "schema-violation — 2 notes record citationKey twice2020: a b.md, c.md"
     )
+
+
+def test_a_re_key_leaves_a_project_search_log_as_it_was_run(tmp_vault, monkeypatch):
+    """A search log records past queries verbatim, and rewriting an earlier
+    line is what `append-only` refuses, so plan, apply and the residue lint
+    all pass over it. Apply's own record is write-once and raises no row."""
+    from research_vault import searchlog, verify
+
+    _seed(tmp_vault)
+    searchlog.append_search(
+        tmp_vault, "brief", "[@old2020, p. 1] [[old2020]]", "OpenAlex", 3
+    )
+    log = tmp_vault / "projects" / "brief" / "search-log.md"
+    before = log.read_bytes()
+    assert b"[@old2020," in before
+    (tmp_vault / "inbox" / ".gitkeep").touch()  # the index holds no empty folder
+    _committed(tmp_vault)
+    client = _zotero(monkeypatch)
+    planned, path, sha = _planned(tmp_vault, client)
+    assert [s.path for s in planned.surfaces] == [
+        "projects/brief/draft.md",
+        "wiki/sources/A.md",
+    ]
+    outcomes = propagate.apply(tmp_vault, client, path, sha)
+    assert not [o for o in outcomes if "already exists" in o.reason]
+    assert log.read_bytes() == before
+    subprocess.run(["git", "add", "-A"], cwd=tmp_vault, check=True)
+    _report, effective, _hashes, _warning = verify.verify_state(
+        tmp_vault, network=False, git_candidate="index"
+    )
+    assert not [o for o in effective if o.check == "append-only"]
+    assert not [
+        o for o in propagate.lint_propagation(tmp_vault) if o.result is Result.UNMATCHED
+    ]

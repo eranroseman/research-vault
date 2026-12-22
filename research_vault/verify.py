@@ -58,6 +58,7 @@ CLOSING_BY_SURFACE = {
     "audit": frozenset(),
     "commit": frozenset(
         {
+            "append-only",
             "citation-key",
             "evidence-layer",
             "okf-frontmatter",
@@ -72,6 +73,7 @@ CLOSING_BY_SURFACE = {
     ),
     "publish": frozenset(
         {
+            "append-only",
             "citation-key",
             "evidence-layer",
             "quote",
