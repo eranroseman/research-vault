@@ -953,6 +953,65 @@ def test_contributor_vault_state_is_ignored_and_untracked():
         assert ignored.returncode == 0, f"{root}/ is not ignored by .gitignore"
 
 
+def _workflow(name: str) -> dict:
+    workflow = yaml.safe_load(
+        (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+    )
+    workflow["on"] = workflow.pop(True)  # YAML 1.1 reads the `on:` key as a boolean
+    return workflow
+
+
+def test_a_fork_pull_request_gets_the_quality_run_and_the_mutation_gate_does_not():
+    """#166: no push event fires here for a fork's head, so without
+    `pull_request` the required context `quality` is never reported and the
+    pull request cannot merge. Internal branches keep their single push run.
+    `pull_request_target` runs with this repository's token and is refused
+    for a workflow that checks out a contributor's code."""
+    quality = _workflow("quality.yml")
+    assert "push" in quality["on"]
+    assert quality["on"]["pull_request"]["types"] == [
+        "opened",
+        "synchronize",
+        "reopened",
+    ]
+    assert quality["jobs"]["quality"]["if"] == (
+        "github.event_name != 'pull_request' || "
+        "github.event.pull_request.head.repo.full_name != github.repository"
+    )
+    # Advisory and up to five hours long: never on a pull_request event.
+    assert (
+        quality["jobs"]["mutation-gate"]["if"] == "github.event_name != 'pull_request'"
+    )
+    for path in (ROOT / ".github" / "workflows").glob("*.yml"):
+        assert "pull_request_target" not in _workflow(path.name)["on"], path.name
+
+
+def test_no_skipped_job_can_report_the_required_context():
+    """GitHub reports a job skipped by its `if` as Success, "even if it is a
+    required check" (docs.github.com, "Using conditions to control job
+    execution", read 2026-12-22). So a conditional job may carry the name
+    `quality` only through an expression that yields it under the job's own
+    `if` and another name otherwise: an internal pull request's skipped
+    duplicate must not satisfy the ruleset while the push run is red."""
+    reporting = []
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
+        for job_id, job in _workflow(path.name)["jobs"].items():
+            name = " ".join(job.get("name", job_id).split())
+            if "quality" not in name:
+                continue
+            reporting.append((path.name, job_id))
+            if "if" not in job:
+                continue
+            guard = " ".join(job["if"].split())
+            match = re.fullmatch(
+                r"\$\{\{ \((?P<guard>.+)\) && 'quality' \|\| '(?P<other>.+)' \}\}", name
+            )
+            assert match, f"{path.name}: {job_id} can be skipped under the name {name}"
+            assert match["guard"] == guard
+            assert match["other"] != "quality"
+    assert reporting == [("quality.yml", "quality")]
+
+
 def test_okf_pin_has_one_writer_and_the_shape_the_job_reads():
     """#126: the upstream SPEC.md pin lives in one file beside the job that
     compares it; ADR 0001, the conformance document and ATTRIBUTION.md point

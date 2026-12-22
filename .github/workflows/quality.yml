@@ -2,6 +2,12 @@
 name: quality
 on:
   push:
+  # Forks only (the `if` on the quality job): a fork's head is not a branch
+  # here, so no push event fires for it and the required check would never be
+  # reported. An internal branch keeps its single push run. Never
+  # pull_request_target: it hands this repository's token to a contributor's code.
+  pull_request:
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
       time_budget:
@@ -23,7 +29,12 @@ jobs:
     # The required status check (the ruleset on main names this context):
     # plugin interpreter smoke checks, then scripts/local_check.py. A landing
     # (scripts/land.py) waits for this job and never for the mutation gate below.
-    name: quality
+    # GitHub reports a skipped job as Success even where the check is required,
+    # so the duplicate skipped on an internal pull request takes another name:
+    # it must not satisfy the ruleset while the push run is red.
+    name: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && 'quality' || 'covered by the push run' }}
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name
+      != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -116,7 +127,8 @@ jobs:
         run: python scripts/local_check.py
   mutation-gate:
     # Not a required check: a landing does not wait for it. It runs after
-    # `quality` on every push and on workflow_dispatch, diffs origin/main...HEAD
+    # `quality` on every push and on workflow_dispatch, never on a pull request
+    # (a fork's push would buy up to five advisory hours), diffs origin/main...HEAD
     # -- empty on a push to main by construction, so the gate earns its keep on
     # branch pushes -- and runs mutmut over the research_vault modules the diff
     # touches, failing on any survivor mutation-baseline.txt does not carry.
@@ -126,6 +138,7 @@ jobs:
     # fromJSON because `timeout-minutes` takes a number and `vars.*` is a
     # string; the gate step reads the same variable for its time budget.
     name: mutation-gate
+    if: github.event_name != 'pull_request'
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: ${{ fromJSON(vars.MUTATION_GATE_TIMEOUT_MINUTES) }}
