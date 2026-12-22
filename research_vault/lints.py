@@ -541,9 +541,19 @@ def disputed_claim_links(vault_root: Path) -> tuple[set[str], list[Outcome]]:
     return disputed, outcomes
 
 
-def lint_disputed_claim(vault_root, note_file) -> list[Outcome]:
+def lint_disputed_claim(
+    vault_root, note_file, disputed: set[str] | None = None
+) -> list[Outcome]:
+    """The note's claims that rest on disputed evidence.
+
+    ``disputed`` is the set a caller judging many notes scanned for once; that
+    caller owns the scan's rows (#244). Without it this scans, and returns the
+    scan's rows with the note's own.
+    """
     vault, note = Path(vault_root), Path(note_file)
-    disputed, outcomes = disputed_claim_links(vault)
+    outcomes: list[Outcome] = []
+    if disputed is None:
+        disputed, outcomes = disputed_claim_links(vault)
     try:
         text = note.read_text(encoding="utf-8")
     except OSError as error:

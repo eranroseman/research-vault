@@ -8791,3 +8791,44 @@ def test_an_identity_hash_falls_past_a_note_it_cannot_read(net_vault):
         )
     finally:
         note.chmod(0o644)
+
+
+# --- #244: one disputes scan per run ---
+
+
+def test_verify_scans_the_wiki_for_disputes_once_and_rows_each_bad_page_once(
+    net_vault, monkeypatch
+):
+    concepts = net_vault / "wiki" / "concepts"
+    concepts.mkdir(parents=True, exist_ok=True)
+    (concepts / "colon.md").write_text("---\ntitle: a: b\n---\nbody\n")
+    # The page's own lint reads it too, and must not repeat the scan's row.
+    (concepts / "latin.md").write_bytes(b"caf\xe9\n")
+    for name in ("one", "two", "three"):
+        (concepts / f"{name}.md").write_text(
+            '---\ntype: "concept"\n---\n'
+            "- (inference) A [supports:: [[counter#^c-dddd4444]]] ^c-1\n"
+        )
+    (concepts / "counter.md").write_text(
+        '---\ntype: "concept"\n---\n'
+        "- (inference) No [disputes:: [[smith2020#^c-1]]] ^c-dddd4444\n"
+    )
+    calls = []
+    real = lints.disputed_claim_links
+
+    def counted(vault):
+        calls.append(vault)
+        return real(vault)
+
+    monkeypatch.setattr(lints, "disputed_claim_links", counted)
+    report, *_ = verify_state(net_vault, network=False)
+
+    assert len(calls) == 1
+    rows = [o for o in report["outcomes"] if o.check == "disputed-claim"]
+    assert sorted(str(o.target) for o in rows if o.target_kind == "repo-path") == [
+        "path-bytes:wiki/concepts/colon.md",
+        "path-bytes:wiki/concepts/latin.md",
+    ]
+    assert sorted(
+        str(o.extra["note_path"]) for o in rows if o.target == "counter#^c-dddd4444"
+    ) == [f"path-bytes:wiki/concepts/{name}.md" for name in ("one", "three", "two")]

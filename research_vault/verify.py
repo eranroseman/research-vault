@@ -552,9 +552,9 @@ def _target_hash(
     return None
 
 
-def file_outcomes(vault_root, path, bibliography_universe=None):
+def file_outcomes(vault_root, path, bibliography_universe=None, disputed=None):
     outcomes = quotes.check_all_quotes(vault_root, path) + lints.lint_disputed_claim(
-        vault_root, path
+        vault_root, path, disputed
     )
     if bibliography_universe is not None:
         outcomes = (
@@ -1339,8 +1339,15 @@ def _plan_state(
                 reason,
             )
         )
+    disputed, scan_rows = lints.disputed_claim_links(vault)
+    raw.extend(scan_rows)
     for path in _note_files(vault):
-        raw.extend(file_outcomes(vault, path, bibliography_universe))
+        # A wiki page nobody can read is the scan's row and its own lint's too.
+        raw.extend(
+            outcome
+            for outcome in file_outcomes(vault, path, bibliography_universe, disputed)
+            if outcome not in scan_rows
+        )
     for path in sorted(vault.rglob("*.md")):
         if structure.is_excluded(path, vault):
             continue
