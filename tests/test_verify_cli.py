@@ -2462,6 +2462,7 @@ def test_surface_contract_defaults_to_open_audit_and_explicit_commit_closes(
                 "dead-link",
                 "capture-monitor",
                 "compiled-layer",
+                "preprint-doi",
             }
         ),
         "publish": frozenset(
@@ -2484,6 +2485,7 @@ def test_surface_contract_defaults_to_open_audit_and_explicit_commit_closes(
                 "compile-tool",
                 "obsidian",
                 "compiled-layer",
+                "preprint-doi",
             }
         ),
     }
@@ -9344,3 +9346,123 @@ def test_the_tools_own_appends_raise_no_append_only_row(net_vault):
             net_vault, network=False, git_candidate=candidate
         )
         assert not [o for o in effective if o.check == "append-only"]
+
+
+def _add_entries(vault, *entries):
+    path = vault / "system" / "bibliography.json"
+    path.write_text(json.dumps([*json.loads(path.read_text()), *entries]))
+
+
+_SWAPPED = {
+    "id": "swapped2024",
+    "type": "article",
+    "title": "Swapped",
+    "DOI": "10.1145/Venue.1234",
+    "URL": "https://arxiv.org/abs/2401.12345",
+    "publisher": "arXiv",
+}
+_SWAPPED_ROW = (
+    "UNMATCHED preprint-doi swapped2024 — "
+    "mismatch — arXiv preprint carries a non-arXiv DOI"
+)
+
+
+@pytest.mark.parametrize("surface", ["commit", "publish"])
+def test_offline_verify_reports_and_closes_on_preprint_doi(
+    fixture_vault, capsys, surface
+):
+    """#187: offline, at both surfaces, and an acknowledgment opens it again."""
+    _add_entries(fixture_vault, _SWAPPED)
+    assert "preprint-doi" in inbox.CHECK_IDS
+    argv = ["verify", "--vault", str(fixture_vault), "--offline", "--surface", surface]
+    assert main(argv) == 1
+    assert _SWAPPED_ROW in capsys.readouterr().out.splitlines()
+
+    _report, effective, _hashes, warning = verify_state(fixture_vault, network=False)
+    _code, blockers = verify.surface_decision(surface, effective, warning)
+    assert _SWAPPED_ROW in blockers
+    (finding,) = [
+        f for f in inbox.open_entries(fixture_vault) if f.check == "preprint-doi"
+    ]
+    inbox.append_ack(fixture_vault, finding.id, "manual — kept", "human:eran")
+    _report, effective, _hashes, warning = verify_state(fixture_vault, network=False)
+    _code, blockers = verify.surface_decision(surface, effective, warning)
+    assert not any("preprint-doi" in row for row in blockers)
+
+
+def test_preprint_doi_reports_every_entry_and_files_only_where_it_applies(
+    fixture_vault,
+):
+    """One outcome per entry (#187). An entry with no arXiv provenance is in
+    the report and nowhere else: at commit, a queue row for each would grow
+    with the library and hold nothing."""
+    _add_entries(
+        fixture_vault,
+        _SWAPPED,
+        {"id": "nodoi2024", "type": "article", "title": "N", "publisher": "arXiv"},
+        {"id": "ssrn2024", "type": "article", "title": "S", "DOI": "10.2139/ssrn.4"},
+    )
+    report, effective, _hashes, _warning = verify_state(fixture_vault, network=False)
+    entries = json.loads((fixture_vault / "system/bibliography.json").read_text())
+    rows = [o for o in report["outcomes"] if o.check == "preprint-doi"]
+    assert sorted(o.target for o in rows) == sorted(e["id"] for e in entries)
+    acted = {"swapped2024", "nodoi2024"}
+    assert {o.target for o in effective if o.check == "preprint-doi"} == acted
+    filed = {f.target for f in inbox.load(fixture_vault) if f.check == "preprint-doi"}
+    assert filed == acted
+
+
+def test_an_unregistered_venue_doi_is_the_preprint_doi_row_and_no_outage(
+    net_vault, monkeypatch
+):
+    def fake_json(url, vault_root, params=None, headers=None, timeout=10.0):
+        doi = url.split("doiRA/")[-1]
+        if "doiRA/10.48550" in url:
+            return 200, [{"DOI": doi, "RA": "DataCite"}]
+        if "doiRA/" in url:
+            return 200, [{"DOI": doi, "status": "DOI does not exist"}]
+        return 200, {"is_retracted": False}
+
+    monkeypatch.setattr("research_vault.webapi.get_json", fake_json)
+    monkeypatch.setattr("research_vault.lifecycle.lint_lifecycle", lambda *_args: [])
+    monkeypatch.setattr(verify, "_bibliography_entries", lambda _: [dict(_SWAPPED)])
+    report = run_verify(net_vault, network=True, detection_date="2026-12-22")
+    got = {o.check: o for o in report["outcomes"] if o.target == "swapped2024"}
+    assert got["preprint-doi"].result is Result.UNMATCHED
+    assert got["update-notice"].result is Result.SKIPPED
+    assert not any("registry routing" in o.reason for o in report["outcomes"])
+
+
+def test_a_mismatched_preprints_skip_outranks_the_rw_legs_warning(
+    net_vault, monkeypatch
+):
+    """The final live/RW reduction keeps #187's order, so no `verified` event
+    is minted for an arXiv record whose version leg did not run."""
+    skipped = checks.Outcome(
+        "update-notice", "swapped2024", Result.SKIPPED, "no-identifier — v"
+    )
+    monkeypatch.setattr(checks, "check_update_notice", lambda *_args: skipped)
+    lookup = {
+        "doi": {"10.48550/arxiv.2401.12345": [{"type": "erratum", "notice_date": None}]}
+    }
+    (outcome,) = verify._network_outcomes(net_vault, _SWAPPED, "2026-12-22", lookup)
+    assert outcome.result is Result.SKIPPED
+    assert [w["type"] for w in outcome.extra["warn_notices"]] == ["erratum"]
+
+
+def test_a_warnings_row_names_its_record_in_the_queue_and_the_decision(net_vault):
+    record = "venue record 10.1145/venue.1234"
+    outcome = _outcome(
+        "update-notice",
+        "smith2020",
+        Result.MATCHED,
+        "matched",
+        warn_notices=[{"type": "correction", "notice_date": None, "record": record}],
+    )
+    hashes = {id(outcome): "a" * 16}
+    warning = verify._warning_effectiveness([outcome], hashes, net_vault)
+    verify._file_effects(net_vault, [outcome], hashes, warning, "2026-12-22")
+    reason = f"warn-notice — correction ({record})"
+    assert inbox.load(net_vault)[-1].reason == reason
+    _code, blockers = verify.surface_decision("publish", [outcome], warning)
+    assert blockers == (f"UNMATCHED update-notice smith2020 — {reason}",)

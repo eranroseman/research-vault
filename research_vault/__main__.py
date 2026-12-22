@@ -14,6 +14,7 @@ from . import (
     bibliography,
     capture,
     captured,
+    checks,
     clock,
     compiled,
     events,
@@ -422,7 +423,7 @@ def cmd_verify(args):
                 if isinstance(warning_type, str):
                     print(
                         f"UNMATCHED {outcome.check} {outcome.target} — "
-                        f"warn-notice — {warning_type}"
+                        f"{checks.warn_reason(warning)}"
                     )
     print(json.dumps(report["counts"], sort_keys=True))
     decision, _blockers = surface_decision(surface, effective, warning_effective)

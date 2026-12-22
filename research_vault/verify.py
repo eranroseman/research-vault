@@ -69,6 +69,7 @@ CLOSING_BY_SURFACE = {
             "dead-link",
             "capture-monitor",
             "compiled-layer",
+            "preprint-doi",
         }
     ),
     "publish": frozenset(
@@ -78,6 +79,7 @@ CLOSING_BY_SURFACE = {
             "evidence-layer",
             "quote",
             "update-notice",
+            "preprint-doi",
             "okf-frontmatter",
             "okf-structure",
             "tree",
@@ -603,7 +605,9 @@ def _network_outcomes(vault_root, entry, detection_date, notice_lookup):
         if notice_lookup is not None
         else None
     )
-    reduced = checks.reduce_update_notice_outcomes(live, rw_leg)
+    reduced = checks.reduce_update_notice_outcomes(
+        live, rw_leg, both_records=checks.has_both_records(entry)
+    )
     return [reduced] if reduced is not None else []
 
 
@@ -834,7 +838,7 @@ def _file_effects(vault_root, effective, hashes, warning_effective, detection_da
                     outcome.check,
                     outcome.target,
                     Result.UNMATCHED,
-                    f"warn-notice — {warning_type}",
+                    checks.warn_reason(warning),
                     date=detection_date,
                     target_hash=target_hash,
                     notice_class="warn",
@@ -1444,6 +1448,8 @@ def _plan_state(
         else []
     )
     for original in entries:
+        # The entry as captured: a DOI discovery finds is not one it carries.
+        raw.append(checks.check_preprint_doi(original))
         entry = dict(original)
         if network and not (entry.get("DOI") or entry.get("doi")):
             discovery = identify.discover(vault, entry)
@@ -1503,6 +1509,16 @@ def _plan_state(
     return report, effective, hashes, warning_effective
 
 
+def _report_only(outcome) -> bool:
+    """A row the report carries that nothing acts on: never filed, never acked,
+    never counted. The offline stand-in for a network check, or an entry its
+    check does not apply to."""
+    return (
+        outcome.extra.get("synthetic_offline") is True
+        or outcome.extra.get("not_applicable") is True
+    )
+
+
 def _hashed(vault, raw, history, bibliography_universe, snapshots):
     """Hash every authoritative outcome, then drop the re-check's repeats
     (`_once_each`).
@@ -1513,9 +1529,7 @@ def _hashed(vault, raw, history, bibliography_universe, snapshots):
     its facts' hash, the one capture files it under: its target is an
     add-on id, which no snapshot hashes."""
     planes = {id(outcome): (base, candidate) for outcome, base, candidate in history}
-    authoritative = [
-        outcome for outcome in raw if outcome.extra.get("synthetic_offline") is not True
-    ]
+    authoritative = [outcome for outcome in raw if not _report_only(outcome)]
     hashes = {}
     for outcome in authoritative:
         if outcome.extra.get("component") is True:
@@ -1534,7 +1548,7 @@ def _hashed(vault, raw, history, bibliography_universe, snapshots):
     if not history:
         return raw, authoritative, hashes
     kept = {id(o) for o in _once_each(authoritative, hashes, set(planes))}
-    raw = [o for o in raw if id(o) in kept or o.extra.get("synthetic_offline") is True]
+    raw = [o for o in raw if id(o) in kept or _report_only(o)]
     return raw, [o for o in authoritative if id(o) in kept], hashes
 
 
@@ -1659,7 +1673,7 @@ def surface_decision(surface, effective, warning_effective):
             if isinstance(warning_type, str):
                 blockers.append(
                     f"UNMATCHED {outcome.check} {outcome.target} — "
-                    f"warn-notice — {warning_type}"
+                    f"{checks.warn_reason(warning)}"
                 )
     if blockers:
         return 1, tuple(blockers)

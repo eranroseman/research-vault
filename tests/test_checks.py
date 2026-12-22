@@ -1882,3 +1882,370 @@ def test_check_citation_keys_reports_an_unreadable_or_undecodable_note(fixture_v
     finally:
         draft.chmod(0o644)
     assert (row.result, row.reason.split(" — ")[0]) == (Result.UNREACHABLE, "outage")
+
+
+# --- preprint-doi, and update-notice over both records (#187) ------------------
+
+_ARXIV_DOI = "10.48550/arxiv.2401.12345"
+_VENUE_DOI = "10.1145/venue.1234"
+_NON_ARXIV_DOI = "mismatch — arXiv preprint carries a non-arXiv DOI"
+
+
+def _swapped(**fields):
+    """An arXiv preprint whose DOI was replaced with its venue's."""
+    return {
+        "id": "swapped",
+        "DOI": "10.1145/Venue.1234",
+        "URL": "https://arxiv.org/abs/2401.12345",
+        **fields,
+    }
+
+
+@pytest.mark.parametrize(
+    ("fields", "doi"),
+    [
+        ({"URL": "https://arxiv.org/abs/2401.12345"}, "10.48550/arXiv.2401.12345"),
+        ({"URL": "http://arxiv.org/abs/2401.12345v3"}, "10.48550/ARXIV.2401.12345"),
+        ({"URL": "https://arxiv.org/pdf/2401.12345v3.pdf"}, _ARXIV_DOI),
+        ({"URL": "https://arxiv.org/pdf/2401.12345"}, "https://doi.org/" + _ARXIV_DOI),
+        ({"URL": "https://www.arxiv.org/html/2401.12345v1"}, _ARXIV_DOI),
+        ({"URL": "HTTPS://ArXiv.org/abs/2401.12345/"}, _ARXIV_DOI),
+        ({"URL": "https://arxiv.org/abs/cs/9901001v1"}, "10.48550/arXiv.cs/9901001"),
+        ({"URL": "https://arxiv.org/abs/cs%2F9901001"}, "10.48550/arXiv.cs/9901001"),
+        (
+            {"URL": "https://arxiv.org/pdf/math.GT/0309136"},
+            "10.48550/arXiv.math/0309136",
+        ),
+        ({"number": "arXiv:2401.12345"}, _ARXIV_DOI),
+        ({"number": "arXiv:2401.12345v2"}, _ARXIV_DOI),
+        ({"number": "ARXIV:cs/9901001"}, "10.48550/arXiv.cs/9901001"),
+        ({"publisher": "arXiv"}, _ARXIV_DOI),
+    ],
+)
+def test_preprint_doi_matches_the_entrys_own_arxiv_doi(fields, doi):
+    outcome = checks.check_preprint_doi({"id": "intact", "DOI": doi, **fields})
+    assert (outcome.check, outcome.target, outcome.result, outcome.reason) == (
+        "preprint-doi",
+        "intact",
+        Result.MATCHED,
+        "matched",
+    )
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        _swapped(),
+        {"id": "swapped", "DOI": _VENUE_DOI, "number": "arXiv:2401.12345"},
+        {"id": "swapped", "DOI": _VENUE_DOI, "publisher": "arXiv"},
+        {"id": "swapped", "doi": _VENUE_DOI, "publisher": " ARXIV "},
+        # The page names no identifier: still arXiv's.
+        _swapped(URL="https://arxiv.org/list/cs.CL/recent"),
+        _swapped(DOI="10.1145/9999999.9999999"),
+        _swapped(DOI="10.48550/arXiv.2401.99999"),
+        # arXiv registers no DOI for a single version.
+        _swapped(DOI="10.48550/arXiv.2401.12345v2"),
+        _swapped(DOI="10.2139/ssrn.4000000"),
+    ],
+    ids=[
+        "url",
+        "number-only",
+        "publisher-only",
+        "publisher-case",
+        "url-without-id",
+        "unregistered",
+        "another-arxiv-id",
+        "versioned-doi",
+        "arxiv-with-ssrn-doi",
+    ],
+)
+def test_preprint_doi_flags_an_arxiv_preprint_with_another_doi(entry):
+    outcome = checks.check_preprint_doi(entry)
+    assert (outcome.check, outcome.target, outcome.result, outcome.reason) == (
+        "preprint-doi",
+        "swapped",
+        Result.UNMATCHED,
+        _NON_ARXIV_DOI,
+    )
+
+
+@pytest.mark.parametrize("doi", [None, "", "  "])
+def test_preprint_doi_skips_an_arxiv_preprint_without_a_doi(doi):
+    outcome = checks.check_preprint_doi(_swapped(DOI=doi))
+    assert outcome.check == "preprint-doi"
+    assert outcome.result is Result.SKIPPED
+    assert outcome.reason == "no-identifier — arXiv preprint has no DOI"
+    assert "not_applicable" not in outcome.extra
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"DOI": "10.1000/xyz", "URL": "https://example.org/paper"},
+        {"DOI": "10.2139/ssrn.4000000", "publisher": "SSRN", "type": "article"},
+        {"DOI": _VENUE_DOI, "URL": "https://notarxiv.org/abs/2401.12345"},
+        {"DOI": _VENUE_DOI, "URL": "https://example.org/?u=arxiv.org/abs/2401.12345"},
+        {"DOI": _VENUE_DOI, "URL": "https://[bad"},
+        {"DOI": _VENUE_DOI, "URL": 5, "number": 7, "publisher": 9},
+        {"DOI": _VENUE_DOI, "number": "2401.12345"},
+        {"DOI": _VENUE_DOI, "number": "arXiv:see 2401.12345"},
+        {},
+    ],
+)
+def test_preprint_doi_does_not_apply_without_arxiv_provenance(fields):
+    outcome = checks.check_preprint_doi({"id": "other", **fields})
+    assert outcome.check == "preprint-doi"
+    assert outcome.result is Result.SKIPPED
+    assert outcome.reason == "no-identifier — entry has no arXiv provenance"
+    assert outcome.extra == {"not_applicable": True}
+
+
+def _both(
+    monkeypatch,
+    *,
+    works=(200, {"message": {}}),
+    retracted=False,
+    openalex=200,
+    feed=ARXIV_LIVE_FEED,
+    venue_route=None,
+):
+    """Stub both records' registries; return the URLs asked, in order."""
+    seen = []
+
+    def fake_json(url, vault_root, params=None, headers=None, timeout=10.0):
+        seen.append(url)
+        if "doi.org/doiRA/10.48550/arxiv." in url:
+            return _notice_route(url.split("doiRA/")[1], "DataCite")
+        if "doi.org/doiRA/" in url:
+            route = venue_route or _notice_route(url.split("doiRA/")[1])
+            if isinstance(route, Exception):
+                raise route
+            return route
+        if "api.openalex.org" in url:
+            return openalex, {"is_retracted": retracted}
+        if "api.crossref.org" in url:
+            if isinstance(works, Exception):
+                raise works
+            return works
+        raise AssertionError(f"unexpected URL {url}")
+
+    monkeypatch.setattr(webapi, "get_json", fake_json)
+    monkeypatch.setattr(webapi, "get_text", lambda *_args, **_kwargs: (200, feed))
+    return seen
+
+
+def _crossref_update(notice_type):
+    return (200, {"message": {"updated-by": [{"type": notice_type}]}})
+
+
+def test_update_notice_reads_both_records_of_a_mismatched_preprint(
+    net_vault, monkeypatch
+):
+    seen = _both(monkeypatch)
+    outcome = checks.check_update_notice(net_vault, _swapped(version="2"), "2026-08-16")
+    assert (outcome.target, outcome.result, outcome.reason) == (
+        "swapped",
+        Result.MATCHED,
+        "matched",
+    )
+    assert any("openalex" in url and "arxiv.2401.12345" in url for url in seen)
+    assert any(url.endswith(f"works/{_VENUE_DOI}") for url in seen)
+
+
+def test_update_notice_both_clean_is_skipped_when_the_version_leg_skips(
+    net_vault, monkeypatch
+):
+    _both(monkeypatch)
+    outcome = checks.check_update_notice(net_vault, _swapped(), "2026-08-16")
+    assert outcome.result is Result.SKIPPED
+    assert outcome.reason == (
+        f"no-identifier — item has no local version (arXiv record {_ARXIV_DOI})"
+    )
+
+
+@pytest.mark.parametrize(
+    ("stubs", "record"),
+    [
+        ({"works": _crossref_update("retraction")}, f"venue record {_VENUE_DOI}"),
+        ({"retracted": True}, f"arXiv record {_ARXIV_DOI}"),
+        # A notice outranks the other record's outage.
+        (
+            {"works": _crossref_update("retraction"), "openalex": 500},
+            f"venue record {_VENUE_DOI}",
+        ),
+        (
+            {"works": webapi.ApiError("down"), "retracted": True},
+            f"arXiv record {_ARXIV_DOI}",
+        ),
+    ],
+)
+def test_update_notice_a_retraction_on_either_record_blocks_and_names_it(
+    net_vault, monkeypatch, stubs, record
+):
+    _both(monkeypatch, **stubs)
+    outcome = checks.check_update_notice(net_vault, _swapped(), "2026-08-16")
+    assert outcome.result is Result.UNMATCHED
+    assert outcome.reason == f"retracted — retraction ({record})"
+    assert outcome.extra == {
+        "class": "blocking",
+        "type": "retraction",
+        "notice_date": None,
+        "detection_date": "2026-08-16",
+    }
+
+
+@pytest.mark.parametrize(
+    ("stubs", "reason"),
+    [
+        (
+            {"openalex": 500},
+            f"outage — malformed OpenAlex notice record (arXiv record {_ARXIV_DOI})",
+        ),
+        (
+            {"works": webapi.ApiError("down")},
+            f"outage — update-notice service unavailable (venue record {_VENUE_DOI})",
+        ),
+        # doi.org itself down is an outage; only its own answer that the DOI
+        # does not exist drops the venue record.
+        (
+            {"venue_route": webapi.ApiError("down")},
+            f"outage — registry routing unavailable (venue record {_VENUE_DOI})",
+        ),
+        (
+            {"venue_route": (200, [{"DOI": _VENUE_DOI, "status": "Unknown"}])},
+            f"outage — registry routing unavailable (venue record {_VENUE_DOI})",
+        ),
+    ],
+)
+def test_update_notice_an_outage_on_one_record_is_unreachable_and_names_it(
+    net_vault, monkeypatch, stubs, reason
+):
+    _both(monkeypatch, **stubs)
+    outcome = checks.check_update_notice(net_vault, _swapped(version="2"), "2026-08-16")
+    assert (outcome.result, outcome.reason) == (Result.UNREACHABLE, reason)
+
+
+def test_update_notice_names_the_arxiv_record_of_a_stale_version(
+    net_vault, monkeypatch
+):
+    _both(monkeypatch)
+    outcome = checks.check_update_notice(net_vault, _swapped(version="1"), "2026-08-16")
+    assert outcome.result is Result.UNMATCHED
+    assert outcome.reason == (
+        f"mismatch — arXiv version differs (arXiv record {_ARXIV_DOI})"
+    )
+
+
+def _unregistered(doi):
+    return (200, [{"DOI": doi, "status": "DOI does not exist"}])
+
+
+@pytest.mark.parametrize(
+    ("version", "result"), [("2", Result.MATCHED), (None, Result.SKIPPED)]
+)
+def test_update_notice_an_unregistered_venue_doi_adds_no_routing_outage(
+    net_vault, monkeypatch, version, result
+):
+    """#187: `preprint-doi` is that entry's finding; the arXiv record alone is
+    checked."""
+    _both(monkeypatch, venue_route=_unregistered(_VENUE_DOI.upper()))
+    entry = _swapped(version=version)
+    assert checks.check_preprint_doi(entry).result is Result.UNMATCHED
+    outcome = checks.check_update_notice(net_vault, entry, "2026-08-16")
+    assert outcome.result is result
+
+
+def test_update_notice_an_unregistered_doi_and_no_arxiv_id_leaves_no_record(
+    net_vault, monkeypatch
+):
+    _both(monkeypatch, venue_route=_unregistered(_VENUE_DOI))
+    entry = {"id": "swapped", "DOI": _VENUE_DOI, "publisher": "arXiv"}
+    outcome = checks.check_update_notice(net_vault, entry, "2026-08-16")
+    assert (outcome.target, outcome.result) == ("swapped", Result.SKIPPED)
+    assert outcome.reason == "no-identifier — no registered record to check"
+
+
+def test_update_notice_an_unregistered_doi_without_provenance_stays_an_outage(
+    net_vault, monkeypatch
+):
+    _both(monkeypatch, venue_route=_unregistered(_VENUE_DOI))
+    outcome = checks.check_update_notice(
+        net_vault, {"id": "other", "DOI": _VENUE_DOI}, "2026-08-16"
+    )
+    assert (outcome.result, outcome.reason) == (
+        Result.UNREACHABLE,
+        "outage — registry routing unavailable",
+    )
+
+
+def test_another_arxiv_papers_doi_is_labelled_an_arxiv_record():
+    entry = _swapped(DOI="10.48550/arXiv.2401.99999", number="arXiv:2401.12345v1")
+    assert [label for label, _entry in checks._record_entries(entry)] == [
+        f"arXiv record {_ARXIV_DOI}",
+        "arXiv record 10.48550/arxiv.2401.99999",
+    ]
+
+
+def test_warn_notices_of_both_records_are_merged_and_each_names_its_record(
+    net_vault, monkeypatch
+):
+    _both(monkeypatch, works=_crossref_update("correction"))
+    entry = _swapped(version="2")
+    live = checks.check_update_notice(net_vault, entry, "2026-08-16")
+    rw = checks.check_rw_batch(
+        entry,
+        {
+            "doi": {
+                _ARXIV_DOI: [{"type": "erratum", "notice_date": "2024-01-01"}],
+                _VENUE_DOI: [{"type": "correction", "notice_date": None}],
+            }
+        },
+        "2026-08-16",
+    )
+    reduced = checks.reduce_update_notice_outcomes(live, rw, both_records=True)
+    assert reduced.result is Result.MATCHED
+    assert reduced.extra["warn_notices"] == [
+        {
+            "type": "correction",
+            "notice_date": None,
+            "record": f"venue record {_VENUE_DOI}",
+        },
+        {
+            "type": "erratum",
+            "notice_date": "2024-01-01",
+            "record": f"arXiv record {_ARXIV_DOI}",
+        },
+    ]
+    assert [checks.warn_reason(w) for w in reduced.extra["warn_notices"]] == [
+        f"warn-notice — correction (venue record {_VENUE_DOI})",
+        f"warn-notice — erratum (arXiv record {_ARXIV_DOI})",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("index", "record"),
+    [
+        ({"doi": {_ARXIV_DOI: "hit"}}, f"arXiv record {_ARXIV_DOI}"),
+        ({"doi": {_VENUE_DOI: "hit"}}, f"venue record {_VENUE_DOI}"),
+        ({"pmid": {"123": "hit"}}, f"venue record {_VENUE_DOI}"),
+    ],
+)
+def test_rw_batch_looks_up_both_records_of_a_mismatched_preprint(index, record):
+    hit = [{"type": "retraction", "notice_date": "2024-01-01"}]
+    rw = {kind: dict.fromkeys(ids, hit) for kind, ids in index.items()}
+    outcome = checks.check_rw_batch(_swapped(PMID="123"), rw, "2026-08-16")
+    assert (outcome.target, outcome.result) == ("swapped", Result.UNMATCHED)
+    assert outcome.reason == f"retracted — retraction ({record})"
+    assert checks.check_rw_batch(_swapped(), {"doi": {}}, "2026-08-16") is None
+
+
+def test_both_records_rank_a_skip_above_a_match():
+    """An arXiv leg that could not run must not read as a pass (ADR 0002)."""
+    skipped = checks.Outcome("update-notice", "x", Result.SKIPPED, "no-identifier — v")
+    warn = {"warn_notices": [{"type": "erratum", "notice_date": None}]}
+    matched = checks.Outcome("update-notice", "x", Result.MATCHED, "matched", warn)
+    both = checks.reduce_update_notice_outcomes(skipped, matched, both_records=True)
+    assert both.result is Result.SKIPPED
+    assert both.extra == warn
+    one = checks.reduce_update_notice_outcomes(skipped, matched)
+    assert one.result is Result.MATCHED

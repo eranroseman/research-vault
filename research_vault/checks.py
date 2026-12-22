@@ -8,7 +8,7 @@ from collections.abc import Mapping
 from datetime import date as _date
 from datetime import datetime as _datetime
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from . import bibliography, claims, webapi
 from .outcome import (
@@ -227,6 +227,25 @@ def registry_agency(vault_root, doi: str) -> str | None:
     if not agency:
         return None
     return agency
+
+
+def _unregistered_doi(vault_root, doi: str) -> bool:
+    """Whether doi.org itself answers that this DOI does not exist. An outage
+    is not that answer, and `registry_agency` returns None for both (#187)."""
+    try:
+        status, data = webapi.get_json(
+            f"https://doi.org/doiRA/{_doi_path(doi)}", vault_root
+        )
+    except webapi.ApiError:
+        return False
+    return (
+        status == 200
+        and isinstance(data, list)
+        and len(data) == 1
+        and isinstance(data[0], dict)
+        and _normalize_doi(data[0].get("DOI")) == doi
+        and data[0].get("status") == "DOI does not exist"
+    )
 
 
 def metadata_year(value) -> tuple[bool, int | None]:
@@ -469,13 +488,30 @@ def _merge_warn_notices(*notice_groups) -> list[dict]:
                 notice_date is None or isinstance(notice_date, str)
             ):
                 continue
-            notices.add((notice_type, notice_date))
+            record = value.get("record")
+            notices.add(
+                (notice_type, notice_date, record if isinstance(record, str) else "")
+            )
     return [
         {"type": notice_type, "notice_date": notice_date}
-        for notice_type, notice_date in sorted(
-            notices, key=lambda notice: (notice[0], notice[1] is None, notice[1] or "")
+        | ({"record": record} if record else {})
+        for notice_type, notice_date, record in sorted(
+            notices,
+            key=lambda notice: (
+                notice[0],
+                notice[1] is None,
+                notice[1] or "",
+                notice[2],
+            ),
         )
     ]
+
+
+def warn_reason(warning: Mapping) -> str:
+    """One warning notice's row reason, naming its record where the entry has
+    two (`_record_entries`)."""
+    record = warning.get("record")
+    return f"warn-notice — {warning['type']}" + (f" ({record})" if record else "")
 
 
 def _blocking_outcome(
@@ -567,8 +603,11 @@ def _arxiv_local_version(value) -> str | None:
     return f"v{match.group(1)}" if match else None
 
 
+_ARXIV_DOI_PREFIX = "10.48550/arxiv."
+
+
 def _arxiv_identifier(doi: str) -> str | None:
-    prefix = "10.48550/arxiv."
+    prefix = _ARXIV_DOI_PREFIX
     if not doi.startswith(prefix):
         return None
     identifier = doi[len(prefix) :]
@@ -691,8 +730,154 @@ def _arxiv_version_outcome(
     return Outcome("update-notice", target, Result.MATCHED, "matched")
 
 
+# Both of arXiv's identifier forms, 2401.12345 and math/0309136; the old form
+# may name a subject class (math.GT/0309136), which its DOI leaves out.
+_ARXIV_ID = r"(?P<id>[0-9]{4}\.[0-9]{4,5}|[a-z-]+(?:\.[a-z]{2})?/[0-9]{7})(?:v[0-9]+)?"
+_ARXIV_NUMBER = re.compile(rf"arxiv:\s*{_ARXIV_ID}", re.IGNORECASE)
+_ARXIV_PATH = re.compile(rf"/(?:abs|pdf|html)/{_ARXIV_ID}(?:\.pdf)?/?", re.IGNORECASE)
+
+
+def _arxiv_url_path(url) -> str | None:
+    """The path of a URL on arxiv.org or one of its hosts, else None."""
+    if not isinstance(url, str):
+        return None
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return None
+    host = parts.hostname or ""
+    if host != "arxiv.org" and not host.endswith(".arxiv.org"):
+        return None
+    return unquote(parts.path)
+
+
+def _arxiv_provenance(entry: dict) -> tuple[bool, str | None]:
+    """Whether the entry's own fields say it comes from arXiv, and the
+    identifier they name: the archive id's first, else the URL's."""
+    number = entry.get("number")
+    path = _arxiv_url_path(entry.get("URL"))
+    publisher = entry.get("publisher")
+    named = isinstance(number, str) and _ARXIV_NUMBER.fullmatch(number.strip())
+    match = named or (path is not None and _ARXIV_PATH.fullmatch(path))
+    if match:
+        return True, re.sub(r"\.[a-z]{2}/", "/", match.group("id").casefold())
+    published = isinstance(publisher, str) and publisher.strip().casefold() == "arxiv"
+    return path is not None or published, None
+
+
+def check_preprint_doi(entry: dict) -> Outcome:
+    """Flag an arXiv preprint whose DOI is not its own arXiv DOI; offline (#187).
+
+    A row for an entry that is not arXiv's is `not_applicable`: it is reported
+    and never filed, since at commit the queue would gain a row per entry."""
+    doi, pmid = _entry_identifiers(entry)
+    target = _notice_target(entry, doi, pmid)
+    provenance, own_id = _arxiv_provenance(entry)
+    if not provenance:
+        return Outcome(
+            "preprint-doi",
+            target,
+            Result.SKIPPED,
+            "no-identifier — entry has no arXiv provenance",
+            {"not_applicable": True},
+        )
+    if doi is None:
+        return Outcome(
+            "preprint-doi",
+            target,
+            Result.SKIPPED,
+            "no-identifier — arXiv preprint has no DOI",
+        )
+    # Provenance that names no identifier contradicts no arXiv DOI.
+    own_id = own_id or _arxiv_identifier(doi)
+    if own_id is not None and doi == _ARXIV_DOI_PREFIX + own_id:
+        return Outcome("preprint-doi", target, Result.MATCHED, "matched")
+    return Outcome(
+        "preprint-doi",
+        target,
+        Result.UNMATCHED,
+        "mismatch — arXiv preprint carries a non-arXiv DOI",
+    )
+
+
+def _record_entries(entry: dict) -> list[tuple[str, dict]] | None:
+    """The records `update-notice` reads for an entry `preprint-doi` flags,
+    each as its label and an entry of its own: the arXiv record, where the
+    entry names its identifier, then the record of the DOI it carries. None for
+    every other entry, which has the one record its DOI names."""
+    doi, pmid = _entry_identifiers(entry)
+    if doi is None or check_preprint_doi(entry).result is not Result.UNMATCHED:
+        return None
+    target = _notice_target(entry, doi, pmid)
+    _provenance, own_id = _arxiv_provenance(entry)
+    records = []
+    if own_id is not None:
+        own_doi = _ARXIV_DOI_PREFIX + own_id
+        records.append(
+            (
+                f"arXiv record {own_doi}",
+                {"id": target, "DOI": own_doi, "version": entry.get("version")},
+            )
+        )
+    host = "venue" if _arxiv_identifier(doi) is None else "arXiv"
+    records.append((f"{host} record {doi}", {"id": target, "DOI": doi, "PMID": pmid}))
+    return records
+
+
+def has_both_records(entry: dict) -> bool:
+    """Whether `update-notice` reads this entry's arXiv and carried-DOI records."""
+    return _record_entries(entry) is not None
+
+
+def _from_record(outcome: Outcome, label: str) -> Outcome:
+    """The outcome with its reason and its warnings naming their record."""
+    extra = dict(outcome.extra)
+    warnings = extra.get("warn_notices")
+    if isinstance(warnings, list):
+        extra["warn_notices"] = [{**warning, "record": label} for warning in warnings]
+    reason = outcome.reason
+    if outcome.result is not Result.MATCHED:
+        reason = f"{reason} ({label})"
+    return Outcome(outcome.check, outcome.target, outcome.result, reason, extra)
+
+
+def _reduce_records(legs: list[Outcome]) -> Outcome | None:
+    """At most two legs, one per record, as one outcome."""
+    first, second = [*legs, None, None][:2]
+    return reduce_update_notice_outcomes(first, second, both_records=True)
+
+
+def _check_both_records(
+    vault_root, records: list[tuple[str, dict]], detection_date: str
+) -> Outcome:
+    """`check_update_notice` over each record. A carried DOI that doi.org does
+    not know has no record to read, and `preprint-doi` already reports it."""
+    legs = []
+    carried = records[-1][1]
+    for label, record in records:
+        leg = check_update_notice(vault_root, record, detection_date)
+        if (
+            record is carried
+            and leg.result is Result.UNREACHABLE
+            and _unregistered_doi(vault_root, record["DOI"])
+        ):
+            continue
+        legs.append(_from_record(leg, label))
+    return _reduce_records(legs) or Outcome(
+        "update-notice",
+        carried["id"],
+        Result.SKIPPED,
+        "no-identifier — no registered record to check",
+    )
+
+
 def check_update_notice(vault_root, entry: dict, detection_date: str) -> Outcome:
-    """Check a registered DOI for update notices, retaining warning-tier notices."""
+    """Check a registered DOI for update notices, retaining warning-tier notices.
+
+    An arXiv preprint carrying another DOI is checked against both records."""
+    records = _record_entries(entry)
+    if records is not None:
+        return _check_both_records(vault_root, records, detection_date)
     doi, pmid = _entry_identifiers(entry)
     target = _notice_target(entry, doi, pmid)
     if doi is None and pmid is None:
@@ -850,7 +1035,17 @@ def _rw_hits(index, identifier: str | None) -> list[dict]:
 
 
 def check_rw_batch(entry: dict, rw: dict, detection_date: str) -> Outcome | None:
-    """Return the RW leg outcome after evaluating both normalized identifiers."""
+    """Return the RW leg outcome after evaluating both normalized identifiers,
+    over both records of an arXiv preprint carrying another DOI."""
+    records = _record_entries(entry)
+    if records is not None:
+        found = [
+            (label, check_rw_batch(record, rw, detection_date))
+            for label, record in records
+        ]
+        return _reduce_records(
+            [_from_record(leg, label) for label, leg in found if leg is not None]
+        )
     doi, pmid = _entry_identifiers(entry)
     target = _notice_target(entry, doi, pmid)
     if not isinstance(rw, dict):
@@ -891,9 +1086,12 @@ def check_rw_batch(entry: dict, rw: dict, detection_date: str) -> Outcome | None
 
 
 def reduce_update_notice_outcomes(
-    live: Outcome | None, rw: Outcome | None
+    live: Outcome | None, rw: Outcome | None, *, both_records: bool = False
 ) -> Outcome | None:
-    """Reduce live/RW notice legs to one deterministic outcome for orchestration."""
+    """Reduce live/RW notice legs to one deterministic outcome for orchestration.
+
+    ``both_records`` ranks SKIPPED above MATCHED: where an entry has two
+    records, one that was not checked is not covered by the other's pass."""
     outcomes = [outcome for outcome in (live, rw) if isinstance(outcome, Outcome)]
     if not outcomes:
         return None
@@ -932,8 +1130,11 @@ def reduce_update_notice_outcomes(
                 for result in (
                     Result.UNREACHABLE,
                     Result.UNMATCHED,
-                    Result.MATCHED,
-                    Result.SKIPPED,
+                    *(
+                        (Result.SKIPPED, Result.MATCHED)
+                        if both_records
+                        else (Result.MATCHED, Result.SKIPPED)
+                    ),
                 )
                 for outcome in outcomes
                 if outcome.result is result

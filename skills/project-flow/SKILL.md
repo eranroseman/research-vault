@@ -88,3 +88,5 @@ python3 -m research_vault ack FINDING-ID --vault PATH --reason "CODE free text" 
 Compose and explain the finding; the person consents; the CLI writes — every mechanical act in this skill (events, statuses, tags, holds, acknowledgments) is a CLI verb call.
 
 A `capture-monitor` row names a held value that changed in Zotero (by the person, a sync, or an add-on), an attachment that left the tuple or changed `md5`, an identity change at one path, or an older render restored. The row's values are capped; read them whole with `git diff -- literature/<key>.md`. Acknowledge what the person accepts; for a change they reject, correct the item in Zotero and run `capture KEY` again before committing, and the row goes.
+
+A `preprint-doi` row names an arXiv preprint whose DOI is not its arXiv DOI, usually its published version's. Restore the arXiv DOI in Zotero and run `capture KEY` again, or acknowledge the DOI the person means to keep; `update-notice` then goes on checking both records.

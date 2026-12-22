@@ -77,6 +77,8 @@ CHECK_IDS = frozenset(
         "citation-key",
         "quote",
         "update-notice",
+        # An arXiv preprint carrying a DOI that is not its arXiv DOI (#187).
+        "preprint-doi",
         "evidence-layer",
         "identifier-discovery",
         "disputed-claim",
