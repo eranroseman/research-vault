@@ -1357,6 +1357,38 @@ def test_an_exact_title_search_still_returns_a_library_source(seed, federate, ca
     assert 'kept "Second Title" despite the exclude' in captured.err
 
 
+@pytest.mark.parametrize("status", ["kept", "rejected"])
+def test_a_verdict_on_a_library_source_is_recorded_once(
+    seed, monkeypatch, capsys, status
+):
+    """Issue #414: a library line is no judgment, so the verdict gets its line."""
+    record = {"title": "Second Title", "DOI": "10.1/second", "_source": "crossref"}
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: [record])
+    bib = "@misc{s, title = {Second Title}, doi = {10.1/second}}"
+    code, seeded, _ = seed(bib, "# target: 2\n")
+    assert code == 0
+    judge = ["--exclude", str(seed.judged)]
+    assert wrapper.main(["search", "second title", *judge, "--judge"]) == 0
+    round_id = _round_id(capsys.readouterr().err)
+    pending = wrapper.pending_path(seed.judged)
+    state = pending.read_text()
+    verdict = f'[["{status}", "claim"]]'
+    record_round = ["record-round", *judge, "--round", round_id, verdict]
+    assert wrapper.main(record_round) == 0
+    text = seed.judged.read_text()
+    assert text == f"{seeded}10.1/second | {status} | claim\n"
+    counts = "1 kept, 0 rejected" if status == "kept" else "0 kept, 1 rejected"
+    err = capsys.readouterr().err
+    assert f"recorded 1 judgments; judged file: 1 records ({counts})" in err
+    # a retry of the written round, its marker left behind, adds no second line
+    pending.write_text(state)
+    assert wrapper.main(record_round) == 0
+    assert seed.judged.read_text() == text
+    assert f"recorded 0 judgments; judged file: 1 records ({counts})" in (
+        capsys.readouterr().err
+    )
+
+
 def test_seed_bib_makes_no_network_call(seed, monkeypatch):
     """Issue #414."""
 

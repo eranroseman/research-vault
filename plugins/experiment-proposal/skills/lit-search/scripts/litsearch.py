@@ -28,8 +28,9 @@ is dropped, except, in search mode, a record whose title is the query itself
 the source is in the judged file by its title. A managed round also reads the
 second field: each `kept` counts toward the target. A third status, `library`,
 marks a source the user's library already holds: it is excluded like the rest
-and counts as neither kept nor rejected. --out writes the records to
-that file instead.
+and counts as neither kept nor rejected. A verdict record-round takes on such a
+source adds its own line, which counts. --out writes the records to that file
+instead.
 With --judge and a judged file, save the candidate order and print a round ID.
 Run record-round with that ID and one verdict and reason per candidate before
 the next round. A lock file beside the judged ledger coordinates these calls.
@@ -623,7 +624,12 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
     with judged.open(encoding="utf-8", newline="") as stream:
         original = stream.read()
     lines = original.removeprefix("\ufeff").splitlines()
-    existing = {line.partition("|")[0].strip() for line in lines}
+    # A library line is no judgment, so a verdict on its key still gets a line.
+    existing = {
+        line.partition("|")[0].strip()
+        for line in lines
+        if ledger_statuses([line]) != [LIBRARY]
+    }
     additions: list[str] = []
     for key, judgment in zip(keys, judgments, strict=True):
         if (
