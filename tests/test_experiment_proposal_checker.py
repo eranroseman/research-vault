@@ -3517,6 +3517,10 @@ def test_a_citeproc_entry_gives_its_line_and_its_text(block, expected):
         "<ol>\n<li>Fitts, P. M. 1954. Info, 47,\n1. pp. 381-391.</li>\n</ol>",
         "<table>\n<tr><td>Fitts, P. M.\n1954. Info.</td></tr>\n</table>",
         "<p>Fitts, P. M.\n1954. Info.</p>\n<p>Card, S. K. 1978. Mouse.</p>",
+        # a plain paragraph with a year does not make the HTML entries readable
+        "All links were accessed in May 2024.\n\n<ol>\n<li>Card, S. 1978. Mouse.</li>\n<li>Fitts, P. 1954. Info.</li>\n</ol>",
+        "All links were accessed in May 2024.\n\n<table>\n<tr><td>Card, S.</td><td>1978</td></tr>\n</table>",
+        "All links were accessed in May 2024.\n\n<table>\n<tr><td>1978</td><td>Card, S.</td></tr>\n</table>",
     ],
 )
 def test_block_html_with_no_recognisable_entries_is_one_defect_and_no_count(
@@ -3589,6 +3593,7 @@ def test_inline_tags_comments_and_lists_inside_a_plain_div_read_as_before(
 
 FITTS, CARD = "Fitts, P. M. 1954. Info.", "Card, S. K. 1978. Mouse."
 PAGE_BREAK = '<div style="page-break-after: always;"></div>'
+SPACER = '<p class="break">&nbsp;</p>'
 
 
 @pytest.mark.parametrize(
@@ -3604,18 +3609,28 @@ PAGE_BREAK = '<div style="page-break-after: always;"></div>'
         (f"<div>\n\nFitts, P. M.\n1954. Info.\n\n{CARD}\n\n</div>", []),
         (f"[1] {FITTS}\n[2] {CARD}\n\n{PAGE_BREAK}", []),
         (f"<div>\n1. {FITTS}\n2. {CARD}\n</div>", []),
-        # HTML text beside entries that read as such is named, not counted
+        # HTML text that is no entry is named, not counted
         (
-            f'{FITTS}\n\n{CARD}\n\n<p class="break">&nbsp;</p>',
+            f"{FITTS}\n\n{CARD}\n\n<p>Sorted by author.</p>",
             ["text inside HTML blocks is not counted"],
         ),
+        # a spacer is no text, with or without a blank line beside it
+        (f"{FITTS}\n\n{CARD}\n\n{SPACER}", []),
+        (f"{FITTS}\n{SPACER}\n{CARD}", []),
+        (f"{FITTS}\n\n{CARD}\n<p><br></p>", []),
+        (f"{FITTS}\n\n<p>\n&nbsp;\n</p>\n\n{CARD}", []),
+        (f"{SPACER}\n[1] {FITTS}\n[2] {CARD}", []),
+        (f"{SPACER}\n- {FITTS}\n- {CARD}", []),
+        # text right above a `[n]` list does not make its marker a wrapped line
+        (f"<p>Sorted by author.</p>\n[1] {FITTS}\n[2] {CARD}", []),
+        (f"<div>\nSorted by author.\n[1] {FITTS}\n[2] {CARD}\n</div>", []),
     ],
 )
 def test_entries_beside_or_inside_tag_only_lines_are_counted(
     tmp_path, references, notes
 ):
     """Issue #407: a page break or a wrapper around a readable list is no defect."""
-    cites = "Text [1, 2]." if references[0] == "[" else "Fitts (1954), Card (1978)."
+    cites = "Text [1, 2]." if "[1] " in references else "Fitts (1954), Card (1978)."
     result = _run_draft(
         tmp_path, _reference_stub(references, cites), "--references", "2-2"
     )

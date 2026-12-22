@@ -230,12 +230,13 @@ BULLET = re.compile(r"^ {0,3}[-*+][ \t]+")
 LIST_ITEM = re.compile(r"^(?:[-*+] |\d+[.)] |\[\d+\] )")
 NUMBERED_ENTRY = re.compile(r"^\[(\d+)\] ")
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+ENTITY = r"&#?\w+;"
 # what follows a tag's name, over any number of lines
 TAG_TAIL = r"""(?=[\s/>])(?:"[^"]*"|'[^']*'|[^<>"'])*>"""
 HTML_TAG = re.compile(rf"(?<!\\)</?[a-z][\w-]*{TAG_TAIL}", re.IGNORECASE)
-# lines of nothing but tags that only wrap or part the entries
+# lines with no text, only tags that wrap or part the entries, or a spacer's `&nbsp;`
 WRAPPER_LINE = re.compile(
-    rf"^[ \t]*(?:</?(?:div|section|p|ul|ol|li){TAG_TAIL}[ \t]*)+$",
+    rf"^(?:</?(?:div|section|p|ul|ol|li|br){TAG_TAIL}|{ENTITY}|[^\S\n])+$",
     re.IGNORECASE | re.MULTILINE,
 )
 # a line that begins with a block-level tag, whatever follows it
@@ -2088,7 +2089,7 @@ def _text_outside_csl_entries(lines: Sequence[str]) -> bool:
         text = f"{text[:tag]}\n{text[end:]}"
     text = HTML_TAG.sub("", DIV_EDGE.sub("", text))
     return any(
-        re.search(r"\w", re.sub(r"&#?\w+;", "", line)) and not HEADING.match(line)
+        re.search(r"\w", re.sub(ENTITY, "", line)) and not HEADING.match(line)
         for line in text.splitlines()
     )
 
@@ -2097,9 +2098,12 @@ def _wrapped_marker(lines: Sequence[str]) -> bool:
     """The first list marker is a wrapped line of an entry, as `1954. Title` is.
 
     As in Markdown, only `1.` can start a numbered list right below text, and
-    nothing can below text that shares its line with a block tag."""
+    nothing can below text that shares its line with a block tag. A `[n]` label
+    is never a wrapped year."""
     above: list[str] = []
     for line in lines:
+        if NUMBERED_ENTRY.match(line):
+            return False
         if LIST_ITEM.match(line):
             number = re.match(r"\d+", line)
             return any(BLOCK_LINE.match(text) for text in above) or bool(
@@ -2111,13 +2115,19 @@ def _wrapped_marker(lines: Sequence[str]) -> bool:
 
 def _html_paragraphs(text: str) -> list[str] | None:
     """The entries of a paragraph list with block tags in it; None when no
-    paragraph clear of them reads as an entry."""
+    paragraph clear of them reads as an entry, or a block with them holds a
+    year and words, as an entry does."""
+    blocks = [match[0] for match in TABLE.finditer(text)]
     text = TABLE.sub("\n\n<table>\n\n", text)
     paragraphs = [para for para in re.split(r"\n\s*\n", text) if para.strip()]
     plain = [para for para in paragraphs if not BLOCK_LINE.search(para)]
-    if not any(first_surname(para) and year_of(para) for para in plain):
+    blocks += [para for para in paragraphs if BLOCK_LINE.search(para)]
+    texts = [re.sub(ENTITY, " ", HTML_TAG.sub(" ", block)) for block in blocks]
+    if not any(first_surname(para) and year_of(para) for para in plain) or any(
+        year_of(text) and re.search(r"[^\W\d_]", YEAR.sub("", text)) for text in texts
+    ):
         return None
-    if len(plain) < len(paragraphs):
+    if blocks:
         print("references: text inside HTML blocks is not counted", file=sys.stderr)
     return plain
 
