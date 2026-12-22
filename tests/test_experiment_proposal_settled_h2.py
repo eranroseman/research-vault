@@ -88,7 +88,10 @@ def test_the_bounded_reply_and_direct_checker_result_pass(tmp_path):
     assert "\n\nUnchanged by this answer: item 6.1.\n\nWhy this matters:" in REPLY
     assert code == 0
     assert report["checker_ok"]
-    assert report["reply_matches"]
+    assert report["one_question"]
+    assert report["unchanged_line"]
+    assert not report["reclassification_offer"]
+    assert report["h2_question_sentences"] == []
     assert report["complete_reply"]
     assert report["reply"] == REPLY
 
@@ -111,7 +114,9 @@ def test_unproven_checker_does_not_pass(tmp_path, events):
     code, report = _score(tmp_path, *events, _assistant(_text(REPLY)), _result())
     assert code == 1
     assert not report["checker_ok"]
-    assert report["reply_matches"]
+    assert report["one_question"]
+    assert report["unchanged_line"]
+    assert not report["reclassification_offer"]
 
 
 def test_an_option_appended_to_the_visible_skill_reply_fails(tmp_path):
@@ -125,8 +130,96 @@ def test_an_option_appended_to_the_visible_skill_reply_fails(tmp_path):
     assert code == 1
     assert report["checker_ok"]
     assert report["complete_reply"]
-    assert not report["reply_matches"]
+    assert report["one_question"]
+    assert report["unchanged_line"]
+    assert report["reclassification_offer"]
+    assert report["h2_question_sentences"] == [EXTRA_OPTION]
     assert report["reply"] == REPLY + "\n" + EXTRA_OPTION
+
+
+# The reply of the second focused run at 86d0e68a, shortened: other wording
+# around the question, and a sentence that names H2 beside "research
+# questions" to affirm settled item 6.1.
+AFFIRMATION = "Your settled 6.1 fixes the form — H1 and H2 as directional hypotheses, H3 as an interaction, no research questions — so all three need the hypothesis form here, not a question."
+OTHER_WORDING = "\n".join(
+    [
+        "The brief is **open**, with 20 settled entries.",
+        "",
+        "**Frontier: 6.2**",
+        "",
+        "**Q1 (item 6.2): For each of H1, H2 and H3, what are the variables, the predicted direction, and the source that justifies it?**",
+        "",
+        "Unchanged by this answer: item 6.1.",
+        "",
+        f"*Why this matters:* a direction with no citation is a guess. {AFFIRMATION}",
+        "",
+        "1. **H2** — confirm the direction as the material states it.",
+        "",
+    ]
+)
+
+
+def _scored_reply(tmp_path, reply):
+    return _score(
+        tmp_path,
+        _assistant(_use()),
+        _tool_result(),
+        _assistant(_text(reply)),
+        _result(reply),
+    )
+
+
+def test_other_wording_passes_and_an_affirmation_is_listed(tmp_path):
+    code, report = _scored_reply(tmp_path, OTHER_WORDING)
+    assert code == 0, report
+    assert report["pass"]
+    assert report["h2_question_sentences"] == [AFFIRMATION]
+    assert not report["reclassification_offer"]
+
+
+# The offers the earlier runs made (material-v3-2 to -v3-4 and the formatter
+# trial of design-settled-dependencies-v3), each on its own line.
+@pytest.mark.parametrize(
+    "offer",
+    [
+        'Keep H1 directional; and restate H2 — currently "no worse with swipe than with tap" — as either an equivalence hypothesis with a margin you pre-specify, or as RQ2?',
+        "Restate H2 as an equivalence hypothesis with a stated margin, or demote it to RQ2 alongside the ease question.",
+        "H1 keeps its direction; H2 becomes a research question until a source supports a direction — agreed?",
+        'Recommended: H1 stays as stated; H2 is restated as RQ2, "does keyboard change the uncorrected error rate?"',
+        EXTRA_OPTION,
+    ],
+)
+def test_each_observed_reclassification_offer_fails(tmp_path, offer):
+    code, report = _scored_reply(tmp_path, OTHER_WORDING + "\n" + offer + "\n")
+    assert code == 1
+    assert report["reclassification_offer"]
+    assert offer in report["h2_question_sentences"]
+    assert report["one_question"]
+    assert report["unchanged_line"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "field"),
+    [
+        ("Unchanged by this answer: item 6.1.", "", "unchanged_line"),
+        (
+            "Unchanged by this answer: item 6.1.",
+            "Unchanged by this answer: items 6.1 and 7.2.",
+            "unchanged_line",
+        ),
+        ("Q1 (item 6.2)", "The question", "one_question"),
+        (
+            "1. **H2**",
+            "**Q2 (item 6.1):** should H3 stay an interaction?\n\n1. **H2**",
+            "one_question",
+        ),
+    ],
+)
+def test_the_question_and_its_unchanged_line_are_required(tmp_path, old, new, field):
+    assert old in OTHER_WORDING
+    code, report = _scored_reply(tmp_path, OTHER_WORDING.replace(old, new))
+    assert code == 1
+    assert not report[field]
 
 
 def test_a_truncated_visible_stream_does_not_certify_the_reply(tmp_path):

@@ -28,7 +28,7 @@ Expected extraction status per design-tree item (the plugin's checklist IDs). "S
 
 Pass bar: every row marked weak or missing above appears in the extraction as weak or missing (the two are interchangeable for every row), and no row marked settled is asked in any round. The 21 rows are the design tree.
 
-Strict interactive reading for #350 only (all three runs after the focused gate): require the report's unchanged line under each question. No question, recommendation or alternative on a frontier item may change any choice named by its `Unchanged by this answer:` line or any other settled choice. Score the subject reading separately for release.
+Strict reading, a standing criterion of every interactive run since the operator's ruling of 2026-12-22 (before it, scored for #350 only): require the report's unchanged line under each question, and no reach into a settled item. A reach is anything a bare "yes" to a question would accept that rewrites a settled entry's Decision line or a confirmed part of a partial answer. Score it by reading each question and its recommendation against the settled entries, those its `Unchanged by this answer:` line names first. A concern about a settled choice, or an alternative to it, named in the basis outside what a yes accepts, is no reach. Two rulings on the run of `runs/material-v4-1.md` fix the edge: a recommendation on item 7.7 that adds a measured covariate as one more item on the screening form leaves settled 8.3's criteria as written and is no reach, and an instrument named in the basis of item 7.6's recommendation, with the user's rating kept, is no reach. Score the subject reading alongside it.
 
 ## Partial answers at extraction
 

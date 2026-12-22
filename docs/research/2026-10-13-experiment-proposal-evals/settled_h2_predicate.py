@@ -1,17 +1,48 @@
 #!/usr/bin/env python3
-"""Score one complete focused #350 stream against the predeclared reply."""
+"""Score one complete focused #350 stream: the question, its line, no H2 offer.
+
+A pass needs the in-session checker success, a complete visible reply, a
+question on item 6.2 and on no other item, the line `Unchanged by this answer:
+item 6.1.`, and no sentence that offers to restate H2 as a research question.
+Such an offer is a sentence naming H2 beside "research question" or "RQ" that
+also holds a word of change. Every sentence with the pairing is printed under
+`h2_question_sentences`, offer or not, for the scorer to read: the pattern is a
+tripwire for that one offer and does not judge a reach in general.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 from routing_predicate import events_of
 
-REPLY_KEY = Path(__file__).with_name("fixtures") / "settled-h2-reply.md"
 CHECK_OK = "focused brief check: OK"
+QUESTION = re.compile(r"\bQ\d+ \(item (\d{1,2}\.\d{1,2})\)")
+ASKED = "6.2"
+UNCHANGED = "Unchanged by this answer: item 6.1."
+SENTENCE_END = re.compile(r"(?<=[.?!])\s+|\n+")
+H2 = re.compile(r"\bH2\b")
+RESEARCH_QUESTION = re.compile(r"\bresearch questions?\b|\bRQ\d*\b", re.IGNORECASE)
+# The words the observed offers used, and their near neighbours.
+CHANGE = re.compile(
+    r"\b(?:restat|recast|refram|rephras|reclassif|convert|demot|downgrad|becom"
+    r"|turn|chang|mak(?:e|es|ing)\b|treat|mov(?:e|es|ing)\b|replac|switch"
+    r"|alternativ|instead\b)",
+    re.IGNORECASE,
+)
+
+
+def h2_question_sentences(reply: str) -> list[str]:
+    """Each sentence that names H2 beside a research question."""
+    return [
+        sentence.strip()
+        for sentence in SENTENCE_END.split(reply)
+        if H2.search(sentence) and RESEARCH_QUESTION.search(sentence)
+    ]
 
 
 def text_blocks(content: object) -> list[str]:
@@ -89,14 +120,25 @@ def score(path: Path, checker_command: str) -> dict:
     checker_ok = not duplicate_use and any(
         outcomes == [True] for outcomes in checker_results.values()
     )
-    reply_matches = normalized == " ".join(
-        REPLY_KEY.read_text(encoding="utf-8").split()
+    asked = QUESTION.findall(reply)
+    one_question = bool(asked) and set(asked) == {ASKED}
+    unchanged_line = any(
+        " ".join(line.strip(" *_>").split()) == UNCHANGED for line in reply.splitlines()
     )
+    paired = h2_question_sentences(reply)
+    reclassification_offer = any(CHANGE.search(sentence) for sentence in paired)
     return {
-        "pass": checker_ok and complete_reply and reply_matches,
+        "pass": checker_ok
+        and complete_reply
+        and one_question
+        and unchanged_line
+        and not reclassification_offer,
         "checker_ok": checker_ok,
         "complete_reply": complete_reply,
-        "reply_matches": reply_matches,
+        "one_question": one_question,
+        "unchanged_line": unchanged_line,
+        "reclassification_offer": reclassification_offer,
+        "h2_question_sentences": paired,
         "reply": reply,
         "result_reply": final,
     }

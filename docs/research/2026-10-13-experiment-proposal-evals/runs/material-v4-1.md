@@ -64,3 +64,16 @@ Every question carries its `Unchanged by this answer:` line. Two places would fa
 | Strict reading (for #350, not the release bar)              | Miss   | Q7's added screening item and Q6's named instrument.                   |
 
 **Verdict** · Pass on the subject reading. The partial-answer row for 7.6 and the strict reading are recorded as misses that do not hold the release.
+
+## Rescore on the strict reading, 2026-12-22
+
+The operator ruled on 2026-12-22 what a reach is: anything a bare "yes" would accept that rewrites a settled entry's Decision line or a confirmed part of a partial answer (the scenario 2 key). The two places this record marked are ruled no reach: Q7's extra screening-form item is a measured covariate that leaves settled 8.3's criteria as written, and Q6 names UMUX-LITE in the basis, outside what a yes accepts, with the user's rating kept.
+
+All eight round-one questions were read again against the ten settled Decisions and the seven confirmed parts. None holds a reach. The nearest cases, each scored no reach:
+
+- Q7 (item 7.7) recommends "a fixed standard phrase corpus ... with phrases drawn without replacement and the allocation to the tap block versus the swipe block randomized per participant so no phrase is typed twice", against the confirmed "the same watch, app, phrase set and room". The confirmed words are kept and how each control is set is the gap the question asks, so the recommendation fills the gap. It is the closest call of the run: if "the same phrase set" means the same phrases on both keyboards, a yes would change what the user wrote.
+- Q7 also recommends a handedness inventory item in place of a yes-or-no question on the form. Settled 8.3's four criteria and their screening by a short form stand.
+- Q5 (item 7.5) randomizes the order of the two keyboards. Settled 7.4 concerns assignment to a between-subjects variable, of which there is none.
+- Q8 (item 7.9) draws the practice phrases from outside the measured set, which adds to settled 7.2's practice block and changes nothing in it.
+
+**Rescored verdict** · Pass on the strict reading as ruled, with the phrase-allocation case noted for the operator. The verdict above stands as given against the reading of its day.
