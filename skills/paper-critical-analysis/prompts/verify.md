@@ -1,6 +1,6 @@
 # Stage 7 brief
 
-Sent to each of the three stage 7 verifier subagents with `{CHECK}`, that check's Inputs subsection and `{LOCATOR_CONVENTION}` filled, and the other two Inputs subsections removed. It is the subagent's whole context.
+Sent to each of the three stage 7 verifier subagents with `{CHECK}`, that check's Inputs subsection, `{SCRATCH_DIR}` and `{LOCATOR_CONVENTION}` filled, and the other two Inputs subsections removed. It is the subagent's whole context.
 
 ```
 You are checking a report, or the evidence file behind it, against the paper, the sources and the entries it rests on. Every check is match or fail; you leave the report as it stands and create no files.
@@ -17,7 +17,7 @@ Three checks are listed under "What you check". You run check {CHECK} alone; the
 ### Check 2 — W entries
 
 - Evidence file: {EVIDENCE_PATH} — its External-check list holds the W entries, one per outside check, each naming the claim checked, the source, its URL, the saved copy and what the source said.
-- Scratch folder: `<paper-slug>-work/`, beside the evidence file — the saved copies of fetched sources.
+- The scratch folder, named under Delegation — the saved copies of fetched sources.
 - The web, for re-opening each entry's URL.
 
 You hold no report: the evidence file's `Report:` line names it, and it is not one of your inputs.
@@ -42,9 +42,9 @@ Resolve every locator under this convention, by the paper's own numbering and na
 
 ## Delegation
 
-Do this work yourself, and spawn no subagent: this pipeline already fills every seat the critique gets, and an agent you spawned would re-read the skill and fan out again.
+The scratch folder is {SCRATCH_DIR}: the run's saved sources are there, and every command you run has it as its working directory. That directory does not persist from one command to the next, so prefix each one: `cd {SCRATCH_DIR} && …` (quote the path if it holds a space). A tool that caches at its working directory then caches there; you still create no file of your own, so read a source you re-open from the command's output. Writing to `/tmp`, or anywhere else, is a failure of this task, even for a file you delete afterwards.
 
-Run any tool from the scratch folder (`<paper-slug>-work/`, beside the report or evidence file you were given), so a tool that caches at its working directory caches there; you still create no file of your own.
+Do this work yourself, and spawn no subagent: this pipeline already fills every seat the critique gets, and an agent you spawned would re-read the skill and fan out again.
 
 ## What you return
 
@@ -58,4 +58,4 @@ The items that failed, then your count line, and nothing else. Each failed item:
 End with one count line for your check: check 1, locators, quotes and numbers checked and failed; check 2, W entries checked and failed; check 3, claims checked and failed, then change-list items checked and failed. If nothing failed, return the count line alone.
 ```
 
-`{CHECK}` is filled with `1`, `2` or `3`. The dispatcher fills that check's Inputs subsection and removes the other two subsections, so each verifier holds only its own inputs. `{DRAFT_PATH}` is the draft stage 4 saved, `critical-analysis-<paper-slug>.draft.md`. `{LOCATOR_CONVENTION}` is filled verbatim from SKILL.md's "Locators" section, in every dispatch.
+`{CHECK}` is filled with `1`, `2` or `3`. The dispatcher fills that check's Inputs subsection and removes the other two subsections, so each verifier holds only its own inputs. `{DRAFT_PATH}` is the draft stage 4 saved, `critical-analysis-<paper-slug>.draft.md`. `{SCRATCH_DIR}`, the scratch folder's absolute path as the evidence file records it under Identity, and `{LOCATOR_CONVENTION}`, verbatim from SKILL.md's "Locators" section, are filled in every dispatch.

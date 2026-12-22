@@ -20,6 +20,8 @@ Report: {{report path}}.
 
 ## Identity
 
+Scratch folder, filled at stage 0 and read back by a resumed run: {{absolute path}}
+
 Filled at stage 1, from the full text, not from the request: title; authors; venue and year; DOI; version read; full text read from; matches the paper requested ({{yes | no}}, confirmed by {{how}}).
 
 Paper type, also at stage 1: one of empirical, theoretical, survey, systems, position, replication, or negative results; a paper fitting none is recorded as the nearest, with the mismatch named.

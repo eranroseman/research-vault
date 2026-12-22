@@ -115,6 +115,60 @@ def _names_it(placeholder: str) -> bool:
     return head in _skill_text().lower()
 
 
+def _section(text: str, heading: str) -> str:
+    """The section under ``heading``, up to the next one of its level."""
+    return text[text.index(heading) :].split("\n## ", 1)[0]
+
+
+@pytest.mark.parametrize("brief_name", BRIEFS)
+def test_every_brief_binds_its_files_to_the_absolute_scratch_path(brief_name):
+    """The briefs once named the folder only as `<paper-slug>-work/`, and two
+    subagents wrote sixteen files to /tmp (#243)."""
+    brief = _brief(brief_name)
+    assert "<paper-slug>-work/" not in brief
+    opening = _section(brief, "## Delegation").split("\n\n")[1]
+    assert "cd {SCRATCH_DIR} && …" in opening
+    assert "`/tmp`" in opening
+    assert "failure" in opening
+
+
+def test_the_verifier_still_creates_no_file():
+    delegation = _section(_brief("verify.md"), "## Delegation")
+    assert "create no file of your own" in delegation
+
+
+@pytest.mark.parametrize("stage", [3, 5, 7])
+def test_every_dispatch_fills_the_scratch_path(stage):
+    """Matched in braces, in the dispatch paragraph itself: the word
+    "scratch" elsewhere in SKILL.md says nothing about what fills it."""
+    text = _skill_text()
+    start = text.index(STAGES[stage])
+    dispatch = next(
+        paragraph
+        for paragraph in text[start:].split("\n\n")
+        if paragraph.startswith("**Fresh context, required")
+    )
+    assert "`{SCRATCH_DIR}`" in dispatch
+
+
+def test_the_evidence_file_records_the_scratch_path():
+    """A resumed run reads it back. The slot is a placeholder, so the checker
+    fails a run that left it unfilled."""
+    template = (SKILL_DIR / "templates" / "evidence-template.md").read_text(
+        encoding="utf-8"
+    )
+    identity = _section(template, "## Identity")
+    assert re.search(
+        r"^Scratch folder, .*\{\{absolute path\}\}", identity, re.MULTILINE
+    )
+    rule = next(
+        line
+        for line in _skill_text().splitlines()
+        if line.startswith("- **Write scope.**")
+    )
+    assert "Identity" in rule
+
+
 @pytest.mark.parametrize("brief_name", ["judge.md", "verify.md"])
 def test_every_brief_that_handles_locators_is_given_the_convention(brief_name):
     """The judge writes Locator fields and the verifier checks them, and each
@@ -385,7 +439,8 @@ def test_each_verifier_dispatch_fills_exactly_its_checks_inputs():
     fills; verify.md's Inputs subsections say which each check reads. A
     placeholder in one list and not the other is an input a verifier never
     receives, or one it receives and should not hold. The locator convention
-    sits outside the Inputs section and goes to every dispatch; a placeholder
+    and the scratch path sit outside the Inputs section and go to every
+    dispatch; a placeholder
     anywhere else outside the subsections would reach all three."""
     brief = _brief("verify.md")
     assert "{CHECK}" in brief
@@ -396,7 +451,11 @@ def test_each_verifier_dispatch_fills_exactly_its_checks_inputs():
     assert not _PLACEHOLDER.findall(inputs[: inputs.index("### Check ")])
     fenced = brief[brief.index("```") : brief.rindex("```")]
     outside = fenced.replace(inputs, "")
-    assert set(_PLACEHOLDER.findall(outside)) == {"CHECK", "LOCATOR_CONVENTION"}
+    assert set(_PLACEHOLDER.findall(outside)) == {
+        "CHECK",
+        "LOCATOR_CONVENTION",
+        "SCRATCH_DIR",
+    }
 
 
 def test_the_judge_and_the_verifier_describe_their_renders_differently():
@@ -439,7 +498,7 @@ def test_every_brief_keeps_tools_inside_the_scratch_folder():
         assert "working directory" in delegation, (
             f"{brief_name}'s Delegation section says nothing about cwd"
         )
-        assert "<paper-slug>-work/" in delegation, (
+        assert "{SCRATCH_DIR}" in delegation, (
             f"{brief_name}'s Delegation section never names the scratch folder"
         )
 

@@ -36,9 +36,9 @@ You are done when the structural pass has run over its scope and the flags are l
 
 ## Delegation
 
-Do this work yourself, and spawn no subagent: this pipeline already fills every seat the critique gets, and an agent you spawned would re-read the skill and fan out again.
+The scratch folder is {SCRATCH_DIR}. Every file you create, every redirect and `-o` target, and every command's working directory lies under that path. Your working directory does not persist from one command to the next, so prefix each one: `cd {SCRATCH_DIR} && …` (quote the path if it holds a space). Writing to `/tmp`, or anywhere else outside that folder, is a failure of this task, even for a file you delete afterwards.
 
-Any file you create goes in the scratch folder beside the evidence file (`<paper-slug>-work/`), and nowhere else; run every tool from inside it, so a tool that caches at its working directory caches there too.
+Do this work yourself, and spawn no subagent: this pipeline already fills every seat the critique gets, and an agent you spawned would re-read the skill and fan out again.
 
 ## What you return
 
@@ -53,3 +53,5 @@ The flags go in a section headed "Flags", one line each: the section, enough quo
 
 End with two lines: the report's word count as you received it, and as it would stand with every item applied.
 ```
+
+`{SCRATCH_DIR}` is filled with the scratch folder's absolute path, as the evidence file records it under Identity.

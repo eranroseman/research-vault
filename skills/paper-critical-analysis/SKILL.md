@@ -26,7 +26,7 @@ Eight stages, 0–7, every one on every paper. Each ends on a completion bar, re
 - **Provenance.** The reader must be able to tell apart what the paper says, what an outside source says, and what the writer infers. The `Key:` line in `templates/report-template.md`, which every report carries verbatim, states the marks.
 - **Nothing silent.** Write `none found; checked: <where>`, `not checked: <reason>` or `not applicable: <reason>` rather than leaving a gap; a section whose stage has not run yet reads `pending: stage <n>`.
 - **Integrity.** Concerns are neutral observations, given with their benign explanations; never accusations.
-- **Write scope.** Every file the run creates, scratch work included, goes in the output folder, and every tool runs from inside it, so a tool that caches at its working directory (mypy, for one) caches there too.
+- **Write scope.** Every file the run creates, scratch work included, goes in the output folder. Scratch work goes under the absolute path the evidence file records as `Scratch folder` under Identity: every redirect, `-o` target and tool cache lands there, and nothing is written to `/tmp`. A subagent's working directory resets between Bash calls, and a dispatch cannot set it (Claude Code's subagent environment notes, read 2026-12-22), so each command, yours included, starts with `cd <scratch folder> && …`.
 - **Quotes.** Short ones only; never reproduce passages.
 
 ## Locators
@@ -48,7 +48,7 @@ Each row sets both the file stage 2 walks and the path stage 3's brief hands the
 
 ## Stage 0 — Settle conditions
 
-If the output folder already holds an evidence file, the run is a resume: start at the first stage its stage log does not mark met. Otherwise create the output folder, the scratch folder, and the evidence file from `templates/evidence-template.md` (everything below its first thematic break) first. Then settle every row of the table below before reading, and record each under Conditions in the evidence file; a condition discovered mid-run costs a stage its work. Save every fetched source to the scratch folder as it arrives.
+If the output folder already holds an evidence file, the run is a resume: start at the first stage its stage log does not mark met. Otherwise create the output folder, the scratch folder, and the evidence file from `templates/evidence-template.md` (everything below its first thematic break) first, and record the scratch folder's absolute path on the `Scratch folder` line under Identity; a resumed run reads it back from there. Then settle every row of the table below before reading, and record each under Conditions in the evidence file; a condition discovered mid-run costs a stage its work. Save every fetched source to the scratch folder as it arrives.
 
 | Condition                           | What it changes                                                                                                                                                                                                                         |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -85,7 +85,7 @@ When a citation index fails, fall back in order: OpenAlex, Crossref, OpenCitatio
 
 ## Stage 3 — Judge
 
-**Fresh context, required.** Run one subagent whose whole context is `prompts/judge.md` with its placeholders filled: the paper and its supplements; the renders of the pages the evidence file cites — walk its claims, N and C entries and key-number lines for the numbered displays it cites — Figure, Table, Equation, Algorithm, Listing, Box — and hand over those pages only, since the points the judge writes cite what the evidence file already names; the evidence file; the Locators section above (verbatim); and the background file paths the load table assigns. Judgment in a fresh context, bound to citable evidence, is better calibrated than judgment in the context that read the paper.
+**Fresh context, required.** Run one subagent whose whole context is `prompts/judge.md` with its placeholders filled: `{SCRATCH_DIR}` with the recorded scratch path; the paper and its supplements; the renders of the pages the evidence file cites — walk its claims, N and C entries and key-number lines for the numbered displays it cites — Figure, Table, Equation, Algorithm, Listing, Box — and hand over those pages only, since the points the judge writes cite what the evidence file already names; the evidence file; the Locators section above (verbatim); and the background file paths the load table assigns. Judgment in a fresh context, bound to citable evidence, is better calibrated than judgment in the context that read the paper.
 
 It returns the nine subsections and a Recalled section. The nine, in order: Importance, Credibility, Novelty, Applicability, Generalizability, Scalability, Assumptions, Readability and Ethics. Screen the return: drop any point whose Evidence field cites nothing admissible (the brief defines admissible), log the dropped count, assign J IDs to the kept points, and record them with the Recalled lines under Judge points in the evidence file. The Recalled lines surface later as Coverage's `Recalled:` entries, never as findings.
 
@@ -99,7 +99,7 @@ Write the report in `templates/report-template.md`'s outline, starting from belo
 
 ## Stage 5 — Edit
 
-**Fresh context, required** — an author reviewing its own text keeps everything. Run one subagent whose whole context is `prompts/edit.md` with its placeholders filled: the report and the evidence file, which it reads only. The brief asks for a structural pass and copy flags, not a stylistic sweep, and it does not need the strongest model: where the harness offers the choice, dispatch it on a smaller one. It returns a change list; apply or reject each item yourself, recording every disposition with its reason, and the before-and-after word counts, under Pruning record in the evidence file. Its Flags section (uncited generalizations, numbers that do not add up) is yours to settle too: fix each flag or move it to Coverage's `For the reader to double-check:` line. Apply only items that hold the brief's invariant.
+**Fresh context, required** — an author reviewing its own text keeps everything. Run one subagent whose whole context is `prompts/edit.md` with its placeholders filled: `{SCRATCH_DIR}` with the recorded scratch path; the report and the evidence file, which it reads only. The brief asks for a structural pass and copy flags, not a stylistic sweep, and it does not need the strongest model: where the harness offers the choice, dispatch it on a smaller one. It returns a change list; apply or reject each item yourself, recording every disposition with its reason, and the before-and-after word counts, under Pruning record in the evidence file. Its Flags section (uncited generalizations, numbers that do not add up) is yours to settle too: fix each flag or move it to Coverage's `For the reader to double-check:` line. Apply only items that hold the brief's invariant.
 
 **Done when:** every change-list item is applied or rejected with a reason, every flag is fixed or on Coverage's `For the reader to double-check:` line, and the before-and-after word counts are logged.
 
@@ -111,7 +111,7 @@ Run `python3 scripts/check_report.py <report>` — the path is relative to this 
 
 ## Stage 7 — Verify
 
-**Fresh context, required** — a verifier holding the reasoning behind a locator is no longer checking it. Run three subagents in parallel, each with `prompts/verify.md` as its whole context: `{CHECK}` filled with the row's number, the row's placeholders filled, the other two Inputs subsections removed, and `{LOCATOR_CONVENTION}` filled from the Locators section above (verbatim) in every dispatch. The brief does not need the strongest model: where the harness offers the choice, dispatch it on a smaller one.
+**Fresh context, required** — a verifier holding the reasoning behind a locator is no longer checking it. Run three subagents in parallel, each with `prompts/verify.md` as its whole context: `{CHECK}` filled with the row's number, the row's placeholders filled, the other two Inputs subsections removed, and, in every dispatch, `{SCRATCH_DIR}` filled with the recorded scratch path and `{LOCATOR_CONVENTION}` from the Locators section above (verbatim). The brief does not need the strongest model: where the harness offers the choice, dispatch it on a smaller one.
 
 | `{CHECK}` | Checks                        | Placeholders filled                                |
 | --------- | ----------------------------- | -------------------------------------------------- |

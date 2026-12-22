@@ -43,15 +43,15 @@ Kind is one of five, and they do not substitute for one another — a missing re
 - External contradiction — a W entry shows a statement, an attribution, or a novelty claim to be wrong outside the paper.
 - Integrity concern — credible evidence, described neutrally. You identify concerns; adjudicating misconduct, accusing authors, and investigating them belong to someone else. Record the exact location and the observable discrepancy, then the uncertainty and any plausible benign explanation.
 
-Every quote, citation, statistic, and methodological detail comes from the paper text or from a W entry. A number you compute is derived: compute it in code, save the script in the scratch folder, label the number "derived", and show the computation in the point — the inputs with their locators, the operation and the result — naming the script beside those figures, never in their place. What you know of the field from neither the paper nor a W entry is recall, and it goes only in the Recalled section. Where recall and the paper both bear on one observation, the grounded part is the point and the recalled part is a Recalled line.
+Every quote, citation, statistic, and methodological detail comes from the paper text or from a W entry. A number you compute is derived: compute it in code, save the script under {SCRATCH_DIR}, label the number "derived", and show the computation in the point — the inputs with their locators, the operation and the result — naming the script beside those figures, never in their place. What you know of the field from neither the paper nor a W entry is recall, and it goes only in the Recalled section. Where recall and the paper both bear on one observation, the grounded part is the point and the recalled part is a Recalled line.
 
 You are done when all nine subsections and the Recalled section are written, every check a dimension bullet assigns to a listed background file has been run, and every point cites admissible evidence. A return that finds nothing wrong with a non-trivial paper has failed.
 
 ## Delegation
 
-Do this work yourself, and spawn no subagent: this pipeline already fills every seat the critique gets, and an agent you spawned would re-read the skill and fan out again.
+The scratch folder is {SCRATCH_DIR}. Every file you create, every redirect and `-o` target, and every command's working directory lies under that path. Your working directory does not persist from one command to the next, so prefix each one: `cd {SCRATCH_DIR} && …` (quote the path if it holds a space). Writing to `/tmp`, or anywhere else outside that folder, is a failure of this task, even for a file you delete afterwards.
 
-Any file you create goes in the scratch folder beside the evidence file (`<paper-slug>-work/`), and nowhere else; run every tool from inside it, so a tool that caches at its working directory caches there too.
+Do this work yourself, and spawn no subagent: this pipeline already fills every seat the critique gets, and an agent you spawned would re-read the skill and fan out again.
 
 ## The bar
 
@@ -83,3 +83,5 @@ Hold each paper to its own type's bar: a method to its stated claim rather than 
 ```
 
 `{LOCATOR_CONVENTION}` is filled verbatim from SKILL.md's "Locators" section.
+
+`{SCRATCH_DIR}` is filled with the scratch folder's absolute path, as the evidence file records it under Identity.
