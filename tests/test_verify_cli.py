@@ -8892,6 +8892,31 @@ def test_an_ack_names_a_literature_directory_it_cannot_list(net_vault, capsys):
     )
 
 
+@_needs_permissions
+@pytest.mark.parametrize(
+    ("check", "target"), [("quote", "smith2020#^c-1"), ("citation-key", "smith2020")]
+)
+def test_an_ack_names_a_note_in_a_folder_it_may_not_enter(
+    net_vault, capsys, check, target
+):
+    """#177: `literature/` lists but does not open, and asking whether the
+    note is a file raised past the ack that was already filed."""
+    finding = _open_finding(net_vault, target, check=check)
+    folder = net_vault / "literature"
+    mode = folder.stat().st_mode
+    folder.chmod(0o600)
+    try:
+        assert _ack(net_vault, finding) == 3
+    finally:
+        folder.chmod(mode)
+    captured = capsys.readouterr()
+    assert captured.out == f"ack/{finding}\n"
+    assert (
+        f"UNREACHABLE {check} path-bytes:literature/smith2020.md — outage — "
+        "marker not cleared: [Errno 13] Permission denied\n"
+    ) in captured.err
+
+
 def test_verify_rows_a_note_its_state_could_not_be_written_to(net_vault, monkeypatch):
     """The stamp side: the notice's failure row belongs on the note, and the
     note cannot be decoded, so the run files that beside the finding, once."""

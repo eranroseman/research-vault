@@ -289,7 +289,15 @@ def clear_marker_for(
 
     cleared = False
     for path in candidates:
-        if path is None or not path.is_file() or _under_wiki(vault, path):
+        if path is None or _under_wiki(vault, path):
+            continue
+        try:
+            # Raises for a note in a folder that lists but may not be entered.
+            if not path.is_file():
+                continue
+        except OSError as error:
+            if unread is not None:
+                unread.append((path, error))
             continue
         if _rewrite_marker_lines(
             path, check, matcher, clear=True, first_only=False, unread=unread
