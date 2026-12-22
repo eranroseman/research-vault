@@ -13,29 +13,36 @@ from pathlib import Path
 KEY_STORE = ".research-vault/zotero-keys.json"
 
 
-def _read_store(path: Path) -> dict | None:
-    """The store's object, or None: absent, unreadable, not JSON, or not an
-    object. Reading never moves the file; `store_key` does that once it is
-    about to write."""
+def _read_store(path: Path) -> tuple[dict | None, str | None]:
+    """The store's object, and what is wrong with a store that is there but
+    has none: the read error, the JSON error, or the wrong shape. An absent
+    store is neither. Reading never moves the file; `store_key` does that once
+    it is about to write."""
     try:
         current = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return current if isinstance(current, dict) else None
+    except FileNotFoundError:
+        return None, None
+    except OSError as error:
+        return None, f"could not be read ({error})"
+    except ValueError as error:
+        return None, f"is not JSON ({error})"
+    if not isinstance(current, dict):
+        return None, "is not a JSON object"
+    return current, None
 
 
 def load_key(vault: Path, server_id: str) -> str | None:
-    store = _read_store(Path(vault) / KEY_STORE)
+    store, _problem = _read_store(Path(vault) / KEY_STORE)
     value = store.get(server_id) if store else None
     return value if isinstance(value, str) else None
 
 
-def _move_aside(path: Path) -> None:
+def _move_aside(path: Path, problem: str) -> None:
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
     aside = path.with_name(f"{path.name}.bad-{stamp}")
     path.rename(aside)
     print(  # noqa: T201 -- the one stderr line telling the person
-        f"warning: {path} is not a JSON object; moved aside to {aside.name}",
+        f"warning: {path} {problem}; moved aside to {aside.name}",
         file=sys.stderr,
     )
 
@@ -53,10 +60,10 @@ def _write_store(path: Path, current: dict) -> None:
 def store_key(vault: Path, server_id: str, key: str) -> None:
     path = Path(vault) / KEY_STORE
     path.parent.mkdir(parents=True, exist_ok=True)
-    current = _read_store(path)
-    if current is None and path.exists():
+    current, problem = _read_store(path)
+    if problem is not None:
         # The bytes are kept for the person, the grant is not lost.
-        _move_aside(path)
+        _move_aside(path, problem)
     current = current or {}
     current[server_id] = key
     _write_store(path, current)
@@ -66,7 +73,7 @@ def forget_key(vault: Path, server_id: str) -> None:
     """Drop one server id's entry before a re-grant; an absent or
     unreadable store is nothing to forget."""
     path = Path(vault) / KEY_STORE
-    current = _read_store(path)
+    current, _problem = _read_store(path)
     if not current or server_id not in current:
         return
     del current[server_id]

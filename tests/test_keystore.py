@@ -4,6 +4,8 @@ import os
 import stat
 from pathlib import Path
 
+import pytest
+
 from research_vault import capture, keystore
 
 
@@ -80,6 +82,51 @@ def test_move_aside_stamps_utc_not_local_time(tmp_vault, monkeypatch):
     finally:
         monkeypatch.delenv("TZ")
         time.tzset()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+def test_an_unreadable_store_is_moved_aside_naming_the_read_error(tmp_vault, capsys):
+    """#171: a permission error is not malformed JSON. The one refusal path
+    stays (the bytes are kept beside a fresh store) and says what happened."""
+    keystore.store_key(tmp_vault, "OTHER0000000", "j" * 32)
+    store = tmp_vault / keystore.KEY_STORE
+    before = store.read_bytes()
+    store.chmod(0)
+
+    keystore.store_key(tmp_vault, "6LpvURP2E933", "k" * 32)
+
+    (aside,) = store.parent.glob("zotero-keys.json.bad-*")
+    assert capsys.readouterr().err == (
+        f"warning: {store} could not be read ([Errno 13] Permission denied: "
+        f"'{store}'); moved aside to {aside.name}\n"
+    )
+    aside.chmod(0o600)
+    assert aside.read_bytes() == before
+    assert json.loads(store.read_text()) == {"6LpvURP2E933": "k" * 32}
+
+
+@pytest.mark.parametrize(
+    ("content", "said"),
+    [
+        (b"{not json", "is not JSON (Expecting property name"),
+        (b"\xff", "is not JSON ('utf-8' codec can't decode"),
+        (b"[]", "is not a JSON object;"),
+    ],
+    ids=["unparseable", "not UTF-8", "not an object"],
+)
+def test_the_warning_names_what_is_wrong_with_the_store(
+    tmp_vault, capsys, content, said
+):
+    store = tmp_vault / keystore.KEY_STORE
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_bytes(content)
+    keystore.store_key(tmp_vault, "6LpvURP2E933", "k" * 32)
+    assert capsys.readouterr().err.startswith(f"warning: {store} {said}")
+
+
+def test_an_absent_store_is_written_without_a_warning(tmp_vault, capsys):
+    keystore.store_key(tmp_vault, "6LpvURP2E933", "k" * 32)
+    assert capsys.readouterr().err == ""
 
 
 def test_a_non_object_store_is_moved_aside_the_same_way(tmp_vault, capsys):
