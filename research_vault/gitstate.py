@@ -54,6 +54,9 @@ class Snapshot:
     # snapshot (a worktree, an index overlay, a hand-built one). It names the
     # whole tree, so a hash can lean on it; it is not content, hence not compared.
     tree: str | None = field(default=None, compare=False)
+    # The commit the caller read that tree from, when it named one: two commits
+    # may share a tree and not a history. Provenance, so not compared either.
+    commit: str | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         copied = {}
@@ -216,13 +219,17 @@ def _read_blobs(vault_root: Path, oids, blobs: dict[bytes, bytes]) -> None:
 
 
 def snapshot_tree(
-    vault_root: Path, tree: str, blobs: dict[bytes, bytes] | None = None
+    vault_root: Path,
+    tree: str,
+    blobs: dict[bytes, bytes] | None = None,
+    *,
+    commit: str | None = None,
 ) -> Snapshot:
     """Read one tree recursively without decoding or newline-splitting paths.
 
     ``blobs`` (oid to bytes) is a cache a caller reading many trees shares,
     so a blob common to them is read once; the per-commit re-check reads
-    every commit's tree."""
+    every commit's tree. ``commit`` is recorded on the snapshot as given."""
     tree_oid = _tree_oid(Path(vault_root), tree, "tree snapshot")
     result = _git(Path(vault_root), "ls-tree", "-rz", "-t", "--full-tree", tree_oid)
     records = []
@@ -255,7 +262,7 @@ def snapshot_tree(
         )
         for raw_path, kind, mode, oid in records
     }
-    return Snapshot(images, tree_oid)
+    return Snapshot(images, tree_oid, commit)
 
 
 def _normalized_live_image(

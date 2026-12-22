@@ -338,6 +338,8 @@ A bibliography entry changes only when its note re-renders. Capture regenerates 
 
 *Amended 2026-12-22 (#300), narrowing (d):* A record blob in history that does not parse is a doubt about its own path, not about every record: it counts as introducing, at its commit, each operation id its path ever held, the one now at that path included. A git failure still fails closed for every record.
 
+*Amended 2026-12-22 (#301), replacing (d)'s re-check rule:* The per-commit re-check dates a record as the local judge does, from the history that ends at the pair's base commit instead of HEAD, so a record deleted and later restored by hand is as old as its first commit. The base tree is no longer read for it. One history is read per run, and only when a commit's judge asks. A root commit's base has no history, so every record is new to it. A tree's own rows are cached per tree and commit.
+
 ### 5.5 `fulltext/`, non-`.md` files, `log/` and reserved names
 
 - **`text-layer` (#207):** each text file carries `managed-sha256`, the hash of the render without that line, and `zotero-attachment-key` must equal the file stem. Edits hold **publish**; the folder is gitignored, so the check runs at publish, at the Stop gate and in plain verify. Rows carry no note path, claim id or line number, so verify never writes a marker into the file. A deleted text file gives no row, since a fresh clone lacks every text.

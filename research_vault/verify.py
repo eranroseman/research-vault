@@ -855,23 +855,26 @@ WHOLE_HISTORY = object()
 # also yields the `capture-monitor` rows and the verifier-list rows.
 # Each lint is reached through `lints` at call time, so one patched in a test
 # is the one that runs.
-def _evidence_layer(_repository, base_snapshot, candidate_snapshot):
+# ``records`` is the re-check's one propagation-record history
+# (`compiled.RecordHistory`), which only `compiled-layer` reads.
+def _evidence_layer(_repository, base_snapshot, candidate_snapshot, _records):
     return lints.lint_evidence_layer(base_snapshot, candidate_snapshot)
 
 
-def _append_only(repository, base_snapshot, candidate_snapshot):
+def _append_only(repository, base_snapshot, candidate_snapshot, _records):
     return lints.lint_append_only(repository, base_snapshot, candidate_snapshot)
 
 
-def _claim_immutability(repository, base_snapshot, candidate_snapshot):
+def _claim_immutability(repository, base_snapshot, candidate_snapshot, _records):
     return lints.lint_claim_immutability(repository, base_snapshot, candidate_snapshot)
 
 
-def _compiled_layer(repository, base_snapshot, candidate_snapshot):
+def _compiled_layer(repository, base_snapshot, candidate_snapshot, records=None):
     """`compiled-layer` over one commit's tree: the lint reads
     files, so the candidate is materialised; no journal is read, as in CI;
     and a rename's or a propagation's reseal is judged against the pair's
-    base (`compiled.snapshot_base`), the sealed bytes looked up by hash. The
+    base (`compiled.snapshot_base`), the sealed bytes looked up by hash and
+    a propagation record dated by the history of the base's commit. The
     materialised tree holds no symlink, so the lint is handed the snapshot
     for those rows. A tree with nothing at or under `wiki` and no record
     has no compiled layer and is not materialised; one whose record lists
@@ -884,7 +887,7 @@ def _compiled_layer(repository, base_snapshot, candidate_snapshot):
         gitstate.materialize_snapshot(candidate_snapshot, Path(temporary))
         return compiled.lint_compiled_layer(
             Path(temporary),
-            base=compiled.snapshot_base(base_snapshot, repository),
+            base=compiled.snapshot_base(base_snapshot, repository, records),
             snapshot=candidate_snapshot,
         )
 
@@ -913,7 +916,9 @@ LIST_ROWS_NOTICE = (
 )
 
 
-def _history_lints(repository, base_snapshot, candidate_snapshot, *, replay=False):
+def _history_lints(
+    repository, base_snapshot, candidate_snapshot, *, replay=False, records=None
+):
     """The `HISTORY_CHECKS` lints over one base and candidate; the re-check's
     own (`_REPLAY_ONLY`) only when ``replay``."""
     return [
@@ -921,7 +926,7 @@ def _history_lints(repository, base_snapshot, candidate_snapshot, *, replay=Fals
         for check in HISTORY_CHECKS
         if replay or check not in _REPLAY_ONLY
         for outcome in _HISTORY_LINTS[check](
-            repository, base_snapshot, candidate_snapshot
+            repository, base_snapshot, candidate_snapshot, records
         )
     ]
 
@@ -987,12 +992,18 @@ def _row_path(outcome):
     return None
 
 
-def _unmatched(repository, base_snapshot, candidate_snapshot, *, replay=False):
+def _unmatched(
+    repository, base_snapshot, candidate_snapshot, *, replay=False, records=None
+):
     """The two-version lints' UNMATCHED rows, keyed by check, target, reason."""
     return {
         (outcome.check, outcome.target, outcome.reason): outcome
         for outcome in _history_lints(
-            repository, base_snapshot, candidate_snapshot, replay=replay
+            repository,
+            base_snapshot,
+            candidate_snapshot,
+            replay=replay,
+            records=records,
         )
         if outcome.result is Result.UNMATCHED
     }
@@ -1012,7 +1023,9 @@ def _holders(outcome, bases):
     ]
 
 
-def _commit_rows(repository, commit, bases, candidate, *, hasher, own_rows):
+def _commit_rows(
+    repository, commit, bases, candidate, *, hasher, own_rows, records=None
+):
     """One commit's rows, each with the base it was raised against.
 
     A merge reads as `git diff --cc` does: a change that arrived from exactly
@@ -1032,8 +1045,12 @@ def _commit_rows(repository, commit, bases, candidate, *, hasher, own_rows):
     bytes lapses that note's acks as any edit does. Each kept finding is one
     row, not one per parent. ``hasher(outcome, base, candidate)`` is the row's
     acknowledgment hash; ``own_rows(snapshot)`` is that tree's own rows
-    (`_unmatched` against itself) with their hashes."""
-    raised = [_unmatched(repository, base, candidate, replay=True) for base in bases]
+    (`_unmatched` against itself) with their hashes; ``records`` is the
+    replay's one propagation-record history."""
+    raised = [
+        _unmatched(repository, base, candidate, replay=True, records=records)
+        for base in bases
+    ]
 
     def inherited(key, outcome, base):
         digest = hasher(outcome, base, candidate)
@@ -1067,27 +1084,38 @@ def _history_outcomes(repository, base_ref, hasher):
     skipped; a merge always runs, since `-s ours` keeps one side's tree and
     still drops the other's changes. Each tree is read once, each blob
     once across them, and a tree's own rows are linted only when a commit on
-    top of it raised something (`_commit_rows`)."""
+    top of it raised something (`_commit_rows`), at that tree's commit: a
+    propagation record's age is read from the commit's history, so two
+    commits sharing a tree may differ. That history is read once, when a
+    commit first asks."""
     snapshots: dict[str, gitstate.Snapshot] = {}
     blobs: dict[bytes, bytes] = {}
-    own: dict[str | None, dict] = {}
+    own: dict[tuple[str | None, str | None], dict] = {}
+    records = compiled.RecordHistory(Path(repository))
 
-    def snapshot(revision):
-        if revision not in snapshots:
-            snapshots[revision] = gitstate.snapshot_tree(repository, revision, blobs)
-        return snapshots[revision]
+    def snapshot(commit):
+        if commit not in snapshots:
+            snapshots[commit] = gitstate.snapshot_tree(
+                repository, commit, blobs, commit=commit
+            )
+        return snapshots[commit]
 
     def own_rows(tree_snapshot):
         # A tree's own rows have no base: linted against itself, a tree raises
         # only candidate-only rows, whose hashes read the candidate alone.
-        if tree_snapshot.tree not in own:
-            own[tree_snapshot.tree] = {
+        at = (tree_snapshot.tree, tree_snapshot.commit)
+        if at not in own:
+            own[at] = {
                 key: hasher(outcome, None, tree_snapshot)
                 for key, outcome in _unmatched(
-                    repository, tree_snapshot, tree_snapshot, replay=True
+                    repository,
+                    tree_snapshot,
+                    tree_snapshot,
+                    replay=True,
+                    records=records,
                 ).items()
             }
-        return own[tree_snapshot.tree]
+        return own[at]
 
     rows = []
     for commit, parents in gitstate.commit_parents(
@@ -1095,13 +1123,19 @@ def _history_outcomes(repository, base_ref, hasher):
     ):
         candidate = snapshot(commit)
         bases = [snapshot(parent) for parent in parents] or [
-            snapshot(gitstate._empty_tree(repository))
+            gitstate.snapshot_tree(repository, gitstate._empty_tree(repository))
         ]
         if len(bases) == 1 and bases[0].tree == candidate.tree:
             continue
         rows.extend(
             _commit_rows(
-                repository, commit, bases, candidate, hasher=hasher, own_rows=own_rows
+                repository,
+                commit,
+                bases,
+                candidate,
+                hasher=hasher,
+                own_rows=own_rows,
+                records=records,
             )
         )
     return rows

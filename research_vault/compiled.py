@@ -12,8 +12,8 @@ test against the sealed bytes:
 - a change only of the citation-key rewrites an applied propagation record
   names, when that record was applied after the page's sealed entry:
   locally, no commit introducing its operation id is an ancestor of the
-  commit that introduced the entry; in the per-commit re-check, the
-  change adds it.
+  commit that introduced the entry; the per-commit re-check asks the same
+  of the history that ends at the change's base.
 
 The sealed bytes are looked up by hash: seal and the worktree read the
 copy seal keeps under `.vault-meta/` first; the hook's index and CI's HEAD
@@ -62,6 +62,7 @@ __all__ = [
     "SCHEMA",
     "Outcome",
     "RecordError",
+    "RecordHistory",
     "in_compiled_layer",
     "journal_hashes",
     "lint_compiled_layer",
@@ -406,33 +407,6 @@ def _history_blob(repository: Path, relative: str, sha: str) -> bytes | None:
     return None
 
 
-class Base:
-    """Where the sealed bytes and the change's base are read: the revision a
-    change is judged against. Sealed bytes are looked up by their hash, never
-    by one revision alone."""
-
-    def __init__(self, repository: Path) -> None:
-        self._repository = repository
-
-    def sealed(self, relative: str, sha: str) -> bytes | None:
-        raise NotImplementedError
-
-    def vouches(
-        self, operation: str, page: str, recorded: str, *, held_at: bytes
-    ) -> bool:
-        """Whether the propagation record of ``operation`` was applied after
-        ``page``'s sealed entry ``recorded``: here, the change adds it.
-        A record is known by its operation id, not its path, so an old
-        record moved by `git mv` is still old: no file under
-        `system/propagations/` in the base names that id. The replay's rule,
-        which reads only the record."""
-        del page, recorded, held_at
-        return not self._names_operation(operation)
-
-    def _names_operation(self, operation: str) -> bool:
-        raise NotImplementedError
-
-
 class _Introductions(NamedTuple):
     """Which commits introduced which propagation record, from history."""
 
@@ -486,106 +460,27 @@ def is_record_file(raw_path: bytes) -> bool:
     return not structure.is_excluded_path(raw_path)
 
 
-class _Local(Base):
-    """The local judge: the seal store, then HEAD, then the path's history;
-    the change's base is HEAD. With no `.git` at all every record vouches:
-    there is no history for a record to predate.
+class RecordHistory:
+    """Which commits HEAD reaches introduced each propagation record. Read
+    from git on the first question and once, so every judge of one run can
+    share it."""
 
-    ``store`` False reads only bytes git reaches: the store is local and
-    untracked, so the hook's index and CI's HEAD candidates, which CI and the
-    replay must agree with, never consult it. `seal` and the worktree do."""
-
-    def __init__(self, repository: Path, *, store: bool = True) -> None:
-        super().__init__(repository)
-        self._use_store = store
-        # Built once per judge; an _UndecidedError when that read failed.
+    def __init__(self, repository: Path) -> None:
+        self._repository = repository
+        # An _UndecidedError when the read failed.
         self._introductions: _Introductions | _UndecidedError | None = None
 
-    def sealed(self, relative: str, sha: str) -> bytes | None:
-        data = stored_bytes(self._repository, sha) if self._use_store else None
-        if data is not None:
-            return data
-        if (self._repository / ".git").exists():
-            head = gitstate.blob_bytes(self._repository, "HEAD", os.fsencode(relative))
-            if head is not None and _sha(head) == sha:
-                return head
-        return _history_blob(self._repository, relative, sha)
-
-    def vouches(
-        self, operation: str, page: str, recorded: str, *, held_at: bytes
-    ) -> bool:
-        """A record vouches only when no commit that introduced its
-        operation id is an ancestor of the commit that introduced the page's
-        sealed entry, so `seal <path>` still accepts a key rewrite
-        committed with its record by hand. A record no commit holds is newer
-        than any committed seal. A record from before the seal (a key a later
-        item took included) never vouches, and neither does a committed one
-        when the entry is not committed: the seal is then newer than HEAD.
-        The record is known by its operation id: a `git mv` of an old
-        record keeps the commit that first introduced it."""
-        try:
-            introduced = self._introduced(operation, held_at)
-        except _UndecidedError:
-            return False  # a lookup that could not finish never vouches
-        if not introduced:
-            return True
-        sealing = self._sealing_commit(page, recorded)
-        if sealing is None:
-            return False
-        # Every commit that introduced the id must be after the seal: one
-        # that is an ancestor of the sealing commit makes the record old.
-        for added in introduced:
-            ancestor = gitstate._git(
-                self._repository,
-                "merge-base",
-                "--is-ancestor",
-                added,
-                sealing,
-                check=False,
-            )
-            if ancestor.returncode != 1:
-                return False
-        return True
-
-    def _sealing_commit(self, page: str, recorded: str) -> str | None:
-        """The newest commit whose record introduced ``page``'s entry
-        ``recorded``, when HEAD's record holds it; None otherwise. `-m`
-        diffs a merge against each parent, so an entry a merge resolution
-        reintroduced names the merge; the blob check confirms it."""
-        needle = (
-            json.dumps(page, ensure_ascii=False) + ": " + json.dumps(recorded)
-        ).encode("utf-8", errors="surrogateescape")
-        head = gitstate.blob_bytes(self._repository, "HEAD", RECORD_PATH)
-        if head is None or needle not in head:
-            return None
-        log = gitstate._git(
-            self._repository,
-            "log",
-            "-m",
-            b"-S" + needle,
-            "--format=%H",
-            "HEAD",
-            "--",
-            RECORD_PATH,
-            check=False,
-        )
-        for commit in log.stdout.decode("ascii", errors="replace").split():
-            at = gitstate.blob_bytes(self._repository, commit, RECORD_PATH)
-            if at is not None and needle in at:
-                return commit
-        return None
-
-    def _introduced(self, operation: str, held_at: bytes | None = None) -> list[str]:
+    def introduced(self, operation: str, held_at: bytes | None = None) -> list[str]:
         if self._introductions is None:
             try:
-                self._introductions = self._read_introductions()
+                self._introductions = self._read()
             except _UndecidedError as error:
                 self._introductions = error
         if isinstance(self._introductions, _UndecidedError):
             raise self._introductions
         return self._introductions.of(operation, held_at)
 
-    def _read_introductions(self) -> _Introductions:
+    def _read(self) -> _Introductions:
         """Every operation id a record HEAD reaches ever carried, with the
         commits that introduced a blob of it (by parsed content, never
         by bytes), from one `git log --raw` and one `git cat-file --batch`.
@@ -682,12 +577,132 @@ class _Local(Base):
         return blobs
 
 
+class Base:
+    """Where the sealed bytes and the change's base are read: the revision a
+    change is judged against. Sealed bytes are looked up by their hash, never
+    by one revision alone; whether a propagation record is older than the
+    page's seal is read from the history of the base's commit, ``tip``."""
+
+    def __init__(
+        self, repository: Path, tip: str, history: RecordHistory | None = None
+    ) -> None:
+        self._repository = repository
+        self._tip = tip
+        self._history = history if history is not None else RecordHistory(repository)
+
+    def sealed(self, relative: str, sha: str) -> bytes | None:
+        raise NotImplementedError
+
+    def vouches(
+        self, operation: str, page: str, recorded: str, *, held_at: bytes
+    ) -> bool:
+        """Whether the propagation record of ``operation``, read from
+        ``held_at``, was applied after ``page``'s sealed entry ``recorded``.
+        A record vouches only when no commit that introduced its
+        operation id is an ancestor of the commit that introduced the page's
+        sealed entry, so `seal <path>` still accepts a key rewrite
+        committed with its record by hand. A record no commit holds is newer
+        than any committed seal. A record from before the seal (a key a later
+        item took included) never vouches, and neither does a committed one
+        when the entry is not committed: the seal is then newer than the tip.
+        The record is known by its operation id: a `git mv` of an old
+        record keeps the commit that first introduced it, and one deleted and
+        restored by hand keeps it too. The history is the tip's: a commit
+        the tip does not reach introduced nothing yet."""
+        try:
+            introduced = self._introduced(operation, held_at)
+        except _UndecidedError:
+            return False  # a lookup that could not finish never vouches
+        if not introduced:
+            return True
+        sealing = self._sealing_commit(page, recorded)
+        if sealing is None:
+            return False
+        # Every commit that introduced the id must be after the seal: one
+        # that is an ancestor of the sealing commit makes the record old.
+        try:
+            return not any(self._reaches(sealing, added) for added in introduced)
+        except _UndecidedError:
+            return False
+
+    def _reaches(self, tip: str, commit: str) -> bool:
+        """Whether ``commit`` is ``tip`` or an ancestor of it."""
+        ancestor = gitstate._git(
+            self._repository, "merge-base", "--is-ancestor", commit, tip, check=False
+        )
+        if ancestor.returncode not in {0, 1}:
+            raise _UndecidedError("git merge-base failed")
+        return ancestor.returncode == 0
+
+    def _introduced(self, operation: str, held_at: bytes | None = None) -> list[str]:
+        introduced = self._history.introduced(operation, held_at)
+        if self._tip == "HEAD":
+            return introduced  # the history is read from HEAD
+        return [added for added in introduced if self._reaches(self._tip, added)]
+
+    def _sealing_commit(self, page: str, recorded: str) -> str | None:
+        """The newest commit whose record introduced ``page``'s entry
+        ``recorded``, when the tip's record holds it; None otherwise. `-m`
+        diffs a merge against each parent, so an entry a merge resolution
+        reintroduced names the merge; the blob check confirms it."""
+        needle = (
+            json.dumps(page, ensure_ascii=False) + ": " + json.dumps(recorded)
+        ).encode("utf-8", errors="surrogateescape")
+        head = gitstate.blob_bytes(self._repository, self._tip, RECORD_PATH)
+        if head is None or needle not in head:
+            return None
+        log = gitstate._git(
+            self._repository,
+            "log",
+            "-m",
+            b"-S" + needle,
+            "--format=%H",
+            self._tip,
+            "--",
+            RECORD_PATH,
+            check=False,
+        )
+        for commit in log.stdout.decode("ascii", errors="replace").split():
+            at = gitstate.blob_bytes(self._repository, commit, RECORD_PATH)
+            if at is not None and needle in at:
+                return commit
+        return None
+
+
+class _Local(Base):
+    """The local judge: the seal store, then HEAD, then the path's history;
+    the change's base is HEAD. With no `.git` at all every record vouches:
+    there is no history for a record to predate.
+
+    ``store`` False reads only bytes git reaches: the store is local and
+    untracked, so the hook's index and CI's HEAD candidates, which CI and the
+    replay must agree with, never consult it. `seal` and the worktree do."""
+
+    def __init__(self, repository: Path, *, store: bool = True) -> None:
+        super().__init__(repository, "HEAD")
+        self._use_store = store
+
+    def sealed(self, relative: str, sha: str) -> bytes | None:
+        data = stored_bytes(self._repository, sha) if self._use_store else None
+        if data is not None:
+            return data
+        if (self._repository / ".git").exists():
+            head = gitstate.blob_bytes(self._repository, "HEAD", os.fsencode(relative))
+            if head is not None and _sha(head) == sha:
+                return head
+        return _history_blob(self._repository, relative, sha)
+
+
 class _Snapshot(Base):
     """The re-check's judge: the pair's base snapshot, then the path's
-    history; no local store, as in CI."""
+    history; no local store, as in CI. Its history ends at the base's commit,
+    so a record is old here exactly when the local judge, standing at that
+    commit, would call it old."""
 
-    def __init__(self, snapshot, repository: Path) -> None:
-        super().__init__(repository)
+    def __init__(
+        self, snapshot, repository: Path, history: RecordHistory | None
+    ) -> None:
+        super().__init__(repository, snapshot.commit, history)
         self._snapshot = snapshot
 
     def sealed(self, relative: str, sha: str) -> bytes | None:
@@ -696,24 +711,21 @@ class _Snapshot(Base):
             return image.data
         return _history_blob(self._repository, relative, sha)
 
-    def _names_operation(self, operation: str) -> bool:
-        """Whether any file under `system/propagations/` in the base names
-        ``operation``, by its parsed id; a file that does not parse counts
-        as naming it (fail closed)."""
-        for raw, image in self._snapshot.images.items():
-            if not is_record_file(raw) or image.kind != "file":
-                continue
-            try:
-                if _parsed_operation(image.data or b"") == operation:
-                    return True
-            except _UndecidedError:
-                return True
-        return False
+    def vouches(
+        self, operation: str, page: str, recorded: str, *, held_at: bytes
+    ) -> bool:
+        """`Base.vouches`, where the base names a commit. The empty tree, a
+        root commit's base, has no history, so every record is new to it; any
+        other base with no commit is undecided and never vouches."""
+        if self._snapshot.commit is None:
+            return not self._snapshot.images
+        return super().vouches(operation, page, recorded, held_at=held_at)
 
 
-def snapshot_base(snapshot, repository) -> Base:
-    """The per-commit re-check's `base` for `lint_compiled_layer`."""
-    return _Snapshot(snapshot, Path(repository))
+def snapshot_base(snapshot, repository, history: RecordHistory | None = None) -> Base:
+    """The per-commit re-check's `base` for `lint_compiled_layer`;
+    ``history`` is the run's one record history, shared by its judges."""
+    return _Snapshot(snapshot, Path(repository), history)
 
 
 def stored_bytes(repository: Path, sha: str) -> bytes | None:

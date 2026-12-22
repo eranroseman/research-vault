@@ -7944,8 +7944,8 @@ def _propagated_page(net_vault, *, record_in_base):
 def test_the_recheck_accepts_only_a_propagation_record_the_commit_adds(
     net_vault, record_in_base
 ):
-    """In the replay, a record absent from the base vouches for the key
-    rewrite; one the base already holds does not."""
+    """In the replay, a record no commit up to the base introduced vouches for
+    the key rewrite; one committed with the seal does not."""
     base, rewritten = _propagated_page(net_vault, record_in_base=record_in_base)
     _report, effective, _hashes, _warning = verify.verify_state(
         net_vault, network=False, recheck_commits=base
@@ -7960,29 +7960,31 @@ def test_the_recheck_accepts_only_a_propagation_record_the_commit_adds(
 
 
 @pytest.mark.parametrize(
-    ("other", "held"),
+    ("name", "other", "held"),
     [
         (
+            "other.json",
             json.dumps(
                 {"operation_id": "20260101T000000Z", "mapping": {"x2020": "x2020a"}}
             ).encode(),
             False,
         ),
-        (b"{not json", True),
+        ("other.json", b"{not json", False),
+        ("20261127T000000Z.json", b"{not json", True),
     ],
-    ids=["another-operation", "unparseable"],
+    ids=["another-operation", "unparseable-elsewhere", "unparseable-at-its-path"],
 )
 def test_the_recheck_reads_every_base_record_by_its_parsed_operation_id(
-    net_vault, other, held
+    net_vault, name, other, held
 ):
     """In the replay, a base record naming another operation leaves the added
-    record free to vouch; a base file that does not parse may name any
-    operation, so the added record never vouches."""
+    record free to vouch; a base file that does not parse may be any record
+    its own path ever held, so the record added there never vouches."""
     from research_vault import propagate
 
     record_dir = net_vault / propagate.RECORD_DIR
     record_dir.mkdir(parents=True, exist_ok=True)
-    (record_dir / "other.json").write_bytes(other)
+    (record_dir / name).write_bytes(other)
     base, rewritten = _propagated_page(net_vault, record_in_base=False)
     _report, effective, _hashes, _warning = verify.verify_state(
         net_vault, network=False, recheck_commits=base
@@ -9039,3 +9041,175 @@ def test_an_outage_and_a_verdict_on_one_note_are_acked_apart(net_vault):
     assert standing() == {Result.UNMATCHED}
     assert _ack(net_vault, ids["UNMATCHED"]) == 0
     assert standing() == set()
+
+
+# A restored propagation record in the per-commit re-check.
+
+
+_CITING = "path-bytes:wiki/concepts/citing.md"
+_OPERATION = "20261127T000000Z"
+
+
+def _write_key_record(vault, *, unparseable=False):
+    from research_vault import propagate
+
+    folder = vault / propagate.RECORD_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    document = {
+        "schema": propagate.SCHEMA,
+        "operation_id": _OPERATION,
+        "date": "2026-11-27",
+        "mapping": {"smith2020": "smith2020a"},
+        "item_keys": {"smith2020": "SMITH020"},
+        "merges": {},
+        "removes": {},
+        "surfaces": [],
+    }
+    path = folder / f"{_OPERATION}.json"
+    path.write_text("{not json" if unparseable else json.dumps(document))
+    return path
+
+
+def _write_citing(vault, key):
+    page = vault / "wiki" / "concepts" / "citing.md"
+    page.write_text(f'---\ntype: "concept"\n---\nAs [@{key}] shows.\n')
+
+
+def _restored_record(vault, *, unparseable=False):
+    """R introduced in B, the page sealed in S, R deleted in C, and D restoring
+    R by hand with the rewrite its mapping names; ``(before B, D)``."""
+    start = _head(vault)
+    record = _write_key_record(vault, unparseable=unparseable)
+    _commit_all(vault, "B: the record")
+    _write_citing(vault, "smith2020")
+    _seal_as_it_stands(vault)
+    _commit_all(vault, "S: sealed")
+    record.unlink()
+    _commit_all(vault, "C: the record deleted")
+    _write_key_record(vault)
+    _write_citing(vault, "smith2020a")
+    return start, _commit_all(vault, "D: restored by hand")
+
+
+def _replayed_compiled_rows(vault, base):
+    return [
+        (o.target, o.extra["commit"])
+        for o, _base, _candidate in verify._history_outcomes(
+            vault, base, hasher=lambda o, b, c: "h"
+        )
+        if o.check == "compiled-layer"
+    ]
+
+
+@pytest.mark.parametrize("unparseable", [False, True], ids=["parsed", "truncated"])
+def test_a_deleted_record_restored_by_hand_is_old_in_the_replay_too(
+    net_vault, unparseable
+):
+    """The base tree lacks the record, but the base commit's history holds it
+    from before the seal, so the replay raises what the tip leg raises. A child
+    that leaves both files alone inherits the row."""
+    start, restored = _restored_record(net_vault, unparseable=unparseable)
+    (net_vault / "projects" / "brief" / "more.md").write_text(
+        '---\ntype: "project"\n---\nmore\n'
+    )
+    _commit_all(net_vault, "E: unrelated")
+    assert _replayed_compiled_rows(net_vault, start) == [(_CITING, restored)]
+    _report, effective, _hashes, _warning = verify.verify_state(
+        net_vault, network=False, recheck_commits=start
+    )
+    assert (_CITING, restored) in [
+        (o.target, o.extra.get("commit"))
+        for o in effective
+        if o.check == "compiled-layer" and o.result is Result.UNMATCHED
+    ]
+
+
+def test_a_tree_s_own_rows_are_read_at_each_commit_that_holds_it(net_vault):
+    """Two commits share one tree. At the first the record is newer than the
+    seal and vouches; at the second a later reseal made it old. The second's
+    child inherits the second's row, never the first's verdict."""
+    from research_vault import compiled
+
+    _write_citing(net_vault, "smith2020")
+    _seal_as_it_stands(net_vault)
+    sealed = (net_vault / compiled.RECORD_PATH).read_bytes()
+    start = _commit_all(net_vault, "sealed")
+    record = _write_key_record(net_vault)
+    _write_citing(net_vault, "smith2020a")
+    first = _commit_all(net_vault, "rewritten with its record")
+    # Another seal of the page, and an unsealed page so the first commit's own
+    # rows are read.
+    record.unlink()
+    _write_citing(net_vault, "other2020")
+    _seal_as_it_stands(net_vault)
+    stray = net_vault / "wiki" / "concepts" / "stray.md"
+    stray.write_text('---\ntype: "concept"\n---\nby hand\n')
+    hand = _commit_all(net_vault, "another seal, and a stray page")
+    stray.unlink()
+    _write_citing(net_vault, "smith2020")
+    (net_vault / compiled.RECORD_PATH).write_bytes(sealed)
+    _commit_all(net_vault, "the first seal again")
+    _write_key_record(net_vault)
+    _write_citing(net_vault, "smith2020a")
+    second = _commit_all(net_vault, "the first tree again")
+    (net_vault / "projects" / "brief" / "more.md").write_text(
+        '---\ntype: "project"\n---\nmore\n'
+    )
+    _commit_all(net_vault, "unrelated")
+    trees = [
+        gitstate.snapshot_tree(net_vault, commit).tree for commit in (first, second)
+    ]
+    assert trees[0] == trees[1]
+    assert _replayed_compiled_rows(net_vault, start) == [
+        ("path-bytes:wiki/concepts/stray.md", hand),
+        (_CITING, second),
+    ]
+
+
+def test_the_replay_reads_the_record_history_once_and_only_when_it_judges_a_record(
+    net_vault, monkeypatch
+):
+    from research_vault import compiled
+
+    built = []
+    real = compiled.RecordHistory._read
+
+    def counting(self):
+        built.append(self)
+        return real(self)
+
+    monkeypatch.setattr(compiled.RecordHistory, "_read", counting)
+    start = _head(net_vault)
+    page = net_vault / "wiki" / "concepts" / "mortality-trends.md"
+    for line in ("one", "two"):
+        page.write_text(page.read_text() + f"\n{line}\n")
+        _commit_all(net_vault, line)
+    assert _replayed_compiled_rows(net_vault, start)
+    assert built == []
+    page.write_text(page.read_text() + "\nthree\n")
+    start, _restored = _restored_record(net_vault)
+    (net_vault / "projects" / "brief" / "more.md").write_text(
+        '---\ntype: "project"\n---\nmore\n'
+    )
+    _commit_all(net_vault, "unrelated")
+    assert (_CITING, _restored) in _replayed_compiled_rows(net_vault, start)
+    assert len(built) == 1
+
+
+def test_every_record_is_new_to_a_root_commit(net_vault):
+    """A root commit's base is the empty tree, with no history behind it; a
+    base that holds files but names no commit is undecided."""
+    from research_vault import compiled
+
+    _restored_record(net_vault)
+
+    def vouches(snapshot):
+        return compiled.snapshot_base(snapshot, net_vault).vouches(
+            _OPERATION,
+            "wiki/concepts/citing.md",
+            compiled.load_record(net_vault)["wiki/concepts/citing.md"],
+            held_at=f"system/propagations/{_OPERATION}.json".encode(),
+        )
+
+    assert vouches(gitstate.Snapshot({}))
+    assert not vouches(gitstate.snapshot_tree(net_vault, "HEAD~3"))
