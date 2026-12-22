@@ -102,7 +102,8 @@ generated is named on stderr.
 --references, which has no default, bounds the citations in the section
 --review-section names (default "Related Work"): a [n] list by the numbers
 cited there, any other list by each entry's first surname and year; the list's
-total, and its rate beside the typical one, are stderr lines. A Pandoc citeproc list is read one entry per csl-entry block.
+total, and its rate beside the typical one, are stderr lines. A Pandoc citeproc
+list is read one entry per csl-entry block.
 Text outside those blocks, or inside another HTML block, is not counted, and a
 stderr line says so; outside those blocks, only when that text has a year or a
 [n] marker.
@@ -405,6 +406,7 @@ CAPTION = re.compile(
     r" {0,3}(?:[*_]{0,3}(?:figure|fig\.?|table) [a-z]?\d+(?:\.\d+)*[a-z]?[*_]{0,3}[.:](?=[\s*_]|$)|table:)",
     re.IGNORECASE,
 )
+HEADING_ATTRIBUTE = re.compile(r"\s*\{[^{}]*\}\s*$")
 KEYWORDS = re.compile(r" {0,3}[*_]{0,3}key ?words[*_]{0,3}\s*:", re.IGNORECASE)
 GENERATED_WITHIN = 15  # the lines a generator's mark is looked for in
 GENERATED_KEY = re.compile(r"(?:generated|generator)\s*:(?P<value>.*)")
@@ -2599,7 +2601,8 @@ def _generated_line(lines: Sequence[str]) -> int | None:
     a comment, in the front matter or in HTML."""
     head = [line.removeprefix("\ufeff") for line in lines[:GENERATED_WITHIN]]
     closed = any(line.rstrip() in ("---", "...") for line in lines[1:])
-    if head and head[0].rstrip() == "---" and closed:
+    # a blank line after `---` makes it a thematic break, as in Pandoc
+    if closed and head[0].rstrip() == "---" and head[1].strip():
         for number, line in enumerate(head[1:], 2):
             if line.rstrip() in ("---", "..."):
                 break
@@ -2626,37 +2629,52 @@ def _generated_line(lines: Sequence[str]) -> int | None:
     return None
 
 
+def _abstract_index(heads: Sequence[tuple[str, int, int]], last: int) -> int | None:
+    """The heading `Abstract`, unless the Introduction comes first. A title such
+    as `Introduction to sleep` is no Introduction: a heading of that very name
+    is taken before it, and a title holds the abstract in its own block."""
+    names = [_norm(HEADING_ATTRIBUTE.sub("", text)) for text, _, _ in heads]
+    if "abstract" not in names:
+        return None
+    index = names.index("abstract")
+    if "introduction" in names:
+        return index if index < names.index("introduction") else None
+    for earlier, (text, _, _) in enumerate(heads[:index]):
+        if _matches(text, "Introduction"):
+            _, end = _block_of(heads, earlier, last)
+            if end < heads[index][1]:
+                return None
+    return index
+
+
 def _check_abstract(
     add: Adder,
     lines: Sequence[str],
     heads: Sequence[tuple[str, int, int]],
+    index: int,
     abstract_words: int,
 ) -> None:
-    """The block under the heading `Abstract`, ending no later than the
-    Introduction; HTML comments and a paragraph of keywords are not its words."""
-    for index, (text, start, _) in enumerate(heads):
-        if _norm(text) != "abstract":
-            continue
-        _, end = _block_of(heads, index, len(lines))
-        for later, number, _ in heads[index + 1 :]:
-            if _matches(later, "Introduction"):
-                end = min(end, number - 1)
-                break
-        prose = _without_comments([clean(line) for line in lines[start:end]])
-        paragraphs = [
-            paragraph
-            for paragraph in re.split(r"\n(?:[ \t]*\n)+", prose.strip("\n"))
-            if not KEYWORDS.match(paragraph)
-        ]
-        count = _word_count("\n\n".join(paragraphs).splitlines())
-        if count > abstract_words:
-            add(
-                start,
-                f"abstract: {count} words; the template asks for {abstract_words} or fewer",
-                "abstract-words",
-                "3.3",
-            )
-        return
+    """The abstract's block, ending no later than the Introduction; HTML comments
+    and a paragraph of keywords are not its words."""
+    start, end = _block_of(heads, index, len(lines))
+    for later, number, _ in heads[index + 1 :]:
+        if _matches(later, "Introduction"):
+            end = min(end, number - 1)
+            break
+    prose = _without_comments([clean(line) for line in lines[start:end]])
+    paragraphs = [
+        paragraph
+        for paragraph in re.split(r"\n(?:[ \t]*\n)+", prose.strip("\n"))
+        if not KEYWORDS.match(paragraph)
+    ]
+    count = _word_count("\n\n".join(paragraphs).splitlines())
+    if count > abstract_words:
+        add(
+            start,
+            f"abstract: {count} words; the template asks for {abstract_words} or fewer",
+            "abstract-words",
+            "3.3",
+        )
 
 
 def _check_references(
@@ -2762,6 +2780,8 @@ def check_draft(
 
     position = 0
     previous = "the start"
+    references_reported = False
+    listed_abstract: str | None = None
     for name in sections:
         index = find(name, position)
         if index is None:
@@ -2771,7 +2791,10 @@ def check_draft(
                 "sections",
                 "3.2",
             )
+            references_reported |= _matches("References", name)
         else:
+            if _matches("Abstract", name):
+                listed_abstract = heads[index][0]
             position = index + 1
             previous = name
     references_index = find("references")
@@ -2793,10 +2816,17 @@ def check_draft(
             "13.5",
         )
     if abstract_words is not None:
-        _check_abstract(add, lines, heads, abstract_words)
+        abstract_index = _abstract_index(heads, len(lines))
+        if abstract_index is not None:
+            _check_abstract(add, lines, heads, abstract_index, abstract_words)
+        elif listed_abstract is not None:
+            print(
+                f"abstract: the length was not checked; `{listed_abstract}` is not "
+                "read as the draft's abstract",
+                file=sys.stderr,
+            )
     if references_index is None:
-        # a section list that names References has reported it already
-        if not any(_matches("References", name) for name in sections):
+        if not references_reported:
             add(
                 appendix_ranges[0][0] if appendix_ranges else 1,
                 "references: no `References` heading",

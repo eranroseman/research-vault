@@ -1797,7 +1797,7 @@ def test_review_offers_chi_based_defaults():
     for default in (
         "Abstract, Introduction, Related Work, Method, References, Appendix",
         "3,000 to 6,000, excluding references, appendices and captions",
-        "the abstract (150 words or fewer, or `off` when the template sets no limit)",
+        "the abstract (150 words or fewer, or `off` when the section list has no Abstract or the user says there is no limit)",
         "no reference bounds",
         "ACM reference format",
         "a main text understandable without the appendix",
@@ -1827,7 +1827,8 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     assert (
         'Write out every applied value, defaults included: `--sections "..."`, '
         "`--words A-B` or `--words off`, `--abstract-words N`, or `--abstract-words off` "
-        "when the template sets no abstract limit, and `--review-section "
+        "when the section list has no Abstract and the template gives no limit, or the "
+        "user says there is none, and `--review-section "
         '"<the literature review\'s heading>"`, with `--references A-B` only when the '
         "template sets reference bounds." in _review_step(2)
     )
@@ -1838,7 +1839,7 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     assert (
         "`Checker:` stores `draft` and every value applied, defaults included, without "
         "the path: `--words off` when the user turned the length check off, "
-        "`--abstract-words off` when the template sets no abstract limit, and "
+        "`--abstract-words off` when no abstract limit applies, and "
         "`--references` only when the template sets reference bounds." in header
     )
     assert (
@@ -1934,7 +1935,7 @@ def test_the_checklist_reads_as_a_chi_based_default_template():
         ),
         (
             "3.3",
-            "an abstract within the template's limit, when it sets one (150 words or fewer in the default template)",
+            "an abstract, if there is one, within the template's limit, when it sets one (150 words or fewer in the default template);",
         ),
         (
             "3.3",

@@ -3200,6 +3200,84 @@ def test_one_missing_references_heading_is_one_defect(tmp_path, name):
     assert rules_of(unlisted) == ["references-heading"]
 
 
+@pytest.mark.parametrize(
+    "name", ["References or Bibliography", "Bibliography or References"]
+)
+def test_a_list_under_the_other_side_of_an_or_name_is_still_a_defect(tmp_path, name):
+    """Issue #409: `sections` accepts Bibliography, so it has reported nothing."""
+    text = mutate(chi_draft(), "## References\n", "## Bibliography\n")
+    result = _draft_run(tmp_path, text, "--sections", f"Introduction, {name}")
+    assert rules_of(result) == ["references-heading"]
+    assert "[references-heading; item 5.1]" in result.stdout
+
+
+def _unread(heading: str) -> str:
+    return (
+        f"abstract: the length was not checked; `{heading}` is not read as the "
+        "draft's abstract"
+    )
+
+
+@pytest.mark.parametrize(
+    "heading", ["Abstract {.unnumbered}", "Abstract {#abs .unnumbered}", "1. Abstract"]
+)
+def test_an_abstract_heading_may_carry_an_attribute(tmp_path, heading):
+    """Issue #409: Pandoc's attribute is no part of the heading's text."""
+    text = mutate(chi_draft(abstract_words=151), "## Abstract\n", f"## {heading}\n")
+    result = _draft_run(tmp_path, text)
+    assert rules_of(result) == ["abstract-words"]
+    assert "the length was not checked" not in result.stderr
+
+
+def test_a_heading_taken_for_the_abstract_but_not_read_is_named(tmp_path):
+    """Issue #409: a limit that measured nothing says so."""
+    heading = "Abstract (150 words)"
+    text = mutate(chi_draft(abstract_words=151), "## Abstract\n", f"## {heading}\n")
+    result = _draft_run(tmp_path, text)
+    assert result.returncode == 0, result.stdout
+    assert result.stderr.splitlines().count(_unread(heading)) == 1
+    for options in (
+        ("--abstract-words", "off"),
+        ("--sections", "Introduction, Method", "--abstract-words", "150"),
+    ):
+        quiet = _draft_run(tmp_path, text, *options)
+        assert "the length was not checked" not in quiet.stderr
+    missing = mutate(chi_draft(), "## Abstract\n", "## Overview\n")
+    result = _draft_run(tmp_path, missing)
+    assert rules_of(result) == ["sections"]
+    assert "the length was not checked" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("title", "later"),
+    [
+        ("A controlled experiment", "## Abstract"),
+        ("A controlled experiment", "### Abstract"),
+        ("Introduction to sleep", "### Abstract"),
+    ],
+)
+def test_an_abstract_after_the_introduction_is_not_the_drafts(tmp_path, title, later):
+    """Issue #409: such as a sample abstract in an appendix."""
+    text = mutate(chi_draft(), "# A controlled experiment\n", f"# {title}\n")
+    text = mutate(text, "## Abstract\n", "## Overview\n")
+    text += f"\n{later}\n\n{'word ' * 200}\n"
+    options = ("--sections", "Method", "--abstract-words", "150")
+    result = _draft_run(tmp_path, text, *options)
+    assert "abstract-words" not in rules_of(result)
+    listed = _draft_run(tmp_path, text, "--sections", "Abstract")
+    assert rules_of(listed) == [r for r in rules_of(result) if r != "sections"]
+    assert _unread("Abstract") in listed.stderr.splitlines()
+
+
+def test_a_title_on_the_abstracts_level_does_not_hide_it(tmp_path):
+    """Issue #409: the Introduction is the heading of that name."""
+    text = mutate(
+        chi_draft(abstract_words=151), "# A controlled", "# Introduction to a"
+    )
+    text = re.sub(r"^## ", "# ", text, flags=re.MULTILINE)
+    assert "abstract-words" in rules_of(_draft_run(tmp_path, text))
+
+
 def test_a_later_heading_that_starts_with_abstract_is_not_the_abstract(tmp_path):
     """Issue #409: a draft with no Abstract block breaks `sections` only."""
     text = mutate(chi_draft(), "## Abstract\n", "## Overview\n")
@@ -3310,6 +3388,8 @@ def test_a_generated_draft_is_named_on_stderr(tmp_path, head, line):
         # no closing line, so no front matter
         "---\ngenerator: pandoc\n\n",
         "---\n# Do not edit\n\n",
+        # a thematic break: Pandoc's front matter does not open with a blank line
+        "---\n\ngenerator: pandoc\n---\n\n",
         "---\ngenerated: false\ngenerator:\n---\n\n",
         '---\ngenerated: No  # by hand\ngenerator: ""\n---\n\n',
         "<!-- Do not edit, never closed\n\n",
