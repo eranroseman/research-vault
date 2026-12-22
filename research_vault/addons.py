@@ -45,15 +45,16 @@ _PREF = re.compile(
     r"""\s*,\s*(?P<value>.+?)\)\s*;?\s*$"""
 )
 # The JavaScript a preference file holds, as far as finding where a statement
-# ends needs it: a quote that opens no string on its line is a `quote`, and a
-# `/*` nothing closes is `unclosed` to the end of its own line.
+# ends needs it: a quote that opens no string on its line is a `quote`, with the
+# text `behind` it (the rest of the line, and of any `/* ... */` opened there),
+# and a `/*` nothing closes is `unclosed` to the end of its own line.
 _TOKEN = re.compile(
     r"""(?P<comment>//[^\n]*|/\*.*?\*/)|(?P<unclosed>/\*[^\n]*)"""
     r"""|(?P<string>"[^"\\\n]*(?:\\.[^"\\\n]*)*"|'[^'\\\n]*(?:\\.[^'\\\n]*)*')"""
     r"""|(?P<call>(?:user_)?pref\s*\()"""
     r"""|(?P<word>[\w$.]+)"""
     r"""|(?P<open>\()|(?P<close>\)(?P<end>[^\S\n]*;)?)|(?P<stop>;)|(?P<line>\n)"""
-    r"""|(?P<quote>["'])|(?P<other>.)""",
+    r"""|(?P<quote>["'](?P<behind>(?:[^\n]*?/\*.*?\*/)*[^\n]*))|(?P<other>.)""",
     re.DOTALL,
 )
 
@@ -233,12 +234,15 @@ class Undecoded(str):
 class _Statement(NamedTuple):
     """A piece of a preference file: a `pref(` or `user_pref(` statement
     `_PREF` reads, with its key and value token, or text it refuses, with
-    neither. `call` is whether the text opened as a statement."""
+    neither. `call` is whether the text opened as a statement, or, when
+    `ambiguous` (behind a quote its line does not close), whether it holds
+    the opening of one."""
 
     text: str
     name: str | None = None
     value: str = ""
     call: bool = False
+    ambiguous: bool = False
 
 
 def _piece(parts: list[str], *, call: bool, whole: bool) -> list[_Statement]:
@@ -259,27 +263,23 @@ def _statements(text: str) -> list[_Statement]:
     A statement ends at the parenthesis that closes it. One that cannot close
     (a `;` or another call inside it, a string its line does not end, the end
     of the file) is refused there and costs only itself: reading starts again
-    after it. A `/*` nothing closes is refused with the rest of its line, and
-    behind a quote its line does not close no comment opens at all: that text
-    may be the string's."""
+    after it. A `/*` nothing closes is refused with the rest of its line.
+    Behind a quote its line does not close, nothing is read: the text may be
+    the string's, code or a comment, so the rest of the line, and of any
+    `/* ... */` opened there, is refused as `ambiguous`."""
     found: list[_Statement] = []
     parts: list[str] = []
     depth = 0  # open parentheses of the statement being read; 0 is outside one
-    torn = False  # it holds a quote that opens no string on its line
-    torn_line = False  # the line read holds one, whichever statement it was in
     position = 0
 
     def cut(*, whole: bool = False) -> None:
-        nonlocal parts, depth, torn
-        found.extend(_piece(parts, call=depth > 0, whole=whole and not torn))
-        parts, depth, torn = [], 0, False
+        nonlocal parts, depth
+        found.extend(_piece(parts, call=depth > 0, whole=whole))
+        parts, depth = [], 0
 
     while token := _TOKEN.match(text, position):
         kind, piece = token.lastgroup, token.group()
-        if torn_line and kind in {"comment", "unclosed"}:
-            kind, piece = "other", piece[0]
-        position += len(piece)
-        torn_line = kind != "line" and (torn_line or kind == "quote")
+        position = token.end()
         if kind == "comment":
             continue
         if kind == "call":
@@ -288,7 +288,15 @@ def _statements(text: str) -> list[_Statement]:
         elif kind == "unclosed":
             parts.append(piece)
             cut()
-        elif kind == "line" and (torn or not depth):
+        elif kind == "quote":
+            parts.append(piece[0])
+            cut()
+            found.extend(
+                _Statement(line.strip(), call="pref" in line, ambiguous=True)
+                for line in token["behind"].split("\n")
+                if line.strip()
+            )
+        elif kind == "line" and not depth:
             cut()
         elif kind == "stop" and not parts:
             continue  # an empty statement
@@ -299,7 +307,6 @@ def _statements(text: str) -> list[_Statement]:
             cut(whole=kind == "close" and depth == 1)
         else:
             parts.append(" " if kind == "line" else piece)
-            torn = torn or kind == "quote"
             depth += bool(depth) * ((kind == "open") - (kind == "close"))
     cut()
     return found
@@ -399,12 +406,14 @@ def xpi_defaults(
     `DefaultsUnreadableError`; so does a `pref(` statement the grammar cannot
     read, when `keys` is None or it names one of `keys` (in full, or minus
     `key_prefix`), and any other text that names one of `keys` — broken text
-    about another key costs nothing.
+    about another key costs nothing. Ambiguous text (`_statements`) counts
+    only for a key no statement sets.
     """
     xpi = Path(profile_dir) / "extensions" / f"{addon_id}.xpi"
     if not xpi.is_file():
         return {}
     defaults: dict[str, str] = {}
+    ambiguous: list[_Statement] = []
     try:
         with zipfile.ZipFile(xpi) as archive:
             names = [
@@ -420,6 +429,8 @@ def xpi_defaults(
                         defaults.setdefault(
                             statement.name, _literal_token(statement.value)
                         )
+                    elif statement.ambiguous:
+                        ambiguous.append(statement)
                     elif (statement.call or keys is not None) and line_names_key(
                         statement.text, keys, key_prefix
                     ):
@@ -440,6 +451,16 @@ def xpi_defaults(
         EOFError,
     ) as error:
         raise DefaultsUnreadableError(f"{xpi.name}: {error}") from error
+    unset = keys and [
+        key for key in keys if effective_value({}, defaults, key, key_prefix) == "unset"
+    ]
+    for statement in ambiguous:
+        if (statement.call or keys is not None) and line_names_key(
+            statement.text, unset, key_prefix
+        ):
+            raise DefaultsUnreadableError(
+                f"{xpi.name}: unreadable preference line {statement.text!r}"
+            )
     return defaults
 
 

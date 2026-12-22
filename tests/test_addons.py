@@ -899,21 +899,12 @@ _OPEN_COMMENTS = [
 
 
 @pytest.mark.parametrize(
-    ("text", "after"),
-    [
-        *((text, "") for text in _OPEN_COMMENTS),
-        # a comment closed further down does not close one a torn string opens
-        ('pref("extensions.other.path", "C:/a/*);\n', "/* real */\n"),
-        ('pref("extensions.other.path", "C:/a;b/*);\n', "/* real */\n"),
-        ("pref('extensions.other.path', 'http://b); ", ""),
-    ],
+    "text", [*_OPEN_COMMENTS, "pref('extensions.other.path', 'http://b);\n"]
 )
-def test_an_unclosed_comment_or_string_swallows_no_later_statement(
-    tmp_path, text, after
-):
-    """An unclosed `/*` costs its own line, listed as unreadable, and no
-    comment opens behind a string its line does not end."""
-    text += f'pref("{_CITATIONS}", "yes");\n{after}'
+def test_an_unclosed_comment_or_string_swallows_no_later_statement(tmp_path, text):
+    """An unclosed `/*`, or a string its line does not end, costs its own
+    line, listed as unreadable."""
+    text += f'pref("{_CITATIONS}", "yes");\n'
     (tmp_path / "prefs.js").write_text(text)
     assert addons.read_prefs(tmp_path)[_CITATIONS] == "yes"
     assert addons.unreadable_pref_lines(tmp_path) != ()
@@ -936,3 +927,57 @@ def test_a_key_behind_an_unclosed_comment_is_unreadable_not_unset(tmp_path, text
     _xpi(tmp_path, "counts@x", {"prefs.js": text})
     with pytest.raises(addons.DefaultsUnreadableError, match=re.escape(_CITATIONS)):
         addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,))
+
+
+_NONE_PREF = f'pref("{_CITATIONS}", "none");'
+_BEHIND_A_TORN_QUOTE = [
+    # a regex literal holding an apostrophe, before a real comment
+    f"var r = /'/; /* old\n{_NONE_PREF}\n*/\n",
+    f"var r = /'\\//; /* old\n{_NONE_PREF}\n*/\n",
+    f"var r = /'/; /* a */ var s; /* old\n{_NONE_PREF}\n*/\n",
+    f"pref('extensions.other.path', 'x); /* old\n{_NONE_PREF}\n*/\n",
+    f"pref('extensions.other.path', 'x); // {_NONE_PREF}\n",
+    f"pref('extensions.other.path', 'x); {_NONE_PREF}\n",
+    # a string its line does not end, before a comment closed further down
+    f'pref("extensions.other.path", "C:/a/*);\n{_NONE_PREF}\n/* real */\n',
+    f'pref("extensions.other.path", "C:/a;b/*);\n{_NONE_PREF}\n/* real */\n',
+]
+
+
+@pytest.mark.parametrize("text", _BEHIND_A_TORN_QUOTE)
+def test_a_key_only_behind_a_torn_quote_is_unreadable(tmp_path, text):
+    """#364: that text may be code, a comment or the string's, so its value
+    is never read, and the key is never unset."""
+    after = 'pref("extensions.other.b", 2);\n'
+    (tmp_path / "prefs.js").write_text(text + after)
+    assert addons.read_prefs(tmp_path) == {"extensions.other.b": 2}
+    assert any(_CITATIONS in line for line in addons.unreadable_pref_lines(tmp_path))
+    _xpi(tmp_path, "counts@x", {"prefs.js": text + after})
+    with pytest.raises(addons.DefaultsUnreadableError, match=re.escape(_CITATIONS)):
+        addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,))
+    with pytest.raises(addons.DefaultsUnreadableError):
+        addons.xpi_defaults(tmp_path, "counts@x")
+    other = addons.xpi_defaults(tmp_path, "counts@x", keys=("extensions.other.b",))
+    assert other == {"extensions.other.b": "2"}
+
+
+@pytest.mark.parametrize("text", _BEHIND_A_TORN_QUOTE)
+@pytest.mark.parametrize("first", [True, False])
+def test_a_key_a_sound_statement_sets_keeps_its_value_past_a_torn_quote(
+    tmp_path, text, first
+):
+    live = f'pref("{_CITATIONS}", "yes");\n'
+    text = live + text if first else text + live
+    (tmp_path / "prefs.js").write_text(text)
+    assert addons.read_prefs(tmp_path) == {_CITATIONS: "yes"}
+    _xpi(tmp_path, "counts@x", {"prefs.js": text})
+    assert addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,)) == {
+        _CITATIONS: '"yes"'
+    }
+    _xpi(tmp_path, "counts@x", {"prefs.js": text.replace(_CITATIONS, "autoretrieve")})
+    assert addons.xpi_defaults(
+        tmp_path,
+        "counts@x",
+        keys=(_CITATIONS,),
+        key_prefix="extensions.citationcounts.",
+    ) == {"autoretrieve": '"yes"'}

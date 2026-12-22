@@ -3387,3 +3387,26 @@ def test_a_multi_line_shipped_default_off_its_declared_value_fails_plugins(tmp_p
         Result.UNMATCHED,
         f'Citation counts {key}="yes" (accepted "none", unset)',
     )
+
+
+@pytest.mark.parametrize("live", [True, False])
+def test_a_commented_out_value_behind_a_torn_quote_never_passes_plugins(tmp_path, live):
+    """#364: the accepted value inside the comment overrode the live one."""
+    counts = "zotero-citation-counts@tangzhao20"
+    key = "extensions.citationcounts.autoretrieve"
+    profile = _profile_with(tmp_path, [_addon(BBT, "9.0.77"), _addon(counts)], [])
+    text = f'var r = /\'/; /* old\nuser_pref("{key}", "none");\n*/\n'
+    if live:
+        text = f'user_pref("{key}", "yes");\n{text}'
+    with (profile / "prefs.js").open("a") as prefs:
+        prefs.write(text)
+    probe = doctor._plugins_probe(_facts(profile), tmp_path)
+    expected = (
+        (Result.UNMATCHED, f'Citation counts {key}="yes" (accepted "none", unset)')
+        if live
+        else (
+            Result.UNREACHABLE,
+            f"Citation counts: prefs.js line naming {key} unreadable",
+        )
+    )
+    assert (probe.result, probe.reason) == expected
