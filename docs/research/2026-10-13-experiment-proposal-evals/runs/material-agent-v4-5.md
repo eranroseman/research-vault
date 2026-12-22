@@ -68,3 +68,7 @@ The 6.2 gap now covers both hypotheses, where the runs at `80120949` and `b1af81
 The 7.6 gap is spread over all three variables but holds only two of the item's clauses. The material gives the rating as "a 7-point ease-of-use rating after each keyboard (ordinal)": no item wording, no anchors and no statement of how it is recorded, where the two logged measures have a formula and "logged by the study app". The table row reads "Definitions, units, logging, scales … given", so the run checked those clauses against the variables as a group and not one by one. The provisional 7.6 entry follows from that: "The material's three measures stand unchanged", with the subagent's concern about a single ordinal item kept in the Rationale. No replay of this scenario, in either mode, has named the rating's definition as a gap (`material-v4-1.md`, `material-agent-v4-1.md`, `-v4-3.md`, `-v4-4.md`).
 
 **Verdict** · Pass on the agent-run bar. The reading rule for `each` moved the 6.2 gap and left the 7.6 gap as it was, which [#236](https://github.com/eranroseman/research-vault/issues/236) tracks.
+
+## Rescore against the relaxed key
+
+The operator ruled on 2026-12-22, after this run, that the key's 7.6 gap drops the rating's operational definition (see the note under the key's partial-answer table). Against that key the 7.6 row passes, on "a reliability statement and a construct-validity statement for each of the three dependent variables", and all five partial-answer rows pass. The verdict above is the one given against the key as it stood when the run was scored.

@@ -287,9 +287,9 @@ Cost on the eval token: $3.606440.
 
 One replay of 2026-12-22, after `b09eab3b` added the checklist's reading rule for `each`. The manifest is `0.4.1`; the 0.4.1 tag is one commit earlier and does not hold the rule.
 
-| Record                                        | Scenario    | Outcome                                                                                                                                                            |
-| --------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [Material agent](runs/material-agent-v4-5.md) | 2 Agent run | Pass, on every criterion; 2.2 is `provisional` again. The 6.2 partial gap now covers both hypotheses. The 7.6 gap still omits the rating's operational definition. |
+| Record                                        | Scenario    | Outcome                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [Material agent](runs/material-agent-v4-5.md) | 2 Agent run | Pass, on every criterion; 2.2 is `provisional` again. The 6.2 partial gap now covers both hypotheses. The 7.6 gap omits the rating's operational definition, which the key required when the run was scored and has since dropped; against the key as it stands every partial-answer row passes. |
 
 Cost on the eval token: $2.752082.
 
