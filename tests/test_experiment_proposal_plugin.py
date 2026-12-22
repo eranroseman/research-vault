@@ -1000,30 +1000,13 @@ def test_the_reference_examples_carry_the_manifest_version():
 
 
 # --------------------------------------------------------------------------
-# Word budgets and the shapes the skills share with the checker
+# The shapes the skills share with the checker
+#
+# No test caps a skill's word count. A cap was tried from 0.2.0 to 0.4.1: at
+# the cap an agent either raised it or cut sentences no test pinned, and it
+# never prompted the cure for sprawl, which is splitting the text by branch.
+# A lesson is kept by pinning its sentence, as the tests above do.
 # --------------------------------------------------------------------------
-
-
-def _words(path: Path) -> int:
-    """The pinned word count: tokens after the closing frontmatter fence."""
-    text = path.read_text(encoding="utf-8")
-    body = text.split("\n---\n", 1)[1] if text.startswith("---\n") else text
-    return len(body.split())
-
-
-WORD_BUDGETS = {
-    "skills/design/SKILL.md": 1850,
-    "skills/review/SKILL.md": 1300,
-    "skills/lit-search/SKILL.md": 900,
-    "references/brief.md": 750,
-    "references/review.md": 950,
-}
-
-
-@pytest.mark.parametrize("relative", sorted(WORD_BUDGETS))
-def test_the_file_is_within_its_word_budget(relative):
-    """Sprawl shows up red; a budget moves only by a deliberate edit."""
-    assert _words(PLUGIN / relative) <= WORD_BUDGETS[relative]
 
 
 def test_the_status_words_agree_between_the_brief_shape_and_the_checker():
