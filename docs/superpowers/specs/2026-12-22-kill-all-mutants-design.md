@@ -1,6 +1,6 @@
 # Design: kill all mutants — every unkilled mutant is removed, killed or explained
 
-Date: 2026-12-22. Status: builder-checked, awaiting the maintainer's approval. Size: a project, one spec, several plans (one for the gate work, then one per run of modules). Evidence: `mutation-baseline.txt` and `scripts/mutation_gate.py` at 72c37540, issues #42, #131, #160, #165, #173, #178, #307, #391, #402, the CI logs of the `mutation-gate` job from 2026-09-18 to 2026-12-18, and the triage commits in the history of `mutation-baseline.txt`. This is the separate spec that the retro-fixes design names in its non-goals.
+Date: 2026-12-22. Status: approved 2026-12-22, builder-checked. Size: a project, one spec, several plans (one for the gate work, then one per run of modules). Evidence: `mutation-baseline.txt` and `scripts/mutation_gate.py` at 72c37540, issues #42, #131, #160, #165, #173, #178, #307, #391, #402, the CI logs of the `mutation-gate` job from 2026-09-18 to 2026-12-18, and the triage commits in the history of `mutation-baseline.txt`. This is the separate spec that the retro-fixes design names in its non-goals.
 
 ## Intent
 
