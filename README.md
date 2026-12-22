@@ -261,7 +261,7 @@ A new vault's `.obsidian/` is seeded by `scaffold --with-obsidian` from this dec
 | Iconize                      | `obsidian-icon-folder`              | seeded      | 2.14.7 | MIT                           | personal knowledge management                       |
 | Footnote Shortcut            | `obsidian-footnotes`                | seeded      | 0.2.0  | MIT                           | long-form writing                                   |
 | Better Word Count            | `better-word-count`                 | seeded      | 0.10.1 | MIT                           | long-form writing                                   |
-| Novel word count             | `novel-word-count`                  | seeded      | 5.0.0  | MIT                           | long-form writing                                   |
+| Novel word count             | `novel-word-count`                  | seeded      | 5.1.1  | MIT                           | long-form writing                                   |
 | Hider                        | `obsidian-hider`                    | seeded      | 1.7.1  | MIT                           | personal knowledge management                       |
 | Auto Note Mover              | `auto-note-mover`                   | seeded      | 1.2.0  | MIT                           | personal knowledge management                       |
 | Tasks                        | `obsidian-tasks-plugin`             | seeded      | 8.4.0  | MIT                           | personal knowledge management, daily logs           |

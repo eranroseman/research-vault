@@ -1,16 +1,16 @@
 {
   "repo": "isaaclyman/novel-word-count-obsidian",
-  "tag": "5.0.0",
-  "commit": "5bfba093e619ad9492a73e3db60d0fa26c80f807",
+  "tag": "5.1.1",
+  "commit": "c707c06fecbd14379c6918bfebe142c2a4dee39b",
   "assets": {
-    "main.js": "65d5f85af85d0232ba0dd4050f495749e09d8767da609f8943ca5e27ac3a7461",
-    "manifest.json": "6f258b7381b1086bd9dc9ac148498e08da8f062ab8ca831fb993027b204ef62a",
+    "main.js": "8edd7ea279269a428f2f1d53e2641606c6d77d1b5d16e4492bd65f0d3db08205",
+    "manifest.json": "50c36c51d01787578e2af91b2a22ee4b433f71b329d2727e985d1a981e87a021",
     "styles.css": "378a6d1dfbffd39ab6c155e6a13b99c8d14faa644e32be23db74d9dc95084ab9"
   },
   "licence": "MIT",
   "bundled": [],
   "source": null,
   "redistributable": true,
-  "measured": "2026-11-28",
+  "measured": "2026-12-22",
   "method": "LICENSE at the tag's commit (SPDX read from its text); bundled is the production closure of package-lock.json at the commit, plus each package.json devDependency whose name occurs in main.js, less each of Obsidian's documented externals (the sample plugin's esbuild externals and Node's builtins) that main.js only require()s, each licence read from registry.npmjs.org at its version; main.js scanned for a copyleft licence banner, none found; the assets are the GitHub release artifacts at the tag"
 }

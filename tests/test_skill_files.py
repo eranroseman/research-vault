@@ -196,6 +196,8 @@ def test_setup_vault_seeds_obsidian_and_hands_consent_to_the_trust_prompt():
     )  # named as the command that cannot show whether a plugin loaded
     assert "skipped .obsidian/" in text
     assert "LANG" in text
+    # the seeded Novel word count filters that locale's tag since 5.0.1 (#375)
+    assert "C.UTF-8" not in text
     assert "python3 -m research_vault seal --vault PATH" in text
 
 

@@ -278,7 +278,7 @@ function removeNonCountedContent(content, config) {
     content = content.replace(/(```.+?```)/gims, "");
   }
   if (config.excludeComments) {
-    content = content.replace(/(%%.+?%%|<!--.+?-->)/gims, "");
+    content = content.replace(/(%%.*?%%|<!--.*?-->)/gims, "");
   }
   if (config.excludeNonVisibleLinkPortions) {
     content = content.replace(/\[([^\]]*?)\]\([^\)]*?\)/gim, "$1");
@@ -324,6 +324,7 @@ var $CountType = /* @__PURE__ */ (($CountType2) => {
   $CountType2["Linebreak"] = "linebreak";
   $CountType2["ReadTime"] = "readtime";
   $CountType2["PercentGoal"] = "percentgoal";
+  $CountType2["PercentNoGoal"] = "percentnogoal";
   $CountType2["Note"] = "note";
   $CountType2["Character"] = "character";
   $CountType2["Link"] = "link";
@@ -349,7 +350,8 @@ var UNFORMATTABLE_COUNT_TYPES = [
   "none" /* None */,
   "alias" /* Alias */,
   "filesize" /* FileSize */,
-  "readtime" /* ReadTime */
+  "readtime" /* ReadTime */,
+  "percentgoal" /* PercentGoal */
 ];
 
 // logic/file.ts
@@ -668,7 +670,10 @@ var FileHelper = class {
 };
 
 // logic/locale_format.ts
-var locales = [...navigator.languages, "en-US"];
+var disallowedLocales = ["c"];
+var locales = [...navigator.languages, "en-US"].filter(
+  (it) => !disallowedLocales.contains(it)
+);
 var NumberFormatDefault = new Intl.NumberFormat(locales);
 var NumberFormatDecimal = new Intl.NumberFormat(locales, {
   minimumFractionDigits: 1,
@@ -746,7 +751,8 @@ var COUNT_TYPE_DISPLAY_STRINGS = {
   ["pagedecimal" /* PageDecimal */]: "Page Count (decimal)",
   ["linebreak" /* Linebreak */]: "Line Break Count",
   ["readtime" /* ReadTime */]: "Reading Time",
-  ["percentgoal" /* PercentGoal */]: "% of Word Goal",
+  ["percentnogoal" /* PercentNoGoal */]: "% of Word Goal",
+  ["percentgoal" /* PercentGoal */]: "% of Word Goal / Total Goal",
   ["note" /* Note */]: "Note Count",
   ["character" /* Character */]: "Character Count",
   ["link" /* Link */]: "Link Count",
@@ -766,6 +772,7 @@ var COUNT_TYPE_DESCRIPTIONS = {
   ["linebreak" /* Linebreak */]: "Newlines (\xB6), including empty lines.",
   ["readtime" /* ReadTime */]: "Estimated time to read the note.",
   ["percentgoal" /* PercentGoal */]: "Set a word goal by adding the 'word-goal' property to a note.",
+  ["percentnogoal" /* PercentNoGoal */]: "Set a word goal by adding the 'word-goal' property to a note.",
   ["note" /* Note */]: "Total notes.",
   ["character" /* Character */]: "Total characters (letters, symbols, numbers, and spaces).",
   ["link" /* Link */]: "Total links to other notes.",
@@ -785,7 +792,7 @@ var COUNT_TYPE_DEFAULT_SHORT_SUFFIXES = {
   ["page" /* Page */]: "p",
   ["pagedecimal" /* PageDecimal */]: "p",
   ["linebreak" /* Linebreak */]: "\xB6",
-  ["percentgoal" /* PercentGoal */]: "%",
+  ["percentnogoal" /* PercentNoGoal */]: "%",
   ["note" /* Note */]: "n",
   ["character" /* Character */]: "ch",
   ["link" /* Link */]: "x",
@@ -909,7 +916,7 @@ var NodeLabelHelper = class {
     return `${config.count}${suffix}`;
   }
   getDataTypeLabel(counts, config, abbreviateDescriptions) {
-    var _a, _b;
+    var _a, _b, _c;
     if (!counts || typeof counts.wordCount !== "number") {
       return null;
     }
@@ -957,8 +964,17 @@ var NodeLabelHelper = class {
         }
         const fraction = counts.wordCountTowardGoal / counts.wordGoal;
         const percent = NumberFormatDefault.format(Math.round(fraction * 100));
-        const defaultSuffix = abbreviateDescriptions ? "%" : `% of ${NumberFormatDefault.format(counts.wordGoal)}`;
+        const defaultSuffix = abbreviateDescriptions ? `%${NumberFormatDefault.format(counts.wordGoal)}` : `% of ${NumberFormatDefault.format(counts.wordGoal)}`;
         const suffix = (_a = config.customSuffix) != null ? _a : defaultSuffix;
+        return `${percent}${suffix}`;
+      }
+      case "percentnogoal" /* PercentNoGoal */: {
+        if (!counts.wordGoal || counts.wordGoal <= 0) {
+          return null;
+        }
+        const fraction = counts.wordCountTowardGoal / counts.wordGoal;
+        const percent = NumberFormatDefault.format(Math.round(fraction * 100));
+        const suffix = (_b = config.customSuffix) != null ? _b : "%";
         return `${percent}${suffix}`;
       }
       case "note" /* Note */:
@@ -1040,7 +1056,7 @@ var NodeLabelHelper = class {
         if (!config.frontmatterKey) {
           return null;
         }
-        const value = (_b = counts == null ? void 0 : counts.frontmatter) == null ? void 0 : _b[config.frontmatterKey];
+        const value = (_c = counts == null ? void 0 : counts.frontmatter) == null ? void 0 : _c[config.frontmatterKey];
         if (value === void 0 || value === null) {
           return null;
         }
@@ -2005,7 +2021,7 @@ var NovelWordCountPlugin = class extends import_obsidian6.Plugin {
     });
   }
   async updateDisplayedCounts(file = null) {
-    var _a, _b;
+    var _a, _b, _c;
     const debugEnd = this.debugHelper.debugStart(
       `updateDisplayedCounts [${file == null ? "ALL" : file.path}]`
     );
@@ -2025,6 +2041,7 @@ var NovelWordCountPlugin = class extends import_obsidian6.Plugin {
       "/"
     );
     document.documentElement.style.setProperty("--novel-word-count-opacity", `${this.settings.labelOpacity}`);
+    this.setContainerClass((_a = fileExplorerLeaf == null ? void 0 : fileExplorerLeaf.view) == null ? void 0 : _a.containerEl);
     const drawers = [this.app.workspace.leftSplit, this.app.workspace.rightSplit];
     let hasMobileDrawer = false;
     for (const drawer of drawers) {
@@ -2040,7 +2057,7 @@ var NovelWordCountPlugin = class extends import_obsidian6.Plugin {
     }
     const fileExplorerView = fileExplorerLeaf.view;
     const fileItems = fileExplorerView.fileItems;
-    if (!hasMobileDrawer && ((_a = fileExplorerView == null ? void 0 : fileExplorerView.headerDom) == null ? void 0 : _a.navButtonsEl)) {
+    if (!hasMobileDrawer && ((_b = fileExplorerView == null ? void 0 : fileExplorerView.headerDom) == null ? void 0 : _b.navButtonsEl)) {
       fileExplorerView.headerDom.navButtonsEl.setAttribute(
         "data-novel-word-count-plugin",
         this.nodeLabelHelper.getNodeLabel(vaultCount)
@@ -2070,7 +2087,7 @@ var NovelWordCountPlugin = class extends import_obsidian6.Plugin {
         path
       );
       const item = fileItems[path];
-      ((_b = item.titleEl) != null ? _b : item.selfEl).setAttribute(
+      ((_c = item.titleEl) != null ? _c : item.selfEl).setAttribute(
         "data-novel-word-count-plugin",
         this.nodeLabelHelper.getNodeLabel(counts)
       );
@@ -2098,7 +2115,7 @@ var NovelWordCountPlugin = class extends import_obsidian6.Plugin {
     });
   }
   setContainerClass(container) {
-    if (!container) {
+    if (!container || typeof container.toggleClass !== "function") {
       this.debugHelper.debug("No container was passed to setContainerClass");
       return;
     }

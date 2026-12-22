@@ -163,7 +163,7 @@ cannot be established, or that failed to load on a measured Obsidian version
 | [Iconize](https://github.com/florianwoelki/obsidian-iconize)                             | `obsidian-icon-folder`        | Florian Woelki                                              | MIT     | 2.14.7 |
 | [Footnote Shortcut](https://github.com/michabrugger/obsidian-footnotes)                  | `obsidian-footnotes`          | Alexis Rondeau, Micha Brugger, Jason Qin                    | MIT     | 0.2.0  |
 | [Better Word Count](https://github.com/lukeleppan/better-word-count)                     | `better-word-count`           | Luke Leppan                                                 | MIT     | 0.10.1 |
-| [Novel word count](https://github.com/isaaclyman/novel-word-count-obsidian)              | `novel-word-count`            | Isaac Lyman                                                 | MIT     | 5.0.0  |
+| [Novel word count](https://github.com/isaaclyman/novel-word-count-obsidian)              | `novel-word-count`            | Isaac Lyman                                                 | MIT     | 5.1.1  |
 | [Hider](https://github.com/kepano/obsidian-hider)                                        | `obsidian-hider`              | kepano                                                      | MIT     | 1.7.1  |
 | [Auto Note Mover](https://github.com/farux/obsidian-auto-note-mover)                     | `auto-note-mover`             | faru                                                        | MIT     | 1.2.0  |
 | [Tasks](https://github.com/obsidian-tasks-group/obsidian-tasks)                          | `obsidian-tasks-plugin`       | Clare Macrae and Ilyas Landikov (created by Martin Schenck) | MIT     | 8.4.0  |
