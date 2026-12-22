@@ -1876,7 +1876,8 @@ def test_warn_dedup_collapses_the_re_file_and_keeps_a_competing_notice(
 ):
     """#22: the old `== 1` held on a seeded record alone (network off, no
     rw_csv: nothing minted). The dedup key is (check, target, kind, result,
-    target_hash, notice_class, notice_type, notice_date): a fresh correction
+    target_hash, notice_class, notice_type, notice_date, notice_record): a
+    fresh correction
     filed twice reads one entry; a second run re-filing it (the re-file path)
     still reads one; a correction with another notice date is a new record."""
     warning = {"type": "correction", "notice_date": "2026-01-01"}
@@ -9403,6 +9404,8 @@ _SWAPPED = {
     "URL": "https://arxiv.org/abs/2401.12345",
     "publisher": "arXiv",
 }
+_ARXIV_RECORD = "arXiv record 10.48550/arxiv.2401.12345"
+_VENUE_RECORD = "venue record 10.1145/venue.1234"
 _SWAPPED_ROW = (
     "UNMATCHED preprint-doi swapped2024 — "
     "mismatch — arXiv preprint carries a non-arXiv DOI"
@@ -9481,15 +9484,22 @@ def test_a_mismatched_preprints_skip_outranks_the_rw_legs_warning(
     """The final live/RW reduction keeps #187's order, so no `verified` event
     is minted for an arXiv record whose version leg did not run."""
     skipped = checks.Outcome(
-        "update-notice", "swapped2024", Result.SKIPPED, "no-identifier — v"
+        "update-notice",
+        "swapped2024",
+        Result.SKIPPED,
+        "no-identifier — v",
+        {"record": _ARXIV_RECORD},
     )
     monkeypatch.setattr(checks, "check_update_notice", lambda *_args: skipped)
     lookup = {
         "doi": {"10.48550/arxiv.2401.12345": [{"type": "erratum", "notice_date": None}]}
     }
-    (outcome,) = verify._network_outcomes(net_vault, _SWAPPED, "2026-12-22", lookup)
-    assert outcome.result is Result.SKIPPED
-    assert [w["type"] for w in outcome.extra["warn_notices"]] == ["erratum"]
+    skip, warn = verify._network_outcomes(net_vault, _SWAPPED, "2026-12-22", lookup)
+    assert skip.result is Result.SKIPPED
+    assert warn.reason == f"warn-notice — erratum ({_ARXIV_RECORD})"
+    # The warning's own row is no failed verification on the note.
+    assert verify._projection_identity(skip) is not None
+    assert verify._projection_identity(warn) is None
 
 
 def test_a_warnings_row_names_its_record_in_the_queue_and_the_decision(net_vault):
@@ -9508,3 +9518,169 @@ def test_a_warnings_row_names_its_record_in_the_queue_and_the_decision(net_vault
     assert inbox.load(net_vault)[-1].reason == reason
     _code, blockers = verify.surface_decision("publish", [outcome], warning)
     assert blockers == (f"UNMATCHED update-notice smith2020 — {reason}",)
+
+
+def _registries(monkeypatch, *, retracted=False, message=None, entry=_SWAPPED):
+    """Stub OpenAlex for the arXiv record and Crossref for the venue's."""
+
+    def fake_json(url, vault_root, params=None, headers=None, timeout=10.0):
+        if "doiRA/" in url:
+            doi = url.split("doiRA/")[1]
+            agency = "DataCite" if doi.startswith("10.48550/") else "Crossref"
+            return 200, [{"DOI": doi, "RA": agency}]
+        if "openalex" in url:
+            return 200, {"is_retracted": retracted}
+        return 200, {"message": message or {}}
+
+    monkeypatch.setattr("research_vault.webapi.get_json", fake_json)
+    monkeypatch.setattr("research_vault.lifecycle.lint_lifecycle", lambda *_args: [])
+    monkeypatch.setattr(verify, "_bibliography_entries", lambda _: [dict(entry)])
+
+
+def _notice_blockers(vault, *, network=True, rw_csv=None):
+    _report, effective, _hashes, warning = verify_state(
+        vault, network=network, detection_date="2026-12-22", rw_csv=rw_csv
+    )
+    _code, blockers = verify.surface_decision("publish", effective, warning)
+    prefix = "UNMATCHED update-notice swapped2024 — "
+    return [row.removeprefix(prefix) for row in blockers if row.startswith(prefix)]
+
+
+def _ack_notice(vault, reason):
+    (finding,) = [
+        f
+        for f in inbox.open_entries(vault)
+        if f.check == "update-notice" and f.reason == reason
+    ]
+    inbox.append_ack(vault, finding.id, "manual — reviewed", "human:eran")
+    return finding
+
+
+_RETRACTED_BY = {"relation": {"is-retracted-by": [{"id": "10.1145/r"}]}}
+_ARXIV_RETRACTION = f"retracted — retraction ({_ARXIV_RECORD})"
+_VENUE_RETRACTION = f"retracted — retraction ({_VENUE_RECORD})"
+
+
+@pytest.mark.parametrize("arxiv_first", [True, False])
+def test_an_ack_on_one_records_retraction_leaves_the_others(
+    net_vault, monkeypatch, arxiv_first
+):
+    """#187: two undated retractions share class, type and date; the record
+    tells them apart, whichever is found first."""
+    _add_entries(net_vault, _SWAPPED)
+    states = [
+        ({"retracted": True}, _ARXIV_RETRACTION),
+        ({"message": _RETRACTED_BY}, _VENUE_RETRACTION),
+    ]
+    (first, first_row), (second, second_row) = states if arxiv_first else states[::-1]
+    _registries(monkeypatch, **first)
+    assert _notice_blockers(net_vault) == [first_row]
+    _ack_notice(net_vault, first_row)
+    assert _notice_blockers(net_vault) == []
+    _registries(monkeypatch, **first, **second)
+    assert _notice_blockers(net_vault) == [second_row]
+    _registries(monkeypatch, **second)
+    assert _notice_blockers(net_vault) == [second_row]
+    _ack_notice(net_vault, second_row)
+    assert _notice_blockers(net_vault) == []
+
+
+def test_both_records_retracted_at_once_are_two_rows_and_two_acks(
+    net_vault, monkeypatch
+):
+    _add_entries(net_vault, _SWAPPED)
+    dated = {"type": "retraction", "updated": {"date-parts": [[2024, 1, 1]]}}
+    _registries(monkeypatch, retracted=True, message={"updated-by": [dated]})
+    both = [_VENUE_RETRACTION, _ARXIV_RETRACTION]
+    assert _notice_blockers(net_vault) == both
+    _ack_notice(net_vault, both[0])
+    assert _notice_blockers(net_vault) == both[1:]
+    _ack_notice(net_vault, both[1])
+    assert _notice_blockers(net_vault) == []
+
+
+@pytest.mark.parametrize(
+    ("nature", "code"), [("Retraction", "retracted"), ("Correction", "warn-notice")]
+)
+def test_an_offline_rw_row_on_each_record_needs_its_own_ack(
+    fixture_vault, tmp_path, nature, code
+):
+    """Two Retraction Watch rows of one date, one per record; a warning has the
+    same identity as a blocking notice."""
+    _add_entries(fixture_vault, _SWAPPED)
+    header = "RetractionNature,RetractionDate,OriginalPaperDOI,OriginalPaperPubMedID"
+    arxiv = f"{nature},1/2/2024,10.48550/arXiv.2401.12345,"
+    venue = f"{nature},1/2/2024,10.1145/venue.1234,"
+    rw_csv = tmp_path / "rw.csv"
+
+    def blockers(*rows):
+        rw_csv.write_text("\n".join([header, *rows]) + "\n")
+        return _notice_blockers(fixture_vault, network=False, rw_csv=rw_csv)
+
+    arxiv_row, venue_row = (
+        f"{code} — {nature.lower()} ({record})"
+        for record in (_ARXIV_RECORD, _VENUE_RECORD)
+    )
+    assert blockers(arxiv) == [arxiv_row]
+    _ack_notice(fixture_vault, arxiv_row)
+    assert blockers(arxiv, venue) == [venue_row]
+    _ack_notice(fixture_vault, venue_row)
+    assert blockers(arxiv, venue) == []
+
+
+@pytest.mark.parametrize("retracted", [True, False])
+def test_an_ack_on_the_arxiv_row_leaves_the_venues_correction(
+    net_vault, monkeypatch, retracted
+):
+    """The arXiv record's retraction, or its version leg's skip, outranks the
+    venue's warning; acknowledging it must not take the warning with it."""
+    _add_entries(net_vault, _SWAPPED)
+    message = {"updated-by": [{"type": "correction"}]}
+    correction = f"warn-notice — correction ({_VENUE_RECORD})"
+    _registries(monkeypatch, retracted=retracted, message=message)
+    assert correction in _notice_blockers(net_vault)
+    _ack_notice(
+        net_vault,
+        _ARXIV_RETRACTION
+        if retracted
+        else f"no-identifier — item has no local version ({_ARXIV_RECORD})",
+    )
+    assert _notice_blockers(net_vault) == [correction]
+    _ack_notice(net_vault, correction)
+    assert _notice_blockers(net_vault) == []
+
+
+@pytest.mark.parametrize(
+    "fields", [{"publisher": "arXiv"}, {"publisher": "ACM"}], ids=["flagged", "plain"]
+)
+def test_an_existing_ack_stands_for_an_entry_with_one_record(
+    net_vault, monkeypatch, fields
+):
+    """The finding id spells no record, so an ack filed before #187 is read
+    and closes the same notice."""
+    entry = {"id": "swapped2024", "type": "article", "DOI": "10.1145/venue.1234"}
+    entry |= fields
+    _add_entries(net_vault, entry)
+    _registries(monkeypatch, message=_RETRACTED_BY, entry=entry)
+    target_hash = _target_hash(
+        net_vault, _outcome("update-notice", "swapped2024", Result.UNMATCHED, "manual")
+    )
+    finding = inbox.append_entry(
+        net_vault,
+        "update-notice",
+        "swapped2024",
+        Result.UNMATCHED,
+        "retracted — retraction",
+        date="2026-10-01",
+        target_hash=target_hash,
+        notice_class="blocking",
+        notice_type="retraction",
+    )
+    scope = hashlib.sha256(target_hash.encode()).hexdigest()[:16]
+    assert finding.id == (
+        "update-notice/kind-10:identifier;target-11:swapped2024/2026-10-01"
+        f"/blocking/retraction/unknown/scope-{scope}"
+    )
+    assert _notice_blockers(net_vault) == ["retracted — retraction"]
+    inbox.append_ack(net_vault, finding.id, "manual — reviewed", "human:eran")
+    assert _notice_blockers(net_vault) == []

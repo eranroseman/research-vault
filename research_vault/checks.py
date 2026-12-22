@@ -810,7 +810,11 @@ def _record_entries(entry: dict) -> list[tuple[str, dict]] | None:
     """The records `update-notice` reads for an entry `preprint-doi` flags,
     each as its label and an entry of its own: the arXiv record, where the
     entry names its identifier, then the record of the DOI it carries. None for
-    every other entry, which has the one record its DOI names."""
+    every other entry, which has the one record its DOI names.
+
+    The label tells two records apart and is part of an acknowledgment's
+    identity, so a sole record's is empty: its notices are what they are for
+    any other entry, and acknowledged as those are."""
     doi, pmid = _entry_identifiers(entry)
     if doi is None or check_preprint_doi(entry).result is not Result.UNMATCHED:
         return None
@@ -826,17 +830,22 @@ def _record_entries(entry: dict) -> list[tuple[str, dict]] | None:
             )
         )
     host = "venue" if _arxiv_identifier(doi) is None else "arXiv"
-    records.append((f"{host} record {doi}", {"id": target, "DOI": doi, "PMID": pmid}))
+    label = f"{host} record {doi}" if records else ""
+    records.append((label, {"id": target, "DOI": doi, "PMID": pmid}))
     return records
 
 
 def has_both_records(entry: dict) -> bool:
-    """Whether `update-notice` reads this entry's arXiv and carried-DOI records."""
+    """Whether `preprint-doi` flags this entry, so that `update-notice` reads its
+    arXiv record beside its DOI's."""
     return _record_entries(entry) is not None
 
 
 def _from_record(outcome: Outcome, label: str) -> Outcome:
-    """The outcome with its reason and its warnings naming their record."""
+    """The outcome with its reason, its `extra` and its warnings naming their
+    record, where the entry has two."""
+    if not label:
+        return outcome
     extra = dict(outcome.extra)
     warnings = extra.get("warn_notices")
     if isinstance(warnings, list):
@@ -844,6 +853,7 @@ def _from_record(outcome: Outcome, label: str) -> Outcome:
     reason = outcome.reason
     if outcome.result is not Result.MATCHED:
         reason = f"{reason} ({label})"
+        extra["record"] = label
     return Outcome(outcome.check, outcome.target, outcome.result, reason, extra)
 
 
@@ -1092,13 +1102,78 @@ def check_rw_batch(entry: dict, rw: dict, detection_date: str) -> Outcome | None
     return None
 
 
+def _blocking_notices(outcome: Outcome) -> list[Outcome]:
+    """The outcome if it is a blocking notice, and the other record's notice a
+    reduction already set beside it."""
+    if (
+        outcome.result is not Result.UNMATCHED
+        or outcome.extra.get("class") != "blocking"
+    ):
+        return []
+    other = outcome.extra.get("other_record")
+    if not isinstance(other, Mapping):
+        return [outcome]
+    return [
+        outcome,
+        Outcome(
+            outcome.check,
+            outcome.target,
+            Result.UNMATCHED,
+            other["reason"],
+            other["extra"],
+        ),
+    ]
+
+
+def _latest_notice(blocking: list[Outcome]) -> Outcome:
+    return max(
+        blocking,
+        key=lambda outcome: (
+            outcome.extra.get("notice_date") is not None,
+            outcome.extra.get("notice_date") or "",
+            outcome.extra.get("type") or "",
+        ),
+    )
+
+
+def record_rows(outcome: Outcome) -> list[Outcome]:
+    """The rows one reduced outcome is reported and acknowledged as.
+
+    An entry with two records gets a row of its own for the other record's
+    blocking notice and for each warning, so that acknowledging one row leaves
+    the others standing (#187). A MATCHED outcome is never acknowledged and
+    keeps its warnings."""
+    if outcome.extra.get("record") is None:
+        return [outcome]
+    extra = dict(outcome.extra)
+    warnings = extra.pop("warn_notices", [])
+    extra.pop("other_record", None)
+    rows = [
+        Outcome(outcome.check, outcome.target, outcome.result, outcome.reason, extra),
+        *_blocking_notices(outcome)[1:],
+    ]
+    rows += [
+        Outcome(
+            outcome.check,
+            outcome.target,
+            Result.UNMATCHED,
+            warn_reason(warning),
+            {"class": "warn", **warning},
+        )
+        for warning in _merge_warn_notices(warnings)
+    ]
+    return rows
+
+
 def reduce_update_notice_outcomes(
     live: Outcome | None, rw: Outcome | None, *, both_records: bool = False
 ) -> Outcome | None:
     """Reduce live/RW notice legs to one deterministic outcome for orchestration.
 
     ``both_records`` ranks SKIPPED above MATCHED: where an entry has two
-    records, one that was not checked is not covered by the other's pass."""
+    records, one that was not checked is not covered by the other's pass.
+    Where both hold a blocking notice, the one not chosen rides in the
+    outcome's ``other_record``, for `record_rows`."""
     outcomes = [outcome for outcome in (live, rw) if isinstance(outcome, Outcome)]
     if not outcomes:
         return None
@@ -1115,21 +1190,12 @@ def reduce_update_notice_outcomes(
     warnings = _merge_warn_notices(
         *(outcome.extra.get("warn_notices", []) for outcome in outcomes)
     )
-    blocking = [
-        outcome
-        for outcome in outcomes
-        if outcome.result is Result.UNMATCHED
-        and outcome.extra.get("class") == "blocking"
-    ]
+    blocking = [notice for outcome in outcomes for notice in _blocking_notices(outcome)]
+    others: list[Outcome] = []
     if blocking:
-        chosen = max(
-            blocking,
-            key=lambda outcome: (
-                outcome.extra.get("notice_date") is not None,
-                outcome.extra.get("notice_date") or "",
-                outcome.extra.get("type") or "",
-            ),
-        )
+        chosen = _latest_notice(blocking)
+        chosen_record = chosen.extra.get("record")
+        others = [o for o in blocking if o.extra.get("record") != chosen_record]
     else:
         chosen = next(
             (
@@ -1156,4 +1222,15 @@ def reduce_update_notice_outcomes(
         extra["warn_notices"] = warnings
     else:
         extra.pop("warn_notices", None)
+    extra.pop("other_record", None)
+    if others:
+        other = _latest_notice(others)
+        extra["other_record"] = {
+            "reason": other.reason,
+            "extra": {
+                key: value
+                for key, value in other.extra.items()
+                if key not in {"warn_notices", "other_record"}
+            },
+        }
     return outcome_from_record(record)

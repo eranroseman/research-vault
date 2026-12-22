@@ -1699,3 +1699,40 @@ def test_an_outcome_carries_the_reason_the_queue_will_hold():
     """Every printer and hash reads the outcome's reason too, not only the queue."""
     row = Outcome("tree", "vault", Result.UNMATCHED, "schema-violation — caf\udce9")
     assert row.reason == "schema-violation — caf\\udce9"
+
+
+def test_a_notices_record_round_trips_and_separates_ids_and_acks(fixture_vault):
+    """#187: one notice on each of an entry's two records, alike in all else.
+    A classless row, an outage or a version mismatch, names its record too."""
+    where = (fixture_vault, "update-notice", "smith2020")
+
+    def file(record, **notice):
+        return inbox.append_entry(
+            *where,
+            Result.UNMATCHED,
+            "manual — notice",
+            date="2026-08-16",
+            notice_record=record,
+            **notice,
+        )
+
+    for notice in ({"notice_class": "warn", "notice_type": "erratum"}, {}):
+        first, second = (
+            file("arXiv record a", **notice),
+            file("venue record b", **notice),
+        )
+        assert first.id != second.id
+        assert "record-" not in file(None, **notice).id
+        inbox.append_ack(fixture_vault, first.id, "manual — ok", "human:eran")
+        assert inbox.load(fixture_vault)[-1].notice_record == "arXiv record a"
+        assert inbox.is_acknowledged(
+            *where, None, notice_record="arXiv record a", **notice
+        )
+        for other in ("venue record b", None):
+            assert not inbox.is_acknowledged(
+                *where, None, notice_record=other, **notice
+            )
+    with pytest.raises(ValueError, match="valid only for update-notice"):
+        inbox.append_entry(
+            fixture_vault, "quote", "x", Result.UNMATCHED, "manual", notice_record="r"
+        )

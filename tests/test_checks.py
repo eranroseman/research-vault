@@ -2093,6 +2093,7 @@ def test_update_notice_a_retraction_on_either_record_blocks_and_names_it(
         "type": "retraction",
         "notice_date": None,
         "detection_date": "2026-08-16",
+        "record": record,
     }
 
 
@@ -2242,6 +2243,46 @@ def test_rw_batch_looks_up_both_records_of_a_mismatched_preprint(index, record):
     assert (outcome.target, outcome.result) == ("swapped", Result.UNMATCHED)
     assert outcome.reason == f"retracted — retraction ({record})"
     assert checks.check_rw_batch(_swapped(), {"doi": {}}, "2026-08-16") is None
+
+
+def test_a_sole_records_notices_carry_no_record(net_vault, monkeypatch):
+    """arXiv provenance that names no identifier leaves the venue record alone:
+    a notice there keeps the reason and the identity it has for any entry."""
+    entry = {"id": "x", "DOI": _VENUE_DOI, "publisher": "arXiv"}
+    _both(monkeypatch, works=_crossref_update("retraction"))
+    flagged = checks.check_update_notice(net_vault, entry, "2026-08-16")
+    plain = checks.check_update_notice(
+        net_vault, {"id": "x", "DOI": _VENUE_DOI}, "2026-08-16"
+    )
+    assert flagged == plain
+    rw = {"doi": {_VENUE_DOI: [{"type": "erratum", "notice_date": None}]}}
+    outcome = checks.check_rw_batch(entry, rw, "2026-08-16")
+    assert outcome.extra["warn_notices"] == [{"type": "erratum", "notice_date": None}]
+
+
+def test_the_latest_notice_of_each_record_survives_every_reduction(
+    net_vault, monkeypatch
+):
+    """The live and RW legs each hold a notice for both records; the final
+    reduction keeps one row per record, and a warning a row of its own."""
+    _both(monkeypatch, retracted=True, works=_crossref_update("retraction"))
+    entry = _swapped()
+    dated = {"type": "withdrawal", "notice_date": "2024-01-01"}
+    older = {"type": "removal", "notice_date": "2023-01-01"}
+    erratum = {"type": "erratum", "notice_date": None}
+    rw = {"doi": {_ARXIV_DOI: [older], _VENUE_DOI: [dated, erratum]}}
+    reduced = checks.reduce_update_notice_outcomes(
+        checks.check_update_notice(net_vault, entry, "2026-08-16"),
+        checks.check_rw_batch(entry, rw, "2026-08-16"),
+        both_records=True,
+    )
+    rows = checks.record_rows(reduced)
+    assert [(row.result, row.reason) for row in rows] == [
+        (Result.UNMATCHED, f"retracted — withdrawal (venue record {_VENUE_DOI})"),
+        (Result.UNMATCHED, f"retracted — removal (arXiv record {_ARXIV_DOI})"),
+        (Result.UNMATCHED, f"warn-notice — erratum (venue record {_VENUE_DOI})"),
+    ]
+    assert not any({"warn_notices", "other_record"} & set(row.extra) for row in rows)
 
 
 def test_both_records_rank_a_skip_above_a_match():

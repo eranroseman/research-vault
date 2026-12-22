@@ -588,7 +588,8 @@ def _bibliography_entries(bib):
 
 
 def _network_outcomes(vault_root, entry, detection_date, notice_lookup):
-    """Produce one reduced update-notice outcome for a bibliography entry."""
+    """Reduce a bibliography entry's update-notice legs to one outcome, or to
+    the rows its two records need (`checks.record_rows`)."""
     if entry.get("_discovery_unreachable") and not (
         entry.get("DOI") or entry.get("doi")
     ):
@@ -608,7 +609,7 @@ def _network_outcomes(vault_root, entry, detection_date, notice_lookup):
     reduced = checks.reduce_update_notice_outcomes(
         live, rw_leg, both_records=checks.has_both_records(entry)
     )
-    return [reduced] if reduced is not None else []
+    return checks.record_rows(reduced) if reduced is not None else []
 
 
 def _offline_network_outcomes(entry, detection_date, notice_lookup):
@@ -618,7 +619,7 @@ def _offline_network_outcomes(entry, detection_date, notice_lookup):
         else None
     )
     if rw_leg is not None:
-        return [rw_leg]
+        return checks.record_rows(rw_leg)
     return [
         checks.Outcome(
             "update-notice",
@@ -630,17 +631,18 @@ def _offline_network_outcomes(entry, detection_date, notice_lookup):
     ]
 
 
-# The annotation pins the ARITY (exactly three), which is what the splat at the
+# The annotation pins the ARITY (exactly four), which is what the splat at the
 # is_acknowledged call site needs; the element types stay Any because they are read
 # straight off the JSON extra mapping and nothing here verifies them. Claiming
 # `str | None` would be asserted, not verified.
-def _notice_fingerprint(outcome) -> tuple[Any, Any, Any]:
+def _notice_fingerprint(outcome) -> tuple[Any, Any, Any, Any]:
     if outcome.check != "update-notice":
-        return None, None, None
+        return None, None, None, None
     return (
         outcome.extra.get("class"),
         outcome.extra.get("type"),
         outcome.extra.get("notice_date"),
+        outcome.extra.get("record"),
     )
 
 
@@ -662,6 +664,9 @@ def _effective(outcomes, hashes, vault_root):
 
 def _projection_identity(outcome):
     if outcome.check == "update-notice":
+        # A warning in a row of its own is still no failed verification.
+        if outcome.extra.get("class") == "warn":
+            return None
         return outcome.target, outcome.check
     if outcome.check == "quote" and isinstance(outcome.target, str):
         comparison_target = outcome.extra.get("target", "managed-region")
@@ -753,6 +758,7 @@ def _warning_effectiveness(outcomes, hashes, vault_root):
                 "warn",
                 warning_type,
                 notice_date,
+                warning.get("record"),
                 target_kind=outcome.target_kind,
             )
             frozen[(id(outcome), index)] = effective
@@ -788,12 +794,15 @@ def _file_effects(vault_root, effective, hashes, warning_effective, detection_da
                 entry.notice_class,
                 entry.notice_type,
                 entry.notice_date,
+                entry.notice_record,
             )
         )
     for outcome in effective:
         target_hash = hashes[id(outcome)]
         if outcome.result is not Result.MATCHED:
-            notice_class, notice_type, notice_date = _notice_fingerprint(outcome)
+            notice_class, notice_type, notice_date, notice_record = _notice_fingerprint(
+                outcome
+            )
             key = _filing_key(outcome, target_hash)
             if key not in open_keys:
                 inbox.append_entry(
@@ -807,6 +816,7 @@ def _file_effects(vault_root, effective, hashes, warning_effective, detection_da
                     notice_class=notice_class,
                     notice_type=notice_type,
                     notice_date=notice_date,
+                    notice_record=notice_record,
                     detection_date=(
                         outcome.extra.get("detection_date", detection_date)
                         if notice_class is not None
@@ -822,6 +832,7 @@ def _file_effects(vault_root, effective, hashes, warning_effective, detection_da
             if not isinstance(warning_type, str):
                 continue
             notice_date = warning.get("notice_date")
+            notice_record = warning.get("record")
             key = (
                 outcome.check,
                 outcome.target,
@@ -831,6 +842,7 @@ def _file_effects(vault_root, effective, hashes, warning_effective, detection_da
                 "warn",
                 warning_type,
                 notice_date,
+                notice_record,
             )
             if key not in open_keys:
                 inbox.append_entry(
@@ -844,6 +856,7 @@ def _file_effects(vault_root, effective, hashes, warning_effective, detection_da
                     notice_class="warn",
                     notice_type=warning_type,
                     notice_date=notice_date,
+                    notice_record=notice_record,
                     detection_date=warning.get("detection_date", detection_date),
                     target_kind=outcome.target_kind,
                 )

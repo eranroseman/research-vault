@@ -137,6 +137,7 @@ _FINDING_OPTIONAL_FIELDS = {
     "notice-class",
     "notice-type",
     "notice-date",
+    "notice-record",
     "detection-date",
 }
 _ACK_OPTIONAL_FIELDS = {
@@ -145,6 +146,7 @@ _ACK_OPTIONAL_FIELDS = {
     "notice-class",
     "notice-type",
     "notice-date",
+    "notice-record",
 }
 _NOTICE_TYPES = {
     "blocking": {"retraction", "partial_retraction", "removal", "withdrawal"},
@@ -171,7 +173,19 @@ class Finding:
     notice_class: str | None = None
     notice_type: str | None = None
     notice_date: str | None = None
+    # Which record the notice is on, where the entry has two (#187).
+    notice_record: str | None = None
     detection_date: str | None = None
+
+    @property
+    def fingerprint(self) -> tuple[str | None, ...]:
+        """What tells one update notice from another on the same target."""
+        return (
+            self.notice_class,
+            self.notice_type,
+            self.notice_date,
+            self.notice_record,
+        )
 
 
 def validate_reason(reason: str) -> str:
@@ -289,6 +303,14 @@ def _validate_notice_fingerprint(
     return notice_class, notice_type, notice_date, detection_date
 
 
+def _validate_record(check, notice_record) -> str | None:
+    """An outage or a version mismatch names its record too, with no class."""
+    notice_record = _validate_optional_text("notice_record", notice_record)
+    if notice_record is not None and check != "update-notice":
+        raise ValueError("notice_record is valid only for update-notice")
+    return notice_record
+
+
 def _validate_notice_record(result, notice_class) -> None:
     if notice_class is None:
         return
@@ -348,11 +370,15 @@ def finding_id(
     notice_date,
     target_kind="identifier",
     reason=None,
+    notice_record=None,
 ) -> str:
     identity = f"kind-{len(target_kind)}:{target_kind};target-{len(target)}:{target}"
     finding_id = f"{check}/{identity}/{date}"
     if notice_class is not None:
         finding_id += f"/{notice_class}/{notice_type}/{notice_date or 'unknown'}"
+    if notice_record is not None:
+        discriminator = hashlib.sha256(notice_record.encode()).hexdigest()[:16]
+        finding_id += f"/record-{discriminator}"
     if target_hash is not None:
         discriminator = hashlib.sha256(target_hash.encode()).hexdigest()[:16]
         finding_id += f"/scope-{discriminator}"
@@ -379,6 +405,7 @@ def append_entry(
     detection_date: str | None = None,
     target_kind: str = "identifier",
     durable: bool = False,
+    notice_record: str | None = None,
 ) -> Finding:
     """Append a finding record and return its immutable representation."""
     check = _validate_text("check", check)
@@ -402,6 +429,7 @@ def append_entry(
             detection_date,
         )
     )
+    notice_record = _validate_record(check, notice_record)
     _validate_notice_record(result, notice_class)
     entry = Finding(
         id=finding_id(
@@ -414,6 +442,7 @@ def append_entry(
             notice_date,
             target_kind,
             reason,
+            notice_record,
         ),
         check=check,
         target=target,
@@ -426,6 +455,7 @@ def append_entry(
         notice_class=notice_class,
         notice_type=notice_type,
         notice_date=notice_date,
+        notice_record=notice_record,
         detection_date=detection_date,
     )
     fields = [
@@ -441,6 +471,7 @@ def append_entry(
         ("notice-class", entry.notice_class),
         ("notice-type", entry.notice_type),
         ("notice-date", entry.notice_date),
+        ("notice-record", entry.notice_record),
         ("detection-date", entry.detection_date),
     ]
     queue_path, created = _prepare_append(vault)
@@ -489,7 +520,7 @@ def append_ack(
         target_hash = finding.target_hash
     elif target_hash != finding.target_hash:
         raise ValueError("acknowledgment target hash does not match finding")
-    fingerprint = (finding.notice_class, finding.notice_type, finding.notice_date)
+    fingerprint = finding.fingerprint[:3]
     supplied = (notice_class, notice_type, notice_date)
     if notice_class is None and notice_type is None and notice_date is None:
         notice_class, notice_type, notice_date = fingerprint
@@ -505,6 +536,7 @@ def append_ack(
         notice_class=notice_class,
         notice_type=notice_type,
         notice_date=notice_date,
+        notice_record=finding.notice_record,
     )
     fields = [
         ("ack", entry.ack_of),
@@ -515,6 +547,7 @@ def append_ack(
         ("notice-class", entry.notice_class),
         ("notice-type", entry.notice_type),
         ("notice-date", entry.notice_date),
+        ("notice-record", entry.notice_record),
     ]
     queue_path, _created = _prepare_append(vault)
     with queue_path.open("a", encoding="utf-8", newline="") as queue:
@@ -585,12 +618,13 @@ def load(vault) -> list[Finding]:
                     for entry in candidates
                     if entry.target_hash == data.get("target-hash")
                     and entry.target_kind == data.get("target-kind", "identifier")
-                    and (
-                        entry.notice_class,
-                        entry.notice_type,
-                        entry.notice_date,
+                    and entry.fingerprint
+                    == (
+                        notice_class,
+                        notice_type,
+                        notice_date,
+                        data.get("notice-record"),
                     )
-                    == (notice_class, notice_type, notice_date)
                 ]
                 if len(coherent) != 1:
                     raise ValueError(
@@ -611,6 +645,7 @@ def load(vault) -> list[Finding]:
                     notice_class=notice_class,
                     notice_type=notice_type,
                     notice_date=notice_date,
+                    notice_record=data.get("notice-record"),
                 )
             )
         elif "id" in data:
@@ -640,6 +675,7 @@ def load(vault) -> list[Finding]:
                     )
                 )
                 validate_reason(data["reason"])
+                notice_record = _validate_record(check, data.get("notice-record"))
                 _validate_notice_record(data["result"], notice_class)
                 expected_id = finding_id(
                     check,
@@ -651,6 +687,7 @@ def load(vault) -> list[Finding]:
                     notice_date,
                     target_kind,
                     data["reason"],
+                    notice_record,
                 )
                 if data["id"] != expected_id:
                     raise ValueError("finding id does not match fields")
@@ -672,6 +709,7 @@ def load(vault) -> list[Finding]:
                     notice_class=notice_class,
                     notice_type=notice_type,
                     notice_date=notice_date,
+                    notice_record=notice_record,
                     detection_date=detection_date,
                 )
             )
@@ -682,11 +720,6 @@ def load(vault) -> list[Finding]:
 
 def _scope_acknowledged(entries: list[Finding], finding: Finding) -> bool:
     """Whether a human ack closes this exact standing scope."""
-    fingerprint = (
-        finding.notice_class,
-        finding.notice_type,
-        finding.notice_date,
-    )
     if finding.check == "update-notice" and finding.notice_class is None:
         # Legacy rows did not persist a discriminator. Close only an
         # unambiguous directly referenced row; never let it stand for a later
@@ -725,18 +758,14 @@ def _scope_acknowledged(entries: list[Finding], finding: Finding) -> bool:
         and entry.target_kind == finding.target_kind
         and scope_id(entry.check, entry.target, entry.target_hash) == wanted
         and (
-            finding.check != "update-notice"
-            or (entry.notice_class, entry.notice_type, entry.notice_date) == fingerprint
+            finding.check != "update-notice" or entry.fingerprint == finding.fingerprint
         )
     }
     return any(
         ack.ack_of in scope_ids
         and ack.actor.startswith("human:")
         and scope_id(finding.check, finding.target, ack.target_hash) == wanted
-        and (
-            finding.check != "update-notice"
-            or (ack.notice_class, ack.notice_type, ack.notice_date) == fingerprint
-        )
+        and (finding.check != "update-notice" or ack.fingerprint == finding.fingerprint)
         for ack in entries
     )
 
@@ -749,6 +778,7 @@ def is_acknowledged(
     notice_class=None,
     notice_type=None,
     notice_date=None,
+    notice_record=None,
     target_kind="identifier",
 ) -> bool:
     """Return whether a standing scope acknowledgement matches this hash."""
@@ -767,12 +797,8 @@ def is_acknowledged(
             and entry.target_kind == target_kind
             and (
                 check != "update-notice"
-                or (
-                    entry.notice_class,
-                    entry.notice_type,
-                    entry.notice_date,
-                )
-                == (notice_class, notice_type, notice_date)
+                or entry.fingerprint
+                == (notice_class, notice_type, notice_date, notice_record)
             )
         ),
         None,
