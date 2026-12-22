@@ -656,10 +656,7 @@ def _drop_orphaned_entries(vault: Path) -> list[Outcome]:
         if set(entries) - keep:
             bibliography.update(vault, {}, keep=keep)
     except bibliography.BibliographyError as error:
-        code = "outage" if error.result is Result.UNREACHABLE else "schema-violation"
-        return [
-            Outcome(CHECK, bibliography.BIB_PATH, error.result, f"{code} — {error}")
-        ]
+        return [capture._csl_fault(CHECK, error)]
     return []
 
 

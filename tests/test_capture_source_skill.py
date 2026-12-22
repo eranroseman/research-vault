@@ -29,6 +29,13 @@ def test_capture_source_keeps_the_kept_rules():
         # The exact line capture prints (its `_refused` reason): the table
         # once carried a `re-keyed` row capture never emitted.
         "`UNMATCHED KEY — re-keyed — old → new; run propagate`",
+        # #290, #273: lines capture prints that the table left out.
+        "`UNMATCHED KEY — mismatch — item.export returned no entry for KEY`",
+        "`UNMATCHED KEY — not-admitted — note records item X, Zotero item is Y`",
+        "`UNMATCHED KEY — database-changed — note records …`",
+        "`MATCHED system/bibliography.json — matched`",
+        "`UNMATCHED system/bibliography.json — schema-violation — …`",
+        "`UNREACHABLE system/bibliography.json — outage — …`",
         "a SKIPPED line is never filed",
         "any other control character (U+0000–U+001F, U+007F) is dropped",
         "no-fulltext",

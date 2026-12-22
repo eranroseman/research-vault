@@ -407,15 +407,20 @@ def _capture_exported(
     return rows
 
 
+def _csl_fault(check: str, error: bibliography.BibliographyError) -> Outcome:
+    """The CSL file's row under bibliography's own verdict: a file nobody could
+    read is an outage, an invalid one a schema violation (ADR 0002)."""
+    code = "outage" if error.result is Result.UNREACHABLE else "schema-violation"
+    return Outcome(check, CSL_TARGET, error.result, f"{code} — {error}")
+
+
 def _update_csl(vault: Path, rendered_entries: Mapping[str, dict]) -> Outcome:
     """The CSL file's row: the rendered entries rewritten, every other captured
     key's entry kept as it stands, the rest dropped."""
     try:
         bibliography.update(vault, rendered_entries, keep=_captured_keys(vault))
     except bibliography.BibliographyError as error:
-        return Outcome(
-            CHECK, CSL_TARGET, Result.UNMATCHED, f"schema-violation — {error}"
-        )
+        return _csl_fault(CHECK, error)
     return Outcome(CHECK, CSL_TARGET, Result.MATCHED, "matched")
 
 

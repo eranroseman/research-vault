@@ -2041,6 +2041,25 @@ def test_an_invalid_csl_file_is_a_schema_violation_and_is_left_as_it_stands(
     assert csl.read_bytes() == b"{not json"
 
 
+def test_a_csl_file_that_cannot_be_read_is_an_outage_not_a_verdict(
+    tmp_vault, monkeypatch
+):
+    """#290, ADR 0002: the row carries bibliography's own verdict, as
+    propagate's does; an unread file is no schema violation."""
+    fake = _canned_run(canned_item(FakeZotero()))
+    client = _client(monkeypatch, fake)
+    csl = tmp_vault / "system" / "bibliography.json"
+    csl.parent.mkdir(parents=True, exist_ok=True)
+    csl.write_bytes(b"\xff")
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8"])
+    assert (outcomes[-1].target, outcomes[-1].result, outcomes[-1].reason) == (
+        capture.CSL_TARGET,
+        Result.UNREACHABLE,
+        "outage — bibliography is unreadable",
+    )
+    assert csl.read_bytes() == b"\xff"
+
+
 def test_an_entry_does_not_move_when_its_notes_render_fails(tmp_vault, monkeypatch):
     """The entry joins the CSL file only when its note now records its
     hash. A recapture whose render is held (here an unreadable ledger, an
