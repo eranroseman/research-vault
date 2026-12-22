@@ -159,22 +159,22 @@ No repository code. The build records the decisions in the handoff and files the
 
 ## Dropped items
 
-| Item | Why it drops |
-|---|---|
-| 6 | CI and local checks already run one command. Phase 2 makes that command pre-commit. |
-| 8, 14, 31 | The 6.3.0 fork's full-code plans are gone. 7.0.1 plans carry signatures and test names only. |
-| 9 | bc6cf790 fixed it narrowly. Phase 2's isolated mypy environment removes the cause. |
-| 10 | The empty `GIT_EXTERNAL_DIFF` is the security-guidance plugin's own hardening (2.0.27 `llm.py:2457-2464`), not local config. |
-| 17, 19 | Retired by one controller per plan (Phase 4). |
-| 18 | Workflow scripts are session-written and untracked. Use the returned value, not the journal. |
-| 23 | Force-push and worktree-removal refusals are gone with the PR flow. History rewrites are one-off operator steps. |
-| 27 | grilling already says facts are the agent's job. What remains is compliance, not a missing rule. |
-| 30 | Folded into Phase 2: hooks take filenames. |
-| 32 | Harness behaviour. Reported upstream (Phase 4). |
-| 34 | Resolved by 33e93cf8. |
-| 35 | Resolved by 545fa328. Specs are deleted when their work lands. |
-| 36 | Reduced to one prose pointer (Phase 3). |
-| 37 | Two occurrences in one session. The cost is out of proportion. |
+| Item      | Why it drops                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 6         | CI and local checks already run one command. Phase 2 makes that command pre-commit.                                          |
+| 8, 14, 31 | The 6.3.0 fork's full-code plans are gone. 7.0.1 plans carry signatures and test names only.                                 |
+| 9         | bc6cf790 fixed it narrowly. Phase 2's isolated mypy environment removes the cause.                                           |
+| 10        | The empty `GIT_EXTERNAL_DIFF` is the security-guidance plugin's own hardening (2.0.27 `llm.py:2457-2464`), not local config. |
+| 17, 19    | Retired by one controller per plan (Phase 4).                                                                                |
+| 18        | Workflow scripts are session-written and untracked. Use the returned value, not the journal.                                 |
+| 23        | Force-push and worktree-removal refusals are gone with the PR flow. History rewrites are one-off operator steps.             |
+| 27        | grilling already says facts are the agent's job. What remains is compliance, not a missing rule.                             |
+| 30        | Folded into Phase 2: hooks take filenames.                                                                                   |
+| 32        | Harness behaviour. Reported upstream (Phase 4).                                                                              |
+| 34        | Resolved by 33e93cf8.                                                                                                        |
+| 35        | Resolved by 545fa328. Specs are deleted when their work lands.                                                               |
+| 36        | Reduced to one prose pointer (Phase 3).                                                                                      |
+| 37        | Two occurrences in one session. The cost is out of proportion.                                                               |
 
 ## Left to the builder
 
