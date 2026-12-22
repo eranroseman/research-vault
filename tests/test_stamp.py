@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 from importlib import resources
 
 import pytest
@@ -421,5 +423,137 @@ def test_a_fallback_note_opening_on_other_text_before_a_rule_is_stamped():
     text = "X---\nbody\n"
     assert stamp.stamp_text("a.md", text) == (
         '---\ntype: "fleeting"\n---\n' + text,
+        None,
+    )
+
+
+# --- content that must never raise, stack a block or drift (#245) ----------------
+
+
+def _assert_reported(tmp_path, before: str) -> None:
+    """At a typed-folder path: reported, by both entry points, never written."""
+    assert stamp.stamp_text("literature/x.md", before) == (None, "unparseable")
+    (tmp_path / "literature").mkdir(exist_ok=True)
+    note = tmp_path / "literature" / "x.md"
+    note.write_bytes(before.encode("utf-8"))
+    assert stamp.stamp_types(tmp_path) == ([], [("literature/x.md", "unparseable")])
+    assert note.read_bytes() == before.encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        pytest.param('title: "a\tb"', id="tab"),
+        pytest.param('title: "a\\tb"', id="escaped-tab"),
+        pytest.param("n: " + "9" * 5000, id="integer-over-the-digit-limit"),
+        pytest.param("draft: true", id="boolean"),
+        pytest.param("n: 010", id="octal"),
+        pytest.param("q: 'x'", id="single-quoted"),
+        pytest.param("c: v # c", id="comment"),
+        pytest.param("tags: [a, b]", id="flow-list"),
+        pytest.param('tags:\n  - "a\n  - b"', id="multi-line-item"),
+        pytest.param("meta: {a: true}", id="nested-boolean"),
+    ],
+)
+def test_stamp_reports_a_block_it_would_not_carry_over_exactly(tmp_path, line):
+    _assert_reported(tmp_path, f"---\n{line}\n---\nbody\n")
+
+
+def test_a_stamped_block_reads_back_as_the_type_and_the_notes_own_values():
+    text = "---\ntitle: x\nn: 8\n---\nbody\n"
+    data, body = frontmatter.read_okf(text)
+    stamped, reason = stamp.stamp_text("literature/x.md", text)
+    assert reason is None
+    assert frontmatter.read_okf(stamped) == ({"type": "literature", **data}, body)
+
+
+@pytest.mark.parametrize(
+    ("left", "right", "same"),
+    [
+        (True, 1, False),
+        ("8", 8, False),
+        (1, 1.0, False),
+        (["a"], "a", False),
+        ({"a": [True]}, {"a": [1]}, False),
+        ({True: "a"}, {1: "a"}, False),
+        ([1], [1, 2], False),
+        ({"a": [1, {"b": None}]}, {"a": [1, {"b": None}]}, True),
+        (float("nan"), float("nan"), True),
+    ],
+)
+def test_the_read_back_is_strict_about_types_at_every_level(left, right, same):
+    assert stamp._same(left, right) is same
+
+
+def test_the_read_back_survives_a_cycle_and_deep_nesting():
+    def cycle():
+        value: list = []
+        value.append(value)
+        return value
+
+    def deep(core):
+        for _ in range(5000):
+            core = [core]
+        return core
+
+    assert stamp._same(cycle(), cycle())
+    assert stamp._same(deep(1), deep(1))
+    assert not stamp._same(deep(1), deep(2))
+
+
+def test_a_lone_cr_file_is_judged_as_the_structure_check_reads_it(tmp_path):
+    typed = "---\rtype: x\r---\r"
+    assert stamp.stamp_text("literature/x.md", typed) == (None, None)
+    _assert_reported(tmp_path, "---\rtitle: x\r---\r")
+    assert stamp.stamp_text("a.md", "---\rtitle: x\r---\r") == (None, "no-type")
+
+
+def test_a_deeply_nested_note_kills_neither_stamp_nor_the_structure_check(tmp_path):
+    """In a subprocess: before the depth bound this was a SIGSEGV."""
+    (tmp_path / "literature").mkdir()
+    (tmp_path / "literature" / "x.md").write_text(
+        "---\ntitle: " + "[" * 50_000 + "]" * 50_000 + "\n---\nbody\n"
+    )
+    script = """
+import sys
+from pathlib import Path
+from research_vault import frontmatter, stamp, structure
+vault = Path(sys.argv[1])
+note = vault / "literature" / "x.md"
+try:
+    frontmatter.read_okf(note.read_text())
+except frontmatter.FrontmatterError:
+    print("refused")
+print(stamp.stamp_types(vault))
+print(structure.check_note_frontmatter(vault, note)[0].result.name)
+"""
+    done = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path)],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert (done.returncode, done.stdout.splitlines()) == (
+        0,
+        ["refused", "([], [('literature/x.md', 'unparseable')])", "UNMATCHED"],
+    ), done.stderr
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\r"])
+@pytest.mark.parametrize("lead", ["\ufeff", "\n", "\ufeff\n \n"])
+@pytest.mark.parametrize(
+    "relative", ["daily/2026-01-01.md", "literature/x.md", "log/2026-01-01.md"]
+)
+def test_a_hidden_block_in_a_typed_folder_is_reported_never_stacked_on(
+    relative, lead, newline
+):
+    text = (lead + "---\ntags: [a]\n---\nbody\n").replace("\n", newline)
+    assert stamp.stamp_text(relative, text) == (None, "unparseable")
+
+
+def test_a_bare_note_in_a_typed_folder_is_stamped_even_before_a_rule():
+    text = "X---\nbody\n"
+    assert stamp.stamp_text("daily/2026-01-01.md", text) == (
+        '---\ntype: "daily"\n---\n' + text,
         None,
     )

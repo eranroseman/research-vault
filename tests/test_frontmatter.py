@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 from research_vault import frontmatter
@@ -512,3 +514,42 @@ def test_read_okf_refusals_are_these_messages(text, message):
     with pytest.raises(frontmatter.FrontmatterError) as caught:
         frontmatter.read_okf(text)
     assert str(caught.value) == message
+
+
+def test_parse_refuses_an_integer_over_the_interpreters_digit_limit():
+    """`int()` raises a plain ValueError past the limit; both readers call it
+    content (#245)."""
+    text = "---\nn: " + "9" * 5000 + "\n---\nbody\n"
+    with pytest.raises(frontmatter.FrontmatterError):
+        frontmatter.parse(text)
+    with pytest.raises(frontmatter.FrontmatterError):
+        frontmatter.read_okf(text)
+
+
+def _nested(levels: int, style: str) -> str:
+    """A block whose value makes ``levels`` collections, the mapping included."""
+    if style == "flow":
+        return "---\na: " + "[" * (levels - 1) + "]" * (levels - 1) + "\n---\n"
+    return "---\na:\n  " + "- " * (levels - 1) + "x\n---\n"
+
+
+@pytest.mark.parametrize("style", ["flow", "block"])
+def test_read_okf_refuses_nesting_past_the_recursion_limit(style):
+    limit = sys.getrecursionlimit()
+    with pytest.raises(frontmatter.FrontmatterError, match="nested deeper than"):
+        frontmatter.read_okf(_nested(limit + 1, style))
+    data, _ = frontmatter.read_okf(_nested(100, style))
+    assert list(data) == ["a"]
+
+
+@pytest.mark.parametrize("levels", [900, 3000])
+def test_the_pure_loader_refuses_deep_nesting_as_content(
+    fresh_loader, monkeypatch, levels
+):
+    """Under the limit the pure composer still recurses past it, several
+    frames a level: `RecursionError` is content too."""
+    import yaml
+
+    monkeypatch.setattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    with pytest.raises(frontmatter.FrontmatterError):
+        frontmatter.read_okf(_nested(levels, "flow"))

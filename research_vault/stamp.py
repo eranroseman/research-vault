@@ -18,26 +18,32 @@ cannot parse. Two shapes are stamped:
   with `structure.expected_type` deriving one (the fleeting fallback
   does *not* apply here — a file that already carries hand-written
   frontmatter keys but no `type` is ambiguous, not a bare capture) — insert
-  `type` as the first key, otherwise byte-for-byte, including the file's
-  original line-ending style (CRLF is preserved, never flattened to LF).
+  `type` as the first key. Every other value is preserved, checked by
+  reading the stamped block back; the block's formatting may be re-emitted
+  (`title: x` as `title: "x"`). The body is kept byte-for-byte, and so is
+  the file's line-ending style (CRLF is never flattened to LF).
 
 Everything else is reported, never edited: a human decides those. Each
 reported path carries a reason — `"symlink"` (the path itself is a symlink;
 writing through it could escape the vault boundary), `"unparseable"`
 (frontmatter the flat parser or `frontmatter.read_okf` refuses; a block
+hidden behind a BOM or blank lines, or delimited by lone CRs, in a folder
+that derives a type, where a stamp would stack a second block; a block
 the two read with different keys — a duplicate top-level key, which a
 plain `{"type": derived, **data}` spread would otherwise collapse to
 last-write-wins, a key YAML reads as other than its text, or a quoted
 value that runs onto a line the flat parser takes for a key; or a block
-whose stamped form does not read back as `{type, **data}` under
-`frontmatter.read_okf`), `"outage"` (the file could
+whose stamped form does not read back under `frontmatter.read_okf` as
+exactly `{type, **data}`, types included: values the flat view would drift,
+such as `draft: true`, `010`, `[a, b]`, a single-quoted value or a trailing
+comment), `"outage"` (the file could
 not be read at all), `"not-utf-8"` (the file is not UTF-8, so no
 frontmatter could be parsed from it), `"unwritable"` (the stamp could not
 be written back, #174),
 `"outside"` (the path resolves outside the vault: a symlinked ancestor, an
 absolute path elsewhere, a `..` that lexically passes), or `"no-type"` (no
-derivation at all — `system/`, root files with a block, non-canonical
-`projects/` files).
+derivation at all — `system/`, root files with a block, a hidden block at the
+root or in `inbox/`, non-canonical `projects/` files).
 """
 
 from pathlib import Path
@@ -53,8 +59,53 @@ def _has_delimiter(text: str) -> bool:
 
 def _near_block(text: str) -> bool:
     """A `---` line after only a BOM or blank lines: a block the strict
-    `_has_delimiter` misses, which the root fallback must not stamp over."""
+    `_has_delimiter` misses, which no stamp may stack a second block on."""
     return text.lstrip("\ufeff \t\r\n").startswith(("---\n", "---\r\n"))
+
+
+def _universal(text: str) -> str:
+    """``text`` as the structure check's universal-newline read gives it."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _items(value) -> list:
+    """A collection's members in order, a mapping's keys and values alike."""
+    if isinstance(value, dict):
+        return [member for item in value.items() for member in item]
+    return list(value)
+
+
+def _same(left, right) -> bool:
+    """Equal in value and in type at every level: `True` is not `1`, and a
+    NaN equals itself. Walked without recursion, each pair once, so neither
+    deep nesting nor an alias cycle or fan-out can raise or run away."""
+    pending = [(left, right)]
+    seen: set[tuple[int, int]] = set()
+    while pending:
+        a, b = pending.pop()
+        if type(a) is not type(b):
+            return False
+        if not isinstance(a, (dict, list, tuple)):
+            if a != b and (a == a or b == b):  # not both NaN
+                return False
+            continue
+        if (id(a), id(b)) in seen:
+            continue
+        seen.add((id(a), id(b)))
+        if len(a) != len(b):
+            return False
+        pending.extend(zip(_items(a), _items(b), strict=True))
+    return True
+
+
+def _reads_back(stamped: str, derived: str, okf_data: dict) -> bool:
+    """Whether the stamped note reads as exactly ``{type, **data}``."""
+    try:
+        reparsed, _ = frontmatter.read_okf(_universal(stamped))
+    except frontmatter.FrontmatterError:
+        return False
+    rest = {key: value for key, value in okf_data.items() if key != "type"}
+    return _same(reparsed, {"type": derived, **rest})
 
 
 def _candidate_paths(vault: Path, paths):
@@ -96,72 +147,71 @@ def stamp_text(relative: str, text: str) -> tuple[str | None, str | None]:
     ``"unparseable"`` or ``"no-type"``; ``(None, None)`` for one whose type
     is already set. ``stamp_types`` writes what it returns, and the fixer
     asks it of a staged blob (``fixer.unfixed_staged``)."""
-    has_delimiter = _has_delimiter(text)
+    universal = _universal(text)
     try:
+        # "Type missing" is decided by the structure check's own reader and
+        # test, over the universal-newline text it reads, never by the flat
+        # parser's view, so stamp never adds a type the check reads as
+        # present. A missing PyYAML is not content: it propagates.
+        okf_data, _ = frontmatter.read_okf(universal)
         data, body = frontmatter.parse(text)
-        # "Type missing" is decided by the structure check's own
-        # reader and test, never by the flat parser's view of the value,
-        # so stamp never adds a type the check reads as present. A block
-        # the flat parser refuses is still reported, not repaired (#265).
-        # A missing PyYAML is not content: it propagates.
-        okf_data, _ = frontmatter.read_okf(text)
     except frontmatter.FrontmatterError:
         return None, "unparseable"
     if frontmatter.okf_type(okf_data):
         return None, None
 
-    if has_delimiter:
+    derived = structure.expected_type(relative)
+    if not _has_delimiter(text):
+        return _stamp_bare(relative, text, derived, hidden=_near_block(universal))
+    if derived is None:
         # Ambiguous block: only the folder derivation applies, not the
         # fleeting fallback (see module docstring).
-        derived = structure.expected_type(relative)
-    else:
-        derived = structure.expected_type(relative)
-        if (
-            derived is None
-            and not _near_block(text)
-            and (structure.is_fleeting(relative) or "/" not in relative)
-        ):
-            # Designs cluster 6(e): a bare file at the vault root (Tasks'
-            # status report, Web viewer's extract) is stamped fleeting, as
-            # one in `inbox/` is; a file carrying frontmatter without a
-            # type stays reported, and so does one whose block a BOM or a
-            # leading blank line hides from `_has_delimiter`: a second
-            # block would be stacked on the person's own.
-            derived = "fleeting"
-
-    if derived is None:
         return None, "no-type"
 
-    newline = events._first_line_ending(text)
-
-    if has_delimiter:
-        # The insert rewrites the block from the flat parser's view,
-        # so that view must have the keys the OKF reader reads, in order.
-        # Otherwise the rewrite drops or invents a key: a repeated key
-        # (a plain spread collapses it to last-write-wins), a key YAML
-        # reads as other than its text (`yes`, `1`, `.nan`, a quoted
-        # `"type"`), or a double-quoted value that runs onto a line the
-        # flat parser takes for a key (`a: "x` / `a: y"`).
-        keys = [key for key, _value in frontmatter._mapping_items(data)]
-        if keys != list(okf_data):
-            return None, "unparseable"
-        rest = {k: v for k, v in frontmatter._mapping_items(data) if k != "type"}
+    # The insert rewrites the block from the flat parser's view,
+    # so that view must have the keys the OKF reader reads, in order.
+    # Otherwise the rewrite drops or invents a key: a repeated key
+    # (a plain spread collapses it to last-write-wins), a key YAML
+    # reads as other than its text (`yes`, `1`, `.nan`, a quoted
+    # `"type"`), or a double-quoted value that runs onto a line the
+    # flat parser takes for a key (`a: "x` / `a: y"`).
+    keys = [key for key, _value in frontmatter._mapping_items(data)]
+    if keys != list(okf_data):
+        return None, "unparseable"
+    rest = {k: v for k, v in frontmatter._mapping_items(data) if k != "type"}
+    try:
         block = frontmatter.serialize({"type": derived, **rest})
-        # After the insert, the block must read back as {type, **data}
-        # under the OKF reader. With the keys agreeing, a value can still
-        # re-emit as something YAML refuses: the flat parser reads an
-        # empty `{}` as `{"": ""}`, which serializes as `{: ""}`.
-        try:
-            reparsed, _ = frontmatter.read_okf(block + body)
-        except frontmatter.FrontmatterError:
-            return None, "unparseable"
-        if reparsed.get("type") != derived or set(reparsed) != {"type", *rest}:
-            return None, "unparseable"
-    else:
-        block = f'---\ntype: "{derived}"\n---\n'
-    if newline == "\r\n":
-        block = block.replace("\n", newline)
-    return block + body, None
+    except frontmatter.FrontmatterError:
+        return None, "unparseable"  # a tab: no scalar this emitter writes
+    if events._first_line_ending(text) == "\r\n":
+        block = block.replace("\n", "\r\n")
+    stamped = block + body
+    # With the keys agreeing, a value can still re-emit as another one.
+    if not _reads_back(stamped, derived, okf_data):
+        return None, "unparseable"
+    return stamped, None
+
+
+def _stamp_bare(
+    relative: str, text: str, derived: str | None, *, hidden: bool
+) -> tuple[str | None, str | None]:
+    """``stamp_text`` for a note with no block at its first byte. ``hidden``:
+    a BOM, a blank line or lone CRs hide one from ``_has_delimiter``, and a
+    second block would be stacked on the person's own."""
+    if derived is None and (structure.is_fleeting(relative) or "/" not in relative):
+        # Designs cluster 6(e): a bare file at the vault root (Tasks'
+        # status report, Web viewer's extract) is stamped fleeting, as
+        # one in `inbox/` is; a file carrying frontmatter without a
+        # type stays reported.
+        derived = None if hidden else "fleeting"
+    elif derived is not None and hidden:
+        return None, "unparseable"
+    if derived is None:
+        return None, "no-type"
+    block = f'---\ntype: "{derived}"\n---\n'
+    if events._first_line_ending(text) == "\r\n":
+        block = block.replace("\n", "\r\n")
+    return block + text, None
 
 
 def stamp_types(vault_root, paths=None) -> tuple[list[str], list[tuple[str, str]]]:

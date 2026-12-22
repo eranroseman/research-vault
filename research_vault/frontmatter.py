@@ -1,6 +1,7 @@
 """Flat YAML subset for note frontmatter (Bases-queryable)."""
 
 import re
+import sys
 
 
 class FrontmatterError(ValueError):
@@ -106,7 +107,12 @@ def _parse_scalar(raw: str):
     if raw.startswith('"') and raw.endswith('"'):
         return raw[1:-1].replace('\\"', '"').replace("\\\\", "\\")
     if re.fullmatch(r"-?\d+", raw):
-        return int(raw)
+        try:
+            return int(raw)
+        except ValueError as error:
+            # Over the interpreter's int max-str-digits limit: content, which
+            # `read_okf` refuses too.
+            raise FrontmatterError(f"integer too long: {error}") from error
     return raw
 
 
@@ -283,14 +289,35 @@ def _yaml_fault(error, first_line: int) -> str:
     return f"{detail} (line {mark.line + first_line}, column {mark.column + 1})"
 
 
+def _refuse_deep_nesting(block: str, loader) -> None:
+    """Refuse a block nested deeper than the interpreter's recursion limit.
+
+    libyaml's composer recurses in C, so a value nested some 50,000 deep
+    overflows the stack and kills the process below any ``except``. The event
+    stream is read without recursion, and no further than the limit."""
+    import yaml
+
+    limit = sys.getrecursionlimit()
+    depth = 0
+    for event in yaml.parse(block, Loader=loader):
+        if isinstance(event, yaml.CollectionStartEvent):
+            depth += 1
+            if depth > limit:
+                raise FrontmatterError(
+                    f"frontmatter is nested deeper than {limit} levels"
+                )
+        elif isinstance(event, yaml.CollectionEndEvent):
+            depth -= 1
+
+
 def read_okf(text: str) -> tuple[dict, str]:
     """OKF §11's reader: YAML frontmatter as the reference implementation reads it.
 
     Returns ``({}, text)`` for a file with no block and ``({}, body)`` for an
     empty block (document.py:71-75). A non-mapping block, a duplicate key, an
     unhashable key, a custom tag, a value its constructor cannot build
-    (``!!int abc``) and any YAML syntax fault are ``FrontmatterError``; a
-    missing PyYAML is ``DependencyMissingError``.
+    (``!!int abc``), nesting past the recursion limit and any YAML syntax
+    fault are ``FrontmatterError``; a missing PyYAML is ``DependencyMissingError``.
     """
     opening = _FRONTMATTER_OPEN.match(text)
     if opening is None:
@@ -306,6 +333,7 @@ def read_okf(text: str) -> tuple[dict, str]:
     import yaml
 
     try:
+        _refuse_deep_nesting(block, loader)
         # The loader is a SafeLoader (C or pure) subclass that only narrows the
         # resolver table and tightens the mapping constructor: `safe_load`
         # itself is `load(stream, SafeLoader)`, and no constructor here builds
@@ -316,11 +344,22 @@ def read_okf(text: str) -> tuple[dict, str]:
         raise FrontmatterError(
             f"frontmatter is not valid YAML: {_yaml_fault(error, first_line)}"
         ) from error
-    except (ValueError, TypeError, KeyError, IndexError, AttributeError) as error:
+    except FrontmatterError:
+        raise
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        IndexError,
+        AttributeError,
+        RecursionError,
+    ) as error:
         # PyYAML's typed constructors raise plain Python errors, not YAMLError:
         # `!!int abc` and an implicit `0b_` (int()), `!!bool abc` (a table
         # lookup), `!!timestamp abc` (a regex that does not match), a bare
-        # `!!int` (an index), `!!map [a]` (an unpack). They are content.
+        # `!!int` (an index), `!!map [a]` (an unpack). The pure loader's
+        # composer and the constructors recurse in Python, several frames a
+        # level, so they can pass the limit first. They are content.
         raise FrontmatterError(
             "frontmatter is not valid YAML: cannot construct a value "
             f"({type(error).__name__}: {error})"
