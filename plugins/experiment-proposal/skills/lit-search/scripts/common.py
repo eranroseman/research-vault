@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Vendored from https://github.com/hutzelmann/thesis-proposal-skills @ c70113328b7862bba4e18cf3a29e4e6ab6fd50a4
+# Vendored from https://github.com/hutzelmann/thesis-proposal-skills @ 334e44771d0a5035bf4bf867c2d5210fe429e5eb
 # (skills/proposal-lit-search/scripts/common.py), license MIT (© 2026 Thomas Hutzelmann).
 # Renamed into the experiment-proposal plugin as skills/lit-search/scripts/common.py.
 # Do not hand-edit this file; re-vendor from upstream to update it.
@@ -449,7 +449,11 @@ class _Reply:
 
 
 def _get(call: _Call) -> _Reply:
-    request = urllib.request.Request(call.url, headers=call.headers)
+    # urllib copies ordinary headers to a redirect's target, whatever its origin:
+    # only the user agent may go there, never a source's access token
+    request = urllib.request.Request(call.url, headers={"User-Agent": call.headers["User-Agent"]})
+    for name, value in call.headers.items():
+        request.add_unredirected_header(name, value)
     _last_call[call.source] = time.monotonic()
     with _OPENER.open(request, timeout=TIMEOUT) as response:
         return _Reply(request, response, response.read(MAX_BODY + 1), call.fmt)

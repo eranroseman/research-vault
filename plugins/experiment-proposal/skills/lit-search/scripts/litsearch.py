@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """litsearch.py: the lit-search skill's one entry point, over the nine scripts
-vendored beside it from hutzelmann/thesis-proposal-skills (MIT, v0.10.0).
+vendored beside it from hutzelmann/thesis-proposal-skills (MIT, v0.10.1).
 
 Usage:
     litsearch.py search "<query>" [--limit N] [--sources a,b,c]
@@ -56,15 +56,11 @@ import secrets
 import stat
 import sys
 import tempfile
-import urllib.parse
-import urllib.request
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
-    from http.client import HTTPMessage
-    from typing import IO
 
 # The vendored scripts disable bytecode only when they are the main program.
 # Keep their imports here from writing into the installed plugin.
@@ -78,48 +74,6 @@ import common  # noqa: E402
 import dblp  # noqa: E402
 import search  # noqa: E402
 import snowball  # noqa: E402
-
-
-def _origin(url: str) -> tuple[str, str | None, int | None]:
-    parts = urllib.parse.urlsplit(url)
-    port = parts.port or {"https": 443, "http": 80}.get(parts.scheme)
-    return parts.scheme, parts.hostname, port
-
-
-class OriginBound(urllib.request.HTTPRedirectHandler):
-    """A redirect that leaves the origin a request was sent to (another scheme,
-    host or port) carries the User-Agent and no other header, so an index's
-    credential (OpenCitations' authorization header) stays with that index.
-    urllib's own handler copies every header to the next request, whatever its
-    host."""
-
-    def redirect_request(
-        self,
-        req: urllib.request.Request,
-        fp: IO[bytes],
-        code: int,
-        msg: str,
-        headers: HTTPMessage,
-        newurl: str,
-    ) -> urllib.request.Request | None:
-        new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new is not None and _origin(newurl) != _origin(req.full_url):
-            new.headers = {
-                name: value
-                for name, value in new.headers.items()
-                if name == "User-agent"
-            }
-        return new
-
-
-# The vendored module is not edited (its bytes are pinned), so the policy is
-# installed on the opener its fetch reads at call time. The cookie jar, and with
-# it the DBLP challenge policy, is the vendored one; the pass step's opener,
-# which follows no redirect, is left alone.
-common._OPENER = urllib.request.build_opener(
-    urllib.request.HTTPCookieProcessor(common._JAR),
-    OriginBound(),
-)
 
 TARGET = re.compile(r"^# target: (\d+)$")
 DEFAULT_JUDGED = Path("proposal/notes/lit-search-judged.txt")

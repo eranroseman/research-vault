@@ -3,11 +3,15 @@ The nine vendored modules are imported in-process from the
 plugin's scripts directory; every network entry point is replaced, so no test
 here reaches a socket (the suite's socket block would raise if one did)."""
 
+import email.message
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
 import sys
+import urllib.request
+import urllib.response
 from pathlib import Path
 
 import pytest
@@ -954,64 +958,95 @@ def test_a_ledger_without_a_target_has_no_cap(judged_project, capsys):
 
 
 # --------------------------------------------------------------------------
-# Issue #358: an index's credential stays within the origin it was sent to
+# Issues #358 and #411: an index's credential goes to no redirect's target
 # --------------------------------------------------------------------------
 
-_SENT_TO = "https://api.opencitations.net/index/v2/references/doi:10.1000/x"
+
+class _RecordingNetwork(urllib.request.HTTPSHandler, urllib.request.HTTPHandler):
+    """Stands in for both network handlers, so nothing opens a socket: the first
+    request is answered 302 to `redirect_to`, the next one 200 with no rows."""
+
+    def __init__(self, redirect_to: str):
+        super().__init__()
+        self.redirect_to = redirect_to
+        self.requests: list[urllib.request.Request] = []
+
+    def _answer(self, request):
+        self.requests.append(request)
+        headers = email.message.Message()
+        headers["Content-Type"] = "application/json"
+        code = 200
+        if len(self.requests) == 1:
+            headers["Location"] = self.redirect_to
+            code = 302
+        response = urllib.response.addinfourl(
+            io.BytesIO(b"[]"), headers, request.full_url, code
+        )
+        response.msg = "Found" if code == 302 else "OK"
+        return response
+
+    http_open = _answer
+    https_open = _answer
 
 
-def _redirected(to: str, headers: dict[str, str]):
-    """The request urllib would send next, from synthetic metadata: no socket."""
-    import email.message
-    import urllib.request
-
-    handler = next(
-        h for h in wrapper.common._OPENER.handlers if isinstance(h, wrapper.OriginBound)
+def _requests(monkeypatch, redirect_to: str) -> list[urllib.request.Request]:
+    """The requests the vendored opener builds for one OpenCitations _get: the
+    original, then the redirect. The opener has the vendored one's own handler
+    classes, all but the two that reach the network."""
+    common = wrapper.common
+    network = _RecordingNetwork(redirect_to)
+    classes = {type(h) for h in common._OPENER.handlers} - {
+        urllib.request.HTTPHandler,
+        urllib.request.HTTPSHandler,
+    }
+    monkeypatch.setattr(
+        common, "_OPENER", urllib.request.build_opener(*classes, network)
     )
-    request = urllib.request.Request(_SENT_TO, headers=headers)
-    return handler.redirect_request(
-        request, None, 302, "Found", email.message.Message(), to
-    )
+    monkeypatch.setattr(common, "_last_call", {})
+    monkeypatch.setenv("OPENCITATIONS_TOKEN", "secret")
+    assert wrapper.snowball.opencitations.references("10.1000/x") == []
+    return network.requests
 
 
 @pytest.mark.parametrize(
-    ("to", "kept"),
+    "target",
     [
-        ("https://api.opencitations.net/index/v2/other", True),
-        ("https://api.opencitations.net:443/index/v2/other", True),
-        ("https://elsewhere.example/index/v2/other", False),
-        ("https://opencitations.net/index/v2/other", False),
-        ("http://api.opencitations.net/index/v2/other", False),
-        ("https://api.opencitations.net:8443/index/v2/other", False),
+        "https://other.example/x",  # another host
+        "http://api.opencitations.net/x",  # another scheme
+        "https://api.opencitations.net:8443/x",  # another port
+        "https://api.opencitations.net/y",  # same origin: dropped here too
     ],
 )
-def test_a_credential_follows_a_redirect_only_within_its_origin(to, kept):
-    new = _redirected(to, {"authorization": "secret", "User-Agent": "ua"})
-    assert new.full_url == to
-    assert new.get_header("User-agent") == "ua"
-    assert (new.get_header("Authorization") == "secret") is kept
+def test_a_redirect_carries_the_user_agent_and_not_the_token(monkeypatch, target):
+    """Issue #411: the vendored _get sends the token to the index only."""
+    first, second = _requests(monkeypatch, target)
+    assert second.full_url == target
+    sent = {name.lower(): value for name, value in first.header_items()}
+    assert sent["authorization"] == "secret"
+    redirected = {name.lower(): value for name, value in second.header_items()}
+    assert "authorization" not in redirected
+    assert "secret" not in redirected.values()
+    # the vendored agent, not the Python-urllib one an opener adds by default
+    agent = wrapper.common.user_agent()
+    assert sent["user-agent"] == redirected["user-agent"] == agent
 
 
-def test_a_request_without_a_credential_redirects_as_before():
-    new = _redirected("https://elsewhere.example/feed", {"User-Agent": "ua"})
-    assert new.full_url == "https://elsewhere.example/feed"
-    assert new.header_items() == [("User-agent", "ua")]
+def test_the_wrapper_defines_no_redirect_handler():
+    """Issue #411: the protection is upstream's, so the wrapper keeps no copy."""
+    source = (SCRIPTS / "litsearch.py").read_text(encoding="utf-8")
+    assert "HTTPRedirectHandler" not in source
+    assert "_OPENER" not in source
+    assert "_origin" not in source
 
 
-def test_the_vendored_fetch_opens_through_the_opener_the_wrapper_replaces():
-    """The wrapper rebinds the vendored module's opener. If a re-vendor renamed
-    it, the rebinding would bind nothing and the policy would be lost silently."""
-    import urllib.request
-
+def test_the_vendored_fetch_opens_with_the_dblp_challenge_jar():
+    """Issue #411: the DBLP challenge policy rides the vendored opener's jar."""
     common = wrapper.common
     assert "_OPENER" in common._get.__code__.co_names
-    cookies = [
-        h
-        for h in common._OPENER.handlers
-        if isinstance(h, urllib.request.HTTPCookieProcessor)
-    ]
-    # The DBLP challenge policy rides the same jar as before.
-    assert [h.cookiejar for h in cookies] == [common._JAR]
-    assert not any(
-        isinstance(h, wrapper.OriginBound) for h in common._PASS_OPENER.handlers
-    )
+    for opener in (common._OPENER, common._PASS_OPENER):
+        jars = [
+            h.cookiejar
+            for h in opener.handlers
+            if isinstance(h, urllib.request.HTTPCookieProcessor)
+        ]
+        assert jars == [common._JAR]

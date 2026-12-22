@@ -70,7 +70,7 @@ request.
 The `ask-a-scientist` skill carries the same upstream project's complete catalog and all canonical `AGENTS.md` profiles from the revision recorded in [its provenance manifest](skills/ask-a-scientist/references/SOURCE.json). The canonical files are copied byte for byte under their catalog slugs and renamed as ordinary Markdown references. The bundled [MIT license](skills/ask-a-scientist/references/LICENSE.md) carries the K-Dense copyright and permission notice. The consultation skill itself is this repository's own.
 
 **[hutzelmann/thesis-proposal-skills](https://github.com/hutzelmann/thesis-proposal-skills)**
-— MIT, © 2026 Thomas Hutzelmann, vendored at pin `c7011332` (v0.10.0): the nine upstream
+— MIT, © 2026 Thomas Hutzelmann, vendored at pin `334e4477` (v0.10.1): the nine upstream
 proposal-lit-search scripts, unchanged apart from their headers, under
 `plugins/experiment-proposal/skills/lit-search/scripts/`. The `lit-search`
 SKILL.md over them is this repository's own. The six substance tests of hutzelmann's

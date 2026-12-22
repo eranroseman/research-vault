@@ -206,7 +206,7 @@ KDENSE = (
 )
 HUTZELMANN = (
     "https://github.com/hutzelmann/thesis-proposal-skills",
-    "c70113328b7862bba4e18cf3a29e4e6ab6fd50a4",
+    "334e44771d0a5035bf4bf867c2d5210fe429e5eb",
     "Thomas Hutzelmann",
 )
 PM_SKILLS = (
@@ -431,15 +431,15 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "a9569b99e78ca37aa28aff1da201523f4724df248e9d55a3029b4975b44d3cbd",
     "skills/the-ethics-board/SKILL.md": "8ccc9e21b3664856e524a7dbfccc35593f79d792b9ab11d0d10af1f3163b632a",
-    "skills/lit-search/scripts/arxiv.py": "fc75de208f4db405fa6c3c2339b1c0b01afba44134c04cc3f2fb4538f650d58b",
-    "skills/lit-search/scripts/common.py": "fa5d47ce96c4976aa341942466f2c292f90195041fa16d345ecdebc10176a918",
-    "skills/lit-search/scripts/crossref.py": "9f7626b91605b385f748a2457d302a5143610303237a5758ed8f2fa196143189",
-    "skills/lit-search/scripts/dblp.py": "5e2b99d8eadf505060c9b24ed48cbae7c06aeedc43db492e43af08f7617f112c",
-    "skills/lit-search/scripts/openalex.py": "e46fd698312f085824e98ce7e2ec644cc088312240d039fceae70347466a87e6",
-    "skills/lit-search/scripts/opencitations.py": "c40158ac0e42d05f43ca62ddf6a731527d83efbc2e80d7d045caf82490cdc3da",
-    "skills/lit-search/scripts/search.py": "f9d2de1215cb4bc29d04c2534d2ed8e3c2d61681086e7be495d243f71eae6d0b",
-    "skills/lit-search/scripts/semantic_scholar.py": "212081e13d6fa4eeb5524965d930eb0aa01d4af9e7d6ae74df8285e158a52c8d",
-    "skills/lit-search/scripts/snowball.py": "5ce992fd5e181ca89fc0832d8221f8f4bd354113c8171eddd69afa49ecbd2e8f",
+    "skills/lit-search/scripts/arxiv.py": "fc7671aff193c6e390f425874f9d938af9fcdc9f6c3ebfb99901354a3853e7fe",
+    "skills/lit-search/scripts/common.py": "1aca34ed3c5e8aa0de3b2ccdd1a44303ccfe50b4f7b3b6a00f4fd01f7202c5b9",
+    "skills/lit-search/scripts/crossref.py": "873cb036ec66201eb0bc4bc5f2e696536d4bbf79ed467c349f42ceb9e0b61aa2",
+    "skills/lit-search/scripts/dblp.py": "5c58728b09179d16a00f8920827577953b5a0727abade0c3440971cc660fcc64",
+    "skills/lit-search/scripts/openalex.py": "92d947295811764882b766983ceede36be88fa83d00fbf33e02c95f140cd543f",
+    "skills/lit-search/scripts/opencitations.py": "ec42fafcd14a89679462b093e5f140a9b6c34fe2b87b8ddf1dce9e10175f5187",
+    "skills/lit-search/scripts/search.py": "5b3e7faad28ccb2328949691363f36c2b5cafbf6639d351f18207fdff5d6d9a8",
+    "skills/lit-search/scripts/semantic_scholar.py": "17a0cde82008137c4d8b0c3a53ef82a7462ee8e58bfd8735ce644c4e2fc06830",
+    "skills/lit-search/scripts/snowball.py": "421397f05a8351e387be95d8624b25a19f6b4870e2474dffe2b955b68aa48f58",
 }
 
 
@@ -457,12 +457,13 @@ def test_every_vendored_file_has_a_pinned_hash():
     assert set(VENDORED_SHA256) == set(VENDORED)
 
 
-def test_the_vendored_scripts_are_v0_10_0():
+def test_the_vendored_scripts_are_v0_10_1():
     """v0.9.0's gains: the candidates line, the one-seed
     default, arXiv over https through http_xml, UTF-8 output; v0.10.0's: the
     certificate-failure remedy, and the entry points loading their own siblings
     without a bytecode cache only when run as the program, so the wrapper's
-    in-process imports are untouched."""
+    in-process imports are untouched; v0.10.1's (issue #411): every header goes
+    out unredirected, so a redirect's target gets the User-Agent alone."""
     search = (SCRIPTS / "search.py").read_text(encoding="utf-8")
     snowball = (SCRIPTS / "snowball.py").read_text(encoding="utf-8")
     common = (SCRIPTS / "common.py").read_text(encoding="utf-8")
@@ -483,6 +484,36 @@ def test_the_vendored_scripts_are_v0_10_0():
     )
     assert guard in search
     assert guard in snowball
+    assert "        request.add_unredirected_header(name, value)\n" in common
+    assert 'headers={"User-Agent": call.headers["User-Agent"]})' in common
+
+
+def test_no_record_names_v0_10_0_as_the_current_pin():
+    """Issue #411: every record of the pin moved with the re-vendor. The dated
+    documents under docs/ keep the pin they were written against."""
+    records = [
+        ROOT / "ATTRIBUTION.md",
+        PLUGIN / "THIRD-PARTY-NOTICES.md",
+        PLUGIN / "references" / "checklist.md",
+        *(SCRIPTS / name for name in [*LIT_SEARCH_SCRIPTS, "litsearch.py"]),
+    ]
+    for path in records:
+        text = path.read_text(encoding="utf-8")
+        assert "v0.10.0" not in text, path
+        assert "c7011332" not in text, path
+    for path in (records[0], records[2], SCRIPTS / "litsearch.py"):
+        assert "v0.10.1" in path.read_text(encoding="utf-8"), path
+    assert HUTZELMANN[1] in records[2].read_text(encoding="utf-8")
+
+
+def test_the_readme_says_no_redirect_carries_the_token():
+    """Issue #411: upstream drops the token on every redirect, same origin or not."""
+    text = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    assert (
+        "`OPENCITATIONS_TOKEN` from the environment only, and no redirect carries it;"
+        in text
+    )
+    assert "a redirect to another origin" not in text
 
 
 # --------------------------------------------------------------------------
@@ -1508,7 +1539,7 @@ def test_attribution_mirrors_the_notices_credits():
     hutzelmann = paragraph("**[hutzelmann/thesis-proposal-skills]")
     assert "closely paraphrased, some clauses verbatim" in hutzelmann
     assert "items 13.6 to 13.11" in hutzelmann
-    assert "`c7011332`" in hutzelmann
+    assert "`334e4477`" in hutzelmann
     grill = next(
         p
         for p in paragraphs
