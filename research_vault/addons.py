@@ -45,9 +45,10 @@ _PREF = re.compile(
     r"""\s*,\s*(?P<value>.+?)\)\s*;?\s*$"""
 )
 # The JavaScript a preference file holds, as far as finding where a statement
-# ends needs it: a quote that opens no string on its line is an `other`.
+# ends needs it: a quote that opens no string on its line is a `quote`, and a
+# `/*` nothing closes is `unclosed` to the end of its own line.
 _TOKEN = re.compile(
-    r"""(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))"""
+    r"""(?P<comment>//[^\n]*|/\*.*?\*/)|(?P<unclosed>/\*[^\n]*)"""
     r"""|(?P<string>"[^"\\\n]*(?:\\.[^"\\\n]*)*"|'[^'\\\n]*(?:\\.[^'\\\n]*)*')"""
     r"""|(?P<call>(?:user_)?pref\s*\()"""
     r"""|(?P<word>[\w$.]+)"""
@@ -258,24 +259,35 @@ def _statements(text: str) -> list[_Statement]:
     A statement ends at the parenthesis that closes it. One that cannot close
     (a `;` or another call inside it, a string its line does not end, the end
     of the file) is refused there and costs only itself: reading starts again
-    after it."""
+    after it. A `/*` nothing closes is refused with the rest of its line, and
+    behind a quote its line does not close no comment opens at all: that text
+    may be the string's."""
     found: list[_Statement] = []
     parts: list[str] = []
     depth = 0  # open parentheses of the statement being read; 0 is outside one
     torn = False  # it holds a quote that opens no string on its line
+    torn_line = False  # the line read holds one, whichever statement it was in
+    position = 0
 
     def cut(*, whole: bool = False) -> None:
         nonlocal parts, depth, torn
         found.extend(_piece(parts, call=depth > 0, whole=whole and not torn))
         parts, depth, torn = [], 0, False
 
-    for token in _TOKEN.finditer(text):
+    while token := _TOKEN.match(text, position):
         kind, piece = token.lastgroup, token.group()
+        if torn_line and kind in {"comment", "unclosed"}:
+            kind, piece = "other", piece[0]
+        position += len(piece)
+        torn_line = kind != "line" and (torn_line or kind == "quote")
         if kind == "comment":
             continue
         if kind == "call":
             cut()
             parts, depth = ["".join(piece.split())], 1
+        elif kind == "unclosed":
+            parts.append(piece)
+            cut()
         elif kind == "line" and (torn or not depth):
             cut()
         elif kind == "stop" and not parts:
@@ -337,8 +349,8 @@ def _string_pref(raw: str) -> str:
 
 
 def unreadable_pref_lines(profile_dir: Path) -> tuple[str, ...]:
-    """The prefs.js text that is neither blank, a comment, nor a statement
-    `_PREF` reads. A declared key named in one is UNREACHABLE, never unset."""
+    """The prefs.js text that is neither blank, a closed comment, nor a
+    statement `_PREF` reads. A declared key named in one is UNREACHABLE, never unset."""
     return tuple(
         statement.text
         for statement in _profile_statements(profile_dir)

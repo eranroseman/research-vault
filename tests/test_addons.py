@@ -888,3 +888,51 @@ def test_a_commented_out_statement_holds_nothing(tmp_path):
     (tmp_path / "prefs.js").write_text(text)
     assert addons.read_prefs(tmp_path) == {}
     assert addons.unreadable_pref_lines(tmp_path) == ()
+
+
+_OPEN_COMMENTS = [
+    "/* note\n",
+    'pref("extensions.other.a", 1); /* note\n',
+    'pref("extensions.other.a", /*);\n',
+    'pref("extensions.other.path", "C:/a/*);\n',
+]
+
+
+@pytest.mark.parametrize(
+    ("text", "after"),
+    [
+        *((text, "") for text in _OPEN_COMMENTS),
+        # a comment closed further down does not close one a torn string opens
+        ('pref("extensions.other.path", "C:/a/*);\n', "/* real */\n"),
+        ('pref("extensions.other.path", "C:/a;b/*);\n', "/* real */\n"),
+        ("pref('extensions.other.path', 'http://b); ", ""),
+    ],
+)
+def test_an_unclosed_comment_or_string_swallows_no_later_statement(
+    tmp_path, text, after
+):
+    """An unclosed `/*` costs its own line, listed as unreadable, and no
+    comment opens behind a string its line does not end."""
+    text += f'pref("{_CITATIONS}", "yes");\n{after}'
+    (tmp_path / "prefs.js").write_text(text)
+    assert addons.read_prefs(tmp_path)[_CITATIONS] == "yes"
+    assert addons.unreadable_pref_lines(tmp_path) != ()
+    _xpi(tmp_path, "counts@x", {"prefs.js": text})
+    defaults = addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,))
+    assert defaults[_CITATIONS] == '"yes"'
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f'/* pref("{_CITATIONS}", "yes");\n',
+        f'pref("{_CITATIONS}", /* on\n"yes");\n',
+    ],
+)
+def test_a_key_behind_an_unclosed_comment_is_unreadable_not_unset(tmp_path, text):
+    (tmp_path / "prefs.js").write_text(text)
+    assert addons.read_prefs(tmp_path) == {}
+    assert any(_CITATIONS in line for line in addons.unreadable_pref_lines(tmp_path))
+    _xpi(tmp_path, "counts@x", {"prefs.js": text})
+    with pytest.raises(addons.DefaultsUnreadableError, match=re.escape(_CITATIONS)):
+        addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,))
