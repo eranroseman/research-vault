@@ -15,6 +15,7 @@ import os
 import re
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -2152,6 +2153,48 @@ def test_gate_refuses_the_remaining_modules_over_the_time_budget(
     )
 
 
+def test_a_spent_time_budget_never_reads_as_a_negative_remainder(
+    tmp_path, monkeypatch, capsys
+):
+    """#169, run 35357293408: "exceeds the -13 min left of the time budget"."""
+    root = _fake_root(tmp_path)
+    calls: list[str] = []
+    a, b = _two_module_gate(root, monkeypatch, calls)
+    _stats_file(root, b, {})
+    _argv_gate(monkeypatch, root)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--time-budget", "500"])
+    clock = iter([0.0, 500.0 + 13 * 60])
+    monkeypatch.setattr(
+        mutation_gate, "time", types.SimpleNamespace(monotonic=lambda: next(clock))
+    )
+
+    mutation_gate.main()
+
+    assert calls == [a]
+    assert capsys.readouterr().out.splitlines()[-1] == (
+        "[gate] not measured: estimated 5 min for 1 remaining module exceeds "
+        "the 0 min left of the time budget"
+    )
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "soon", "60m", " 3600", "", "²"])
+def test_an_unreadable_time_budget_is_not_measured_in_the_gates_own_words(
+    value, monkeypatch, capsys
+):
+    """#169: the value comes from a workflow_dispatch form, so a typo is
+    reported the way every other unrun check is -- one `not measured` line
+    naming it, exit 0, nothing launched -- not as an argparse usage error."""
+    monkeypatch.setattr(mutation_gate, "changed_modules", _fail_if_called)
+    monkeypatch.setattr(sys, "argv", ["mutation_gate.py", f"--time-budget={value}"])
+    assert mutation_gate.main() == 0
+    captured = capsys.readouterr()
+    assert captured.out == (
+        f"[gate] not measured: --time-budget {value!r}: expected a positive "
+        "number of seconds\n"
+    )
+    assert captured.err == ""
+
+
 def test_gate_measures_every_module_within_the_time_budget(
     tmp_path, monkeypatch, capsys
 ):
@@ -2232,23 +2275,16 @@ def test_estimate_seconds_names_a_module_mutmut_cannot_parse(tmp_path):
     assert isinstance(caught.value, mutation_gate.GateAbortError)
 
 
-@pytest.mark.parametrize(
-    ("argv", "fragment"),
-    [
-        (["--update-baseline", "--time-budget", "5"], "--update-baseline"),
-        (["--time-budget", "0"], "positive"),
-        (["--time-budget", "-1"], "positive"),
-        (["--time-budget", "soon"], "positive"),
-    ],
-)
-def test_time_budget_argparse_shape(argv, fragment, monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["mutation_gate.py", *argv])
+def test_time_budget_is_refused_with_update_baseline(monkeypatch, capsys):
+    monkeypatch.setattr(
+        sys, "argv", ["mutation_gate.py", "--update-baseline", "--time-budget", "5"]
+    )
     with pytest.raises(SystemExit) as caught:
         mutation_gate.main()
     assert caught.value.code == 2
     err = capsys.readouterr().err
     assert "--time-budget" in err
-    assert fragment in err
+    assert "--update-baseline" in err
 
 
 # --- the suite's own mutant-awareness ----------------------------------------

@@ -163,7 +163,9 @@ measured: estimated <m> min for <k> remaining modules exceeds the <n> min left
 of the time budget`, and the exit code the first module earned. quality.yml
 computes the budget from the job's start and its timeout variable, so the gate
 never reads the environment; an estimate that cannot be read (no stats file,
-a malformed one) is reported on one line and the run continues.
+a malformed one) is reported on one line and the run continues. A
+--time-budget that is not a positive number of seconds is itself `[gate] not
+measured`, exit 0, with nothing launched.
 
 Git isolation. Measured 2026-09-14T02:13Z: a scaffold.py mutant with its vault
 argument mutated to a non-vault ran the vault-hook install with cwd inside
@@ -604,7 +606,7 @@ def _positive(noun: str) -> Callable[[str], int]:
     """An argparse type: a positive integer, named by `noun` in the refusal."""
 
     def parse(text: str) -> int:
-        if not text.isdigit() or int(text) < 1:
+        if not text.isdecimal() or int(text) < 1:
             raise argparse.ArgumentTypeError(f"{text!r}: expected a positive {noun}")
         return int(text)
 
@@ -1081,7 +1083,8 @@ def _gate(
             except (OSError, ValueError, KeyError, TypeError) as error:
                 print(f"[gate] time budget not applied: {STATS_FILE}: {error}")
                 continue
-            left = time_budget - (time.monotonic() - started)
+            # Floored: a spent budget has nothing left, not a negative amount.
+            left = max(0.0, time_budget - (time.monotonic() - started))
             if estimate > left:
                 count = f"{len(remaining)} remaining module" + (
                     "" if len(remaining) == 1 else "s"
@@ -1139,7 +1142,6 @@ def main() -> int:
     )
     parser.add_argument(
         "--time-budget",
-        type=parse_seconds,
         default=None,
         metavar="SECONDS",
         help="gate mode only: after the first changed module is measured, the "
@@ -1170,6 +1172,16 @@ def main() -> int:
         parser.error("--max-mutants is a gate-mode budget; not with --update-baseline")
     if args.time_budget is not None and args.update_baseline:
         parser.error("--time-budget is a gate-mode budget; not with --update-baseline")
+    time_budget: int | None = None
+    if args.time_budget is not None:
+        # Parsed here, not by argparse: the value is typed into a
+        # workflow_dispatch form, and an unreadable one leaves the diff
+        # unmeasured, which the gate reports in its own words.
+        try:
+            time_budget = parse_seconds(args.time_budget)
+        except argparse.ArgumentTypeError as error:
+            print(f"[gate] not measured: --time-budget {error}")
+            return 0
     unknown = sorted(set(args.only) - set(_all_modules()))
     if unknown:
         parser.error(f"--only names no research_vault module: {', '.join(unknown)}")
@@ -1190,7 +1202,7 @@ def main() -> int:
             args.max_children,
             args.child_address_space,
             args.max_mutants,
-            args.time_budget,
+            time_budget,
         )
     except GateAbortError as error:
         prefix = "[baseline]" if args.update_baseline else "[gate]"
