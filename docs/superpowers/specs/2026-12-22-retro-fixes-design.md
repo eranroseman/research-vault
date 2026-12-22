@@ -1,6 +1,6 @@
 # Design: retro fixes — use upstream as designed
 
-Date: 2026-12-22. Status: draft, awaiting builder check and review. Size: a project, one spec in four ordered phases (the maintainer's choice). Evidence: the 2026-12-22 retro over every Claude session in this repository (37 items) and four recon reports judged against `origin/main` at 598a578d. The reports quote session transcripts and are not committed; each drop's reason is summarised under Dropped items. Item numbers below are the retro's.
+Date: 2026-12-22. Status: draft, awaiting builder check and review. Size: a project, one spec in five ordered phases, Phase 0 to Phase 4 (the maintainer's choice). Evidence: the 2026-12-22 retro over every Claude session in this repository (37 items) and four recon reports judged against `origin/main` at 598a578d. The reports quote session transcripts and are not committed; each drop's reason is summarised under Dropped items. Item numbers below are the retro's.
 
 ## Intent
 
@@ -49,9 +49,19 @@ Four earlier choices account for nearly every item:
 
 Three ways to turn the sort into specs were considered:
 
-- **A. One spec in ordered phases.** Chosen by the maintainer. All fixes are designed and approved together. Phases run in dependency order, so the landing workflow comes first and every later phase lands through it.
+- **A. One spec in ordered phases.** Chosen by the maintainer. All fixes are designed and approved together. Phases run in dependency order: the history purge comes first, then the landing workflow, and every later phase lands through it.
 - **B. Two specs.** A full spec for the landing workflow and a short one for the independent fixes. It would have given the riskiest change its own review, but the maintainer chose to keep all fixes in one design.
 - **C. One spec per root cause, plus one for the other fixes.** Rejected: two root causes have nothing left to build, so this adds documents without adding decisions.
+
+## Phase 0 — History purge and a clean venv
+
+The maintainer decided both (2026-12-22). This runs first because GitHub keeps every pull request's refs (`refs/pull/N/head`), which no one but GitHub Support can delete. The repository has never had a PR, so a purge done before Phase 1 leaves no copy of the old history in a ref the maintainer cannot rewrite. Done after Phase 1, the first PR's refs would keep the leaked path reachable.
+
+1. **A maintenance window.** No other branch is in flight: every worktree's work is landed or abandoned, and parallel sessions are stopped. The maintainer confirms the window before the purge starts. A rewrite changes every sha since 10dc19e0, so any branch not landed must be rebased onto the new history by hand afterwards.
+2. **The purge** follows the 2026-09-17 precedent (`docs/agents/history-rewrite-2026-09-17.tsv`, method in `docs/superpowers/specs/2026-09-17-pre-lane-2-design.md` §3). `git filter-repo --replace-text` replaces the maintainer's home path, in both its POSIX and UNC forms, and the username where it appears in a path. The builder lists the exact strings with `git log --all -S` before the rewrite and confirms the list is empty after it.
+3. **Re-point the shas.** Commit the new commit map as `docs/agents/history-rewrite-2026-12-22.tsv`, and rewrite through it every sha-shaped token in tracked text files and in issue bodies and comments, as the precedent did. That includes the shas cited in this spec. Commit messages keep their old shas.
+4. **Push.** Lift the ruleset's `non_fast_forward` rule for the one push, push, then restore the rule. Each of these is outward-facing and confirmed by the maintainer at the time. After the push, the maintainer asks GitHub Support to remove cached views of the old commits, following GitHub's "Removing sensitive data from a repository" guide.
+5. **Rebuild the primary checkout's `.venv`** from `pyproject.toml` alone: a new venv, then `pip install -e '.[dev]'`. This replaces uninstalling packages one by one, and it removes every hand-installed package (pymupdf4llm, onnxruntime and their dependencies). The tests and the mypy hook must pass in the rebuilt venv before the window closes. A package the suite turns out to need is added to `pyproject.toml`, not installed by hand.
 
 ## Phase 1 — One worktree per session, landing by pull request
 
@@ -108,7 +118,7 @@ Each fix lands through the Phase 1 flow, in any order.
 - **#2, personal data.**
   - Replace the maintainer-derived address in `tests/conftest.py:356` with `someone@example.edu`. `RV_MAILTO=<real address>` in `testing.md:12` is a placeholder, not a leak, and stays (builder check, my call).
   - Remove the fragment spellings that dodge the guard (`"some" + "user"`). The guard learns to skip its own pattern definitions instead.
-  - The history purge is the maintainer's decision (see Open decisions).
+  - The history purge is Phase 0.
 - **#7, mutation gate.**
   - (a) File the two drafted defect reports (`docs/research/2026-08-23-mutmut-defect-reports.md`): mutmut's import-time `Config.get()` at boxed/mutmut, and parametrize-id re-escaping at pytest-dev/pytest. Delete each shim once its fix is released.
   - (b) Keep `mutation-baseline.txt` and `scripts/mutation_gate.py` as the driver (the maintainer's decision). mutmut has no per-mutant accept list, and `# pragma: no mutate` works per line, so it would also switch off mutants the tests kill today and has no place for each survivor's reason. The baseline fills a real upstream gap. What goes is the homebrew resume: mutmut's own `mutants/` cache is the resume record, so the gate's `--out-dir` records and their machinery are deleted, which retires #307.
@@ -166,13 +176,9 @@ No repository code. The build records the decisions in the handoff and files the
 | 36 | Reduced to one prose pointer (Phase 3). |
 | 37 | Two occurrences in one session. The cost is out of proportion. |
 
-## Open decisions (the maintainer's)
-
-- **History purge (#2).** The home path is in public history from 10dc19e0 (2026-10-04) to 0fcecd61. A `git filter-repo` purge needs the ruleset's force-push rule lifted for the push, and it rewrites every sha since. This spec builds nothing for it unless the maintainer decides to purge.
-- **`pymupdf4llm` and other hand-installed packages in `.venv`.** Phase 2's isolated hook environments remove their effect on mypy. Whether to uninstall them is separate.
-
 ## Left to the builder
 
+- The exact replacement strings for the purge, found and verified as Phase 0 says.
 - Splitting the phases into plan tasks and commits, and the exact hook ids, stages and `files:` regexes.
 - Which slow rows run at `pre-push` and which at `manual`.
 - The wording of the AGENTS.md lines, the deny message and the closing-keyword failure.
