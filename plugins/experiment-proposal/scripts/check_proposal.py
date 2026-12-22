@@ -13,6 +13,7 @@ Usage:
     check_proposal.py [--json] draft proposal/draft.md --word-count
     check_proposal.py [--json] draft proposal/draft.md --placeholders [--placeholder-list "<heading>"]
     check_proposal.py [--json] handoff {idea,defend} [proposal/draft.md] [--host {claude,codex}]
+        [--style "<citation style>"]
 
 Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 (a JSON list with --json). Exit 2: a file could not be read, the arguments
@@ -51,6 +52,10 @@ The first install whose SKILL.md
 argument-hint offers `interview: ... <stage>` gets the command, namespaced by the
 plugin's name for a plugin; an install without the stage gets the update first
 (the first one in search order); none, both install forms first.
+The defend hand-off ends with one line for the citation-check skill when the
+same search finds it: its command, the draft's path and the citation style
+--style names (default: ACM reference format, numbered [n] citations). When
+it finds none, nothing is printed about it.
 
 --references bounds the citations in the section --review-section names
 (default "Literature review"): a [n] list by the numbers cited there, any
@@ -196,6 +201,9 @@ DEFENDS = (
 # any plugin that ships research-wayfinder namespaces it by its own name
 DEFEND = re.compile(rf"[/$](?:[\w.-]+:)?{WAYFINDER} interview defend")
 STAGES = ("idea", "defend")
+CITATION_CHECK = "citation-check"
+# the course's; citation-check assumes APA 7 unless told otherwise (#418)
+DEFAULT_STYLE = "ACM reference format, numbered [n] citations"
 PLUGIN_KEY = "oss@open-science-skills"
 INSTALL = (
     "claude plugin marketplace add scdenney/open-science-skills",
@@ -1446,13 +1454,13 @@ def claude_config() -> tuple[Path, str]:
 
 
 def wayfinder_installs(
-    config: Path, shown: str, project: Path
+    config: Path, shown: str, project: Path, skill: str = WAYFINDER
 ) -> tuple[list[str], list[tuple[str, str, Path]]]:
-    """Notes for what could not be read, and every research-wayfinder SKILL.md as
+    """Notes for what could not be read, and every SKILL.md of `skill` as
     (the plugin's key, or the skills directory as printed; install.sh's --target,
     empty for a plugin; path), in search order: every plugin record, by key sort
     order and then as recorded, before the two skills directories. A record whose
-    install has no research-wayfinder is dropped later, its SKILL.md missing. The
+    install has no such skill is dropped later, its SKILL.md missing. The
     project's target is absolute and quoted: install.sh runs from the clone and
     resolves no path, so a relative target would land in the clone."""
     notes: list[str] = []
@@ -1466,7 +1474,7 @@ def wayfinder_installs(
         plugins = []
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         notes.append(
-            f"{WAYFINDER} plugin install not checked: "
+            f"{skill} plugin install not checked: "
             f"{shown}/plugins/installed_plugins.json: {error!r}."
         )
         plugins = []
@@ -1482,7 +1490,7 @@ def wayfinder_installs(
                 # when its marketplace source is a skills directory itself.
                 root = Path(record["installPath"])
                 installs.extend(
-                    (key, "", skills / WAYFINDER / "SKILL.md")
+                    (key, "", skills / skill / "SKILL.md")
                     for skills in (root / "skills", root)
                 )
     project_skills = project.resolve() / ".claude" / "skills"
@@ -1490,7 +1498,7 @@ def wayfinder_installs(
         (f"{shown}/skills", user_skills_target(config, shown), config / "skills"),
         (".claude/skills", shlex.quote(str(project_skills)), project_skills),
     ):
-        installs.append((where, install_to, skills / WAYFINDER / "SKILL.md"))
+        installs.append((where, install_to, skills / skill / "SKILL.md"))
     return notes, installs
 
 
@@ -1713,7 +1721,7 @@ def codex_plugin_settings(
 
 
 def codex_wayfinder_installs(
-    project: Path,
+    project: Path, skill: str = WAYFINDER
 ) -> tuple[list[str], list[tuple[str, str, Path]]]:
     config = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
     notes, plugins = codex_plugin_settings(config, project)
@@ -1732,13 +1740,11 @@ def codex_wayfinder_installs(
         except FileNotFoundError:
             continue
         except OSError:
-            notes.append(
-                f"{WAYFINDER} plugin install not checked: cannot read {cache}."
-            )
+            notes.append(f"{skill} plugin install not checked: cannot read {cache}.")
             continue
         if root is not None:
             installs.extend(
-                (key, "", skills / WAYFINDER / "SKILL.md")
+                (key, "", skills / skill / "SKILL.md")
                 for skills in (root / "skills", root)
             )
     project_skills = project.resolve() / ".agents" / "skills"
@@ -1747,16 +1753,48 @@ def codex_wayfinder_installs(
             (
                 "~/.agents/skills",
                 "~/.agents/skills",
-                Path.home() / ".agents" / "skills" / WAYFINDER / "SKILL.md",
+                Path.home() / ".agents" / "skills" / skill / "SKILL.md",
             ),
             (
                 ".agents/skills",
                 shlex.quote(str(project_skills)),
-                project_skills / WAYFINDER / "SKILL.md",
+                project_skills / skill / "SKILL.md",
             ),
         )
     )
     return notes, installs
+
+
+def citation_check_line(
+    target: str | None,
+    config: Path,
+    shown: str,
+    project: Path,
+    *,
+    host: str,
+    style: str,
+) -> str | None:
+    """The line for the first citation-check install in search order; None when
+    there is none. What could not be read is dropped: the research-wayfinder lines
+    above it come from the same search and say so."""
+    try:
+        _, candidates = (
+            codex_wayfinder_installs(project, CITATION_CHECK)
+            if host == "codex"
+            else wayfinder_installs(config, shown, project, CITATION_CHECK)
+        )
+    except CodexConfigError:
+        return None
+    for where, install_to, path in candidates:
+        if os.path.isfile(path):  # noqa: PTH113 - Path.is_file raises on a locked directory
+            plugin = "" if install_to else f"{where.split('@')[0]}:"
+            command = f"{'$' if host == 'codex' else '/'}{plugin}{CITATION_CHECK}"
+            tail = f" {target}" if target else ""
+            return (
+                "Then check that each listed work exists and its DOI points to it: "
+                f"{command}{tail}, citation style: {style}"
+            )
+    return None
 
 
 def handoff_lines(
@@ -1767,14 +1805,36 @@ def handoff_lines(
     project: Path,
     *,
     host: str = "claude",
+    style: str = DEFAULT_STYLE,
 ) -> list[str]:
-    """The hand-off to research-wayfinder's interview stage, as `review` and
-    `design` print it. A target inside the project is printed relative to it,
-    as the user would type it in a new session there."""
+    """The hand-off as `review` and `design` print it: research-wayfinder's lines,
+    then, for the defend stage, citation-check's when it is installed. A target
+    inside the project is printed relative to it, as the user would type it in a
+    new session there."""
     if target and Path(target).is_absolute():
         resolved = Path(target).resolve()
         if resolved.is_relative_to(project.resolve()):
             target = resolved.relative_to(project.resolve()).as_posix()
+    lines = wayfinder_lines(stage, target, config, shown, project, host=host)
+    if stage == "defend":
+        line = citation_check_line(
+            target, config, shown, project, host=host, style=style
+        )
+        if line is not None:
+            lines.append(line)
+    return lines
+
+
+def wayfinder_lines(
+    stage: str,
+    target: str | None,
+    config: Path,
+    shown: str,
+    project: Path,
+    *,
+    host: str,
+) -> list[str]:
+    """The hand-off to research-wayfinder's interview stage."""
     tail = f" {target}" if target else ""
     codex = host == "codex"
     prefix = "$" if codex else "/"
@@ -2838,6 +2898,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     hand_off.add_argument(
         "--host", choices=("claude", "codex"), help="override host detection"
     )
+    hand_off.add_argument(
+        "--style",
+        default=DEFAULT_STYLE,
+        help="the citation style for citation-check, for defend (default: %(default)s)",
+    )
     args = parser.parse_args(argv)
     if (
         args.command == "draft"
@@ -2853,7 +2918,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         host = args.host or ("codex" if in_codex else "claude")
         lines = handoff_lines(
-            args.stage, args.target, *claude_config(), Path.cwd(), host=host
+            args.stage,
+            args.target,
+            *claude_config(),
+            Path.cwd(),
+            host=host,
+            style=args.style,
         )
         print(
             json.dumps({"handoff": lines}, indent=2) if args.json else "\n".join(lines)

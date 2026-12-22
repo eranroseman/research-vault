@@ -1519,6 +1519,74 @@ def test_the_result_words_and_counts_agree_between_the_review_shape_and_the_chec
     assert "written by an agent run" not in reference
 
 
+def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
+    """Issue #418: the line names the style confirmed at item 3.1, and the script,
+    not the skill, finds what is installed."""
+    text = _skill_text("review")
+    step_7 = text.split("\n7. **", 1)[1]
+    for sentence in (
+        (
+            "the lines `check_proposal.py handoff defend <draft path> --style "
+            '"<the citation style confirmed at item 3.1>"` prints, as printed, run each '
+            "time you print the hand-off"
+        ),
+        "without a confirmed style, omit `--style` and the script names the course's",
+        (
+            "it reads which research-wayfinder and citation-check are installed; never "
+            "assume"
+        ),
+    ):
+        assert sentence in step_7, sentence
+    files = text.split("## Files", 1)[1].split("\n## ", 1)[0]
+    assert '`handoff defend <draft path> --style "<citation style>"`' in files
+
+
+def test_the_review_reference_and_the_readme_describe_the_citation_check_line():
+    """Issue #418: what the skill checks, when the line appears, and no promise that
+    a claim is supported."""
+    reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    section = reference.split("\n## Hand-off\n", 1)[1]
+    for sentence in (
+        (
+            "the lines `check_proposal.py handoff defend <draft path> --style "
+            '"<citation style>"` prints, then the seed list'
+        ),
+        (
+            "When the citation-check skill is installed, one more line follows the "
+            "research-wayfinder lines: its command, the draft's path and the citation "
+            "style, to check that works exist and DOIs match them. When it is not "
+            "installed, nothing is printed about it."
+        ),
+    ):
+        assert sentence in section, sentence
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    (bullet,) = [
+        line for line in readme.splitlines() if line.startswith("- **citation-check**")
+    ]
+    for sentence in (
+        (
+            "optional, a separate install from scdenney/open-science-skills (CC BY-NC "
+            "4.0), from which nothing is copied"
+        ),
+        (
+            "When it is installed, in a plugin or alone, `review`'s hand-off adds one "
+            "line after the research-wayfinder lines: its command, the draft's path and "
+            "the citation style confirmed at item 3.1, to check that works exist and "
+            "DOIs match them."
+        ),
+        "When it is not, nothing is printed about it.",
+        (
+            "`handoff defend` takes the style as `--style` (default: ACM reference "
+            "format, numbered [n] citations)."
+        ),
+    ):
+        assert sentence in bullet, sentence
+    assert _checker.DEFAULT_STYLE in bullet
+    for text in (section, bullet, _skill_text("review").split("\n7. **", 1)[1]):
+        assert "claim" not in text.lower()
+        assert "support" not in text.lower()
+
+
 def test_no_shipped_file_hands_off_to_the_retired_research_grill():
     """oss 2.47.0 (72a3eb16, 2026-12-15) retired research-grill into
     research-wayfinder with no alias: `/oss:research-grill` no longer exists."""

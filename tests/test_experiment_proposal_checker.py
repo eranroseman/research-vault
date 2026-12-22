@@ -2345,10 +2345,10 @@ PLUGIN_DEFEND = "/oss:research-wayfinder interview defend proposal/draft.md"
 SKILL_DEFEND = "/research-wayfinder interview defend proposal/draft.md"
 
 
-def _wayfinder(directory: Path, hint: str) -> None:
+def _wayfinder(directory: Path, hint: str, skill: str = "research-wayfinder") -> None:
     directory.mkdir(parents=True)
     (directory / "SKILL.md").write_text(
-        f"---\nname: research-wayfinder\nargument-hint: {hint}\n---\n\n# Research Wayfinder\n",
+        f"---\nname: {skill}\nargument-hint: {hint}\n---\n\n# {skill}\n",
         encoding="utf-8",
     )
 
@@ -2358,11 +2358,12 @@ def _plugin(
     hint: str | None,
     key: str = "oss@open-science-skills",
     skills: str = "skills",
+    skill: str = "research-wayfinder",
     **entry: str,
 ) -> None:
     """A plugin as `claude plugin install` records it: installed_plugins.json's
     version-2 shape (read 2026-12-15 from the operator's file), added to the records
-    already there; a hint of None installs a plugin without research-wayfinder.
+    already there; a hint of None installs a plugin without `skill`.
     `skills` is where its skills sit under the install: "" for an entry whose
     source is a skills directory itself (oss@eranroseman's, read from its cache)."""
     name, marketplace = key.split("@")
@@ -2370,7 +2371,7 @@ def _plugin(
     if hint is None:
         install.mkdir(parents=True)
     else:
-        _wayfinder(install / skills / "research-wayfinder", hint)
+        _wayfinder(install / skills / skill, hint, skill)
     registry = home / ".claude" / "plugins" / "installed_plugins.json"
     record = {
         "scope": "user",
@@ -2752,6 +2753,259 @@ def test_every_hand_off_the_script_prints_passes_the_review_checker(
     )
     result = run("review", str(path))
     assert result.returncode == 0, result.stdout
+
+
+CITATION_CHECK_LINE = (
+    "Then check that each listed work exists and its DOI points to it: "
+    "{command}, citation style: {style}"
+)
+ACM_STYLE = "ACM reference format, numbered [n] citations"
+
+
+def _install_wayfinder(home: Path, host: str, form: str) -> None:
+    """research-wayfinder on either host: "plugin" or "skill", "old " before either
+    for the map-only one, or "none"."""
+    if form == "none":
+        return
+    hint = MAP_ONLY_HINT if form.startswith("old") else WAYFINDER_HINT
+    if form.endswith("skill"):
+        skills = ".agents" if host == "codex" else ".claude"
+        _wayfinder(home / skills / "skills" / "research-wayfinder", hint)
+    elif host == "claude":
+        _plugin(home, hint)
+    else:
+        _codex_plugin(home, "oss@open-science-skills", "research-wayfinder", hint)
+
+
+def _codex_plugin(home: Path, key: str, skill: str, hint: str) -> None:
+    name, marketplace = key.split("@")
+    codex = home / ".codex"
+    cache = codex / "plugins" / "cache" / marketplace / name / "2.47.0"
+    _wayfinder(cache / "skills" / skill, hint, skill)
+    with (codex / "config.toml").open("a", encoding="utf-8") as config:
+        config.write(f'[plugins."{key}"]\nenabled = true\n')
+
+
+def _install_citation_check(home: Path, project: Path, host: str, form: str) -> str:
+    """citation-check on either host, in a plugin of its own marketplace or alone,
+    and the command that runs it there."""
+    prefix = "$" if host == "codex" else "/"
+    if form == "plugin":
+        key = "oss@lab"
+        if host == "codex":
+            _codex_plugin(home, key, "citation-check", "'[file]'")
+        else:
+            _plugin(home, "'[file]'", key=key, skill="citation-check")
+        return f"{prefix}oss:citation-check"
+    root = home if form == "single" else project
+    skills = ".agents" if host == "codex" else ".claude"
+    _wayfinder(
+        root / skills / "skills" / "citation-check", "'[file]'", "citation-check"
+    )
+    return f"{prefix}citation-check"
+
+
+WAYFINDER_FORMS = ["plugin", "skill", "old plugin", "old skill", "none"]
+
+
+@pytest.mark.parametrize("wayfinder", WAYFINDER_FORMS)
+@pytest.mark.parametrize("form", ["plugin", "single", "project single"])
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_the_defend_hand_off_adds_one_citation_check_line_when_installed(
+    home, project, host, form, wayfinder
+):
+    """Issue #418: last, whatever the research-wayfinder lines say, and those stay
+    as they are without it."""
+    args = ("defend", "proposal/draft.md", "--host", host)
+    _install_wayfinder(home, host, wayfinder)
+    before = handoff(project, *args).stdout.splitlines()
+    assert before
+    command = _install_citation_check(home, project, host, form)
+    result = handoff(project, *args)
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert lines[-1] == CITATION_CHECK_LINE.format(
+        command=f"{command} proposal/draft.md", style=ACM_STYLE
+    )
+    assert lines[:-1] == before
+
+
+SINGLE_OF_CLONE = (
+    "from a clone of scdenney/open-science-skills at 2.47.0 or later (git pull first)"
+)
+SINGLE_INSTALLER = "bash plugin/scripts/install.sh --skill research-wayfinder --target "
+
+
+@pytest.mark.parametrize("wayfinder", WAYFINDER_FORMS)
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_without_citation_check_the_hand_off_is_exactly_as_before(
+    home, project, host, wayfinder
+):
+    """Issue #418: nothing is printed about a skill that is not installed."""
+    codex = host == "codex"
+    prefix = "$" if codex else "/"
+    plugin = f"{prefix}oss:research-wayfinder interview defend proposal/draft.md"
+    single = f"{prefix}research-wayfinder interview defend proposal/draft.md"
+    skills = "~/.agents/skills" if codex else "~/.claude/skills"
+    old = "is installed without the defend stage. Update"
+    then = "Then run, in a new session: "
+    key = "oss@open-science-skills"
+    expected = {
+        "plugin": [plugin],
+        "skill": [single],
+        "old plugin": [
+            f"research-wayfinder {old} it with:",
+            *(
+                [
+                    "codex plugin marketplace upgrade open-science-skills",
+                    f"codex plugin add {key}",
+                ]
+                if codex
+                else [f"claude plugin update {key}"]
+            ),
+            then + plugin,
+        ],
+        "old skill": [
+            f"research-wayfinder in {skills} {old} it, {SINGLE_OF_CLONE}, with:",
+            SINGLE_INSTALLER + skills,
+            then + single,
+        ],
+        "none": [
+            "research-wayfinder is not installed. Install it with:",
+            f"{host} plugin marketplace add scdenney/open-science-skills",
+            f"{host} plugin {'add' if codex else 'install'} {key}",
+            then + plugin,
+            f"Or install the skill alone, {SINGLE_OF_CLONE}: {SINGLE_INSTALLER}{skills}, then run, in a new session: {single}",
+        ],
+    }[wayfinder]
+    _install_wayfinder(home, host, wayfinder)
+    result = handoff(project, "defend", "proposal/draft.md", "--host", host)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == expected
+
+
+def test_the_style_option_reaches_the_line(home, project):
+    """Issue #418: the skill assumes a style of its own unless the line names one."""
+    _plugin(home, WAYFINDER_HINT)
+    command = _install_citation_check(home, project, "claude", "plugin")
+    result = handoff(project, "defend", "proposal/draft.md", "--style", "APA 7")
+    assert result.stdout.splitlines() == [
+        PLUGIN_DEFEND,
+        CITATION_CHECK_LINE.format(
+            command=f"{command} proposal/draft.md", style="APA 7"
+        ),
+    ]
+
+
+def test_without_a_draft_path_the_citation_check_line_omits_it(home, project):
+    """Issue #418: as the research-wayfinder command omits its tail."""
+    command = _install_citation_check(home, project, "claude", "single")
+    assert handoff(project, "defend").stdout.splitlines()[-1] == (
+        CITATION_CHECK_LINE.format(command=command, style=ACM_STYLE)
+    )
+
+
+def test_the_citation_check_line_prints_an_absolute_draft_path_relative(home, project):
+    """Issue #418: the path as the research-wayfinder command prints it."""
+    command = _install_citation_check(home, project, "claude", "single")
+    absolute = str((project / "proposal" / "draft.md").resolve())
+    assert handoff(project, "defend", absolute).stdout.splitlines()[-1] == (
+        CITATION_CHECK_LINE.format(
+            command=f"{command} proposal/draft.md", style=ACM_STYLE
+        )
+    )
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_the_first_citation_check_in_search_order_is_named(home, project, host):
+    """Issue #418: one line, a plugin's copy before a single one."""
+    _install_citation_check(home, project, host, "single")
+    command = _install_citation_check(home, project, host, "plugin")
+    text = handoff(project, "defend", "proposal/draft.md", "--host", host).stdout
+    assert text.count("citation-check") == 1
+    assert f"{command} proposal/draft.md, " in text
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_an_unreadable_registry_is_said_once_with_citation_check(home, project, host):
+    """Issue #418: the second search adds no note of its own."""
+    registry = home / (
+        ".codex/config.toml"
+        if host == "codex"
+        else ".claude/plugins/installed_plugins.json"
+    )
+    registry.parent.mkdir(parents=True)
+    registry.write_text("{not a registry", encoding="utf-8")
+    args = ("defend", "proposal/draft.md", "--host", host)
+    before = handoff(project, *args).stdout.splitlines()
+    assert "plugin install not checked" in before[0]
+    command = _install_citation_check(home, project, host, "single")
+    lines = handoff(project, *args).stdout.splitlines()
+    line = CITATION_CHECK_LINE.format(
+        command=f"{command} proposal/draft.md", style=ACM_STYLE
+    )
+    # Codex loads nothing from a broken configuration, so the note stands alone.
+    assert lines == (before if host == "codex" else [*before, line])
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a locked directory")
+def test_a_locked_skills_directory_does_not_stop_the_hand_off(home, project):
+    """Issue #418: what cannot be read is not installed, never a traceback."""
+    _plugin(home, WAYFINDER_HINT)
+    skills = home / ".claude" / "skills"
+    skills.mkdir()
+    skills.chmod(0)
+    try:
+        result = handoff(project, "defend", "proposal/draft.md")
+    finally:
+        skills.chmod(0o755)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == PLUGIN_DEFEND + "\n"
+
+
+@pytest.mark.parametrize("form", ["plugin", "single"])
+@pytest.mark.parametrize("host", ["claude", "codex"])
+def test_the_idea_hand_off_never_names_citation_check(home, project, host, form):
+    """Issue #418."""
+    before = handoff(project, "idea", "--host", host).stdout
+    _install_citation_check(home, project, host, form)
+    assert handoff(project, "idea", "--host", host).stdout == before
+
+
+def test_a_review_with_or_without_the_citation_check_line_passes(
+    home, project, tmp_path
+):
+    """Issue #418: a review written before the line still passes, and so does one
+    that copies it."""
+    _plugin(home, WAYFINDER_HINT)
+    _install_citation_check(home, project, "claude", "plugin")
+    printed = handoff(project, "defend", "proposal/draft.md").stdout
+    assert printed.count("\n") == 2
+    path = tmp_path / "review.md"
+    old = valid_review()
+    assert "citation-check" not in old
+    for text in (old, mutate(old, PLUGIN_DEFEND + "\n", printed)):
+        path.write_text(text, encoding="utf-8")
+        result = run("review", str(path))
+        assert result.returncode == 0, result.stdout
+
+
+def test_the_review_reference_shows_the_citation_check_line_the_script_prints(
+    home, project
+):
+    """Issue #418: the example block, up to its seed list, is the script's output."""
+    _plugin(home, WAYFINDER_HINT)
+    _wayfinder(
+        home / ".claude/plugins/cache/open-science-skills/oss/2.47.0/skills"
+        "/citation-check",
+        "'[file]'",
+        "citation-check",
+    )
+    printed = handoff(project, "defend", "proposal/draft.md").stdout
+    assert "/oss:citation-check proposal/draft.md" in printed
+    reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    section = reference.split("\n## Hand-off\n", 1)[1]
+    assert f"```text\n{printed}Seed list: " in section
 
 
 def test_claude_config_dir_moves_where_the_installs_are_read(home, project, tmp_path):

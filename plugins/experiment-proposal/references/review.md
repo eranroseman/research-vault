@@ -62,9 +62,10 @@ Read the earlier review first. Keep draft-checked waivers and dates; a waiver on
 
 ## Hand-off
 
-End each pass’s reply with the lines `check_proposal.py handoff defend <draft path>` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). Codex uses the same names with `$` mentions. The script prints the host's update instructions (such as `claude plugin update`) for an older install. If absent, it prints both install forms.
+End each pass’s reply with the lines `check_proposal.py handoff defend <draft path> --style "<citation style>"` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). Codex uses the same names with `$` mentions. The script prints the host's update instructions (such as `claude plugin update`) for an older install. If absent, it prints both install forms. When the citation-check skill is installed, one more line follows the research-wayfinder lines: its command, the draft's path and the citation style, to check that works exist and DOIs match them. When it is not installed, nothing is printed about it.
 
 ```text
 /oss:research-wayfinder interview defend proposal/draft.md
+Then check that each listed work exists and its DOI points to it: /oss:citation-check proposal/draft.md, citation style: ACM reference format, numbered [n] citations
 Seed list: <each waiver>; could someone run a session from the Method alone?; <each substance test passed narrowly, with its doubt>.
 ```
