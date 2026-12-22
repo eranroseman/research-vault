@@ -156,6 +156,15 @@ def message_of(line: str) -> str:
     return SUFFIX.sub("", line.split(": ", 1)[1])
 
 
+def rules_of(result: subprocess.CompletedProcess[str]) -> list[str]:
+    """The rule slug of each defect line, in order."""
+    return [
+        match["rule"]
+        for line in result.stdout.splitlines()
+        if (match := SUFFIX.search(line))
+    ]
+
+
 def test_every_defect_carries_a_rule_and_an_item(tmp_path):
     """Text lines end ` [<rule>; item <ID or none>]`; JSON carries the two keys,
     `item` null for a shape defect no item owns and the entry's ID for an
@@ -1502,31 +1511,91 @@ def test_numbered_headings_appendices_and_a_wrapped_supervision_sentence(tmp_pat
 
 
 @pytest.mark.parametrize(
-    ("old", "new", "message"),
+    ("old", "new", "message", "options"),
     [
         (
             "## Materials\n",
             "## Apparatus\n",
             "sections: `Materials` not found after `Participants`",
+            (),
         ),
         (
             "- an estimate;\n- a test;\n- a program.\n",
             "an estimate, a test and a program.\n",
             "introduction: no bullet list of contributions",
+            (),
         ),
         (
             "under the supervision of Dr. Example",
             "supervised by Dr. Example",
             "appendix: no consent sentence saying the study is under the supervision of the instructor",
+            ("--supervisor", "Dr. Example"),
         ),
     ],
 )
-def test_draft_defects_are_named(tmp_path, old, new, message):
+def test_draft_defects_are_named(tmp_path, old, new, message, options):
     path = tmp_path / "draft.md"
     path.write_text(mutate(valid_draft(), old, new), encoding="utf-8")
-    result = run("draft", str(path))
+    result = run("draft", str(path), *options)
     assert result.returncode == 1
     assert message in result.stdout, result.stdout
+
+
+@pytest.mark.parametrize(
+    "consent", ["supervised by Dr. Example", "under the supervision of Prof. J. Other"]
+)
+def test_without_a_supervisor_no_supervision_rule_runs(tmp_path, consent):
+    """Issue #416: with no `--supervisor` neither supervision rule runs, whatever
+    the consent form says, and every other rule still does."""
+    path = tmp_path / "draft.md"
+    text = mutate(valid_draft(), "under the supervision of Dr. Example", consent)
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path))
+    assert result.returncode == 0, result.stdout
+    assert "supervision" not in result.stderr
+    path.write_text(
+        mutate(text, "- an estimate;\n- a test;\n- a program.\n", "an estimate.\n"),
+        encoding="utf-8",
+    )
+    assert rules_of(run("draft", str(path))) == ["contributions"]
+    # an unrelated text reaches every other kind of draft rule
+    path.write_text("## Introduction\n\nToo short.\n", encoding="utf-8")
+    named = rules_of(run("draft", str(path), "--supervisor", "Dr. Example"))
+    unnamed = rules_of(run("draft", str(path)))
+    assert {"sections", "words", "references-heading", "contributions"} <= set(unnamed)
+    assert named == [*unnamed, "supervision"]
+
+
+@pytest.mark.parametrize(
+    ("consent", "rule"),
+    [
+        ("supervised by Dr. Example", "supervision"),
+        ("under the supervision of Prof. J. Other", "supervisor-name"),
+    ],
+)
+def test_with_a_supervisor_a_missing_sentence_or_another_name_is_item_12_3s(
+    tmp_path, consent, rule
+):
+    """Issue #416: a named supervisor is checked as before."""
+    path = tmp_path / "draft.md"
+    path.write_text(
+        mutate(valid_draft(), "under the supervision of Dr. Example", consent),
+        encoding="utf-8",
+    )
+    result = run("--json", "draft", str(path), "--supervisor", "Dr. Example")
+    assert result.returncode == 1
+    assert [(d["rule"], d["item"]) for d in json.loads(result.stdout)] == [
+        (rule, "12.3")
+    ]
+
+
+def test_the_usage_text_says_when_supervision_is_checked():
+    """Issue #416."""
+    usage = " ".join((checker.__doc__ or "").split())
+    assert (
+        "--supervisor names the person the consent form must say supervises the "
+        "study; without it the checker looks for no supervision sentence." in usage
+    )
 
 
 def test_the_reference_count_and_the_supervisor_name(tmp_path):
@@ -2088,7 +2157,8 @@ def test_draft_defects_use_the_nearest_section_location(
         text = text.replace("under the supervision of", "supervised by")
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("--json", "draft", str(path), flag, value)
+    supervisor = ("--supervisor", "Dr. Example") if rule == "supervision" else ()
+    result = run("--json", "draft", str(path), flag, value, *supervisor)
     defect = next(d for d in json.loads(result.stdout) if d["rule"] == rule)
     assert defect["line"] == text.splitlines().index(f"## {anchor}") + 1
 
@@ -2227,6 +2297,32 @@ def test_the_draft_fixture_fails_exactly_the_three_planted_mechanics():
         "introduction: no bullet list of contributions",
         "appendix: no consent sentence saying the study is under the supervision of the instructor",
     ]
+
+
+def test_the_seed_review_carries_the_supervisor_and_no_verdict():
+    """Issue #416: scenario 5's agent run takes its supervisor from an earlier
+    review. The seed passes the checker, its `Checker:` options give the three
+    planted mechanics, and its rows read alike, so none points at a defect."""
+    seed = FIXTURES / "proposal-with-defects.review.md"
+    result = run("review", str(seed))
+    assert result.returncode == 0, result.stdout
+    text = seed.read_text(encoding="utf-8")
+    (line,) = [x for x in text.splitlines() if x.startswith("Checker: ")]
+    assert (
+        line
+        == 'Checker: draft --words 2000-4000 --references 15-20 --supervisor "the course instructor"'
+    )
+    draft = str(FIXTURES / "proposal-with-defects.md")
+    checked = run("draft", draft, *shlex.split(line)[2:])
+    assert rules_of(checked) == ["references-count", "contributions", "supervision"]
+    rows = dict(re.findall(r"^- \*\*([\d.]+)\*\* (.+)$", text, re.MULTILINE))
+    assert rows.keys() == ITEMS.keys()
+    by_kind: dict[str, set[str]] = {}
+    for item_id, evidence in rows.items():
+        by_kind.setdefault(ITEMS[item_id].kind, set()).add(evidence)
+    assert all(len(evidence) == 1 for evidence in by_kind.values()), by_kind
+    assert by_kind["draft-checked"].pop().startswith("fail: not judged")
+    assert len(set(re.findall(r"^- (?:pass|fail).*$", text, re.MULTILINE))) == 1
 
 
 def test_the_checker_stops_on_an_old_python_saying_it_needs_3_11(monkeypatch, capsys):
@@ -3993,7 +4089,11 @@ def test_every_rule_names_its_item(tmp_path):
         ("brief", legacy, ()),
         ("review", shape, ()),
         ("review", evidence, ("--draft", str(draft_path))),
-        ("draft", "## Introduction\n\nToo short.", ()),
+        (
+            "draft",
+            "## Introduction\n\nToo short.",
+            ("--supervisor", "Dr. Example"),
+        ),
         ("draft", numbered, ()),
         ("draft", _reference_stub("<table>\n</table>"), ()),
         (

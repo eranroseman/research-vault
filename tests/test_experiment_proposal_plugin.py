@@ -1411,6 +1411,58 @@ def test_review_names_the_attested_items_and_the_defaults():
         assert default in text, f"review does not state the default {default}"
 
 
+def test_review_asks_whether_there_is_a_supervisor():
+    """Issue #416: the question comes before the wait, the name never from the draft."""
+    review = _skill_text("review")
+    asked = (
+        "Ask whether the study has a supervisor; without one, pass no `--supervisor` "
+        "and item 12.3's supervision clause does not apply."
+    )
+    assert asked in review
+    assert "and, when the study has a supervisor, their name or role" in review
+    step_2 = review.split("\n2. **", 1)[1].split("\n3. **", 1)[0]
+    assert step_2.index(asked) < step_2.index("Wait (an agent run does not wait")
+    assert "never a name read from the draft" in review
+    assert "Use `--supervisor` only from a carried `Checker:` line" in review
+    assert "check only that the supervision sentence exists" not in review
+    assert "supervising instructor" not in review
+
+
+def test_items_3_1_and_12_3_ask_for_a_supervisor_only_when_there_is_one():
+    """Issue #416: neither item asks an unsupervised study for a name."""
+    items = _checklist_items()
+    assert "the supervisor's name, when the study has one" in items["3.1"]["text"]
+    text = items["12.3"]["text"]
+    assert (
+        "when the study has a supervisor, the consent form states that the study is "
+        "under the supervision of the named person" in text
+    )
+    assert "their affiliation and, when there is one, the supervisor;" in text
+    assert "for a student" not in text
+    checklist = (PLUGIN / "references" / "checklist.md").read_text(encoding="utf-8")
+    assert (
+        "and, when the study has a supervisor, the consent form's supervision "
+        "sentence (item 12.3)" in checklist
+    )
+
+
+def test_the_readme_and_the_review_reference_say_when_supervision_is_checked():
+    """Issue #416."""
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for sentence in (
+        'a consent form in the appendix that, when you name a supervisor, states the study is "under the supervision of" that person.',
+        "The expected supervisor comes from you; without one, the checker looks for no supervision sentence.",
+    ):
+        assert sentence in readme
+    assert "checks for a supervision sentence" not in readme
+    reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    for sentence in (
+        "`--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence, and item 12.3's supervision clause does not apply.",
+        "Interactively, offer the carried `Checker:` values or course defaults and ask whether the study has a supervisor; in agent runs, use the values as given, with `--supervisor` only from `Checker:`.",
+    ):
+        assert sentence in reference
+
+
 def test_the_result_words_and_counts_agree_between_the_review_shape_and_the_checker():
     reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     for result in _checker.RESULTS:

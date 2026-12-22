@@ -14,7 +14,7 @@ Checklist: experiment-proposal 0.4.2
 Checker: draft --words 2000-4000 --references 15-20 --supervisor "Dr. Example"
 ```
 
-`Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores `draft` and its options, without the path.
+`Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores `draft` and its options, without the path. `--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence, and item 12.3's supervision clause does not apply.
 
 ## Sections
 
@@ -58,7 +58,7 @@ Items checked: every row under Items and Substance tests not `not checked`; Pass
 
 ## Carrying an earlier review forward
 
-Read the earlier review first. Keep draft-checked waivers and dates; a waiver on an attested item is not carried, and the row reads `not confirmed` until confirmed in this pass. Offer the carried `Checker:` values or course defaults interactively; use them as given in agent runs, with `--supervisor` only from `Checker:`. Keep earlier attestations as text only. Re-check earlier draft failures and quote fresh evidence for passes. Renumber fixes from 1 and drop earlier application markers.
+Read the earlier review first. Keep draft-checked waivers and dates; a waiver on an attested item is not carried, and the row reads `not confirmed` until confirmed in this pass. Interactively, offer the carried `Checker:` values or course defaults and ask whether the study has a supervisor; in agent runs, use the values as given, with `--supervisor` only from `Checker:`. Keep earlier attestations as text only. Re-check earlier draft failures and quote fresh evidence for passes. Renumber fixes from 1 and drop earlier application markers.
 
 ## Hand-off
 

@@ -57,6 +57,9 @@ plugin's name for a plugin; an install without the stage gets the update first
 other list by each entry's first surname and year; the list's total is a
 stderr line. A Pandoc citeproc list is read one entry per csl-entry block.
 
+--supervisor names the person the consent form must say supervises the study;
+without it the checker looks for no supervision sentence.
+
 The review header may carry a fifth line, Checker: draft <options>, the
 option set the pass ran, checked as such; an optional ## Judged section
 follows Items; not confirmed is a result of the four attested items only
@@ -2237,44 +2240,45 @@ def check_draft(
                 "contributions",
                 "4.3",
             )
-    consent_blocks = [
-        block(i)
-        for i, (text, number, _) in enumerate(heads)
-        if "consent" in text.lower() and in_appendix(number)
-    ]
-    searched = consent_blocks or appendix_ranges
-    heading_lines = {number for _, number, _ in heads}
-    appendix_line = searched[0][0] if searched else 1
-    supervision = None
-    for start, end in searched:
-        content = "\n".join(
-            "" if n in heading_lines else clean(lines[n - 1])
-            for n in range(start, end + 1)
-        )
-        supervision = _supervisor_name(content)
-        if supervision is not None:
-            appendix_line = start
-            break
-    if supervision is None:
-        add(
-            appendix_line,
-            "appendix: no consent sentence saying the study is under the supervision of the instructor",
-            "supervision",
-            "12.3",
-        )
-    else:
-        if not consent_blocks:
-            print(
-                "supervision sentence found outside a consent-headed appendix",
-                file=sys.stderr,
+    if supervisor:
+        consent_blocks = [
+            block(i)
+            for i, (text, number, _) in enumerate(heads)
+            if "consent" in text.lower() and in_appendix(number)
+        ]
+        searched = consent_blocks or appendix_ranges
+        heading_lines = {number for _, number, _ in heads}
+        appendix_line = searched[0][0] if searched else 1
+        supervision = None
+        for start, end in searched:
+            content = "\n".join(
+                "" if n in heading_lines else clean(lines[n - 1])
+                for n in range(start, end + 1)
             )
-        if supervisor and supervisor.lower() not in supervision.lower():
+            supervision = _supervisor_name(content)
+            if supervision is not None:
+                appendix_line = start
+                break
+        if supervision is None:
             add(
                 appendix_line,
-                f"appendix: the supervision sentence names {supervision!r}, not {supervisor!r}",
-                "supervisor-name",
+                "appendix: no consent sentence saying the study is under the supervision of the instructor",
+                "supervision",
                 "12.3",
             )
+        else:
+            if not consent_blocks:
+                print(
+                    "supervision sentence found outside a consent-headed appendix",
+                    file=sys.stderr,
+                )
+            if supervisor.lower() not in supervision.lower():
+                add(
+                    appendix_line,
+                    f"appendix: the supervision sentence names {supervision!r}, not {supervisor!r}",
+                    "supervisor-name",
+                    "12.3",
+                )
     return defects
 
 
