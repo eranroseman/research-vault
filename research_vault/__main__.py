@@ -841,6 +841,7 @@ def cmd_scaffold(args):
         with_ci=args.with_ci,
         with_rw_ci=args.with_rw_ci,
         with_obsidian=args.with_obsidian,
+        with_optional_roots=True,
     ):
         print(path)
     return 0

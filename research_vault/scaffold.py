@@ -5,6 +5,7 @@ import shutil
 import stat
 import subprocess
 import tempfile
+from collections.abc import Sequence
 from importlib import resources
 from pathlib import Path
 
@@ -23,6 +24,9 @@ PROVISION_COMPANIONS = [
     "claude-obsidian@agricidaniel-claude-obsidian",
 ]
 _EMPTY_ROOTS = ("daily", "literature", "log", "projects")
+# The empty roots a vault can do without: the person may delete one, and only
+# the first scaffold or the explicit verb seeds it (#246).
+_OPTIONAL_ROOTS = frozenset(_EMPTY_ROOTS) - frozenset(VAULT_DIRS)
 _LOCAL_ONLY_PATHS = {".git/hooks/pre-commit", ".research-vault/machine.json"}
 OBSIDIAN_DIR = ".obsidian"
 OBSIDIAN_TEMPLATE = "obsidian"
@@ -181,8 +185,12 @@ def _needs_sentinel(vault: Path, root: str) -> bool:
     )
 
 
-def _add_empty_root_sentinels(vault: Path, created: list[str]) -> None:
-    for root in _EMPTY_ROOTS:
+def _add_empty_root_sentinels(
+    vault: Path, roots: Sequence[str], created: list[str]
+) -> None:
+    for root in roots:
+        if root in _OPTIONAL_ROOTS and _is_tracked(vault, f"{root}/.gitkeep"):
+            continue  # there, or the person's deletion not committed yet
         directory = vault / root
         directory.mkdir(parents=True, exist_ok=True)
         if _needs_sentinel(vault, root):
@@ -191,11 +199,13 @@ def _add_empty_root_sentinels(vault: Path, created: list[str]) -> None:
             created.append(sentinel.relative_to(vault).as_posix())
 
 
-def _owned_paths(templates, with_ci: bool, with_rw_ci: bool) -> list[str]:
+def _owned_paths(
+    templates, roots: Sequence[str], with_ci: bool, with_rw_ci: bool
+) -> list[str]:
     owned = [*VAULT_DIRS]
     owned.extend(relative for relative, _source in _vault_template_paths(templates))
     owned.append(GLOSSARY_PATH)
-    owned.extend(f"{root}/.gitkeep" for root in _EMPTY_ROOTS)
+    owned.extend(f"{root}/.gitkeep" for root in roots)
     owned.extend((".research-vault/machine.json", ".git/hooks/pre-commit"))
     if with_ci:
         owned.append(".github/workflows/verify.yml")
@@ -277,7 +287,9 @@ def _preflight_conflicts(
     if not (vault / GLOSSARY_PATH).exists():
         candidates.append(GLOSSARY_PATH)
     candidates.extend(
-        f"{root}/.gitkeep" for root in _EMPTY_ROOTS if _needs_sentinel(vault, root)
+        f"{root}/.gitkeep"
+        for root in _EMPTY_ROOTS
+        if root not in _OPTIONAL_ROOTS and _needs_sentinel(vault, root)
     )
     if not (vault / ".research-vault" / "machine.json").exists():
         candidates.append(".research-vault/machine.json")
@@ -323,16 +335,33 @@ def _commit_created_paths(vault: Path, created: list[str]) -> None:
     )
 
 
+def _is_new_vault(vault: Path) -> bool:
+    """None of the required directories stands yet: the first scaffold."""
+    return not any((vault / directory).is_dir() for directory in VAULT_DIRS)
+
+
 def scaffold_vault(
-    dest, with_ci: bool = False, with_rw_ci: bool = False, with_obsidian: bool = False
+    dest,
+    with_ci: bool = False,
+    with_rw_ci: bool = False,
+    with_obsidian: bool = False,
+    with_optional_roots: bool = False,
 ) -> list[str]:
     """Create missing vault assets and commit only the newly created trackable paths.
 
     The `.obsidian/` seed is copied only with `with_obsidian`; doctor's repair
-    calls this with the default, so a removed plugin is never reinstalled."""
+    calls this with the default, so a removed plugin is never reinstalled.
+    `with_optional_roots` seeds the empty roots no vault requires (`daily/`)
+    under the same rule: by default only the first scaffold of a vault seeds
+    them, so the repair never brings back one the person deleted (#246)."""
     vault = Path(dest).absolute()
+    roots = [
+        root
+        for root in _EMPTY_ROOTS
+        if root not in _OPTIONAL_ROOTS or with_optional_roots or _is_new_vault(vault)
+    ]
     templates = resources.files("research_vault").joinpath("templates")
-    owned_paths = _owned_paths(templates, with_ci, with_rw_ci)
+    owned_paths = _owned_paths(templates, roots, with_ci, with_rw_ci)
     if with_obsidian:
         owned_paths.append(OBSIDIAN_SEED_RECORD)
     _reject_owned_symlinks(vault, owned_paths)
@@ -353,7 +382,7 @@ def scaffold_vault(
         # (type: "log") rather than leaving the inert packaged placeholder
         # until a later verb regenerates it.
         okf.regenerate_log(vault)
-    _add_empty_root_sentinels(vault, created)
+    _add_empty_root_sentinels(vault, roots, created)
     _copy_if_absent(
         templates.joinpath("research-vault", "machine.json.example"),
         vault / ".research-vault" / "machine.json",

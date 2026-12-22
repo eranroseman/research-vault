@@ -1161,6 +1161,41 @@ def test_doctor_tree_refuses_a_stray_literatures_directory_without_creating_the_
     assert (vault / "literatures" / "smith2020.md").is_file()
 
 
+@pytest.mark.parametrize("deletion", ["committed", "uncommitted", "symlinked"])
+def test_doctor_tree_leaves_a_deleted_diary_deleted(tmp_path, deletion):
+    """#246: the repair re-seeded `daily/` past the hooks, reversing the
+    person's commit, and called an uncommitted deletion a conflict. The folder
+    is not required, so neither its absence nor its shape is doctor's."""
+    import shutil
+    import subprocess
+
+    from research_vault import scaffold, structure
+
+    def git(*args):
+        return subprocess.run(
+            ["git", *args], cwd=vault, check=True, capture_output=True, text=True
+        ).stdout
+
+    vault = tmp_path / "vault"
+    scaffold.scaffold_vault(vault)
+    shutil.rmtree(vault / "daily")
+    if deletion == "committed":
+        git("commit", "-aqm", "no diary", "--no-verify")
+    if deletion == "symlinked":
+        (tmp_path / "diary").mkdir()
+        (vault / "daily").symlink_to(tmp_path / "diary")
+    head, status = git("rev-parse", "HEAD"), git("status", "--porcelain")
+
+    assert doctor._tree_probe(vault) == doctor.Probe(
+        "tree", Result.MATCHED, "required vault tree complete"
+    )
+    assert (vault / "daily").exists() is (deletion == "symlinked")
+    assert (git("rev-parse", "HEAD"), git("status", "--porcelain")) == (head, status)
+    tracked = git("ls-files", "--", "daily")
+    assert tracked == ("" if deletion == "committed" else "daily/.gitkeep\n")
+    assert [row.result for row in structure.check_tree(vault)] == [Result.MATCHED]
+
+
 def test_doctor_tree_refuses_when_both_roots_exist(tmp_vault, monkeypatch):
     vault = _doctor_vault(tmp_vault)
     (vault / "literatures").mkdir()

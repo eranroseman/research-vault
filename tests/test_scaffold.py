@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from research_vault import Result, frontmatter, scaffold
+from research_vault.__main__ import main
 
 VAULT_DIRS = [
     "inbox",
@@ -214,6 +215,37 @@ def test_scaffold_seeds_daily_through_the_empty_roots_not_vault_dirs(tmp_path):
     assert "daily/.gitkeep" in created
     assert "daily" not in scaffold.VAULT_DIRS
     assert "daily" in scaffold._EMPTY_ROOTS
+
+
+def test_a_clone_of_a_fresh_vault_holds_daily(tmp_path):
+    vault, clone = tmp_path / "vault", tmp_path / "clone"
+    scaffold.scaffold_vault(vault)
+    assert git(vault, "ls-files", "--", "daily") == "daily/.gitkeep\n"
+    subprocess.run(["git", "clone", "-q", str(vault), str(clone)], check=True)
+    assert (clone / "daily" / ".gitkeep").is_file()
+
+
+def test_the_scaffold_verb_seeds_a_deleted_daily_again(tmp_path):
+    """#246: only the explicit verb re-seeds an optional root, and only one the
+    person's commit removed; a deletion they have not committed is left."""
+    vault = tmp_path / "vault"
+    scaffold.scaffold_vault(vault)
+    shutil.rmtree(vault / "daily")
+    assert main(["scaffold", "--vault", str(vault)]) == 0
+    assert not (vault / "daily").exists()
+    git(vault, "commit", "-aqm", "no diary", "--no-verify")
+    assert main(["scaffold", "--vault", str(vault)]) == 0
+    assert git(vault, "ls-files", "--", "daily") == "daily/.gitkeep\n"
+
+
+def test_a_deleted_required_root_is_still_a_conflict_or_repaired(tmp_path):
+    vault = tmp_path / "vault"
+    scaffold.scaffold_vault(vault)
+    shutil.rmtree(vault / "log")
+    with pytest.raises(ValueError, match=r"tracked path: log/\.gitkeep"):
+        scaffold.scaffold_vault(vault)
+    git(vault, "commit", "-aqm", "no log", "--no-verify")
+    assert scaffold.scaffold_vault(vault) == ["log/.gitkeep"]
 
 
 def test_scaffold_seeds_a_root_that_holds_only_os_litter(tmp_path):
