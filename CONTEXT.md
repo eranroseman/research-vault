@@ -14,7 +14,7 @@ Trust-first academic research on a personal knowledge vault: every claim traceab
 
 **Text layer**: The extracted full text of every indexed attachment, one file per attachment at `fulltext/<attachment key>.md`, gitignored and regenerable from Zotero. Obsidian indexes it; git never carries it. Each file carries `managed-sha256`, the hash of the file without that line, so any edit reads as stale. Its sha256 is machine-local: two machines indexing one PDF do not produce identical text.
 
-**Compiled layer**: The adopted compile tool's pages under `wiki/`: one per-source page under `wiki/sources/` and cross-source pages under `wiki/concepts/`. Nothing under `wiki/` passes an evidence gate; it asserts arrangement, not evidence, and is written only by the tool's transaction engine.
+**Compiled layer**: The adopted compile tool's pages under `wiki/`: one per-source page under `wiki/sources/` and cross-source pages under `wiki/concepts/`. Nothing under `wiki/` passes an evidence gate; it asserts arrangement, not evidence, and is written only by the tool's transaction engine. Its `entity` pages are compiled pages like the rest: they give a person, place or event no identity, and the only identity the vault assigns is a source's item key.
 _Avoid_: synthesis layer, synthesis note (the layer moved under `wiki/` and took the tool's page names)
 
 **Literature note**: The vault's record of one captured source, `literature/<citation key>.md`, wholly machine-written by capture: a metadata snapshot, a provenance tuple, and a body carrying only what frontmatter cannot — the attachment list and the item's Zotero child notes. Per-source prose belongs in a Zotero child note, which capture renders.

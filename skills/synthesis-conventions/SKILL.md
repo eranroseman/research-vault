@@ -27,6 +27,10 @@ Every concept page carries at least two outgoing links, at least one of them to 
 
 The tool's lint requires six keys on every page under `wiki/`: `title`, `type`, `status`, `created`, `updated`, `tags`. `type` is one of the tool's own `PAGE_TYPES` at 32ac5a0 — `source`, `entity`, `concept`, `question`, `comparison`, `session`, `overview`, `meta`, `fold` (`claude_obsidian/page_schema.py`, read 2026-09-16); the vault derives none for `wiki/`. No `{{TITLE}}`-style template exists for this layer any more.
 
+## Entity pages are compiled pages
+
+The tool's `entity` pages follow every rule above. They are derived from captured sources, and they are created and replaced only through the tool. So they are no place for durable, person-authored knowledge about a person, place or event, and the vault has no entity identity class. A vault-owned entity layer is deferred until a biographical or place-based workload exists. Reopening it needs a design session and an ADR (#155), not a new page type here.
+
 ## Index registration
 
 Every canonical page create or removal includes an update to `wiki/index.md` in the same transaction — the tool's rule, and the tool performs it. Never edit `wiki/index.md` by hand; it and the tool's `wiki/canvases/index.md` are the two nested indexes that legitimately carry frontmatter (the first row of the OKF conformance register, `docs/agents/okf-conformance.md`).

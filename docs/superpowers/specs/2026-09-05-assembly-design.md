@@ -372,6 +372,8 @@ Lane 5 will need its own spec (decision 22); this section is its decomposition, 
 
 *Pointer, 2026-09-17:* the eight gaps neither the tool's skills nor research-vault's cover (pre-lane-2 spec §8.4) are lane 5's, filed as #162; invariant 5's pre-commit leg is held with this pass as its trigger (pre-lane-2 spec §3.7).
 
+*Pointer, 2026-12-22:* the retired foundation spec's register (§10.4) also names two inheritances for this pass. One is a cron-shaped maintenance lane: contradiction probing across compiled pages, staleness repair, and a fresh/stale/orphaned vocabulary. The other is the pipeline machinery for the full research arc (charter, outline and weave analogues). Both are carried on #162 (folded from #152). Before sourcing either, the pass checks what the adopted tool's `wiki-lint` and `wiki-fold` already answer.
+
 ## 8. Cold-start contract
 
 A session opening lane N reads exactly: the component register, this spec in full, and the closed sourcing screens of every lane this one depends on. Lane 0 has no prior lane. The spec is one file, and reading it whole is cheaper than adjudicating which section a column needs.
