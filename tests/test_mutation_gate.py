@@ -703,6 +703,33 @@ def test_run_mutmut_invokes_the_launcher_with_pattern_env_and_cwd(
     assert "PATH" in env  # inherited, not replaced
 
 
+def test_each_mutmut_run_gets_its_own_temporary_root(tmp_path, monkeypatch):
+    """#323: every process of one run makes its temporary directories under a
+    TMPDIR no other run shares, outside the checkout (whose repository and
+    vault markers a test's tmp_path must not discover), removed with whatever
+    a killed child left in it."""
+    root = _fake_root(tmp_path)
+    seen: list[Path] = []
+
+    def fake_run(cmd, **kwargs):
+        if cmd[1:2] == [str(mutation_gate.LAUNCHER)]:
+            run_tmp = Path(kwargs["env"]["TMPDIR"])
+            assert run_tmp.is_dir()
+            (run_tmp / "left-by-a-killed-child").mkdir()
+            seen.append(run_tmp)
+        return _completed(cmd)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    mutation_gate._run_mutmut("research_vault/x.py", 2, root=root)
+    mutation_gate._run_mutmut("research_vault/x.py", 2, root=root)
+
+    first, second = seen
+    assert first != second
+    assert not first.exists()
+    assert not second.exists()
+    assert not first.is_relative_to(root)
+
+
 def test_run_mutmut_caps_the_address_space_of_the_mutmut_process_and_its_children(
     tmp_path, monkeypatch
 ):
@@ -1205,13 +1232,85 @@ def test_shim_seeds_exactly_the_fields_of_mutmuts_config_dataclass():
     assert len(seeded) == 21
 
 
-def test_launcher_patches_a_pytest_runner_method_mutmut_still_defines(tmp_path):
-    """run_mutmut.py rebinds one method on mutmut's PytestRunner to widen the
-    re-escaped parametrize ids (its header). Under a pin bump that renames
-    or reshapes the method, the assignment would bind a name nothing calls
-    and the defect would return as false kills forty minutes into a run.
-    The name the launcher assigns is read from its source, and mutmut must
-    still define it as a function taking (self, tests)."""
+# Stands in for mutmut's phases under the launcher: one pytest run in the parent
+# (the stats phase), then two in forked children alive at the same time.
+BASETEMP_DRIVER = """\
+import os, runpy, sys
+import pytest
+from mutmut import __main__ as mm
+
+
+def fake_main(params, **_kwargs):
+    (basetemp,) = [p.split("=", 1)[1] for p in params if p.startswith("--basetemp=")]
+    os.mkdir(basetemp)
+    print(basetemp, flush=True)
+    if os.getpid() != PARENT:
+        os.write(ready_w, b"x")
+        os.read(go_r, 1)
+    return 0
+
+
+def fake_cli():
+    runner = mm.PytestRunner()
+    runner.execute_pytest(["stats"])
+    children = []
+    for _ in range(2):
+        pid = os.fork()
+        if pid == 0:
+            os._exit(runner.execute_pytest(["mutant"]))
+        children.append(pid)
+    for _ in children:
+        os.read(ready_r, 1)
+    os.write(go_w, b"xx")
+    assert [os.waitpid(pid, 0)[1] for pid in children] == [0, 0]
+
+
+PARENT = os.getpid()
+ready_r, ready_w = os.pipe()
+go_r, go_w = os.pipe()
+pytest.main = fake_main
+mm.cli = fake_cli
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+
+
+def test_launcher_gives_every_pytest_run_its_own_basetemp(tmp_path):
+    """#323: pytest's default root, /tmp/pytest-of-<user>, is shared by every
+    session of the user, and its session-end cleanup races on the
+    `pytest-current` symlink there; a child that loses exits 1, which mutmut
+    reads as killed. The stats run and each concurrently running mutant child
+    get a --basetemp of their own, gone when that run ends."""
+    root = _fake_root(tmp_path)
+    run_tmp = tmp_path / "run"
+    run_tmp.mkdir()
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in ("MUTANT_UNDER_TEST", "PYTHONPATH")
+    }
+    proc = subprocess.run(
+        [sys.executable, "-c", BASETEMP_DRIVER, str(mutation_gate.LAUNCHER), "x"],
+        cwd=root,
+        env={**env, "TMPDIR": str(run_tmp)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    basetemps = proc.stdout.split()
+    assert len(set(basetemps)) == 3, basetemps
+    assert all(Path(path).is_relative_to(run_tmp) for path in basetemps)
+    assert list(run_tmp.iterdir()) == []
+
+
+def test_launcher_patches_pytest_runner_methods_mutmut_still_defines(tmp_path):
+    """run_mutmut.py rebinds two methods on mutmut's PytestRunner: one to widen
+    the re-escaped parametrize ids, one to pass --basetemp (its header). Under
+    a pin bump that renames or reshapes either, the assignment would bind a
+    name nothing calls and the defect would return as false kills forty
+    minutes into a run. The names the launcher assigns are read from its
+    source, and mutmut must still define each with the parameters it takes."""
     import inspect
 
     tree = ast.parse(mutation_gate.LAUNCHER.read_text(encoding="utf-8"))
@@ -1224,12 +1323,16 @@ def test_launcher_patches_a_pytest_runner_method_mutmut_still_defines(tmp_path):
         and isinstance(target.value, ast.Attribute)
         and target.value.attr == "PytestRunner"
     }
-    assert patched == {"_pytest_args_regular_run"}
+    expected = {
+        "_pytest_args_regular_run": ["self", "tests"],
+        "execute_pytest": ["self", "params", "kwargs"],
+    }
+    assert patched == set(expected)
     mm = mutation_gate._mutmut(_fake_root(tmp_path))
-    (name,) = patched
-    method = inspect.getattr_static(mm.PytestRunner, name)
-    assert inspect.isfunction(method)
-    assert list(inspect.signature(method).parameters) == ["self", "tests"]
+    for name, parameters in expected.items():
+        method = inspect.getattr_static(mm.PytestRunner, name)
+        assert inspect.isfunction(method)
+        assert list(inspect.signature(method).parameters) == parameters
 
 
 # --- main(): --update-baseline, --out-dir, --only ------------------------------

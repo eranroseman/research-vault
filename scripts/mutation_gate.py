@@ -134,6 +134,16 @@ CI: a 3 GiB cap made every test launching with the 4 GiB default read as a
 nested over-cap, and all ten modules errored); the tests patch the seam, and
 a real nested over-cap is still refused.
 
+Temporary directories. pytest's default root, /tmp/pytest-of-<user>, is shared
+by every session of the user, and its session-end cleanup races on the
+`pytest-current` symlink there: a child that lost to another session exited 1,
+which mutmut reads as killed (#323). So each mutmut invocation gets a TMPDIR of
+its own, removed when it ends, and the launcher passes every pytest run -- the
+stats phase and each child -- a fresh --basetemp inside it. The root is outside
+the checkout on purpose: measured 2026-12-22, the suite with its --basetemp
+under mutants/ fails two tests (test_gitstate's corrupt HEAD, test_scaffold's
+idempotence) because git discovery from tmp_path finds mutants/.git.
+
 Two CI budgets, in this order. (1) --max-mutants N (gate mode only; default:
 no budget). A GitHub job dies at its timeout, and the whole-branch integration
 case -- a diff touching most of the 38 modules, ~17,000 mutants at the
@@ -209,6 +219,7 @@ import resource
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -747,15 +758,20 @@ def _run_mutmut(
     # check=False deliberate: the exit code is the module's class, decided by
     # the caller, and a non-zero exit must reach it as data, not an exception.
     try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            cwd=root,
-            check=False,
-            env=env,
-            preexec_fn=_address_space_limiter(address_space),
-        )
+        # A TMPDIR per run: the launcher's per-process pytest roots land in it,
+        # and what a killed child leaves behind goes with it (see the header).
+        with tempfile.TemporaryDirectory(
+            prefix="mutation-gate-", ignore_cleanup_errors=True
+        ) as run_tmp:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                cwd=root,
+                check=False,
+                env={**env, "TMPDIR": run_tmp},
+                preexec_fn=_address_space_limiter(address_space),
+            )
     except subprocess.SubprocessError as error:
         # A preexec_fn that raises (setrlimit refused) surfaces here, as
         # "Exception occurred in preexec_fn": the gate's abort, not a traceback.

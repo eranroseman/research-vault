@@ -19,6 +19,13 @@ collection)", 2026-08-23, ~/kh-mutmut-pilot-report.md (operational
 friction log, item 6); upstream defect draft filed in-repo at
 docs/research/2026-08-23-mutmut-defect-reports.md.
 
+Second workaround, same level: every pytest run mutmut starts -- the stats
+phase, the clean run, each forked mutant child -- gets a --basetemp of its own,
+removed when that run ends. pytest's default root is shared by every session of
+the user and its cleanup races there; a child that loses exits 1, a false kill
+(#323). It is passed here and not in [tool.mutmut] pytest_add_cli_args, which is
+one constant for children that run at the same time.
+
 Usage: python scripts/mutmut_shims/run_mutmut.py <mutant-name-pattern>
 [mutmut run options]. Activated in this repo via
 PYTHONPATH=scripts/mutmut_shims on mutmut invocations only. `--help` / `-h`
@@ -31,6 +38,7 @@ configured repo root.
 # ruff: noqa: PLW2901, E402
 
 import sys
+import tempfile
 
 USAGE = (
     "Usage: python scripts/mutmut_shims/run_mutmut.py <mutant-name-pattern> "
@@ -47,6 +55,7 @@ if sys.argv[1:2] in (["-h"], ["--help"]):
 from mutmut import __main__ as mm
 
 _orig = mm.PytestRunner._pytest_args_regular_run
+_orig_execute = mm.PytestRunner.execute_pytest
 
 
 def _widened(tests):
@@ -66,9 +75,17 @@ def patched(self, tests):
     return _orig(self, _widened(list(tests)))
 
 
-# Monkeypatch by design (see the module docstring); mypy reads the assignment as a
+def with_own_basetemp(self, params, **kwargs):
+    with tempfile.TemporaryDirectory(
+        prefix="mutmut-pytest-", ignore_cleanup_errors=True
+    ) as own:
+        return _orig_execute(self, [*params, f"--basetemp={own}/t"], **kwargs)
+
+
+# Monkeypatch by design (see the module docstring); mypy reads each assignment as a
 # method rewrite, which is exactly what it is.
 mm.PytestRunner._pytest_args_regular_run = patched  # type: ignore[method-assign]
+mm.PytestRunner.execute_pytest = with_own_basetemp  # type: ignore[method-assign]
 
 sys.argv = ["mutmut", "run", *sys.argv[1:]]
 mm.cli()
