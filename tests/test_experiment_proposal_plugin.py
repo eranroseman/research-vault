@@ -1742,7 +1742,11 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
             "marks the records of a `.bib` file you name `library` in the judged file, "
             "so they are not offered again and count toward no target"
         ),
-        "`lit-search` keeps every judged record, kept or rejected, and every `library` record",
+        (
+            "`lit-search` keeps every judged record, kept or rejected, one line each, "
+            "and a `library` line for the DOI and for the title of every record from "
+            "a `.bib`, in `proposal/notes/lit-search-judged.txt`"
+        ),
     ):
         assert sentence in readme, sentence
 
@@ -1844,7 +1848,10 @@ def test_the_readme_describes_the_data_line():
             "(`amendment-data`), and a missing line (`amendment-data-missing`) only "
             "under checklist 0.5.0 or later."
         ),
-        "It prints an amendment's `Data:` value beside it.",
+        (
+            "It prints an amendment's `Data:` value beside it, and an entry's Status "
+            "unless it is `settled`."
+        ),
     ):
         assert sentence in text, sentence
 
@@ -1860,9 +1867,9 @@ def test_the_readme_names_the_report_of_current_decisions():
             "earlier ones."
         ),
         (
-            "It lists an amendment it cannot place separately with its line, reads a "
-            "brief frozen under any checklist version, judges nothing and writes no "
-            "file."
+            "It lists an entry or amendment it cannot place in full separately with "
+            "its line, reads a brief frozen under any checklist version, judges "
+            "nothing and writes no file."
         ),
         (
             "An amendment heading may name several items, "
