@@ -29,8 +29,11 @@ brief's `Draft:` line puts elsewhere. With no path it takes the only file of
 that name in the project whose header has the `Checklist:` line, committed or
 not; git-ignored files are not searched. The project is the git repository or,
 outside one, the working directory, without its dot-directories and
-node_modules. With no such file it gives proposal/, and with several it lists
-them. The brief line ends ` (new)` when the file does not exist; for a path
+node_modules. With no such file it gives proposal/, the working directory's when
+that folder exists and otherwise the project's, and with several it lists them.
+The `Draft:` line is relative to the top of the project; when no file is there,
+it is tried from each folder between the brief's own and the top, nearest first.
+The brief line ends ` (new)` when the file does not exist; for a path
 given, that takes --new. With --json it gives the mapping, or {"several": [...]}.
 
 The frontier report lists open questions, their gaps and unchanged items.
@@ -3373,13 +3376,28 @@ def find_briefs(root: Path) -> list[Path]:
     )
 
 
-def study_paths(root: Path, named: str | None, *, new: bool = False) -> dict[str, str]:
-    """The paths of one study's files, relative to `root`, as `named` is."""
+def _recorded_draft(root: Path, brief: str, recorded: str) -> str:
+    """The draft a brief's `Draft:` line names, relative to `root`. The line is
+    relative to `root`, but a brief in a project nested below it may have been
+    written relative to that project: where the draft exists decides."""
+    folders = (root, *(root / folder for folder in Path(brief).parents))
+    drafts = [folder / _same_path(recorded) for folder in folders]
+    # Path.is_file raises on a name too long for a file
+    found = (path for path in drafts if os.path.isfile(path))  # noqa: PTH113
+    draft = next(found, drafts[0])
+    return _relative(draft, root)
+
+
+def study_paths(
+    root: Path, named: str | None, *, new: bool = False, default: str = DEFAULT_FOLDER
+) -> dict[str, str]:
+    """The paths of one study's files, relative to `root`, as `named` and
+    `default`, the folder of a project with no brief, are."""
     if named is None:
         briefs = [path.as_posix() for path in find_briefs(root)]
         if len(briefs) > 1:
             raise SeveralBriefs(briefs)
-        brief = briefs[0] if briefs else f"{DEFAULT_FOLDER}/{BRIEF_NAME}"
+        brief = briefs[0] if briefs else posixpath.join(default, BRIEF_NAME)
     else:
         brief = posixpath.normpath(named)
         if posixpath.basename(brief) != BRIEF_NAME:
@@ -3389,7 +3407,7 @@ def study_paths(root: Path, named: str | None, *, new: bool = False) -> dict[str
     folder = posixpath.dirname(brief)
     draft = next(
         (
-            _relative(root / _same_path(line.partition(":")[2]), root)
+            _recorded_draft(root, brief, line.partition(":")[2])
             for line in _brief_header(root / brief)
             if HEADER_DRAFT.match(line)
         ),
@@ -3411,9 +3429,14 @@ def locate(cwd: Path, named: str | None = None, *, new: bool = False) -> dict[st
     def here(path: str) -> str:
         return _relative(root / path, cwd)
 
+    # a project in a subfolder of a larger repository keeps its own proposal/
+    own = cwd / DEFAULT_FOLDER
     try:
         paths = study_paths(
-            root, None if named is None else _relative(cwd / named, root), new=new
+            root,
+            None if named is None else _relative(cwd / named, root),
+            new=new,
+            default=_relative(own, root) if own.is_dir() else DEFAULT_FOLDER,
         )
     except SeveralBriefs as error:
         raise SeveralBriefs([here(path) for path in error.briefs]) from None
@@ -3536,6 +3559,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     ):
         parser.error("--supervisor needs a name; leave it out without a supervisor")
     if args.command == "locate":
+        if args.new and args.path is None:
+            parser.error("--new needs a path")
         return run_locate(args.path, new=args.new, as_json=args.json)
     if args.command == "handoff":
         if args.style is not None and args.stage != "defend":

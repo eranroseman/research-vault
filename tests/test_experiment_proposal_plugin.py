@@ -2312,6 +2312,10 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
             "Default a new draft to the printed `draft:` path unless the user names "
             "another."
         ),
+        (
+            "The `Draft:` line records the path relative to the top of the repository, "
+            "not as printed."
+        ),
     )
     places = [start.find(sentence) for sentence in sentences]
     assert -1 not in places, places

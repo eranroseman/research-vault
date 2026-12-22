@@ -904,6 +904,18 @@ def test_the_default_judged_file_is_found_from_a_subdirectory(
     )
 
 
+def test_a_project_nested_in_a_repository_keeps_its_judged_file(
+    judged_project, capsys, monkeypatch
+):
+    """Issue #406: run from the project's own folder, below git's top level."""
+    subprocess.run(["git", "init", "-q", "."], check=True)
+    Path("thesis").mkdir()
+    Path("proposal").rename("thesis/proposal")
+    monkeypatch.chdir("thesis")
+    assert wrapper.main(["search", "q"]) == 1
+    assert capsys.readouterr().err.splitlines()[0] == f"exclude: {judged_project}"
+
+
 def test_a_title_lookup_still_returns_its_target_by_default(judged_project, capsys):
     assert wrapper.main(["search", " second  title "]) == 0
     captured = capsys.readouterr()

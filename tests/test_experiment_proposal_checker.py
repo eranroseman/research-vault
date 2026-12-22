@@ -6337,6 +6337,67 @@ def test_locate_from_a_subdirectory_searches_the_whole_project(studies):
     ]
 
 
+@pytest.fixture
+def nested(studies):
+    """A project in a subfolder of a larger repository."""
+    root = studies / "thesis"
+    root.mkdir()
+    return root
+
+
+def test_a_nested_project_s_draft_is_found_where_it_exists(studies, nested):
+    """Its brief's `Draft:` line may be relative to the nested project."""
+    write_brief(nested, "proposal")
+    # no draft yet: the line is read from the top of the repository
+    assert locate(nested).stdout.splitlines()[4] == "draft: ../proposal/draft.md"
+    # from the brief's own folder upward, nearest first, and the top before all
+    for folder, printed in (
+        (nested, "proposal/draft.md"),
+        (nested / "proposal", "proposal/proposal/draft.md"),
+        (studies, "../proposal/draft.md"),
+    ):
+        draft = folder / "proposal" / "draft.md"
+        draft.parent.mkdir(exist_ok=True)
+        draft.write_text("# Draft\n")
+        assert locate(nested).stdout.splitlines() == [
+            *lines_for("proposal")[:4],
+            f"draft: {printed}",
+        ]
+    # the working directory plays no part
+    assert locate(studies).stdout.splitlines() == [
+        *lines_for("thesis/proposal")[:4],
+        "draft: proposal/draft.md",
+    ]
+
+
+def test_a_draft_line_too_long_for_a_file_name_is_no_crash(studies):
+    write_brief(studies, "proposal", draft="d" * 5000)
+    result = locate(studies)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[4] == "draft: " + "d" * 5000
+
+
+def test_a_nested_project_with_no_brief_keeps_its_own_proposal_folder(studies, nested):
+    from_top = [line.replace("proposal/", "../proposal/") for line in PROPOSAL_DEFAULTS]
+    (studies / "proposal").mkdir()
+    assert locate(nested).stdout.splitlines() == from_top
+    (nested / "proposal").write_text("a file, not a folder\n")
+    assert locate(nested).stdout.splitlines() == from_top
+    (nested / "proposal").unlink()
+    (nested / "proposal").mkdir()
+    assert locate(nested).stdout.splitlines() == PROPOSAL_DEFAULTS
+    # a brief anywhere in the repository goes before the default
+    write_brief(studies, "docs")
+    assert locate(nested).stdout.splitlines()[0] == "brief: ../docs/design-brief.md"
+
+
+def test_new_without_a_path_is_an_argument_error(studies):
+    result = locate(studies, "--new")
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "--new needs a path" in result.stderr
+
+
 def test_locate_without_git_and_from_a_subdirectory(tmp_path, monkeypatch):
     """Outside a repository the working directory is the project, and the walk
     skips dot-directories and node_modules."""
