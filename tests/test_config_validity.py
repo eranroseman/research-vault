@@ -14,6 +14,7 @@ gains a JSON owner with zero new dependencies (docs/research/rethink-audits/2026
 """
 
 import ast
+import itertools
 import json
 import os
 import pwd
@@ -399,7 +400,7 @@ def _hook_entries(*hook_ids: str) -> list[dict]:
     return [
         hook
         for repo in config["repos"]
-        for hook in repo["hooks"]
+        for hook in repo.get("hooks", ())
         if hook.get("id") in hook_ids
     ]
 
@@ -426,8 +427,9 @@ def test_pyproject_fmt_flags_match_the_hook_the_seam_actually_runs():
         "the pyproject-fmt flags in .pre-commit-config.yaml and the flags this file "
         "round-trips with have drifted apart; make them identical again"
     )
-    index = tokens.index("--table-format")
-    assert tokens[index + 1] == "long"
+    # Pairs, not `tokens.index`: a dropped flag fails this assertion instead of
+    # raising an opaque ValueError (#32).
+    assert ("--table-format", "long") in itertools.pairwise(tokens)
 
 
 def test_pyproject_fmt_round_trip_preserves_every_pin_spelling(tmp_path):
@@ -1032,6 +1034,20 @@ def test_okf_pin_has_one_writer_and_the_shape_the_job_reads():
         text = (ROOT / relative).read_text(encoding="utf-8")
         assert "okf-pin.json" in text, relative
         assert pin["sha256"] not in text, relative  # one writer; no second literal
+    # Every other tracked file is scanned too. The two that hold the digest are
+    # dated records of the day it was measured, and stay as they were written.
+    carriers = subprocess.run(
+        ["git", "grep", "-lF", pin["sha256"]],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout.split()
+    assert set(carriers) <= {
+        ".github/okf-pin.json",
+        "docs/research/2026-09-01-okf-conformance-audit.md",
+        "docs/superpowers/specs/2026-09-17-pre-lane-2-design.md",
+    }
 
 
 def test_okf_conformance_doc_is_the_mechanism_and_the_register():

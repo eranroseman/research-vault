@@ -42,10 +42,6 @@ research_vault/__main__.py::func/cmd_stamp_type::-    unfixed: list[str] = []\n+
 research_vault/__main__.py::func/cmd_verify::-                (id(outcome), index), warning_effective.get(id(outcome), False)\n+                (id(outcome), index), warning_effective.get(id(outcome), )
 research_vault/__main__.py::func/cmd_verify::-                (id(outcome), index), warning_effective.get(id(outcome), False)\n+                (id(outcome), index), warning_effective.get(id(outcome), None)
 research_vault/__main__.py::func/cmd_verify::-        print("update-notice: RW leg not run (no --rw-csv)")\n+        print("XXupdate-notice: RW leg not run (no --rw-csv)XX")
-research_vault/__main__.py::func/cmd_verify::-    surface = getattr(args, "surface", "audit")\n+    surface = getattr(args, "surface", "AUDIT")
-research_vault/__main__.py::func/cmd_verify::-    surface = getattr(args, "surface", "audit")\n+    surface = getattr(args, "surface", "XXauditXX")
-research_vault/__main__.py::func/cmd_verify::-    surface = getattr(args, "surface", "audit")\n+    surface = getattr(args, "surface", )
-research_vault/__main__.py::func/cmd_verify::-    surface = getattr(args, "surface", "audit")\n+    surface = getattr(args, "surface", None)
 research_vault/__main__.py::func/main::-            parser.error("--commit-projected requires --changed-paths-file")\n+            parser.error("--COMMIT-PROJECTED REQUIRES --CHANGED-PATHS-FILE")
 research_vault/__main__.py::func/main::-            parser.error("--commit-projected requires --changed-paths-file")\n+            parser.error("XX--commit-projected requires --changed-paths-fileXX")
 research_vault/__main__.py::func/main::-            parser.error("--commit-projected requires --changed-paths-file")\n+            parser.error(None)
@@ -1629,23 +1625,6 @@ research_vault/lints.py::func/_newest_published_tags::-        newest[project] =
 research_vault/lints.py::func/_newest_published_tags::-        newest[project] = max(newest.get(project, ""), tag)\n+        newest[project] = max(newest.get(project, "XXXX"), tag)
 research_vault/lints.py::func/_newest_published_tags::-    for tag in _git(vault, "tag", "--list", "published/*").stdout.split():\n+    for tag in _git(vault, "tag", "--list", ).stdout.split():
 research_vault/lints.py::func/_normalize_marker_transition::-    if len(old_lines) != len(new_lines) or old_lines[1:] != new_lines[1:]:\n+    if len(old_lines) != len(new_lines) and old_lines[1:] != new_lines[1:]:
-research_vault/lints.py::func/_path::-        ).decode(errors="surrogateescape")\n+        ).decode(errors="SURROGATEESCAPE")
-research_vault/lints.py::func/_path::-        ).decode(errors="surrogateescape")\n+        ).decode(errors="XXsurrogateescapeXX")
-research_vault/lints.py::func/_project_status::-                if path.startswith(prefix.encode() + b"/") and image.kind == "file"\n+                if path.startswith(prefix.encode() + b"/") and image.kind != "file"
-research_vault/lints.py::func/_project_status::-                if path.startswith(prefix.encode() + b"/") and image.kind == "file"\n+                if path.startswith(prefix.encode() + b"/") and image.kind == "FILE"
-research_vault/lints.py::func/_project_status::-                if path.startswith(prefix.encode() + b"/") and image.kind == "file"\n+                if path.startswith(prefix.encode() + b"/") and image.kind == "XXfileXX"
-research_vault/lints.py::func/_project_status::-                if path.startswith(prefix.encode() + b"/") and image.kind == "file"\n+                if path.startswith(prefix.encode() + b"/") or image.kind == "file"
-research_vault/lints.py::func/_project_status::-                if path.startswith(prefix.encode() + b"/") and image.kind == "file"\n+                if path.startswith(prefix.encode() + b"XX/XX") and image.kind == "file"
-research_vault/lints.py::func/_project_status::-            text = (image.data or b"").decode(errors="surrogateescape")\n+            text = (image.data and b"").decode(errors="surrogateescape")
-research_vault/lints.py::func/_project_status::-            text = (image.data or b"").decode(errors="surrogateescape")\n+            text = (image.data or b"").decode(errors="SURROGATEESCAPE")
-research_vault/lints.py::func/_project_status::-            text = (image.data or b"").decode(errors="surrogateescape")\n+            text = (image.data or b"").decode(errors="XXsurrogateescapeXX")
-research_vault/lints.py::func/_project_status::-            text = (image.data or b"").decode(errors="surrogateescape")\n+            text = (image.data or b"XXXX").decode(errors="surrogateescape")
-research_vault/lints.py::func/_project_status::-            text = _path(vault_root, rel).read_bytes().decode(errors="surrogateescape")\n+            text = _path(vault_root, rel).read_bytes().decode(errors="SURROGATEESCAPE")
-research_vault/lints.py::func/_project_status::-            text = _path(vault_root, rel).read_bytes().decode(errors="surrogateescape")\n+            text = _path(vault_root, rel).read_bytes().decode(errors="XXsurrogateescapeXX")
-research_vault/lints.py::func/_project_status::-            text = raw.decode(errors="surrogateescape") if raw is not None else ""\n+            text = raw.decode(errors="SURROGATEESCAPE") if raw is not None else ""
-research_vault/lints.py::func/_project_status::-            text = raw.decode(errors="surrogateescape") if raw is not None else ""\n+            text = raw.decode(errors="XXsurrogateescapeXX") if raw is not None else ""
-research_vault/lints.py::func/_project_status::-            text = raw.decode(errors="surrogateescape") if raw is not None else ""\n+            text = raw.decode(errors="surrogateescape") if raw is not None else "XXXX"
-research_vault/lints.py::func/_project_status::-        gitstate.revision_paths(vault_root, tag, prefix)\n+        gitstate.revision_paths(vault_root, tag, )
 research_vault/lints.py::func/_remove_single_marker::-        return line[: match.start()] + line[match.end() + 1 :]\n+        return line[: match.start()] + line[match.end() + 2 :]
 research_vault/lints.py::func/_remove_single_marker::-        return line[: match.start()] + line[match.end() + 1 :]\n+        return line[: match.start()] + line[match.end() - 1 :]
 research_vault/lints.py::func/_remove_single_marker::-        return line[: match.start()] + line[match.end() + 1 :]\n+        return line[: match.start()] - line[match.end() + 1 :]
@@ -1716,11 +1695,7 @@ research_vault/lints.py::func/lint_published_drift::-                _schema_out
 research_vault/lints.py::func/lint_published_drift::-                _schema_outcome("published-drift", RepoPath(rel))\n+                _schema_outcome(None, RepoPath(rel))
 research_vault/lints.py::func/lint_published_drift::-                _schema_outcome("published-drift", RepoPath(rel))\n+                _schema_outcome(RepoPath(rel))
 research_vault/lints.py::func/lint_published_drift::-            continue\n+            break
-research_vault/lints.py::func/lint_published_drift::-            vault, project_dir, snapshot=candidate_snapshot\n+            vault, project_dir, snapshot=None
-research_vault/lints.py::func/lint_published_drift::-            vault, project_dir, snapshot=candidate_snapshot\n-        )\n+            vault, project_dir, )
 research_vault/lints.py::func/lint_published_drift::-            watched = bool(prior_statuses & WATCHED_PUBLICATION_STATUSES)\n+            watched = bool(prior_statuses | WATCHED_PUBLICATION_STATUSES)
-research_vault/lints.py::func/lint_published_drift::-        if not _project_differs(vault, tag, project_dir, candidate_snapshot):\n+        if not _project_differs(vault, tag, project_dir, ):
-research_vault/lints.py::func/lint_published_drift::-        if not _project_differs(vault, tag, project_dir, candidate_snapshot):\n+        if not _project_differs(vault, tag, project_dir, None):
 # reason: equivalent on the grammar: MONITOR_EXEMPT's keys (zotero-tags, tags) are the last two of SNAPSHOT_FIELDS, so breaking at the first exempt key skips only the other exempt key, exactly what continue does
 research_vault/lints.py::func/monitor_reasons::-            continue\n+            break
 research_vault/literature_notes.py::func/_attachment_line::-    data = child.get("data", {})\n+    data = child.get("data", )
@@ -2405,9 +2380,9 @@ research_vault/verify.py::func/_carried_records::-        commit = resolved.stdo
 research_vault/verify.py::func/_carried_records::-        commit = resolved.stdout.decode("ascii", errors="replace").strip()\n+        commit = resolved.stdout.decode("ascii", errors="XXreplaceXX").strip()
 # reason: equivalent: the decode runs only when rev-parse --verify exited 0 (verify.py:1111), and then stdout is one hex object name and a newline, pure ASCII, so the codec (ascii, ASCII or the UTF-8 default) and the error handler (never invoked) cannot change the result
 research_vault/verify.py::func/_carried_records::-        commit = resolved.stdout.decode("ascii", errors="replace").strip()\n+        commit = resolved.stdout.decode(errors="replace").strip()
-research_vault/verify.py::func/_citation_key_hash::-            data = {}\n+            data = None
-research_vault/verify.py::func/_citation_key_hash::-            data, _ = frontmatter.parse(raw.decode(errors="surrogateescape"))\n+            data, _ = frontmatter.parse(raw.decode(errors="SURROGATEESCAPE"))
-research_vault/verify.py::func/_citation_key_hash::-            data, _ = frontmatter.parse(raw.decode(errors="surrogateescape"))\n+            data, _ = frontmatter.parse(raw.decode(errors="XXsurrogateescapeXX"))
+research_vault/verify.py::func/_citation_key_hash::-        data = {}\n+        data = None
+research_vault/verify.py::func/_citation_key_hash::-        data, _ = frontmatter.parse(raw.decode(errors="surrogateescape"))\n+        data, _ = frontmatter.parse(raw.decode(errors="SURROGATEESCAPE"))
+research_vault/verify.py::func/_citation_key_hash::-        data, _ = frontmatter.parse(raw.decode(errors="surrogateescape"))\n+        data, _ = frontmatter.parse(raw.decode(errors="XXsurrogateescapeXX"))
 research_vault/verify.py::func/_citation_key_hash::-        raw = image.data or b""\n+        raw = image.data or b"XXXX"
 # reason: never-read-back literal: origin_image.data's None/empty fallback feeds _claim_bytes_from_text, whose anchor search returns None for any filler that is not the literal claim line -- the empty-string default and any other filler come back identical
 research_vault/verify.py::func/_claim_anchor_hash::-            (origin_image.data or b"").decode(errors="surrogateescape"), claim_id\n+            (origin_image.data or b"XXXX").decode(errors="surrogateescape"), claim_id
@@ -2455,10 +2430,6 @@ research_vault/verify.py::func/_lists_with_reason::-    basis = tree.encode("asc
 research_vault/verify.py::func/_lists_with_reason::-    return _with_reason(basis, outcome, candidate_image, base_snapshot)\n+    return _with_reason(basis, outcome, None, base_snapshot)
 # reason: equivalent on the grammar: _with_reason ignores its third and fourth parameters (_candidate_image, _base_snapshot); it reads only data and outcome.reason
 research_vault/verify.py::func/_lists_with_reason::-    return _with_reason(basis, outcome, candidate_image, base_snapshot)\n+    return _with_reason(basis, outcome, candidate_image, None)
-# reason: never-read-back literal: this synthetic outage row carries synthetic_offline=True, so it is excluded from authoritative (and therefore effective, hashes, genuine) before target is ever compared -- and report["outcomes"] itself (the raw list that still has the row) is never read back either: __main__.py's cmd_verify prints report["counts"] only (line 307), and its own per-outcome print loop walks effective, not outcomes
-research_vault/verify.py::func/_plan_state::-                "vault",\n+                "VAULT",
-# reason: never-read-back literal: this synthetic outage row carries synthetic_offline=True, so it is excluded from authoritative (and therefore effective, hashes, genuine) before target is ever compared -- and report["outcomes"] itself (the raw list that still has the row) is never read back either: __main__.py's cmd_verify prints report["counts"] only (line 307), and its own per-outcome print loop walks effective, not outcomes
-research_vault/verify.py::func/_plan_state::-                "vault",\n+                "XXvaultXX",
 # reason: equivalent on the grammar: this hasher hashes only the re-check's two-version rows (evidence-layer, append-only, claim-immutability), whose targets are repo paths or claim links. bibliography_universe is read only by _identifier_hash, and a claim link reaches that only when no plane holds the claim. A claim-immutability row's base always holds the old block, and a tree's own rows are repo paths, so the omitted-bibliography default and the real value hash alike; a claim-immutability row's note_path is a path whose base image holds the old block (lints.lint_claim_immutability builds old_blocks from it), so _claim_anchor_hash always returns a hash before bibliography_universe is consulted
 research_vault/verify.py::func/_plan_state::-            bibliography_universe,
 # reason: equivalent on the grammar: this hasher hashes only the re-check's two-version rows (evidence-layer, append-only, claim-immutability), whose targets are repo paths or claim links. bibliography_universe is read only by _identifier_hash, and a claim link reaches that only when no plane holds the claim. A claim-immutability row's base always holds the old block, so None and the real value hash alike

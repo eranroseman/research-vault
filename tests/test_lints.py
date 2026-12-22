@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 
@@ -571,6 +572,9 @@ def test_published_drift_reads_no_dot_directory_or_os_litter(fixture_vault):
     )
 
     assert lints.lint_published_drift(fixture_vault) == []
+    # The path `verify` takes: a snapshot carries both files, and neither counts.
+    snapshot = gitstate.snapshot_worktree(fixture_vault)
+    assert lints.lint_published_drift(fixture_vault, candidate_snapshot=snapshot) == []
 
 
 @pytest.mark.parametrize("mode", ["snapshot", "tag", "walk"])
@@ -2663,6 +2667,28 @@ def test_an_unreadable_project_file_is_not_drift_from_the_tag(fixture_vault):
     rows = lints.lint_published_drift(
         fixture_vault, _unread(snapshot, "projects/brief/draft.md")
     )
+    assert [(o.target, o.result) for o in rows] == [
+        ("path-bytes:projects/brief/draft.md", Result.UNREACHABLE)
+    ]
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+def test_published_drift_without_a_snapshot_rows_a_file_it_cannot_read(fixture_vault):
+    """#178: called with no snapshot the lint took one and then read the notes
+    again from the worktree; now it reads the one snapshot."""
+    draft = fixture_vault / "projects" / "brief" / "draft.md"
+    draft.write_text('---\ntype: "project"\nstatus: "published"\n---\nbody\n')
+    for command in (
+        ["add", "-A"],
+        ["commit", "-qm", "publish"],
+        ["tag", "published/brief-2026-08-16-090000"],
+    ):
+        subprocess.run(["git", *command], cwd=fixture_vault, check=True)
+    draft.chmod(0)
+    try:
+        rows = lints.lint_published_drift(fixture_vault)
+    finally:
+        draft.chmod(0o644)
     assert [(o.target, o.result) for o in rows] == [
         ("path-bytes:projects/brief/draft.md", Result.UNREACHABLE)
     ]

@@ -76,7 +76,8 @@ Three are close enough to be worth naming, because they were arrived at separate
 
 **OKF conformance, with the same rule.** Memoria's beta.1 spec, item K1: `okf-conformance` —
 *"every non-reserved `.md` has parseable frontmatter + non-empty `type`"*. That is verbatim the rule
-our ADR 0001 states.
+our ADR 0001 states. (As of 2026-08-22; the rule is in
+[docs/agents/okf-conformance.md](../agents/okf-conformance.md) since 2026-09-20.)
 
 **The bibliography as a regenerated projection.** Memoria classes `bibliography.bib` as a *data
 projection* — "regenerated always, never PI-edited" — against *view preferences* which are seeded

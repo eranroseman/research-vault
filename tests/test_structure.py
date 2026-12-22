@@ -396,7 +396,6 @@ def _walkers():
         "stamp": lambda v: list(stamp._candidate_paths(v, None)),
         "publish": lambda v: publish.project_note(v, "brief"),
         "disputed-links": lints.disputed_claim_links,
-        "published-paths": lambda v: lints._current_paths(v, "projects"),
         "propagate-surfaces": lambda v: list(propagate._surfaces(v)),
         "propagate-records": propagate.lint_propagation,
         "reserved": structure.check_reserved,

@@ -8760,3 +8760,34 @@ def test_apply_state_transitions_names_a_claim_note_it_could_not_stamp(net_vault
     assert [(o.check, o.target, o.result) for o in lost] == [
         ("quote", "path-bytes:projects/brief/latin.md", Result.UNREACHABLE)
     ]
+
+
+# --- #178 item 5: an identity read of an unreadable worktree file ---
+
+
+@_needs_permissions
+def test_an_identity_hash_falls_past_a_note_it_cannot_read(net_vault):
+    """No snapshot given, the hash reads the worktree: an unreadable note is
+    no identity, and the bibliography entry stands in for it."""
+    note = net_vault / "literature" / "smith2020.md"
+    entry = bibliography.load(net_vault)["smith2020"]
+    want = hashlib.sha256(
+        json.dumps(entry, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()[:16]
+    outcome = _outcome(
+        "update-notice",
+        "smith2020",
+        Result.UNMATCHED,
+        "retracted — x",
+        note_path="literature/smith2020.md",
+    )
+    note.chmod(0)
+    try:
+        assert _citation_key_hash(net_vault, "smith2020") is None
+        # An empty base: HEAD's copy is not consulted, so the entry answers.
+        assert (
+            _target_hash(net_vault, outcome, base_snapshot=gitstate.Snapshot({}))
+            == want
+        )
+    finally:
+        note.chmod(0o644)

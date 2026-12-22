@@ -178,6 +178,18 @@ def _managed_witness(data) -> str | None:
     return None
 
 
+def _file_bytes(path: Path | None) -> bytes | None:
+    """A worktree file's bytes, or None when it is no file or cannot be read:
+    an identity falls back to the next plane, and the read's own check files
+    the outage."""
+    if path is None or not path.is_file():
+        return None
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
 def _citation_key_hash(vault_root, citation_key, candidate_snapshot=None):
     """The scope a note-targeted finding is acknowledged against (open point 07).
 
@@ -196,25 +208,19 @@ def _citation_key_hash(vault_root, citation_key, candidate_snapshot=None):
         if image is None or image.kind != "file":
             return None
         raw = image.data or b""
-        try:
-            data, _ = frontmatter.parse(raw.decode(errors="surrogateescape"))
-        except (UnicodeError, frontmatter.FrontmatterError):
-            data = {}
-        witness = _managed_witness(data)
-        if witness is not None:
-            return witness
-        return hashlib.sha256(_note_bytes(raw)).hexdigest()[:16]
-    note = _note_for_citation_key(vault_root, citation_key)
-    if note and note.is_file():
-        try:
-            data, _ = frontmatter.parse(_read_note_text(note))
-        except (OSError, UnicodeError, frontmatter.FrontmatterError):
-            data = {}
-        witness = _managed_witness(data)
-        if witness is not None:
-            return witness
-        return hashlib.sha256(_note_bytes(note.read_bytes())).hexdigest()[:16]
-    return None
+    else:
+        live = _file_bytes(_note_for_citation_key(vault_root, citation_key))
+        if live is None:
+            return None
+        raw = live
+    try:
+        data, _ = frontmatter.parse(raw.decode(errors="surrogateescape"))
+    except (UnicodeError, frontmatter.FrontmatterError):
+        data = {}
+    witness = _managed_witness(data)
+    if witness is not None:
+        return witness
+    return hashlib.sha256(_note_bytes(raw)).hexdigest()[:16]
 
 
 def _claim_anchor_hash(
@@ -445,9 +451,9 @@ def _identifier_hash(
     if origin_image is not None and origin_image.kind == "file":
         data = _note_bytes(origin_image.data or b"")
         return hashlib.sha256(data).hexdigest()[:16]
-    if origin and origin.is_file():
-        data = _note_bytes(origin.read_bytes())
-        return hashlib.sha256(data).hexdigest()[:16]
+    live = _file_bytes(origin)
+    if live is not None:
+        return hashlib.sha256(_note_bytes(live)).hexdigest()[:16]
     if raw_origin is not None:
         base_image = (
             base_snapshot.image(raw_origin) if base_snapshot is not None else None

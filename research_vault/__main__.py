@@ -371,7 +371,7 @@ def _recheck(args, surface) -> tuple[str | object | None, str | None]:
 
 
 def cmd_verify(args):
-    surface = getattr(args, "surface", "audit")
+    surface = args.surface
     as_of = _as_of(args)
     if as_of is None:
         return 2

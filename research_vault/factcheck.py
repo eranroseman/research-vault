@@ -16,12 +16,14 @@ and verified-evidence-only counting — a citation counts as backed only where
 from __future__ import annotations
 
 import hashlib
+import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from . import claims as claims_mod
 from . import events, lints
 from .outcome import normalize_text
+from .pathcodec import decode_repo_path
 
 DEFAULT_CAP = 30
 _ELIGIBLE_TAGS = ("paraphrase", "inference", "quote")
@@ -124,7 +126,9 @@ def _has_verified_event(
     return bool(events.verified_checks(text))
 
 
-def contested_adjacent_links(vault_root, draft_path) -> set[str]:
+def contested_adjacent_links(
+    vault_root, draft_path, unreadable: list[str] | None = None
+) -> set[str]:
     """Return this draft's own claim links that support disputed evidence.
 
     A claim carrying a `supports` link to standing counter-evidence is
@@ -134,8 +138,15 @@ def contested_adjacent_links(vault_root, draft_path) -> set[str]:
     point at it" is computed locally, since `lint_disputed_claim`'s own
     Outcome targets the disputed evidence being cited, not the citing claim
     a factored-verification pass would actually schedule.
+
+    A wiki page the scan could not read, decode or parse may hold a `disputes`
+    link nobody saw, so its vault-relative path is appended to ``unreadable``.
     """
-    disputed, _schema_outcomes = lints.disputed_claim_links(Path(vault_root))
+    disputed, unread = lints.disputed_claim_links(Path(vault_root))
+    if unreadable is not None:
+        unreadable.extend(
+            os.fsdecode(decode_repo_path(str(outcome.target))) for outcome in unread
+        )
     text = _draft_text(draft_path)
     contested = set()
     for claim in claims_mod.parse_claims(text):
@@ -219,8 +230,8 @@ def run(vault_root, draft_path, cap: int = DEFAULT_CAP) -> dict:
     callers and tests alike.
     """
     refs = eligible_claims(vault_root, draft_path)
-    contested = contested_adjacent_links(vault_root, draft_path)
     unreadable: list[str] = []
+    contested = contested_adjacent_links(vault_root, draft_path, unreadable)
     selected, skipped = select_claims(vault_root, refs, contested, cap, unreadable)
     return {
         "cap": cap,

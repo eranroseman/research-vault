@@ -78,17 +78,6 @@ def _relative(vault_root: Path, path: Path) -> bytes:
     return os.fsencode(path.relative_to(vault_root))
 
 
-def _path(vault_root: Path, raw_path: bytes) -> Path:
-    # A bytes join: raw_path is an exact repository path that need not be valid
-    # UTF-8, and pathlib cannot hold bytes (Path(b"...") raises TypeError), so the
-    # join has to happen on the byte plane before the surrogateescape decode.
-    return Path(
-        os.path.join(  # noqa: PTH118
-            os.fsencode(vault_root), raw_path
-        ).decode(errors="surrogateescape")
-    )
-
-
 def _parse_frontmatter(text: str) -> tuple[dict, bool]:
     try:
         data, _ = frontmatter.parse(text)
@@ -351,48 +340,20 @@ def lint_claim_immutability(
     return _deduplicate(outcomes)
 
 
-def _current_paths(vault_root: Path, prefix: str) -> set[bytes]:
-    return {
-        _relative(vault_root, path)
-        for path in structure.folder_paths(vault_root, prefix, "**/*")
-        if path.is_file()
-    }
-
-
 def _project_status(
-    vault_root: Path,
-    prefix: str,
-    tag: str | None = None,
-    snapshot: gitstate.Snapshot | None = None,
+    snapshot: gitstate.Snapshot, prefix: str
 ) -> tuple[set[str], list[bytes]]:
-    paths = (
-        gitstate.revision_paths(vault_root, tag, prefix)
-        if tag
-        else (
-            {
-                path
-                for path, image in snapshot.images.items()
-                if path.startswith(prefix.encode() + b"/") and image.kind == "file"
-            }
-            if snapshot is not None
-            else _current_paths(vault_root, prefix)
-        )
-    )
+    """The statuses the project's notes carry, and the notes that do not parse."""
     statuses, malformed = set(), []
-    for rel in sorted(
-        path
-        for path in paths
-        if path.endswith(b".md") and not structure.is_excluded_path(path)
-    ):
-        if tag:
-            raw = gitstate.blob_bytes(vault_root, tag, rel)
-            text = raw.decode(errors="surrogateescape") if raw is not None else ""
-        elif snapshot is not None:
-            # rel came out of snapshot.images just above, so the image is present.
-            image = snapshot.images[rel]
-            text = (image.data or b"").decode(errors="surrogateescape")
-        else:
-            text = _path(vault_root, rel).read_bytes().decode(errors="surrogateescape")
+    for rel, image in sorted(snapshot.images.items()):
+        if (
+            image.kind != "file"
+            or not rel.startswith(prefix.encode() + b"/")
+            or not rel.endswith(b".md")
+            or structure.is_excluded_path(rel)
+        ):
+            continue
+        text = (image.data or b"").decode(errors="surrogateescape")
         data, parsed = _parse_frontmatter(text)
         if not parsed:
             malformed.append(rel)
@@ -421,15 +382,8 @@ def project_differences(
 
 
 def _project_differs(
-    vault_root: Path,
-    tag: str,
-    prefix: str,
-    snapshot: gitstate.Snapshot | None = None,
+    prior: gitstate.Snapshot, current: gitstate.Snapshot, prefix: str
 ) -> bool:
-    prior = gitstate.snapshot_tree(vault_root, tag)
-    current = (
-        snapshot if snapshot is not None else gitstate.snapshot_worktree(vault_root)
-    )
     # An unreadable file has not been seen to differ; the caller rows it.
     unread = {image.raw_path for image in current.unreadable()}
     return any(
@@ -478,26 +432,29 @@ def lint_published_drift(
     """
     vault = Path(vault_root)
     outcomes: list[Outcome] = []
-    for project, tag in sorted(_newest_published_tags(vault).items()):
+    newest = _newest_published_tags(vault)
+    if not newest:
+        return outcomes
+    if candidate_snapshot is None:
+        candidate_snapshot = gitstate.snapshot_worktree(vault)
+    for project, tag in sorted(newest.items()):
         project_dir = f"projects/{project}"
-        if candidate_snapshot is not None:
-            outcomes.extend(
-                _outage("published-drift", image)
-                for image in candidate_snapshot.unreadable()
-                if image.raw_path.startswith(project_dir.encode() + b"/")
-            )
-        if not _project_differs(vault, tag, project_dir, candidate_snapshot):
-            continue
-        current_statuses, malformed = _project_status(
-            vault, project_dir, snapshot=candidate_snapshot
+        outcomes.extend(
+            _outage("published-drift", image)
+            for image in candidate_snapshot.unreadable()
+            if image.raw_path.startswith(project_dir.encode() + b"/")
         )
+        prior = gitstate.snapshot_tree(vault, tag)
+        if not _project_differs(prior, candidate_snapshot, project_dir):
+            continue
+        current_statuses, malformed = _project_status(candidate_snapshot, project_dir)
         outcomes.extend(
             _schema_outcome("published-drift", RepoPath(rel)) for rel in malformed
         )
         if current_statuses:
             watched = bool(current_statuses & WATCHED_PUBLICATION_STATUSES)
         else:
-            prior_statuses, prior_malformed = _project_status(vault, project_dir, tag)
+            prior_statuses, prior_malformed = _project_status(prior, project_dir)
             outcomes.extend(
                 _schema_outcome("published-drift", RepoPath(rel))
                 for rel in prior_malformed

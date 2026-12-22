@@ -288,6 +288,7 @@ def test_verify_offline_reports_the_held_leg_as_synthetic_unreachable(fixture_va
     )
     lifecycle_rows = [o for o in report["outcomes"] if o.check == "lifecycle"]
     assert len(lifecycle_rows) == 1
+    assert lifecycle_rows[0].target == "vault"
     assert lifecycle_rows[0].result is Result.UNREACHABLE
     assert lifecycle_rows[0].extra.get("synthetic_offline") is True
     assert not [o for o in effective if o.check == "lifecycle"]

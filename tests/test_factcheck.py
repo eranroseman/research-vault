@@ -434,3 +434,32 @@ def test_cli_factcheck_exits_2_naming_an_undecodable_draft(tmp_vault, capsys):
     err = capsys.readouterr().err
     assert err.startswith("selection unavailable: ")
     assert "draft.md" in err
+
+
+def test_run_names_the_wiki_pages_whose_disputes_it_could_not_read(tmp_vault):
+    """#178: a page that does not decode or parse may dispute a claim nobody
+    saw, so the report says the contested set was built without it."""
+    _write_vault(
+        tmp_vault,
+        {"smith2020": _note("smith2020", "body")},
+        "- (paraphrase) x [@smith2020, p. 1] ^c-1\n",
+    )
+    concepts = tmp_vault / "wiki" / "concepts"
+    concepts.mkdir(parents=True, exist_ok=True)
+    (concepts / "latin.md").write_bytes(b"caf\xe9\n")
+    (concepts / "torn.md").write_text("---\na: : b\n")
+    report = factcheck.run(tmp_vault, tmp_vault / "projects" / "brief" / "draft.md")
+    assert report["unreadable"] == [
+        "wiki/concepts/latin.md",
+        "wiki/concepts/torn.md",
+    ]
+
+
+def test_contested_adjacent_links_refuses_an_unreadable_draft_by_name(tmp_vault):
+    """`run` reaches this guard only through `eligible_claims`' earlier read of
+    the same draft; the function's own callers reach it here (#178)."""
+    draft = tmp_vault / "projects" / "brief" / "draft.md"
+    draft.parent.mkdir(parents=True, exist_ok=True)
+    draft.write_bytes(b"\xff\xfe")
+    with pytest.raises(ValueError, match=r"draft\.md: 'utf-8' codec"):
+        factcheck.contested_adjacent_links(tmp_vault, draft)
