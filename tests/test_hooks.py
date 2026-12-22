@@ -2104,14 +2104,6 @@ def test_real_hook_never_stages_untracked_files(tmp_path, hook_vault_template):
         ["git", "add", "projects/p/draft.md"], cwd=vault, env=env, check=True
     )
     assert _commit(vault, env).returncode == 0
-    # verify rewrites the review queue in the worktree; the next commit's
-    # verify refuses a tracked queue that differs from the index, so restore it.
-    subprocess.run(
-        ["git", "checkout", "--", "inbox/review-queue.md"],
-        cwd=vault,
-        env=env,
-        check=True,
-    )
     (vault / "projects" / "p" / "notes.md").write_text('---\ntype: "note"\n---\nbody\n')
     # `git commit -- <path>` needs the path known to git.
     subprocess.run(
@@ -2130,6 +2122,42 @@ def test_real_hook_never_stages_untracked_files(tmp_path, hook_vault_template):
     ).stdout
     for relative in strays:
         assert f"?? {relative}" in status
+
+
+def test_real_hook_passes_consecutive_commits_over_its_own_queue_rows(
+    tmp_path, hook_vault_template
+):
+    """#260: verify appends to the worktree's queue and never stages it, so the
+    next commit's verify plans on that live queue instead of refusing it."""
+    vault, env = _hook_vault(tmp_path, hook_vault_template)
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", *args],
+            cwd=vault,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+    queue = vault / "inbox" / "review-queue.md"
+    staged = git("show", ":inbox/review-queue.md")
+    (vault / "projects" / "p").mkdir()
+    for name in ("one", "two"):
+        (vault / "projects" / "p" / f"{name}.md").write_text(
+            f'---\ntype: "note"\n---\n{name}\n'
+        )
+        git("add", f"projects/p/{name}.md")
+        committed = _commit(vault, env)
+        assert committed.returncode == 0, committed.stderr
+        assert " M inbox/review-queue.md" in git("status", "--porcelain")
+        assert git("show", ":inbox/review-queue.md") == staged
+    rows = [line for line in queue.read_text().splitlines() if line.startswith("- ")]
+    assert rows
+    assert len(rows) == len(set(rows))
+    ids = [entry.id for entry in inbox.load(vault)]
+    assert len(ids) == len(set(ids))
 
 
 def test_real_hook_refuses_a_bare_staged_note_until_it_is_restaged(

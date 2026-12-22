@@ -8281,3 +8281,139 @@ def test_a_text_head_tracks_is_tracked_when_the_index_cannot_be_read(net_vault):
         ),
     )
     assert verify._tracked_texts(net_vault, snapshots) == {b"fulltext/ATT00001.md"}
+
+
+# --- #260: a non-worktree candidate plans the review queue on the live file ---
+
+
+def _dirty_queue(vault):
+    """A committed vault whose live queue then holds one row git does not."""
+    _commit_all(vault, "clean")
+    entry = inbox.append_entry(
+        vault, "factcheck", "smith2020", Result.UNMATCHED, "manual — x"
+    )
+    return vault / "inbox" / "review-queue.md", entry
+
+
+def _commit_notes(vault):
+    """Commit what verify wrote into the notes; only the queue is exempt from
+    the candidate-equals-live rule."""
+    subprocess.run(["git", "add", "literature", "projects"], cwd=vault, check=True)
+    subprocess.run(
+        ["git", "commit", "-q", "--allow-empty", "-m", "notes"],
+        cwd=vault,
+        check=True,
+    )
+
+
+@pytest.mark.parametrize("candidate", ["index", "HEAD"])
+def test_a_committed_candidate_appends_to_the_live_queue(net_vault, candidate):
+    queue, entry = _dirty_queue(net_vault)
+    live = queue.read_bytes()
+    for _ in range(2):  # the second run repeats every finding and files none
+        verify_state(net_vault, network=False, git_candidate=candidate)
+        assert queue.read_bytes().startswith(live)
+        assert queue.read_bytes() != live
+        ids = [f.id for f in inbox.load(net_vault)]
+        assert len(ids) == len(set(ids))
+        assert ids.count(entry.id) == 1
+        _commit_notes(net_vault)
+
+
+@pytest.mark.parametrize("candidate", ["index", "HEAD"])
+def test_a_committed_candidate_plans_on_an_absent_live_queue(net_vault, candidate):
+    queue, entry = _dirty_queue(net_vault)
+    _commit_all(net_vault, "queue committed")
+    queue.unlink()
+    verify_state(net_vault, network=False, git_candidate=candidate)
+    assert queue.is_file()
+    assert entry.id not in [f.id for f in inbox.load(net_vault)]
+
+
+def test_an_index_candidate_that_never_tracked_the_queue_plans_on_the_live_one(
+    net_vault,
+):
+    queue = net_vault / "inbox" / "review-queue.md"
+    subprocess.run(["git", "rm", "-rq", "--cached", "inbox"], cwd=net_vault, check=True)
+    live = queue.read_bytes()
+    verify_state(net_vault, network=False, git_candidate="index")
+    assert queue.read_bytes().startswith(live)
+    assert queue.read_bytes() != live
+
+
+def test_an_unstaged_ack_is_honoured_by_the_next_index_run(net_vault, capsys):
+    (net_vault / "daily").mkdir(exist_ok=True)
+    (net_vault / "daily" / "d.md").write_text('---\ntype: "note"\n---\na thought\n')
+    subprocess.run(["git", "add", "-A"], cwd=net_vault, check=True)
+    args = _verify_args(net_vault, surface="commit", git_candidate="index")
+    assert cmd_verify(args) == 1
+    for finding in inbox.open_entries(net_vault):
+        if finding.result == "UNMATCHED":
+            inbox.append_ack(net_vault, finding.id, "manual — accepted", "human:t")
+    subprocess.run(["git", "add", "literature", "projects"], cwd=net_vault, check=True)
+    capsys.readouterr()
+    # What is left is an outage row at most; the acked verdict does not block.
+    assert cmd_verify(args) in (0, 3), capsys.readouterr()
+
+
+def test_the_staged_queue_is_judged_on_its_own_bytes(net_vault):
+    """The lints read the real candidate: a staged queue that rewrote history
+    or lost its type is a finding however sound the live file is."""
+    queue, _entry = _dirty_queue(net_vault)
+    _commit_all(net_vault, "queue committed")
+    live = queue.read_bytes()
+    queue.write_text('---\ntype: "note"\n---\n')
+    subprocess.run(["git", "add", "-A"], cwd=net_vault, check=True)
+    queue.write_bytes(live)
+    report = run_verify(net_vault, network=False, git_candidate="index")
+    rows = {
+        o.check: o.result
+        for o in report["outcomes"]
+        if o.target == "path-bytes:inbox/review-queue.md"
+    }
+    assert rows["append-only"] is Result.UNMATCHED
+    assert rows["okf-frontmatter"] is Result.UNMATCHED
+
+
+def test_a_live_queue_changed_between_plan_and_apply_is_refused(net_vault, monkeypatch):
+    queue, _entry = _dirty_queue(net_vault)
+    real_apply = gitstate.apply_outputs
+
+    def concurrent(vault, preimage, outputs):
+        with queue.open("a") as stream:
+            stream.write("\n")
+        return real_apply(vault, preimage, outputs)
+
+    monkeypatch.setattr(gitstate, "apply_outputs", concurrent)
+    with pytest.raises(gitstate.GitStateError, match="projection destination diverged"):
+        verify_state(net_vault, network=False, git_candidate="index")
+
+
+def test_a_failed_manifest_restores_the_live_queue_not_the_staged_one(
+    net_vault, monkeypatch, tmp_path_factory
+):
+    queue, _entry = _dirty_queue(net_vault)
+    live = queue.read_bytes()
+
+    def refuse(*_args):
+        raise gitstate.GitStateError("no manifest")
+
+    monkeypatch.setattr(gitstate, "audit_and_write_manifest", refuse)
+    with pytest.raises(gitstate.GitStateError, match="no manifest"):
+        verify_state(
+            net_vault,
+            network=False,
+            git_candidate="index",
+            changed_paths_file=tmp_path_factory.mktemp("m") / "paths",
+        )
+    assert queue.read_bytes() == live
+
+
+def test_a_head_run_publishes_its_queue_rows_from_a_clean_checkout(net_vault):
+    _commit_all(net_vault, "clean")
+    verify_state(
+        net_vault, network=False, git_candidate="HEAD", commit_projected="projection"
+    )
+    shown = _git_bytes(net_vault, "show", "HEAD:inbox/review-queue.md")
+    assert shown == (net_vault / "inbox" / "review-queue.md").read_bytes()
+    assert b"- [id::" in shown

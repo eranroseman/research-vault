@@ -10,6 +10,7 @@ import os
 import re
 import tempfile
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -1130,6 +1131,51 @@ def _tracked_texts(repository, snapshots) -> set[bytes]:
     return tracked
 
 
+_QUEUE_PATH = os.fsencode(inbox.INBOX_PATH)
+_QUEUE_FOLDER = _QUEUE_PATH.rpartition(b"/")[0]
+
+
+def _on_live_queue(snapshots):
+    """The snapshots the projection is planned on: the review queue is the
+    live one whatever the candidate is (#260).
+
+    Verify appends its rows to the worktree's queue and the hook never stages
+    them (#203), and `ack` writes there too, so an index or HEAD copy lacks
+    both. With the live image in the candidate, the open rows, the acks, the
+    planned output and its preimage are one file. Every other path keeps the
+    candidate's image, so `_candidate_destinations_match_live` still refuses
+    a destination that differs. The lints read the real candidate."""
+    if snapshots.candidate_name == "worktree":
+        return snapshots
+    images = dict(snapshots.candidate.images)
+    images.pop(_QUEUE_PATH, None)
+    for raw_path in (_QUEUE_FOLDER, _QUEUE_PATH):
+        live = snapshots.live.image(raw_path)
+        if live is not None:
+            images.setdefault(raw_path, live)
+    return replace(snapshots, candidate=gitstate.Snapshot(images))
+
+
+def _seed_live_queue(vault, snapshots):
+    """Put `_on_live_queue`'s queue in the planning tree. Called after the
+    lints that judge the candidate's own queue and before the first read of
+    the queue as verify's state."""
+    if snapshots.candidate_name == "worktree":
+        return
+    planned = _on_live_queue(snapshots).candidate
+    (vault / inbox.INBOX_PATH).unlink(missing_ok=True)
+    gitstate.materialize_snapshot(
+        gitstate.Snapshot(
+            {
+                raw_path: planned.images[raw_path]
+                for raw_path in (_QUEUE_FOLDER, _QUEUE_PATH)
+                if raw_path in planned.images
+            }
+        ),
+        vault,
+    )
+
+
 def _tree_and_text_rows(vault, repository, snapshots) -> list:
     """`tree` (a committed `fulltext/` path among its rows) and, on the
     worktree, `text-layer`."""
@@ -1294,8 +1340,10 @@ def _plan_state(
             vault, as_of=detection_date, bibliography_universe=bibliography_universe
         )
     )
+    # Every read of the queue from here on is of verify's own state.
+    _seed_live_queue(vault, snapshots)
     # The open component findings capture filed, replayed with
-    # their stored hash (`_hashed`) from the candidate's own queue.
+    # their stored hash (`_hashed`) from the live queue.
     raw.extend(
         checks.Outcome(
             entry.check,
@@ -1420,12 +1468,13 @@ def verify_state(
             recheck_commits=recheck_commits,
             git_base=git_base,
         )
+        planned_on = _on_live_queue(snapshots)
         planned_snapshot = gitstate.restore_candidate_nonfiles(
-            snapshots.candidate, gitstate.snapshot_worktree(planning)
+            planned_on.candidate, gitstate.snapshot_worktree(planning)
         )
-        outputs = gitstate.outputs_between(snapshots.candidate, planned_snapshot)
+        outputs = gitstate.outputs_between(planned_on.candidate, planned_snapshot)
     outputs = gitstate.validate_planned_outputs(outputs)
-    _candidate_destinations_match_live(snapshots, outputs)
+    _candidate_destinations_match_live(planned_on, outputs)
     if commit_projected is not None:
         gitstate.validate_dirty_overlap(vault, snapshots, outputs)
     gitstate.apply_outputs(vault, snapshots.live, outputs)
