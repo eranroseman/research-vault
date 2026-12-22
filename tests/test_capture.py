@@ -1538,6 +1538,34 @@ def test_capture_never_renders_over_another_items_note(tmp_vault, monkeypatch, t
     assert not (tmp_vault / "fulltext").exists()
 
 
+@pytest.mark.parametrize("held", ["F441KKD2", "DELETED1"])
+def test_capture_refuses_a_note_whose_item_key_is_a_list_and_keeps_going(
+    tmp_vault, monkeypatch, held
+):
+    """#273: a block list there is unhashable, so the identity guard ended the
+    run in a traceback, with the notes already written left out of the CSL."""
+    note = tmp_vault / "literature" / "second2023.md"
+    note.write_text(
+        _held_note("6LpvURP2E933", held, citation_key="second2023").replace(
+            f'zotero-item-key: "{held}"', f'zotero-item-key:\n  - "{held}"'
+        )
+    )
+    before = note.read_bytes()
+    second = _second_item()
+    fake = _canned_run(canned_item(FakeZotero()), items=(ITEM, second))
+    canned_item(fake, item=second, children=())
+    fake.rpc("item.export", lambda params: [{"id": params[0][0], "title": "T"}])
+    client = _client(monkeypatch, fake)
+
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8", "F441KKD2"])
+
+    assert ("second2023", Result.UNMATCHED) in {(o.target, o.result) for o in outcomes}
+    (row,) = [o for o in outcomes if o.target == "second2023"]
+    assert row.reason == "schema-violation — zotero-item-key is not a string"
+    assert note.read_bytes() == before
+    assert "jakesch.etal2023a" in bibliography.load(tmp_vault)
+
+
 def test_capture_never_renders_over_another_databases_note_of_the_same_item_key(
     tmp_vault, monkeypatch
 ):

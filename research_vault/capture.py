@@ -230,6 +230,13 @@ def _another_items_note(
             f"database-changed — note records {recorded_server}",
         )
     recorded_item = recorded.get("zotero-item-key")
+    if recorded_item and not isinstance(recorded_item, str):
+        return Outcome(
+            CHECK,
+            citation_key,
+            Result.UNMATCHED,
+            "schema-violation — zotero-item-key is not a string",
+        )
     if recorded_item and recorded_item != item_key and recorded_item not in replaces:
         return Outcome(
             CHECK,
