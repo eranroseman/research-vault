@@ -18,7 +18,9 @@ Per agent, everything outside the run root:
   ``timeout`` too, every spelling of the option);
 - ``cd``: a ``cd`` or ``pushd`` target, or the folder ``popd`` returned to;
 - ``ran in``: the working directory of a Bash call that did not open with ``cd``;
-- ``unresolved``: a target holding a variable this script cannot expand.
+- ``unresolved``: a target holding a variable this script cannot expand, or a
+  relative one where the working folder is unknown. In a command whose
+  parentheses this script cannot pair up, no folder or variable is trusted.
 
 With --stamp (a file or a directory, as ``mkdir dispatch.stamp`` makes), files
 newer than it under each --scan folder (default: /tmp) are matched against those
@@ -176,14 +178,34 @@ class Shell:
             self.write(target)
 
     def run(self, command: str) -> list[Seen]:
+        if not self.walk(command):
+            # A subshell was misread, so any folder or variable may be wrong.
+            self.seen = [seen for seen in self.seen if seen[0] == "ran in"]
+            self.cwd, self.variables, self.pushed = None, {}, []
+            self.walk(command, trusted=False)
+        return self.seen
+
+    def walk(self, command: str, *, trusted: bool = True) -> bool:
+        """Fill ``seen``; whether every parenthesis and ``case`` paired up."""
         words: list[str] = []
         redirects: list[str] = []
         pending = ""
-        # What each open subshell restores when it closes.
-        outer: list[tuple[str | None, dict[str, str], list[str | None]]] = []
+        balanced = True
+        # What each open subshell restores when it closes; None: an open case.
+        outer: list[tuple[str | None, dict[str, str], list[str | None]] | None] = []
 
         def finish() -> None:
+            start = next((i for i, w in enumerate(words) if w not in KEYWORDS), 0)
+            match words[start:]:
+                case ["case", _, "in", "esac", *_] | ["case"]:  # empty; a pattern
+                    pass
+                case ["case", *_]:
+                    outer.append(None)
+                case ["esac", *_] if outer and outer[-1] is None:
+                    outer.pop()
             self.simple(words)
+            if not trusted:
+                self.cwd, self.variables = None, {}
             for target in redirects:
                 self.write(expand(target, self.variables))
             words.clear()
@@ -200,11 +222,14 @@ class Shell:
                 finish()
                 if text == "(":
                     outer.append((self.cwd, dict(self.variables), [*self.pushed]))
-                elif text == ")" and outer:  # none open: a case pattern's
-                    self.cwd, self.variables, self.pushed = outer.pop()
+                elif text == ")" and not outer:
+                    balanced = False
+                elif text == ")" and (state := outer[-1]):  # else a case pattern's
+                    self.cwd, self.variables, self.pushed = state
+                    outer.pop()
             pending = text if kind == "op" else ""
         finish()
-        return self.seen
+        return balanced and not outer
 
 
 def output_targets(plain: list[str]) -> Iterator[str]:

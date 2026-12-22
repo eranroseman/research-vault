@@ -263,6 +263,39 @@ def test_an_unknown_runner_is_an_error(tree, capsys):
             "cd /w; popd; ls > a",
             [("cd", "/w"), ("unresolved", "$OLDPWD"), ("unresolved", "a")],
         ),
+        # A case pattern's ")" closes no subshell, inside one either.
+        (
+            "cd /r; (cd /w; case x in x) ls > a;; (y|z) ls > b;; case) ls > c;; esac)",
+            [
+                ("cd", "/r"),
+                ("cd", "/w"),
+                ("WRITE", "/w/a"),
+                ("WRITE", "/w/b"),
+                ("WRITE", "/w/c"),
+            ],
+        ),
+        (
+            "cd /w; X=$(cd /r; case x in\nx) curl -o f u;;\nesac); ls > a",
+            [("cd", "/w"), ("cd", "/r"), ("WRITE", "/r/f"), ("WRITE", "/w/a")],
+        ),
+        (
+            "cd /w; (cd /r; case x in esac); ls > a",
+            [("cd", "/w"), ("cd", "/r"), ("WRITE", "/w/a")],
+        ),
+        # Parentheses that do not pair up: no folder or variable is trusted.
+        (
+            "ls; W=/r; (cd /w; W=/w; coproc case x in x) ls > a; ls > $W/b;; esac)",
+            [
+                ("ran in", "/r"),
+                ("cd", "/w"),
+                ("unresolved", "a"),
+                ("unresolved", "$W/b"),
+            ],
+        ),
+        (
+            "cd /w; (ls > a; ls > /x/b",
+            [("cd", "/w"), ("unresolved", "a"), ("WRITE", "/x/b")],
+        ),
     ],
 )
 def test_the_shell_reading(command, expected):
