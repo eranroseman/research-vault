@@ -10,7 +10,7 @@ Four header lines, plus `Checker:` when mechanics ran:
 Brief: proposal/design-brief.md (frozen 2026-10-20)
 Draft: proposal/draft.md (from the brief)
 Date: 2026-10-27
-Checklist: experiment-proposal 0.4.1
+Checklist: experiment-proposal 0.4.2
 Checker: draft --words 2000-4000 --references 15-20 --supervisor "Dr. Example"
 ```
 

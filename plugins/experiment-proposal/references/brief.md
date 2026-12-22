@@ -9,7 +9,7 @@ Three lines before the first section:
 ```text
 Draft: proposal/draft.md
 Status: open
-Checklist: experiment-proposal 0.4.1
+Checklist: experiment-proposal 0.4.2
 ```
 
 `Draft:` is the path the proposal draft will have. `Status:` is `open` while the rounds run and `frozen YYYY-MM-DD` once the user has approved the brief and it is committed. `Checklist:` carries the plugin's version, read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
