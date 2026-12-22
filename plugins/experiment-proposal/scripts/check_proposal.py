@@ -8,8 +8,8 @@ Usage:
     check_proposal.py [--json] brief proposal/design-brief.md --current
     check_proposal.py [--json] review proposal/review.md [--draft proposal/draft.md]
     check_proposal.py [--json] draft proposal/draft.md [--sections "A, B, ..."]
-        [--words 2000-4000] [--references 15-20] [--review-section "<heading>"]
-        [--supervisor "<name>"]
+        [--words 3000-6000|off] [--abstract-words 150] [--references LOW-HIGH]
+        [--review-section "<heading>"] [--supervisor "<name>"]
     check_proposal.py [--json] draft proposal/draft.md --numbers
         [--scope all|body|appendices|"<Section>, <Section>"]
     check_proposal.py [--json] draft proposal/draft.md --word-count
@@ -89,10 +89,17 @@ same search finds it: its command, the draft's path and the citation style
 --style names (default: ACM reference format, numbered [n] citations). When
 it finds none, nothing is printed about it.
 
---references bounds the citations in the section --review-section names
-(default "Literature review"): a [n] list by the numbers cited there, any
-other list by each entry's first surname and year; the list's total is a
-stderr line. A Pandoc citeproc list is read one entry per csl-entry block.
+Without values the default template applies: Abstract, Introduction, Related
+Work, Method, References and Appendix, 3000 to 6000 body words and an abstract
+of 150 words or fewer; stderr names each default applied. --words off turns the
+length check off and still prints the count. The word count leaves out
+references, appendices and captions. A draft whose first 15 lines mark it as
+generated is named on stderr.
+
+--references, which has no default, bounds the citations in the section
+--review-section names (default "Related Work"): a [n] list by the numbers
+cited there, any other list by each entry's first surname and year; the list's
+total, and its rate beside the typical one, are stderr lines. A Pandoc citeproc list is read one entry per csl-entry block.
 Text outside those blocks, or inside another HTML block, is not counted, and a
 stderr line says so; outside those blocks, only when that text has a year or a
 [n] marker.
@@ -101,7 +108,8 @@ stderr line says so; outside those blocks, only when that text has a year or a
 without it the checker looks for no supervision sentence.
 
 The review header may carry a fifth line, Checker: draft <options>, the
-option set the pass ran, checked as such; an optional ## Judged section
+option set the pass ran, checked as such, and a Sources: line naming the files
+a built draft is made from, which is not checked; an optional ## Judged section
 follows Items; not confirmed is a result of the four attested items only
 and counts under Fail.
 
@@ -376,7 +384,8 @@ CITATION = re.compile(r"\[(\d+(?:\s*(?:--|[,\u2013-])\s*\d+)*)\]")
 RANGE = re.compile(r"^(\d+)\s*(?:--|[\u2013-])\s*(\d+)$")
 RANGE_MAX = 200  # `[1-999]` is a typo, not nine hundred entries
 YEAR = re.compile(r"\b(?:19|20)\d{2}[a-rt-z]?\b")
-DEFAULT_REVIEW_SECTION = "Literature review"
+# median of 84 method papers, docs/research/ACM_structure_templates.md; not a CHI rule
+TYPICAL_REFERENCE_RATE = 8.4
 SUPERVISION = re.compile(r"under\s+the\s+supervision\s+of\s+", re.IGNORECASE)
 SENTENCE_END = re.compile(
     r"(?:(?<!\bDr)(?<!\bProf)(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\b[A-Z])\.|[!?])"
@@ -384,6 +393,18 @@ SENTENCE_END = re.compile(
 )
 NUMBERING = re.compile(r"^\d+(?:\.\d+)*\.?\s*")
 PLACEHOLDER = re.compile(r"\[[A-Z][A-Z0-9 _-]*\](?![(\[])|\bTODO\b|\bTBD\b")
+IMAGE = re.compile(
+    r" {0,3}!\[(?:[^\[\]]|\[[^\[\]]*\])*\]"
+    r"\([^()]*(?:\([^()]*\)[^()]*)*\)(?:\{[^{}]*\})?"
+)
+# a label and its stop, so prose such as `Figure 1 shows` opens no caption
+CAPTION = re.compile(
+    r" {0,3}(?:[*_]{0,3}(?:figure|fig\.?|table) [a-z]?\d+(?:\.\d+)*[a-z]?[*_]{0,3}[.:](?=[\s*_]|$)|table:)",
+    re.IGNORECASE,
+)
+GENERATED_WITHIN = 15  # the lines a generator's mark is looked for in
+GENERATED_KEY = re.compile(r"(?:generated|generator)\s*:")
+GENERATED_NOTE = re.compile(r"(?i)do not edit|auto-?generated|generated (by|from)")
 TASK_BOX = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]")
 # Both delimiters must be complete backtick runs of the same length.
 INLINE_CODE = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)")
@@ -1354,15 +1375,14 @@ def checker_line_defect(line: str) -> str | None:
         return str(exc)
     if extra:
         return f"unknown option(s): {' '.join(extra)}"
-    given = {token.split("=", 1)[0] for token in tokens[1:] if token.startswith("--")}
-    missing = [option for option in ("--words", "--references") if option not in given]
-    if missing:
-        return "missing " + " and ".join(missing)
+    if args.words is None:
+        return "missing --words"
     try:
-        parse_range(args.words)
-        parse_range(args.references)
+        parse_words(args.words)
+        if args.references is not None:
+            parse_range(args.references)
     except ValueError:
-        return "--words and --references take LOW-HIGH"
+        return "--words takes LOW-HIGH or off, and --references takes LOW-HIGH"
     return None
 
 
@@ -2516,19 +2536,172 @@ def _references_index(heads: Sequence[tuple[str, int, int]]) -> int | None:
     )
 
 
+def _without_captions(lines: Sequence[str]) -> list[str]:
+    """The lines with each caption blanked: a paragraph that is one image, whose
+    text is its caption, and a `Figure N.`, `Table N:` or `Table:` label that opens
+    a paragraph or follows an image or a table row, to the end of its lines."""
+    kept = list(lines)
+    start = 0
+    while start < len(lines):
+        end = start
+        while end < len(lines) and lines[end].strip():
+            end += 1
+        block = range(start, end)
+        if IMAGE.fullmatch("\n".join(lines[start:end])):
+            for index in block:
+                kept[index] = ""
+        opens, inside = True, False
+        for index in block:
+            line = lines[index]
+            image = IMAGE.fullmatch(line) is not None
+            if image or line.lstrip().startswith("|"):
+                opens, inside = True, False
+            else:
+                inside = inside or (opens and CAPTION.match(line) is not None)
+                opens = False
+            if image or inside:
+                kept[index] = ""
+        start = end + 1
+    return kept
+
+
+def _word_count(lines: Sequence[str]) -> int:
+    """The words of cleaned lines, captions left out."""
+    return len(" ".join(_without_captions(lines)).split())
+
+
 def draft_word_count(lines: Sequence[str]) -> int:
     heads = _headings(lines)
     body_lines, _ = _draft_body(lines, heads, _references_index(heads))
-    return len(" ".join(body_lines).split())
+    return _word_count(body_lines)
+
+
+def _generated_line(lines: Sequence[str]) -> int | None:
+    """The first line that marks the draft as generated: a front-matter key or
+    a comment, in the front matter or in HTML."""
+    marks = []
+    if lines and lines[0].rstrip() == "---":
+        for number, line in enumerate(lines[1:], 2):
+            if line.rstrip() in ("---", "..."):
+                break
+            if GENERATED_KEY.match(line) or (
+                line.lstrip().startswith("#") and GENERATED_NOTE.search(line)
+            ):
+                marks.append(number)
+                break
+    text = "\n".join(lines)
+    for comment in HTML_COMMENT.finditer(text):
+        if note := GENERATED_NOTE.search(comment.group(0)):
+            marks.append(text.count("\n", 0, comment.start() + note.start()) + 1)
+            break
+    return min((mark for mark in marks if mark <= GENERATED_WITHIN), default=None)
+
+
+def _check_abstract(
+    add: Adder,
+    lines: Sequence[str],
+    heads: Sequence[tuple[str, int, int]],
+    abstract_words: int,
+) -> None:
+    """An abstract comes before the introduction, so a later heading such as
+    `Abstract reasoning test` is none."""
+    for index, (text, start, _) in enumerate(heads):
+        if _matches(text, "Introduction"):
+            return
+        if _matches(text, "Abstract"):
+            _, end = _block_of(heads, index, len(lines))
+            count = _word_count([clean(line) for line in lines[start:end]])
+            if count > abstract_words:
+                add(
+                    start,
+                    f"abstract: {count} words; the template asks for {abstract_words} or fewer",
+                    "abstract-words",
+                    "3.3",
+                )
+            return
+
+
+def _check_references(
+    add: Adder,
+    lines: Sequence[str],
+    heads: Sequence[tuple[str, int, int]],
+    references_index: int,
+    body_lines: Sequence[str],
+    review_section: str,
+    references: tuple[int, int] | None,
+) -> None:
+    """The list's entries and citations. The review section's count is bounded,
+    and a missing one a defect, only when the template sets `references`."""
+    start, end = _block_of(heads, references_index, len(lines))
+    reference_list = _reference_list(
+        [clean(line) for line in lines[start:end]], start + 1
+    )
+    if reference_list is None:
+        add(
+            start,
+            "references: the list holds HTML blocks the checker cannot read as entries; "
+            "write one entry per paragraph or [n] line, or keep citeproc's csl-entry blocks",
+            "references-unreadable",
+            "5.1",
+        )
+    else:
+        total = len(reference_list.entries)
+        print(f"references: {total} entries in the list", file=sys.stderr)
+        if words := _word_count(body_lines):
+            print(
+                f"references: {total} entries for {words} body words, "
+                f"{1000 * total / words:.1f} per 1,000; published method papers typically "
+                f"have {TYPICAL_REFERENCE_RATE} per 1,000, a typical rate and not a requirement",
+                file=sys.stderr,
+            )
+    review_index = next(
+        (i for i, (text, _, _) in enumerate(heads) if _matches(text, review_section)),
+        None,
+    )
+    if review_index is None and references is not None:
+        add(
+            start,
+            f"references: no `{review_section}` section to count citations in",
+            "references-section",
+            "5.1",
+        )
+        return
+    if reference_list is None:
+        return
+    numbered, listed, entries = reference_list
+    section_lines: list[str] = []
+    if review_index is not None:
+        r_start, r_end = _block_of(heads, review_index, len(lines))
+        section_lines = [clean(line) for line in lines[r_start:r_end]]
+    if listed and all(NUMBERED_ENTRY.match(line) for line in listed):
+        _repeated_labels(add, numbered)
+        cited = _count_numbered(add, body_lines, listed, section_lines)
+    else:
+        cited = _count_author_year(
+            entries, " ".join(section_lines), " ".join(body_lines)
+        )
+    if review_index is None:
+        return
+    citation_count = f"references: the {review_section} cites {cited} of the list's {len(entries)} entries"
+    print(citation_count, file=sys.stderr)
+    if references is not None and not references[0] <= cited <= references[1]:
+        add(
+            start,
+            f"{citation_count}; the template asks for "
+            f"{references[0]} to {references[1]}",
+            "references-count",
+            "5.1",
+        )
 
 
 def check_draft(
     path: Path,
     sections: Sequence[str],
-    words: tuple[int, int],
-    references: tuple[int, int],
+    words: tuple[int, int] | None,
+    references: tuple[int, int] | None,
     supervisor: str | None,
     review_section: str,
+    abstract_words: int = 150,
 ) -> list[Defect]:
     lines = path.read_text(encoding="utf-8").splitlines()
     defects: list[Defect] = []
@@ -2536,6 +2709,8 @@ def check_draft(
     def add(line: int, message: str, rule: str, item: str | None = None) -> None:
         defects.append(Defect(str(path), line, message, rule, item))
 
+    if (marked := _generated_line(lines)) is not None:
+        print(f"draft: marked as generated (line {marked})", file=sys.stderr)
     heads = _headings(lines)
 
     def block(index: int) -> tuple[int, int]:
@@ -2563,21 +2738,23 @@ def check_draft(
             previous = name
     references_index = find("references")
     body_lines, appendix_ranges = _draft_body(lines, heads, references_index)
-    body = " ".join(body_lines)
 
     def in_appendix(number: int) -> bool:
         return any(start <= number <= end for start, end in appendix_ranges)
 
     intro = find("introduction")
-    count = len(body.split())
+    count = _word_count(body_lines)
     print(f"words: the body has {count} words", file=sys.stderr)
-    if not words[0] <= count <= words[1]:
+    if words is None:
+        print("words: the length check is off", file=sys.stderr)
+    elif not words[0] <= count <= words[1]:
         add(
             heads[intro][1] if intro is not None else 1,
             f"words: the body has {count} words; the template asks for {words[0]} to {words[1]}",
             "words",
             "13.5",
         )
+    _check_abstract(add, lines, heads, abstract_words)
     if references_index is None:
         add(
             appendix_ranges[0][0] if appendix_ranges else 1,
@@ -2586,50 +2763,15 @@ def check_draft(
             "5.1",
         )
     else:
-        start, end = block(references_index)
-        reference_list = _reference_list(
-            [clean(line) for line in lines[start:end]], start + 1
+        _check_references(
+            add,
+            lines,
+            heads,
+            references_index,
+            body_lines,
+            review_section,
+            references,
         )
-        if reference_list is None:
-            add(
-                start,
-                "references: the list holds HTML blocks the checker cannot read as entries; "
-                "write one entry per paragraph or [n] line, or keep citeproc's csl-entry blocks",
-                "references-unreadable",
-                "5.1",
-            )
-        else:
-            print(
-                f"references: {len(reference_list.entries)} entries in the list",
-                file=sys.stderr,
-            )
-        review_index = find(review_section)
-        if review_index is None:
-            add(
-                start,
-                f"references: no `{review_section}` section to count citations in",
-                "references-section",
-                "5.1",
-            )
-        elif reference_list is not None:
-            numbered, listed, entries = reference_list
-            r_start, r_end = block(review_index)
-            section_lines = [clean(line) for line in lines[r_start:r_end]]
-            if listed and all(NUMBERED_ENTRY.match(line) for line in listed):
-                _repeated_labels(add, numbered)
-                cited = _count_numbered(add, body_lines, listed, section_lines)
-            else:
-                cited = _count_author_year(entries, " ".join(section_lines), body)
-            citation_count = f"references: the {review_section} cites {cited} of the list's {len(entries)} entries"
-            print(citation_count, file=sys.stderr)
-            if not references[0] <= cited <= references[1]:
-                add(
-                    heads[references_index][1],
-                    f"{citation_count}; the template asks for "
-                    f"{references[0]} to {references[1]}",
-                    "references-count",
-                    "5.1",
-                )
     if intro is not None:
         start, end = block(intro)
         if not any(
@@ -3051,15 +3193,20 @@ def render_placeholders(report: dict, listed: bool) -> list[str]:
 
 
 DEFAULT_SECTIONS = (
+    "Abstract",
     "Introduction",
-    "Literature review",
-    "Research questions or Hypotheses",
-    "Participants",
-    "Materials",
-    "Procedure",
-    "Design",
+    "Related Work",
+    "Method",
+    "References",
     "Appendix",
 )
+DEFAULT_REVIEW_SECTION = "Related Work"
+DRAFT_DEFAULTS: dict[str, str | int] = {
+    "--sections": ", ".join(DEFAULT_SECTIONS),
+    "--words": "3000-6000",
+    "--review-section": DEFAULT_REVIEW_SECTION,
+    "--abstract-words": 150,
+}
 
 
 def parse_range(text: str) -> tuple[int, int]:
@@ -3067,13 +3214,32 @@ def parse_range(text: str) -> tuple[int, int]:
     return int(low), int(high)
 
 
+def parse_words(text: str) -> tuple[int, int] | None:
+    """The body word bounds, or None for `off`."""
+    return None if text == "off" else parse_range(text)
+
+
 def add_draft_options(parser: argparse.ArgumentParser) -> None:
-    """The `draft` options a review's `Checker:` line may carry."""
-    parser.add_argument("--sections", default=", ".join(DEFAULT_SECTIONS))
-    parser.add_argument("--words", default="2000-4000")
-    parser.add_argument("--references", default="15-20")
-    parser.add_argument("--review-section", default=DEFAULT_REVIEW_SECTION)
+    """The `draft` options a review's `Checker:` line may carry. None is an
+    option not given; `apply_draft_defaults` fills it in."""
+    parser.add_argument("--sections")
+    parser.add_argument("--words", help="LOW-HIGH body words, or off")
+    parser.add_argument("--references", help="LOW-HIGH; no bound without it")
+    parser.add_argument("--review-section")
     parser.add_argument("--supervisor")
+    parser.add_argument("--abstract-words", type=int, metavar="N")
+
+
+def apply_draft_defaults(args: argparse.Namespace) -> None:
+    """Fill in each option not given and name it on stderr."""
+    applied = []
+    for option, value in DRAFT_DEFAULTS.items():
+        name = option.removeprefix("--").replace("-", "_")
+        if getattr(args, name) is None:
+            setattr(args, name, value)
+            applied.append(f"{option} {value}")
+    if applied:
+        print(f"defaults applied: {'; '.join(applied)}", file=sys.stderr)
 
 
 def discard(line: int, message: str, rule: str, item: str | None = None) -> None:
@@ -3711,11 +3877,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(text)
         return 0
     else:
+        apply_draft_defaults(args)
         try:
-            words, references = parse_range(args.words), parse_range(args.references)
+            words = parse_words(args.words)
+            references = (
+                None if args.references is None else parse_range(args.references)
+            )
         except ValueError:
             parser.error(
-                "--words and --references take two integers as LOW-HIGH, for example 2000-4000"
+                "--words and --references take two integers as LOW-HIGH, for example "
+                "3000-6000, and --words also takes off"
             )
         defects = check_draft(
             path,
@@ -3724,6 +3895,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             references,
             args.supervisor,
             args.review_section,
+            args.abstract_words,
         )
     if args.json:
         print(json.dumps([asdict(d) for d in defects], indent=2))

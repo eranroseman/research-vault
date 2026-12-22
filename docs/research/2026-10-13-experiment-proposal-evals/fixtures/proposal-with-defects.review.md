@@ -4,7 +4,7 @@ Brief: proposal/design-brief.md (frozen 2026-10-10)
 Draft: proposal/draft.md (from the brief)
 Date: 2026-10-17
 Checklist: experiment-proposal 0.4.2
-Checker: draft --words 2000-4000 --references 15-20 --supervisor "the course instructor"
+Checker: draft --sections "Introduction, Literature review, Research questions or Hypotheses, Participants, Materials, Procedure, Design, Appendix" --words 2000-4000 --references 15-20 --review-section "Literature review" --abstract-words 150 --supervisor "the course instructor"
 
 ## Items
 

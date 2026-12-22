@@ -49,6 +49,19 @@ def run(*args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+# the course assignment's template, the checker's defaults before 0.5.0
+COURSE = (
+    "--sections",
+    "Introduction, Literature review, Research questions or Hypotheses, Participants, Materials, Procedure, Design, Appendix",
+    "--words",
+    "2000-4000",
+    "--references",
+    "15-20",
+    "--review-section",
+    "Literature review",
+)
+
+
 def mutate(text: str, old: str, new: str) -> str:
     assert text.count(old) >= 1, f"mutation target not found: {old!r}"
     return text.replace(old, new, 1)
@@ -202,13 +215,13 @@ def test_every_defect_carries_a_rule_and_an_item(tmp_path):
 def test_draft_defects_name_the_owning_item(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(reference_count=14), encoding="utf-8")
-    out = run("draft", str(path)).stdout
+    out = run("draft", str(path), *COURSE).stdout
     assert "[references-count; item 5.1]" in out
     path.write_text(
         mutate(valid_draft(), "- an estimate;\n- a test;\n- a program.\n", "none.\n"),
         encoding="utf-8",
     )
-    assert "[contributions; item 4.3]" in run("draft", str(path)).stdout
+    assert "[contributions; item 4.3]" in run("draft", str(path), *COURSE).stdout
 
 
 def test_a_duplicated_checklist_item_exits_2(tmp_path):
@@ -1942,10 +1955,10 @@ def test_the_checker_header_line_is_accepted_when_it_is_a_draft_option_set(tmp_p
             "unbalanced quotes (No closing quotation)",
         ),
         ("Checker: draft --words", "argument --words: expected one argument"),
-        ("Checker: draft --words 2000-4000", "missing --references"),
+        ("Checker: draft --references 15-20", "missing --words"),
         (
             "Checker: draft --words lots --references 15-20",
-            "--words and --references take LOW-HIGH",
+            "--words takes LOW-HIGH or off, and --references takes LOW-HIGH",
         ),
         (
             "Checker: draft --word 2000-4000 --references 15-20",
@@ -1965,6 +1978,18 @@ def test_the_checker_header_line_is_accepted_when_it_is_a_draft_option_set(tmp_p
             f"header: Checker line is not a draft option set: {why} [checker-line; item 3.1]"
             in out
         ), out
+
+
+def test_a_built_drafts_sources_line_is_accepted(tmp_path):
+    """Issue #409: the line is optional and not checked."""
+    text = mutate(
+        valid_review(),
+        "Checklist: experiment-proposal 0.2.0\n",
+        "Checklist: experiment-proposal 0.2.0\nSources: parts/intro.md, parts/method.md\n",
+    )
+    path = tmp_path / "review.md"
+    path.write_text(text, encoding="utf-8")
+    assert run("review", str(path)).returncode == 0, run("review", str(path)).stdout
 
 
 def test_a_judged_section_is_accepted_after_items_only(tmp_path):
@@ -2024,7 +2049,7 @@ def valid_draft(body_sentences: int = 240, reference_count: int = 16) -> str:
 def test_a_valid_draft_is_clean(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(), encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
 
 
@@ -2063,10 +2088,13 @@ def test_the_body_word_count_excludes_references_and_appendices(tmp_path):
     assert 2000 <= expected <= 4000
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    assert run("draft", str(path), "--words", f"{expected}-{expected}").returncode == 0
+    assert (
+        run("draft", str(path), *COURSE, "--words", f"{expected}-{expected}").returncode
+        == 0
+    )
     assert (
         f"words: the body has {expected} words"
-        in run("draft", str(path), "--words", f"{expected + 1}-4000").stdout
+        in run("draft", str(path), *COURSE, "--words", f"{expected + 1}-4000").stdout
     )
     moved = text.replace("## Appendix C: session script\n\nWelcome.\n", "")
     moved = moved.replace(
@@ -2075,9 +2103,14 @@ def test_the_body_word_count_excludes_references_and_appendices(tmp_path):
     )
     assert _body_count(moved) == expected
     path.write_text(moved, encoding="utf-8")
-    assert run("draft", str(path), "--words", f"{expected}-{expected}").returncode == 0
+    assert (
+        run("draft", str(path), *COURSE, "--words", f"{expected}-{expected}").returncode
+        == 0
+    )
     path.write_text(valid_draft(body_sentences=100), encoding="utf-8")
-    assert "the template asks for 2000 to 4000" in run("draft", str(path)).stdout
+    assert (
+        "the template asks for 2000 to 4000" in run("draft", str(path), *COURSE).stdout
+    )
 
 
 def test_word_count_report_does_not_require_template_bounds(tmp_path):
@@ -2101,10 +2134,12 @@ def test_reference_lists_in_three_forms_count_the_same(tmp_path):
     paragraphs = re.sub(r"^- (Author.*)$", r"\1\n", text, flags=re.MULTILINE)
     for variant in (text, numbered, paragraphs):
         path.write_text(variant, encoding="utf-8")
-        result = run("draft", str(path), "--supervisor", "Dr. Example")
+        result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
         assert result.returncode == 0, result.stdout
     path.write_text(text.replace("## References\n", "## Sources\n"), encoding="utf-8")
-    assert "references: no `References` heading" in run("draft", str(path)).stdout
+    assert (
+        "references: no `References` heading" in run("draft", str(path), *COURSE).stdout
+    )
 
 
 def test_numbered_headings_appendices_and_a_wrapped_supervision_sentence(tmp_path):
@@ -2130,7 +2165,7 @@ def test_numbered_headings_appendices_and_a_wrapped_supervision_sentence(tmp_pat
     )
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
 
 
@@ -2160,7 +2195,7 @@ def test_numbered_headings_appendices_and_a_wrapped_supervision_sentence(tmp_pat
 def test_draft_defects_are_named(tmp_path, old, new, message, options):
     path = tmp_path / "draft.md"
     path.write_text(mutate(valid_draft(), old, new), encoding="utf-8")
-    result = run("draft", str(path), *options)
+    result = run("draft", str(path), *COURSE, *options)
     assert result.returncode == 1
     assert message in result.stdout, result.stdout
 
@@ -2174,18 +2209,18 @@ def test_without_a_supervisor_no_supervision_rule_runs(tmp_path, consent):
     path = tmp_path / "draft.md"
     text = mutate(valid_draft(), "under the supervision of Dr. Example", consent)
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path))
+    result = run("draft", str(path), *COURSE)
     assert result.returncode == 0, result.stdout
     assert "supervision" not in result.stderr
     path.write_text(
         mutate(text, "- an estimate;\n- a test;\n- a program.\n", "an estimate.\n"),
         encoding="utf-8",
     )
-    assert rules_of(run("draft", str(path))) == ["contributions"]
+    assert rules_of(run("draft", str(path), *COURSE)) == ["contributions"]
     # an unrelated text reaches every other kind of draft rule
     path.write_text("## Introduction\n\nToo short.\n", encoding="utf-8")
-    named = rules_of(run("draft", str(path), "--supervisor", "Dr. Example"))
-    unnamed = rules_of(run("draft", str(path)))
+    named = rules_of(run("draft", str(path), *COURSE, "--supervisor", "Dr. Example"))
+    unnamed = rules_of(run("draft", str(path), *COURSE))
     assert {"sections", "words", "references-heading", "contributions"} <= set(unnamed)
     assert named == [*unnamed, "supervision"]
 
@@ -2206,7 +2241,7 @@ def test_with_a_supervisor_a_missing_sentence_or_another_name_is_item_12_3s(
         mutate(valid_draft(), "under the supervision of Dr. Example", consent),
         encoding="utf-8",
     )
-    result = run("--json", "draft", str(path), "--supervisor", "Dr. Example")
+    result = run("--json", "draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 1
     assert [(d["rule"], d["item"]) for d in json.loads(result.stdout)] == [
         (rule, "12.3")
@@ -2218,7 +2253,7 @@ def test_an_empty_supervisor_is_an_argument_error(tmp_path, name):
     """Issue #416: an unset shell variable must not turn the check off."""
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(), encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", name)
+    result = run("draft", str(path), *COURSE, "--supervisor", name)
     assert result.returncode == 2
     assert result.stdout == ""
     assert "--supervisor needs a name" in result.stderr
@@ -2241,10 +2276,10 @@ def test_the_reference_count_and_the_supervisor_name(tmp_path):
     path.write_text(valid_draft(reference_count=14), encoding="utf-8")
     assert (
         "references: the Literature review cites 14 of the list's 14 entries; the template asks for 15 to 20"
-        in run("draft", str(path)).stdout
+        in run("draft", str(path), *COURSE).stdout
     )
     path.write_text(valid_draft(), encoding="utf-8")
-    out = run("draft", str(path), "--supervisor", "Dr. Someone Else").stdout
+    out = run("draft", str(path), *COURSE, "--supervisor", "Dr. Someone Else").stdout
     assert "appendix: the supervision sentence names 'Dr. Example" in out
     assert "not 'Dr. Someone Else'" in out
 
@@ -2276,7 +2311,7 @@ def test_numbered_reference_lines_count_as_entries_and_the_review_citations_are_
     uncited entries are informational, on stderr, never in --json."""
     path = tmp_path / "draft.md"
     path.write_text(_numbered_draft(), encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
     assert "references: 28 entries in the list" in result.stderr
     assert "references: entry [19] is not cited" in result.stderr
@@ -2284,12 +2319,14 @@ def test_numbered_reference_lines_count_as_entries_and_the_review_citations_are_
     assert "entry [18] is not cited" not in result.stderr
     assert (
         json.loads(
-            run("--json", "draft", str(path), "--supervisor", "Dr. Example").stdout
+            run(
+                "--json", "draft", str(path), *COURSE, "--supervisor", "Dr. Example"
+            ).stdout
         )
         == []
     )
     path.write_text(_numbered_draft(cited=14), encoding="utf-8")
-    out = run("draft", str(path), "--supervisor", "Dr. Example").stdout
+    out = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example").stdout
     assert (
         "references: the Literature review cites 14 of the list's 28 entries; the template asks for 15 to 20 [references-count; item 5.1]"
         in out
@@ -2306,7 +2343,7 @@ def test_a_numbered_entry_wrapped_onto_a_year_line_stays_one_entry(tmp_path):
     assert "\n2001. A paper about pointing, number 1." in wrapped
     path = tmp_path / "draft.md"
     path.write_text(wrapped, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert "references: 28 entries in the list" in result.stderr
     assert "without a surname and year" not in result.stderr
     assert (
@@ -2325,14 +2362,14 @@ def test_a_numbered_entry_wrapped_onto_a_year_line_stays_one_entry(tmp_path):
 def test_a_citation_without_an_entry_is_a_defect_under_item_3_3(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text(_numbered_draft(extra_citation=" and [29]"), encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 1
     assert (
         "references: [29] is cited but has no entry in the list [citation-no-entry; item 3.3]"
         in result.stdout
     )
     defects = json.loads(
-        run("--json", "draft", str(path), "--supervisor", "Dr. Example").stdout
+        run("--json", "draft", str(path), *COURSE, "--supervisor", "Dr. Example").stdout
     )
     assert [d["rule"] for d in defects] == ["citation-no-entry"]
     assert defects[0]["line"] == next(
@@ -2346,7 +2383,7 @@ def test_a_wrapped_citation_defect_points_to_the_opening_bracket(tmp_path):
     text = _numbered_draft(cited=14, listed=20, extra_citation=" and [15,\n21]")
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("--json", "draft", str(path))
+    result = run("--json", "draft", str(path), *COURSE)
     assert result.returncode == 1
     defects = json.loads(result.stdout)
     line = next(
@@ -2388,7 +2425,7 @@ def test_author_year_reference_can_put_a_title_with_a_decade_before_the_year(tmp
     )
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path))
+    result = run("draft", str(path), *COURSE)
     assert result.returncode == 0, result.stdout
     assert "references: 15 entries in the list" in result.stderr
     assert "Smith" not in result.stderr
@@ -2415,7 +2452,7 @@ def test_an_author_year_entry_counts_when_its_first_surname_and_year_are_cited(
     )
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert (
         "references: the Literature review cites 2 of the list's 3 entries; the template asks for 15 to 20"
         in result.stdout
@@ -2455,13 +2492,19 @@ def test_a_wrapped_list_entry_keeps_its_continuation_lines(tmp_path):
     text = mutate(text, "Prior work: ", "Prior work: Wobbrock et al. (2011); ")
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
     assert "references: 15 entries in the list" in result.stderr
     assert "without a surname and year" not in result.stderr
     assert "is not cited" not in result.stderr
     out = run(
-        "draft", str(path), "--supervisor", "Dr. Example", "--references", "16-20"
+        "draft",
+        str(path),
+        *COURSE,
+        "--supervisor",
+        "Dr. Example",
+        "--references",
+        "16-20",
     ).stdout
     assert (
         "references: the Literature review cites 15 of the list's 15 entries; the template asks for 16 to 20"
@@ -2476,6 +2519,7 @@ def test_the_review_section_can_be_named_and_is_a_defect_when_absent(tmp_path):
     named = run(
         "draft",
         str(path),
+        *COURSE,
         "--supervisor",
         "Dr. Example",
         "--sections",
@@ -2487,6 +2531,7 @@ def test_the_review_section_can_be_named_and_is_a_defect_when_absent(tmp_path):
     default = run(
         "draft",
         str(path),
+        *COURSE,
         "--supervisor",
         "Dr. Example",
         "--sections",
@@ -2516,14 +2561,14 @@ def test_subheadings_stay_inside_their_sections(tmp_path):
     )
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
 
 
 def test_a_malformed_range_is_a_usage_error(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(), encoding="utf-8")
-    result = run("draft", str(path), "--words", "lots")
+    result = run("draft", str(path), *COURSE, "--words", "lots")
     assert result.returncode == 2
     assert "LOW-HIGH" in result.stderr
 
@@ -2532,8 +2577,10 @@ def test_sections_can_be_overridden_and_headings_match_case_insensitively(tmp_pa
     text = mutate(valid_draft(), "## Literature review\n", "## LITERATURE REVIEW\n")
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    assert run("draft", str(path)).returncode == 0
-    custom = run("draft", str(path), "--sections", "Introduction, Design, Appendix")
+    assert run("draft", str(path), *COURSE).returncode == 0
+    custom = run(
+        "draft", str(path), *COURSE, "--sections", "Introduction, Design, Appendix"
+    )
     assert custom.returncode == 0, custom.stdout
 
 
@@ -2554,7 +2601,7 @@ def test_a_section_named_with_or_matches_either_side(tmp_path, heading):
     )
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
 
 
@@ -2565,7 +2612,7 @@ def test_or_in_a_section_name_is_read_in_any_case(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
     sections = "Introduction, Research questions OR hypotheses, Design"
-    result = run("draft", str(path), "--sections", sections)
+    result = run("draft", str(path), *COURSE, "--sections", sections)
     assert result.returncode == 0, result.stdout
     assert checker._matches("Hypotheses", "Research questions Or hypotheses")
 
@@ -2594,16 +2641,16 @@ def test_a_plural_procedures_heading_passes_the_default_procedure_section(tmp_pa
     text = mutate(valid_draft(), "## Procedure\n", "## Procedures\n")
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
 
 
 def test_a_trailing_comma_in_sections_names_no_section(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(), encoding="utf-8")
-    result = run("draft", str(path), "--sections", "Introduction, Design,")
+    result = run("draft", str(path), *COURSE, "--sections", "Introduction, Design,")
     assert result.returncode == 0, result.stdout
-    result = run("draft", str(path), "--sections", "Introduction,, Design , ")
+    result = run("draft", str(path), *COURSE, "--sections", "Introduction,, Design , ")
     assert result.returncode == 0, result.stdout
 
 
@@ -2613,7 +2660,9 @@ def test_a_name_with_an_empty_side_matches_no_heading_by_it(tmp_path):
     assert not checker._matches("Introduction", "")
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(), encoding="utf-8")
-    result = run("draft", str(path), "--sections", "Introduction, Participants or")
+    result = run(
+        "draft", str(path), *COURSE, "--sections", "Introduction, Participants or"
+    )
     assert result.returncode == 1
     assert "sections: `Participants or` not found after `Introduction`" in (
         result.stdout
@@ -2623,7 +2672,7 @@ def test_a_name_with_an_empty_side_matches_no_heading_by_it(tmp_path):
 def test_the_appendix_stem_belongs_to_a_bare_appendix_only(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(), encoding="utf-8")
-    named = run("draft", str(path), "--sections", "Introduction, Appendix B")
+    named = run("draft", str(path), *COURSE, "--sections", "Introduction, Appendix B")
     assert named.returncode == 0, named.stdout
     text = mutate(
         valid_draft(),
@@ -2633,8 +2682,8 @@ def test_the_appendix_stem_belongs_to_a_bare_appendix_only(tmp_path):
     text = mutate(text, "## Appendix B: consent form\n", "### B: consent form\n")
     text = mutate(text, "## Appendix C: session script\n", "### C: session script\n")
     path.write_text(text, encoding="utf-8")
-    assert run("draft", str(path)).returncode == 0
-    result = run("draft", str(path), "--sections", "Introduction, Appendix B")
+    assert run("draft", str(path), *COURSE).returncode == 0
+    result = run("draft", str(path), *COURSE, "--sections", "Introduction, Appendix B")
     assert result.returncode == 1
     assert "sections: `Appendix B` not found after `Introduction`" in result.stdout
 
@@ -2653,7 +2702,7 @@ def test_a_consent_form_wrapped_between_the_title_and_the_name_passes(tmp_path):
     )
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Jane Smith")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Jane Smith")
     assert result.returncode == 0, result.stdout
 
 
@@ -2662,7 +2711,7 @@ def test_the_supervision_sentence_is_sought_in_the_consent_appendix_first(tmp_pa
     every appendix is searched and stderr says so."""
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(), encoding="utf-8")
-    clean_run = run("draft", str(path), "--supervisor", "Dr. Example")
+    clean_run = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert clean_run.returncode == 0, clean_run.stdout
     assert "outside a consent-headed appendix" not in clean_run.stderr
     moved = mutate(
@@ -2673,7 +2722,7 @@ def test_the_supervision_sentence_is_sought_in_the_consent_appendix_first(tmp_pa
         "## Appendix C: session script\n\nWelcome. This study is run under the supervision of Dr. Example.\n",
     )
     path.write_text(moved, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 1
     assert (
         "appendix: no consent sentence saying the study is under the supervision of the instructor [supervision; item 12.3]"
@@ -2683,7 +2732,7 @@ def test_the_supervision_sentence_is_sought_in_the_consent_appendix_first(tmp_pa
         "## Appendix B: consent form\n", "## Appendix B: participant information\n"
     )
     path.write_text(no_consent_heading, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
     assert (
         "supervision sentence found outside a consent-headed appendix" in result.stderr
@@ -2696,7 +2745,7 @@ def test_required_sections_inside_a_code_fence_do_not_count(tmp_path, fence):
     text = mutate(text, "## References\n", f"{fence[:-8]}\n## References\n")
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path))
+    result = run("draft", str(path), *COURSE)
     assert result.returncode == 1
     assert "`Procedure` not found" in result.stdout
     assert "`Design` not found" in result.stdout
@@ -2708,7 +2757,7 @@ def test_a_thematic_break_is_not_a_contributions_list(tmp_path, break_line):
     text = mutate(valid_draft(), "- an estimate;\n- a test;\n- a program.", break_line)
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path))
+    result = run("draft", str(path), *COURSE)
     assert result.returncode == 1
     assert "introduction: no bullet list" in result.stdout
 
@@ -2720,7 +2769,7 @@ def test_markdown_list_markers_keep_references_separate(tmp_path, marker):
     )
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path))
+    result = run("draft", str(path), *COURSE)
     assert result.returncode == 0, result.stdout
     assert "references: 16 entries in the list" in result.stderr
 
@@ -2749,7 +2798,7 @@ def test_supervisor_name_must_be_in_the_same_sentence(tmp_path, next_text):
     )
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
-    result = run("--json", "draft", str(path), "--supervisor", "Dr. Example")
+    result = run("--json", "draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 1
     (defect,) = json.loads(result.stdout)
     assert defect["rule"] == "supervisor-name"
@@ -2796,7 +2845,7 @@ def test_draft_defects_use_the_nearest_section_location(
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
     supervisor = ("--supervisor", "Dr. Example") if rule == "supervision" else ()
-    result = run("--json", "draft", str(path), flag, value, *supervisor)
+    result = run("--json", "draft", str(path), *COURSE, flag, value, *supervisor)
     defect = next(d for d in json.loads(result.stdout) if d["rule"] == rule)
     assert defect["line"] == text.splitlines().index(f"## {anchor}") + 1
 
@@ -2859,7 +2908,7 @@ def test_numbers_groups_repeated_values_and_masks_citations_code_and_heading_num
     assert "93%: 1 occurrence\n" in text_mode.stdout
     assert "1 occurrences" not in text_mode.stdout
     # the report mode judges nothing: the mechanics of the same draft would fail
-    assert run("draft", str(path), "--words", "1-2").returncode == 1
+    assert run("draft", str(path), *COURSE, "--words", "1-2").returncode == 1
 
 
 def test_placeholders_lists_todo_and_bracketed_names_and_compares_with_the_list(
@@ -2906,6 +2955,261 @@ def test_placeholders_lists_todo_and_bracketed_names_and_compares_with_the_list(
 
 
 # --------------------------------------------------------------------------
+# draft: the default template and its values (issue #409)
+# --------------------------------------------------------------------------
+
+DEFAULTS_LINE = (
+    "defaults applied: --sections Abstract, Introduction, Related Work, Method, "
+    "References, Appendix; --words 3000-6000; --review-section Related Work; "
+    "--abstract-words 150"
+)
+
+
+def chi_draft(
+    *, abstract_words: int = 100, sentences: int = 280, method: str = ""
+) -> str:
+    """A draft in the default template: hypotheses under Introduction, every
+    Method part a subsection, two cited entries."""
+    prose = SENTENCE * (sentences // 7)
+    parts = ("Participants", "Materials", "Design", "Procedure", "Data analysis")
+    subsections = "".join(f"### {part}\n\n{prose}\n\n" for part in parts)
+    return (
+        "# A controlled experiment\n\n"
+        f"## Abstract\n\n{' '.join(['word'] * abstract_words)}\n\n"
+        f"## Introduction\n\n{prose}\n\n- an estimate;\n- a test.\n\n"
+        "### Hypotheses\n\nH1: faster with the mouse.\n\n"
+        f"## Related Work\n\n{prose} It was shown [1] and shown again [2].\n\n"
+        f"## Method\n\n{method}{subsections}"
+        "## References\n\n[1] Paul Fitts. 1954. Info.\n[2] Stuart Card. 1978. Mouse.\n\n"
+        "## Appendix A: consent form\n\nYou may stop at any time.\n"
+    )
+
+
+def _draft_run(tmp_path, text: str, *options: str) -> subprocess.CompletedProcess[str]:
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    return run("draft", str(path), *options)
+
+
+def test_with_no_values_the_chi_defaults_apply_and_are_printed(tmp_path):
+    """Issue #409: hypotheses and the Method's parts need no top-level heading,
+    and two references are no defect."""
+    result = _draft_run(tmp_path, chi_draft())
+    assert result.returncode == 0, result.stdout
+    assert DEFAULTS_LINE in result.stderr.splitlines()
+
+
+def test_only_the_options_left_out_are_named_as_defaults(tmp_path):
+    """Issue #409."""
+    some = _draft_run(tmp_path, chi_draft(), "--words=3000-6000", *COURSE[:2])
+    assert (
+        "defaults applied: --review-section Related Work; --abstract-words 150"
+        in some.stderr.splitlines()
+    )
+    every = _draft_run(tmp_path, chi_draft(), *COURSE, "--abstract-words", "150")
+    assert "defaults applied" not in every.stderr
+    report = _draft_run(tmp_path, chi_draft(), "--word-count")
+    assert report.stderr == ""
+
+
+def test_a_section_of_the_default_template_that_is_missing_is_a_defect(tmp_path):
+    """Issue #409."""
+    text = mutate(chi_draft(), "## Related Work\n", "## Prior art\n")
+    result = _draft_run(tmp_path, text)
+    assert rules_of(result) == ["sections"]
+    assert "sections: `Related Work` not found after `Introduction`" in result.stdout
+
+
+def test_no_reference_bound_applies_unless_given(tmp_path):
+    """Issue #409: the rate is reported beside the typical one and never fails;
+    a bound the user gives is checked in the review section."""
+    result = _draft_run(tmp_path, chi_draft())
+    count = checker.draft_word_count(chi_draft().splitlines())
+    assert rules_of(result) == []
+    assert (
+        f"references: 2 entries for {count} body words, {2000 / count:.1f} per 1,000; "
+        "published method papers typically have 8.4 per 1,000, a typical rate and not "
+        "a requirement" in result.stderr.splitlines()
+    )
+    assert "references: the Related Work cites 2 of the list's 2 entries" in (
+        result.stderr
+    )
+    bounded = _draft_run(tmp_path, chi_draft(), "--references", "3-9")
+    assert rules_of(bounded) == ["references-count"]
+    assert "a typical rate and not a requirement" in bounded.stderr
+
+
+def test_without_a_bound_a_missing_review_section_keeps_the_citation_checks(tmp_path):
+    """Issue #409: `references-section` needs a bound; item 3.3's do not."""
+    text = mutate(chi_draft(), "## Related Work\n", "## Prior art\n")
+    text = mutate(text, "again [2]", "again [2] and [7]")
+    options = ("--sections", "Introduction, Method")
+    result = _draft_run(tmp_path, text, *options)
+    assert rules_of(result) == ["citation-no-entry"]
+    assert "references: the Related Work cites" not in result.stderr
+    bounded = _draft_run(tmp_path, text, *options, "--references", "1-9")
+    assert rules_of(bounded) == ["references-section"]
+
+
+def test_a_draft_with_no_body_words_has_no_rate(tmp_path):
+    """Issue #409."""
+    result = _draft_run(tmp_path, "## References\n\n[1] Fitts. 1954. Info.\n")
+    assert result.returncode == 1
+    assert "per 1,000" not in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_words_off_prints_the_count_and_reports_no_length_defect(tmp_path):
+    """Issue #409: a bound can be replaced or turned off."""
+    short = chi_draft(sentences=70)
+    count = checker.draft_word_count(short.splitlines())
+    assert rules_of(_draft_run(tmp_path, short)) == ["words"]
+    replaced = _draft_run(tmp_path, short, "--words", f"{count}-{count}")
+    assert replaced.returncode == 0, replaced.stdout
+    result = _draft_run(tmp_path, short, "--words", "off")
+    assert result.returncode == 0, result.stdout
+    lines = result.stderr.splitlines()
+    assert f"words: the body has {count} words" in lines
+    assert "words: the length check is off" in lines
+    assert "length check is off" not in replaced.stderr
+
+
+@pytest.mark.parametrize(("count", "defect"), [(150, False), (151, True)])
+def test_an_abstract_of_exactly_150_words_passes(tmp_path, count, defect):
+    """Issue #409."""
+    text = chi_draft(abstract_words=count)
+    result = _draft_run(tmp_path, text)
+    line = text.splitlines().index("## Abstract") + 1
+    expected = (
+        f"{tmp_path / 'draft.md'}:{line}: abstract: 151 words; the template asks for "
+        "150 or fewer [abstract-words; item 3.3]\n"
+    )
+    assert result.stdout == (expected if defect else "")
+    assert _draft_run(tmp_path, text, "--abstract-words", "151").returncode == 0
+
+
+def test_a_later_heading_that_starts_with_abstract_is_not_the_abstract(tmp_path):
+    """Issue #409: a draft with no Abstract block breaks `sections` only."""
+    text = mutate(chi_draft(), "## Abstract\n", "## Overview\n")
+    text = mutate(text, "### Materials\n", "### Abstract reasoning test\n")
+    result = _draft_run(tmp_path, text, "--sections", "Introduction, Method")
+    assert result.returncode == 0, result.stdout
+
+
+CAPTIONS = (
+    "Figure 1. The two devices, side by side [2].",
+    "**Table 2:** Trials per condition,\nwrapped onto a second line.",
+    "*Fig. 3: The session.*",
+    "Table: Trials per condition.",
+    "![The two devices, after [2]](devices_(final).png){width=50%}",
+    "![](devices.png)\nFigure 1. The two devices.",
+)
+
+
+@pytest.mark.parametrize("caption", CAPTIONS)
+def test_captions_are_outside_the_word_count_and_their_citations_are_not(
+    tmp_path, caption
+):
+    """Issue #409: one count for `--word-count`, the bounds and the rate."""
+    text = chi_draft()
+    count = checker.draft_word_count(text.splitlines())
+    captioned = mutate(text, "### Design\n\n", f"### Design\n\n{caption}\n\n")
+    result = _draft_run(tmp_path, captioned, "--words", f"{count}-{count}")
+    assert result.returncode == 0, result.stdout
+    assert f"for {count} body words" in result.stderr
+    report = _draft_run(tmp_path, captioned, "--word-count")
+    assert report.stdout == f"Body word count: {count}\n"
+    if "[2]" in caption:
+        only = mutate(captioned, " and shown again [2]", " and shown again")
+        assert "[2] is not cited" not in _draft_run(tmp_path, only).stderr
+    abstract = mutate(
+        chi_draft(abstract_words=150),
+        "\n\n## Introduction",
+        f"\n\n{caption}\n\n## Introduction",
+    )
+    assert _draft_run(tmp_path, abstract).returncode == 0
+
+
+@pytest.mark.parametrize(
+    ("prose", "words"),
+    [
+        ("Figure 1 shows the two devices.", 6),
+        ("Table 3.1 shows the trials.", 5),
+        ("The trials are in\nTable 2. We then count them.", 10),
+        ("Table 1. Trials.\n| a | b |\n| - | - |", 10),
+        ("See ![one](a.png) here.", 3),
+    ],
+)
+def test_prose_and_tables_beside_a_caption_still_count(prose, words):
+    """Issue #409."""
+    assert checker.draft_word_count(prose.splitlines()) == words
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        'Checker: draft --words 2000-4000 --references 15-20 --supervisor "Dr. Example"',
+        "Checker: draft --words off",
+        "Checker: draft --words 3000-6000 --abstract-words 150",
+    ],
+)
+def test_checker_lines_old_and_new_pass(line):
+    """Issue #409: earlier reviews stay valid."""
+    assert checker.checker_line_defect(line) is None
+
+
+def test_a_checker_line_needs_a_whole_number_of_abstract_words():
+    """Issue #409."""
+    line = "Checker: draft --words off --abstract-words few"
+    assert "--abstract-words" in checker.checker_line_defect(line)
+
+
+@pytest.mark.parametrize(
+    ("head", "line"),
+    [
+        ("---\ntitle: A study\ngenerator: pandoc\n---\n\n", 3),
+        ("---\ngenerated: 2026-12-22\n---\n\n", 2),
+        ("---\n# Do not edit: built from parts/\ntitle: A study\n---\n\n", 2),
+        ("<!-- Do not edit -->\n\n", 1),
+        ("<!--\nAuto-generated\n-->\n\n", 2),
+        ("\n" * 14 + "<!-- generated from parts/ -->\n\n", 15),
+    ],
+)
+def test_a_generated_draft_is_named_on_stderr(tmp_path, head, line):
+    """Issue #409: a mark, not a defect."""
+    result = _draft_run(tmp_path, head + chi_draft())
+    assert result.returncode == 0, result.stdout
+    assert f"draft: marked as generated (line {line})" in result.stderr.splitlines()
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        "",
+        "---\ntitle: The generator: a study\n---\n\n",
+        "<!-- a note to self -->\n\n",
+        "Trials are generated by the program.\n\n",
+        "\n" * 15 + "<!-- Do not edit -->\n\n",
+    ],
+)
+def test_an_ordinary_draft_is_not_named_as_generated(tmp_path, head):
+    """Issue #409."""
+    result = _draft_run(tmp_path, head + chi_draft())
+    assert "marked as generated" not in result.stderr
+
+
+def test_the_usage_text_names_the_default_template():
+    """Issue #409."""
+    usage = " ".join((checker.__doc__ or "").split())
+    assert (
+        "Without values the default template applies: Abstract, Introduction, Related "
+        "Work, Method, References and Appendix, 3000 to 6000 body words and an "
+        "abstract of 150 words or fewer; stderr names each default applied." in usage
+    )
+    assert "--words off turns the length check off and still prints the count." in usage
+
+
+# --------------------------------------------------------------------------
 # The evaluation fixtures agree with the checker
 # --------------------------------------------------------------------------
 
@@ -2925,6 +3229,7 @@ def test_the_draft_fixture_fails_exactly_the_three_planted_mechanics():
     result = run(
         "draft",
         str(FIXTURES / "proposal-with-defects.md"),
+        *COURSE,
         "--supervisor",
         "the course instructor",
     )
@@ -2935,6 +3240,13 @@ def test_the_draft_fixture_fails_exactly_the_three_planted_mechanics():
         "introduction: no bullet list of contributions",
         "appendix: no consent sentence saying the study is under the supervision of the instructor",
     ]
+
+
+def test_the_courses_values_are_no_longer_the_defaults():
+    """Issue #409: without its values the scenario's draft fails the CHI template."""
+    result = run("draft", str(FIXTURES / "proposal-with-defects.md"))
+    assert "references-count" not in rules_of(result)
+    assert rules_of(result).count("sections") == 3
 
 
 def test_the_seed_review_carries_the_supervisor_and_no_verdict():
@@ -2948,11 +3260,15 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     (line,) = [x for x in text.splitlines() if x.startswith("Checker: ")]
     assert (
         line
-        == 'Checker: draft --words 2000-4000 --references 15-20 --supervisor "the course instructor"'
+        == 'Checker: draft --sections "Introduction, Literature review, Research questions or Hypotheses, Participants, Materials, Procedure, Design, Appendix" --words 2000-4000 --references 15-20 --review-section "Literature review" --abstract-words 150 --supervisor "the course instructor"'
     )
+    # Issue #409: the scenario gives every value, so no default is applied
+    options = shlex.split(line)[2:]
+    assert tuple(options[: len(COURSE)]) == COURSE
     draft = str(FIXTURES / "proposal-with-defects.md")
     checked = run("draft", draft, *shlex.split(line)[2:])
     assert rules_of(checked) == ["references-count", "contributions", "supervision"]
+    assert "defaults applied" not in checked.stderr
     rows = dict(re.findall(r"^- \*\*([\d.]+)\*\* (.+)$", text, re.MULTILINE))
     assert rows.keys() == ITEMS.keys()
     by_kind: dict[str, set[str]] = {}
@@ -2963,6 +3279,12 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     key = (FIXTURES / "proposal-with-defects.key.md").read_text(encoding="utf-8")
     assert "Its other rows of the same kind read alike" in key
     assert len(set(re.findall(r"^- (?:pass|fail).*$", text, re.MULTILINE))) == 1
+    evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
+    assert key.count(line.removeprefix("Checker: draft ")) == 3
+    assert (
+        f"`check_proposal.py draft proposal/draft.md {line[len('Checker: draft ') :]}`"
+        in evals
+    )
 
 
 def test_the_checker_stops_on_an_old_python_saying_it_needs_3_11(monkeypatch, capsys):
@@ -3903,7 +4225,7 @@ def test_numbered_citations_in_an_appendix_are_ignored(tmp_path):
     path = tmp_path / "draft.md"
     text = _numbered_draft().replace("Welcome.", "Welcome. See [19] and [99].")
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
     assert "references: entry [19] is not cited" in result.stderr
 
@@ -3915,7 +4237,13 @@ def test_a_long_citation_range_is_capped():
 def _run_draft(tmp_path, text: str, *options: str) -> subprocess.CompletedProcess[str]:
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8", newline="")
-    return run("draft", str(path), *(options or ("--references", "5-5")))
+    return run("draft", str(path), *COURSE, *(options or ("--references", "5-5")))
+
+
+def _without_rate(stderr: str) -> str:
+    """Standard error without the line that compares the list with a typical one."""
+    lines = stderr.splitlines(keepends=True)
+    return "".join(line for line in lines if " per 1,000; " not in line)
 
 
 def _reference_rules(result: subprocess.CompletedProcess[str]) -> list[str]:
@@ -4212,7 +4540,7 @@ def test_inline_tags_comments_and_lists_inside_a_plain_div_read_as_before(
         tmp_path, _reference_stub(references, cites), "--references", "0-9"
     )
     assert _reference_rules(result) == []
-    assert result.stderr.split("references: ")[1:] == [
+    assert _without_rate(result.stderr).split("references: ")[1:] == [
         f"{entries} entries in the list\n",
         *(f"{note}\n" for note in uncited),
         f"the Literature review cites {cited} of the list's {entries} entries\n",
@@ -4263,7 +4591,7 @@ def test_entries_beside_or_inside_tag_only_lines_are_counted(
         tmp_path, _reference_stub(references, cites), "--references", "2-2"
     )
     assert _reference_rules(result) == []
-    assert result.stderr.split("references: ")[1:] == [
+    assert _without_rate(result.stderr).split("references: ")[1:] == [
         *(f"{note}\n" for note in notes),
         "2 entries in the list\n",
         "the Literature review cites 2 of the list's 2 entries\n",
@@ -4336,7 +4664,7 @@ def test_a_mixed_numbered_and_unnumbered_list_uses_author_year(tmp_path):
     path = tmp_path / "draft.md"
     text = valid_draft().replace("- Author 1 (2001).", "[1] Author 1 (2001).")
     path.write_text(text.replace("Prior work:", "Prior work [99]:"), encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
     assert "references: 16 entries in the list" in result.stderr
 
@@ -4353,7 +4681,7 @@ def test_duplicate_numbered_entries_count_as_one_cited_number(tmp_path):
         .replace(", [15]", "")
     )
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 1
     assert "references: 15 entries in the list" in result.stderr
     assert "cites 14 of the list's 15 entries" in result.stdout
@@ -4376,7 +4704,7 @@ def test_a_reversed_citation_range_is_a_defect_at_its_line(tmp_path, written):
     path = tmp_path / "draft.md"
     text = _numbered_draft(extra_citation=f", {written}")
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 1
     line = next(n for n, row in enumerate(text.splitlines(), 1) if written in row)
     span = written.strip("[]").split(", ")[-1]
@@ -4389,7 +4717,7 @@ def test_a_reversed_range_in_an_appendix_is_ignored(tmp_path):
     path = tmp_path / "draft.md"
     text = _numbered_draft().replace("Welcome.", "Welcome. See [5-3].")
     path.write_text(text, encoding="utf-8")
-    result = run("draft", str(path), "--supervisor", "Dr. Example")
+    result = run("draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0, result.stdout
 
 
@@ -4432,7 +4760,13 @@ def test_a_given_name_first_list_counts_its_cited_entries(tmp_path):
     text = text.replace("- Fitts (1954).", "- Paul M. Fitts. 1954.")
     path.write_text(text, encoding="utf-8")
     result = run(
-        "draft", str(path), "--supervisor", "Dr. Example", "--references", "16-16"
+        "draft",
+        str(path),
+        *COURSE,
+        "--supervisor",
+        "Dr. Example",
+        "--references",
+        "16-16",
     )
     assert result.returncode == 0, result.stdout
 
@@ -4451,7 +4785,13 @@ def test_bracketed_digits_in_inline_code_are_not_citations(tmp_path, ticks, expr
         encoding="utf-8",
     )
     result = run(
-        "draft", str(path), "--supervisor", "Dr. Example", "--references", "18-18"
+        "draft",
+        str(path),
+        *COURSE,
+        "--supervisor",
+        "Dr. Example",
+        "--references",
+        "18-18",
     )
     assert "[99]" not in result.stdout
     assert "[98]" not in result.stdout
@@ -4462,7 +4802,7 @@ def test_bracketed_digits_in_inline_code_are_not_citations(tmp_path, ticks, expr
 def test_the_word_and_citation_counts_are_printed_when_they_are_in_range(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text(valid_draft(), encoding="utf-8")
-    result = run("--json", "draft", str(path), "--supervisor", "Dr. Example")
+    result = run("--json", "draft", str(path), *COURSE, "--supervisor", "Dr. Example")
     assert result.returncode == 0
     assert json.loads(result.stdout) == []
     count = json.loads(run("--json", "draft", str(path), "--word-count").stdout)[
@@ -5062,6 +5402,7 @@ def _contract_reviews():
 
 UNREACHED: dict[str, str] = {}
 RULE_ITEMS: dict[str, frozenset[str | None]] = {
+    "abstract-words": frozenset(["3.3"]),
     "amendment-data": frozenset([None]),
     "amendment-data-missing": frozenset([None]),
     "amendment-extra-line": frozenset([None]),
@@ -5158,15 +5499,21 @@ def test_every_rule_names_its_item(tmp_path):
         ("review", evidence, ("--draft", str(draft_path))),
         (
             "draft",
-            "## Introduction\n\nToo short.",
+            "## Abstract\n\n" + "word " * 151 + "\n\n## Introduction\n\nToo short.",
             ("--supervisor", "Dr. Example"),
         ),
-        ("draft", numbered, ()),
+        ("draft", numbered, COURSE),
         ("draft", _reference_stub("<table>\n</table>"), ()),
         (
             "draft",
             numbered,
-            ("--supervisor", "Absent Name", "--review-section", "Absent section"),
+            (
+                *COURSE,
+                "--supervisor",
+                "Absent Name",
+                "--review-section",
+                "Absent section",
+            ),
         ),
     ]
     pairs = set()

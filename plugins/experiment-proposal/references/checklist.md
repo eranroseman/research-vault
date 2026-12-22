@@ -1,6 +1,22 @@
 # Checklist: the items of an experiment proposal
 
-Derived from the Done-when lists of *How to Write an Experiment Project Proposal* (the guide), Backchat commit `98b978fb74b7480c9967ceb2a1100e4560081af5`, file `docs/guides/How to Write an Experiment Project Proposal.md`; the research-vault copy of the guide is [the master copy](https://github.com/eranroseman/research-vault/blob/main/docs/guides/experiment-proposal-guide.md). Judged by the lens, the course assignment the proposal is written for (2,000 to 4,000 words in the CHI 2025 format; Introduction, Literature review, Research questions or Hypotheses, Participants, Materials, Procedure, Design, and an Appendix, in that order): what the lens does not ask for is not checked. The deviations below are built in. The skills read this file and never the guide.
+Derived from the Done-when lists of *How to Write an Experiment Project Proposal* (the guide), Backchat commit `98b978fb74b7480c9967ceb2a1100e4560081af5`, file `docs/guides/How to Write an Experiment Project Proposal.md`; the research-vault copy of the guide is [the master copy](https://github.com/eranroseman/research-vault/blob/main/docs/guides/experiment-proposal-guide.md). Judged by the lens, the template the proposal is written for: what the lens does not ask for is not checked. The deviations below are built in. The skills read this file and never the guide.
+
+## The default template
+
+The default template is CHI-based: a proposal is written as the front half of a CHI paper. Any other template works by giving its values at item 3.1.
+
+| Part               | Default                                                                                              |
+| ------------------ | ---------------------------------------------------------------------------------------------------- |
+| Sections, in order | Abstract, Introduction, Related Work, Method, References, Appendix                                   |
+| Method covers      | participants, materials, design, procedure, measures, ethics, data analysis                          |
+| Length             | 3,000 to 6,000 words, excluding references, appendices and captions; the user can turn the check off |
+| Abstract           | 150 words or fewer                                                                                   |
+| Citations          | ACM reference format, numbered `[n]` recommended                                                     |
+| Reference count    | no bound; reported beside the typical rate, 8.4 per 1,000 words in method papers                     |
+| Main text          | understandable without the appendix                                                                  |
+
+The length bounds are the plugin's default, not CHI's. The section list and the typical rate describe what authors do in 190 ACM papers (`docs/research/ACM_structure_templates.md` in the research-vault repository); they are not CHI rules.
 
 ## How to read an item
 
@@ -10,14 +26,15 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 - **kind** is `draft-checked` (the draft can show it: `review` passes it only with a quoted passage and its location), `attested` (it concerns the process, not the text: `review` records the user's confirmation) or `defend-stage` (research-wayfinder's defend stage; `review` never checks it).
 - **scope** is `design-tree` (`design` elicits it, in rounds ordered by `depends on`) or `review-only` (checked against the draft only).
 - **depends on** lists the items that must be settled before this one is asked or checked; `none` when there are none. For `design`'s rounds only `design-tree` dependencies block a question.
+- A section an item names means its place in the confirmed template, such as a subsection of Method for Participants, Materials, Procedure or Design, Related Work for the Literature Review, or wherever the draft states them for hypotheses and research questions.
 - A list after `such as` gives examples; none of them is a required part of the item.
 - `Each` means every one. An item about each hypothesis, variable or confound holds only when every clause of its text holds for every one of them; what is missing is named clause by clause and one by one, so a gap never stops at the first.
 - Cite an item anywhere as `item 7.4`, or several as `items 7.1, 7.2 and 7.5`.
 
 ## Deviations from the guide
 
-- Step 11, planned analysis, is not checked: the lens's section list has no Planned Analysis section, and the guide's own rule applies, that the template's section list overrides its typical sections. Step 2's "test for each hypothesis" is dropped from item 2.1 with it, and the plugin runs no power analysis: item 8.5 takes the guide's alternative, a count justified by similar experiments and a stated reason, and it reads a sensitivity analysis the researcher supplies.
-- The lens's mechanics are items the draft can show: the section list and order (item 3.2), the word bounds (item 13.5), the reference count (item 5.1), the bullet list of contributions (item 4.3) and, when the study has a supervisor, the consent form's supervision sentence (item 12.3); item 3.1 records the template's values for them, with the course's values as defaults.
+- Step 11, planned analysis, is not checked yet. Step 2's "test for each hypothesis" is dropped from item 2.1 with it, and the plugin runs no power analysis: item 8.5 takes the guide's alternative, a count justified by similar experiments and a stated reason, and it reads a sensitivity analysis the researcher supplies.
+- The lens's mechanics are items the draft can show: the section list and order (item 3.2), the word bounds (item 13.5), the abstract's length (item 3.3), the reference count when the template sets bounds (item 5.1), the bullet list of contributions (item 4.3) and, when the study has a supervisor, the consent form's supervision sentence (item 12.3); item 3.1 records the template's values for them, with the default template's values where the template leaves one unsaid.
 - The plugin's `lit-search` skill replaces step 5's search tips; item 5.2 is attested.
 - The defend stage of research-wayfinder's interview mode (scdenney/open-science-skills, research-grill before 2.47.0, `72a3eb16`) replaces "present to a critical listener" (item 13.2), and its written record serves the feedback item (item 13.3); `review` checks neither and hands off to the defend stage.
 - Additions: the six substance tests (items 13.6 to 13.11), closely paraphrased, some clauses verbatim, from hutzelmann/thesis-proposal-skills' `shared/guidelines/guidelines.md` (MIT; commit `334e44771d0a5035bf4bf867c2d5210fe429e5eb`, v0.10.1), read through proposal-supervise's generated copy of it; `cec14a5`'s claim-scope listing and undecided-scope procedure are not carried.
@@ -39,9 +56,9 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 
 ## Step 3: document
 
-- **3.1** (attested; review-only; depends on none) The template's requirements are identified and recorded: its section list and order, its word bounds and whether references and appendices count toward them, its reference bounds, its citation style, and the supervisor's name, when the study has one; the course's values are the defaults when the template leaves one unsaid.
-- **3.2** (draft-checked; review-only; depends on 3.1) The draft has a heading for every section the template lists, in the template's order, with Design separate from Procedure.
-- **3.3** (draft-checked; review-only; depends on 3.2) The draft follows the conventions throughout: a short, to-the-point title; an abstract, if there is one, under 150 words or the template's limit; the future tense; every borrowed idea cited and every cited work listed under References in the required style; "statistically significant" written in full; and every Method section replicable from its own text.
+- **3.1** (attested; review-only; depends on none) The template's requirements are identified and recorded: its section list and order, its word bounds and whether references, appendices and captions count toward them, or that the user turned the length check off, its abstract limit, its reference bounds, when it sets any, its citation style, and the supervisor's name, when the study has one; the default template's values apply when the template leaves one unsaid.
+- **3.2** (draft-checked; review-only; depends on 3.1) The draft has a heading for every section the template lists, in the template's order, with Design separate from Procedure, each in its place in the template, a subsection of Method included; hypotheses and research questions need a heading of their own only when the template lists one.
+- **3.3** (draft-checked; review-only; depends on 3.2) The draft follows the conventions throughout: a short, to-the-point title; an abstract, if there is one, of 150 words or fewer, or within the template's own limit; the future tense; every borrowed idea cited and every cited work listed under References in the required style; "statistically significant" written in full; every Method section replicable from its own text; and, in the default template, a main text understandable without the Appendix.
 
 ## Step 4: introduction
 
@@ -53,7 +70,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 
 ## Step 5: literature review
 
-- **5.1** (draft-checked; review-only; depends on none) The review cites work that motivates the problem, work that justifies the approach, and similar studies, and the Literature Review cites the number of references the template asks for; measurement papers cited only in Design or the appendices are extra.
+- **5.1** (draft-checked; review-only; depends on none) The review cites work that motivates the problem, work that justifies the approach, and similar studies, and the Literature Review cites the number of references the template asks for when the template sets reference bounds; measurement papers cited only in Design or the appendices are extra.
 - **5.2** (attested; review-only; depends on 5.1) Snowballing from at least one recent key article has stopped turning up new relevant work; the `lit-search` skill's stop rule is the usual evidence.
 - **5.3** (draft-checked; review-only; depends on 5.1) The review ends by stating the gap and how the study fills it.
 
@@ -118,7 +135,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 - **13.2** (defend-stage; review-only; depends on 13.5) The experiment has been presented at least once to a critical listener; research-wayfinder's defend stage is that listener, and `review` hands off to it instead of checking this item.
 - **13.3** (defend-stage; review-only; depends on 13.2) Each piece of feedback, and each question that could not be answered, is recorded with what was done about it, and every revision is in the draft; research-wayfinder's written record serves this item, and `review` does not check it.
 - **13.4** (attested; review-only; depends on 7.1) The reason for every choice in the Design section can be given; the brief's rationale entries are the record.
-- **13.5** (draft-checked; review-only; depends on 3.3) The draft to be submitted satisfies every item of steps 1 to 12, uses the required template with its section list in order, describes the full experiment rather than the pilot, follows the step 3 conventions (item 3.3) throughout, and is within the word bounds excluding references and appendices.
+- **13.5** (draft-checked; review-only; depends on 3.3) The draft to be submitted satisfies every item of steps 1 to 12, uses the required template with its section list in order, describes the full experiment rather than the pilot, follows the step 3 conventions (item 3.3) throughout, and is within the word bounds excluding references, appendices and captions, or the user has turned the length check off.
 - **13.6** (draft-checked; review-only; depends on 4.3, 5.3) Delta: the proposal states precisely what the study adds beyond the work it cites, what it confirms, refutes or extends; contributions that read as a feature list or restate the field fail.
 - **13.7** (draft-checked; review-only; depends on 6.2, 6.6) Falsifiability: every hypothesis and research question can come out negative; a question whose every conceivable outcome counts as success fails.
 - **13.8** (draft-checked; review-only; depends on 4.1, 6.2) Swap: the overview, the hypotheses and the contributions could not equally describe ten other studies in the area; text that stays plausible after swapping the technique, the task or the population fails; a named device, system or domain passes when it is what the study is about, constrains the method, or supplies data or access no comparable alternative offers, and fails otherwise; a dependence counts only when the draft states it, and a sentence saying only that the study uses the name states use, not dependence; the test replaces or drops the name and compares claims, not nouns; instruments and prior work are not judged here; the title is in scope.

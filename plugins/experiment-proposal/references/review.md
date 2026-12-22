@@ -4,17 +4,17 @@ The review, `review.md` beside the brief, records one pass. Run `check_proposal.
 
 ## Header
 
-Four header lines, plus `Checker:` when mechanics ran:
+Four header lines, plus `Checker:` when mechanics ran and `Sources:` when the draft is built:
 
 ```text
 Brief: proposal/design-brief.md (frozen 2026-10-20)
 Draft: proposal/draft.md (from the brief)
 Date: 2026-10-27
 Checklist: experiment-proposal 0.4.2
-Checker: draft --words 2000-4000 --references 15-20 --supervisor "Dr. Example"
+Checker: draft --sections "Abstract, Introduction, Related Work, Method, References, Appendix" --words 3000-6000 --review-section "Related Work" --abstract-words 150 --supervisor "Dr. Example"
 ```
 
-`Brief:` keeps the path of the brief the draft was checked against. `Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores `draft` and its options, without the path. `--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence. Item 12.3's supervision clause does not apply when the study has no supervisor; a missing option alone does not say so. An agent run without a carried `Checker:` line says in row 3.1 that the supervisor was not asked about.
+`Brief:` keeps the path of the brief the draft was checked against. `Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores `draft` and every value applied, defaults included, without the path: `--words off` when the user turned the length check off, and `--references` only when the template sets reference bounds. `Sources: <path>[, <path>]` names the source files a built draft is made from, where picked fixes go. `--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence. Item 12.3's supervision clause does not apply when the study has no supervisor; a missing option alone does not say so. An agent run without a carried `Checker:` line says in row 3.1 that the supervisor was not asked about.
 
 ## Sections
 
@@ -58,7 +58,7 @@ Items checked: every row under Items and Substance tests not `not checked`; Pass
 
 ## Carrying an earlier review forward
 
-Read the earlier review first. Keep draft-checked waivers and dates; a waiver on an attested item is not carried, and the row reads `not confirmed` until confirmed in this pass. Interactively, offer the carried `Checker:` values or course defaults and ask whether the study has a supervisor; in agent runs, use the values as given, with `--supervisor` only from `Checker:`. Keep earlier attestations as text only. Re-check earlier draft failures and quote fresh evidence for passes. Renumber fixes from 1 and drop earlier application markers.
+Read the earlier review first. Keep draft-checked waivers and dates; a waiver on an attested item is not carried, and the row reads `not confirmed` until confirmed in this pass. Interactively, offer the carried `Checker:` values, else the default template's, and ask whether the study has a supervisor; in agent runs, use the values as given, with `--supervisor` and `--words off` only from `Checker:`. On a `Checker:` line from a review under a Checklist version before 0.5.0, a missing `--sections` means the course's list (`Introduction, Literature review, Research questions or Hypotheses, Participants, Materials, Procedure, Design, Appendix`) and a missing `--review-section` means `Literature review`. Keep the `Sources:` line while the draft is built. Keep earlier attestations as text only. Re-check earlier draft failures and quote fresh evidence for passes. Renumber fixes from 1 and drop earlier application markers.
 
 ## Hand-off
 
