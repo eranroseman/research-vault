@@ -424,6 +424,13 @@ def test_a_dot_led_project_name_is_refused_as_a_name(name):
         publish._name(name)
 
 
+@pytest.mark.parametrize("end", [0xD800, 0xDFFF])
+def test_both_ends_of_the_surrogate_range_are_refused_in_a_name(end):
+    """#264: neither the commit message nor the tag can hold one."""
+    with pytest.raises(publish.PublishError, match="invalid project name"):
+        publish._name(f"p{chr(end)}")
+
+
 @pytest.mark.parametrize(
     "verb",
     [

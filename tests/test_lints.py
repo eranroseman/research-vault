@@ -597,6 +597,13 @@ def test_project_status_reads_only_the_notes_in_either_version(fixture_vault, mo
     assert lints._project_status(snapshot, "projects/brief") == ({"draft"}, [])
 
 
+def test_project_status_reads_a_note_that_is_not_utf_8(fixture_vault):
+    note = fixture_vault / "projects" / "brief" / "draft.md"
+    note.write_bytes(b'---\ntype: "project"\nstatus: "draft"\n---\ncaf\xe9\n')
+    snapshot = gitstate.snapshot_worktree(fixture_vault)
+    assert lints._project_status(snapshot, "projects/brief") == ({"draft"}, [])
+
+
 def test_append_only_and_immutability_ignore_dot_paths_and_litter(fixture_vault):
     """#242: a committed AppleDouble or dot-directory copy is no note and no
     log, so removing it rewrites no history and drops no claim."""
