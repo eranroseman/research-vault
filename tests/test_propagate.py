@@ -1670,6 +1670,28 @@ def test_propagate_refuses_a_symlinked_literature(tmp_vault, tmp_path, monkeypat
     assert [p.name for p in (tmp_path / "outside").glob("*.md")] == ["old2020.md"]
 
 
+@pytest.mark.parametrize("survivor_has_note", [True, False], ids=["removed", "moved"])
+def test_a_merge_whose_losers_note_name_is_not_utf_8_is_refused_at_plan(
+    tmp_vault, monkeypatch, survivor_has_note
+):
+    """#264: the plan and the record are UTF-8 JSON, and the record names the
+    note. Apply crashed writing it, after the vault was rewritten."""
+    _seed(tmp_vault)
+    literature = tmp_vault / "literature"
+    name = os.fsdecode(b"caf\xe9.md")
+    (literature / "old2020.md").rename(literature / name)
+    if survivor_has_note:
+        (literature / "new2020.md").write_text(_note("NEW00001", "new2020"))
+    client = _merge_fake(monkeypatch, survivor_has_note=survivor_has_note)
+    planned, (row,) = propagate.plan(tmp_vault, client, None)
+    assert planned is None
+    assert (row.target, row.result, row.reason) == (
+        "path-bytes:literature/caf%E9.md",
+        Result.UNMATCHED,
+        "schema-violation — note name is not UTF-8; rename it first",
+    )
+
+
 def test_two_losers_into_a_note_less_survivor_plan_one_rename_and_one_removal(
     tmp_vault, monkeypatch, capsys
 ):

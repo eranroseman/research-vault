@@ -382,6 +382,21 @@ def plan(
         if old not in sources:
             continue
         source, provenance = sources[old]
+        if old in merges:
+            # A merge's plan or record names the loser's note, and both are
+            # UTF-8 JSON: refused here, not after the vault is rewritten (#264).
+            try:
+                source.name.encode("utf-8")
+            except UnicodeEncodeError:
+                outcomes.append(
+                    Outcome(
+                        CHECK,
+                        RepoPath(os.fsencode(f"literature/{source.name}")),
+                        Result.UNMATCHED,
+                        "schema-violation — note name is not UTF-8; rename it first",
+                    )
+                )
+                continue
         item_key = merges.get(old, provenance.item_key)
         try:
             target = literature_notes.note_path(vault, new)
