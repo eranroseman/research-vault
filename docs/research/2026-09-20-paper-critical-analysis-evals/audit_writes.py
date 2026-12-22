@@ -35,7 +35,8 @@ an ``-o`` in a command ``find -exec`` runs, and anything inside a quoted string
 such as ``bash -c "..."`` or ``"$(...)"``. Only the --stamp scan can show those.
 
 Exit status: 1 when an agent wrote outside the run root or a transcript could
-not be read, 2 for a usage error, else 0.
+not be read, 2 for a usage error, else 0. An ``unresolved`` line does not change
+it, so 0 is a clean run only when none is listed.
 """
 
 # Paths stay strings, as the transcripts spell them.
