@@ -1926,6 +1926,18 @@ def test_stop_gate_bypass_clear_race_blocks_and_preserves_rearmed_flag(
     assert len(inbox.load(fixture_vault)) == 1
 
 
+def test_a_retried_bypass_with_an_undecodable_reason_keeps_one_ackable_record(
+    fixture_vault,
+):
+    """#264: the queue stores the reason escaped, so the retry's comparison
+    with the raw one missed and filed a second row under the same id."""
+    hook = _load_stop_hook()
+    for _ in range(2):
+        hook._append_bypass(fixture_vault, "projects/brief", "caf\udce9")
+    (finding,) = inbox.load(fixture_vault)
+    inbox.append_ack(fixture_vault, finding.id, "manual — known", "human:t")
+
+
 def test_stop_gate_bypass_retry_after_a_failed_clear_keeps_one_ackable_record(
     fixture_vault, monkeypatch, capsys
 ):

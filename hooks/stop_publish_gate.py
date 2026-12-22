@@ -99,7 +99,8 @@ def _append_bypass(vault: Path, project: str, reason: str) -> None:
 
     target = encode_repo_path(os.fsencode(project))
     date = datetime.datetime.now(datetime.UTC).date().isoformat()
-    recorded_reason = f"manual — publish-gate bypass: {reason}"
+    # As the queue stores it: a byte that does not decode is escaped there (#264).
+    recorded_reason = inbox.validate_reason(f"manual — publish-gate bypass: {reason}")
     # A publish-gate finding id carries a reason discriminator, so a retry of
     # THIS bypass collapses to one row while a genuinely distinct bypass of the
     # same project on the same day still records and stays acknowledgeable.
