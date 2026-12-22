@@ -1249,6 +1249,142 @@ def test_the_three_parts_hold_for_designs_own_recommendations():
     )
 
 
+def test_designs_unpinned_rules_are_pinned():
+    """Issue #403: the deletion measure of 2026-12-22 at 54f45f61. Each sentence or
+    `;`-separated fragment of the skill was deleted in a scratch copy, and 57 of 178
+    deletions left this file green (48 of 117 at b86db84f). Every one that states a
+    rule is here, under the part of the skill that holds it; the rest are listed with
+    a reason in `design-skill-pins.md`, in the evals folder. The "Done when" sentences
+    are here too: another test counts them and does not read what they say."""
+    design = _skill_text("design")
+    closing = design.split("\n8. **Amend.**", 1)[1].split("\n\n", 1)[1]
+    rules = (
+        (
+            design.split("## Files", 1)[0],
+            (
+                "Facts are yours to look up",
+                "decisions are the user's",
+                "proposal prose is theirs to write.",
+            ),
+        ),
+        (
+            design.split("## Files", 1)[1].split("## Agent run", 1)[0],
+            (
+                "The design tree is every item whose scope reads `design-tree`.",
+                "for a research question the material lacks: the lines `check_proposal.py handoff idea` prints, as printed",
+            ),
+        ),
+        (
+            design.split("## Agent run", 1)[1].split("## Steps", 1)[0],
+            (
+                "A headless session is not an agent run as such.",
+                "Process each unanswered frontier item once, including a partial answer's gap.",
+                "Only a supported recommendation compatible with all settled decisions earns a `provisional` entry.",
+                "Keep the confirmed part verbatim.",
+                "Continue independent items until only waiting items and already attempted questions remain.",
+                "When item 1.1 is weak or missing it stops after step 2's open brief with step 2's research-wayfinder lines, marking nothing provisional: every design-tree item stands on 1.1.",
+            ),
+        ),
+        (
+            _design_step(1),
+            (
+                "Run `git rev-parse --show-toplevel` in the project: the brief freezes by commit, so without a repository say so now and work toward an open brief.",
+                "Read the checklist whole.",
+                "Default a new draft to `proposal/draft.md` unless the user names another path.",
+                "For a frozen brief go to step 8.",
+                "Resume an open brief with its path, statuses and Open items intact.",
+                "Otherwise resume at step 3.",
+                "Done when the checklist, the material, the brief's state and the draft path are in hand.",
+            ),
+        ),
+        (
+            _design_step(2),
+            (
+                "Show a table in checklist order (design-tree item, status, quotes or gap).",
+                "Preserve qualifiers throughout.",
+                "Mark absent decisions `missing`, unsupported ones `weak`.",
+                "Show both passages and ask which governs in its round.",
+                "Methodological concerns alone never change extraction.",
+                "Done when every design-tree item has a row and the user has seen the table.",
+            ),
+        ),
+        (
+            _design_step(3),
+            (
+                "Run the frontier report before each round and after updates.",
+                "Start each question `Q<n> (item <ID>):` in plain language, glossing technical terms once.",
+                "Keep the old choice until they supply or approve its replacement.",
+                "Item 6.2 keeps the hypothesis or question form fixed by settled 6.1.",
+                "Replace any question, recommendation or alternative that changes a settled choice with a request for missing input alone.",
+                "If a recommendation needs a fact you could not verify or has no compatible option, ask for the missing input alone.",
+                "Record a lookup only after seeing its source.",
+                "Mark recall unverified and keep it outside the offered choices.",
+                "Add literature gaps to Open items as lit-search commands.",
+                "Quote any words they add.",
+                '"I don\'t know" never means acceptance.',
+                "If the pilot will decide, record `pilot settles` and what it measures.",
+                "Otherwise for missing required details use a supported `provisional` recommendation for the remainder, keeping confirmed parts in the user's words.",
+                "Without one write no entry.",
+                "Replace that line when writing the entry.",
+                "Done when every item has an entry (see Agent run for omissions) and every recommendation rests on supplied or verified facts.",
+            ),
+        ),
+        (
+            _design_step(4),
+            (
+                "delegate one question per call to `hci-researcher`",
+                "with the question's item ID, relevant excerpts, and a separate fixed list",
+            ),
+        ),
+        (
+            _design_step(5),
+            (
+                "Ask for the similar experiments the user knows and the reason for their count (those studies' counts, a resource limit named as such, or a convention of the field), recommending from their material and verified study counts as needed",
+                "the count is a multiple of the counterbalanced orders (item 8.8), and the entry says how the pilot refines it.",
+                "Never compute one.",
+                "Done when its entry is written.",
+            ),
+        ),
+        (
+            _design_step(6),
+            (
+                "Write `proposal/design-brief.md` in the shape `references/brief.md` gives: the three header lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
+                "`/experiment-proposal:lit-search` for each gap or hypothesis direction that needs a source",
+                "`/experiment-proposal:the-ethics-board` once items 1.2, 1.3 and 12.3 can be told as a consent story",
+                "Run the checker and fix every line it reports.",
+                "Done when the checker exits 0",
+            ),
+        ),
+        (
+            _design_step(7),
+            (
+                "without a repository the brief stays `open`, and you name what remains: `git init`, then the freeze.",
+                "Done when the commit exists",
+                "A frozen entry is never edited; a change is an amendment.",
+            ),
+        ),
+        (
+            _design_step(8),
+            (
+                "On a frozen brief, treat every entry as settled and ask only what the user wants to change",
+                "A new draft path named at review time is `review`'s to note; the brief stays unchanged.",
+                "A brief frozen under an older checklist is checked on its header and amendments only.",
+                "Done when the amendment is committed.",
+            ),
+        ),
+        (
+            closing,
+            (
+                "Say the status words exactly, `settled`, `pilot settles`, `provisional`",
+                "Do these steps in one conversation",
+            ),
+        ),
+    )
+    for part, sentences in rules:
+        for sentence in sentences:
+            assert sentence in part, sentence
+
+
 def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     text = _skill_text("design")
     for pointer in (

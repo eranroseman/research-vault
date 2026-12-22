@@ -1,0 +1,32 @@
+# Rules of `design` left without a contract test
+
+Issue [#403](https://github.com/eranroseman/research-vault/issues/403) splits `plugins/experiment-proposal/skills/design/SKILL.md` by branch, and asks first that every rule in it has a test or is listed here with a reason. The tests are in `tests/test_experiment_proposal_plugin.py`; `test_designs_unpinned_rules_are_pinned` holds the rules this measure found.
+
+## Measure
+
+Each fragment of the skill is deleted, one at a time, in a scratch copy of the `skills` folder, and the plugin tests that read the skill run with `SKILLS_DIR` set to that copy. A deletion that leaves them green marks an untested fragment. A fragment is a frontmatter line, a heading, or a sentence of the body, split again at each `;` outside a code span. The tests to run are the ones that fail when the skill file is absent, and the unmodified copy must pass.
+
+| Date       | Commit                              | Deletions left green |
+| ---------- | ----------------------------------- | -------------------- |
+| 2026-12-22 | `b86db84f`, as triaged on the issue | 48 of 117            |
+| 2026-12-22 | `54f45f61`, before the new test     | 57 of 178            |
+| 2026-12-22 | `54f45f61` with the new test        | 6 of 178             |
+
+The triage's script was not kept, so its fragments may be cut differently and the first row is not comparable with the others.
+
+## Fragments still untested
+
+| Fragment                                                                                                                                                           | Where             | Reason                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `# design`                                                                                                                                                         | title             | A heading, with no rule in it.                                                                                          |
+| "You help one researcher settle the design decisions of a controlled experiment with human participants and freeze them in `proposal/design-brief.md`, the brief." | opening           | A description of the skill; steps 3, 6 and 7 hold the rules.                                                            |
+| "The subagent `hci-researcher`, listed to the Agent tool as `experiment-proposal:hci-researcher`."                                                                 | Files             | A restatement: step 4 names the subagent by both names, and its pins hold them.                                         |
+| "the script reads which research-wayfinder is installed."                                                                                                          | Files             | A description of what `check_proposal.py handoff idea` does; the rule beside it, print its lines as printed, is pinned. |
+| "Steps 3, 7 and 8 wait for the user and say so."                                                                                                                   | Agent run         | A restatement of those steps' own notes, "(an agent run does not wait; see Agent run)", which are pinned step by step.  |
+| "`review` reads them."                                                                                                                                             | closing paragraph | The reason for the pinned rule before it, say the status words exactly.                                                 |
+
+## What the measure does not show
+
+A fragment counts as tested when deleting all of it fails a test. A pin may hold only part of a long sentence, so a rewording of the rest can pass. A move that keeps sentences whole is covered; one that rewords them is not, and needs its old and new sentences compared.
+
+The "Done when" sentences showed a second gap: a test counts them, so deleting one failed although nothing read what it said. The new test pins what each one says, except step 4's, which had a pin of its own.
