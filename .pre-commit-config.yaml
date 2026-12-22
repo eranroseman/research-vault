@@ -1,5 +1,6 @@
-# The ONE command for every form/lint check, when typed, and in CI:
+# The ONE command for every form/lint check, when typed:
 #     source .venv/bin/activate && pre-commit run --all-files
+# CI runs it as the `form` row of scripts/local_check.py, the whole gate.
 # In a shared checkout, run the form owner directly on the touched files
 # before committing instead: `pre-commit run` also stashes unstaged changes,
 # onto a git stash stack shared by every worktree of this repo, and is NOT

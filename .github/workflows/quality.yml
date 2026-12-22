@@ -21,9 +21,8 @@ permissions:
 jobs:
   quality:
     # The required status check (the ruleset on main names this context):
-    # plugin interpreter smoke checks, form and lint, the offline suite with
-    # branch coverage, the CRAP ceiling and the duplicate gate. A landing waits
-    # for this job and never for the mutation gate below.
+    # plugin interpreter smoke checks, then scripts/local_check.py. A landing
+    # (scripts/land.py) waits for this job and never for the mutation gate below.
     name: quality
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -82,21 +81,20 @@ jobs:
         run: |
           git config --global user.name "research-vault-ci"
           git config --global user.email "actions@users.noreply.github.com"
-      - name: Form + lint (the one command — same as local)
-        run: pre-commit run --all-files --show-diff-on-failure
-      # The manual-stage hooks below are `language: system` hooks that need shfmt
-      # and shellcheck on PATH. Both are installed here, pinned exact; the
-      # downloaded binaries (these two and actionlint below) are digest-checked.
-      # Every tool in this lane is pinned exact, but only the downloads carry a
-      # digest: the pip-installed tools are version pins, and actions/* are major
-      # tags (commit 9436426's subject, "every tool pinned and digest-checked",
-      # overstated this; the subject is history, this comment is the record).
-      # The runner image's own shellcheck floats with the image (0.9.0 on 24.04,
-      # 0.11.x on 26.04), so it is never used; /usr/local/bin precedes it on PATH
-      # and the version is asserted. A tag pins a name, the digest pins the bytes.
-      # actionlint below shells out to whichever shellcheck is on PATH, so this
-      # step also precedes it.
-      - name: Install shfmt + shellcheck (pinned, digest-checked)
+      # The binary tools the gate's rows call (shfmt and shellcheck for the
+      # manual-stage hooks, actionlint) are installed here, pinned exact; the
+      # downloads are digest-checked. Every tool in this lane is pinned exact,
+      # but only the downloads carry a digest: the pip-installed tools are
+      # version pins, and actions/* are major tags (commit 9436426's subject,
+      # "every tool pinned and digest-checked", overstated this; the subject is
+      # history, this comment is the record). The runner image's own shellcheck
+      # floats with the image (0.9.0 on 24.04, 0.11.x on 26.04), so it is never
+      # used; /usr/local/bin precedes it on PATH and the version is asserted. A
+      # tag pins a name, the digest pins the bytes. actionlint shells out to
+      # whichever shellcheck is on PATH. Pinned binaries, not marketplace
+      # actions: a floating third-party tag executes whatever it resolves to on
+      # the day.
+      - name: Install shfmt, shellcheck, actionlint (pinned, digest-checked)
         run: |
           set -euo pipefail
           curl -fsSL -o "$RUNNER_TEMP/shfmt" https://github.com/mvdan/sh/releases/download/v3.13.1/shfmt_v3.13.1_linux_amd64
@@ -107,33 +105,15 @@ jobs:
           tar -xJf "$RUNNER_TEMP/shellcheck.tar.xz" -C "$RUNNER_TEMP" shellcheck-v0.11.0/shellcheck
           sudo install -m 0755 "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" /usr/local/bin/shellcheck
           test "$(shellcheck --version | sed -n 's/^version: //p')" = 0.11.0
-      - name: Residual binary hooks (manual stage)
-        run: pre-commit run --all-files --hook-stage manual
-      # Pinned binary, not a marketplace action: a floating third-party tag executes
-      # whatever it resolves to on the day. The two vault CI templates render into
-      # every user vault, so they are linted here as the workflow files they are.
-      - name: Workflow lint (actionlint, pinned, digest-checked)
-        run: |
-          set -euo pipefail
           curl -fsSL -o "$RUNNER_TEMP/actionlint.tar.gz" https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
-          "$RUNNER_TEMP/actionlint" .github/workflows/*.yml research_vault/templates/ci/verify.yml research_vault/templates/ci/rw-batch.yml
-      # -n here, never in addopts: ambient -n races the local Zotero and nests a pool per mutant.
-      - name: Tests + branch coverage
-        run: python -m pytest tests -q -n auto --dist worksteal --cov=research_vault
-          --cov-branch --cov-report=lcov:lcov.info
-      # The ceiling is 30 and stays 30 (9fadfcb). The two functions that sat
-      # above it — `_bump_generated` (archive.py) and `check_metadata`
-      # (checks.py) — were deleted by the ingest redesign (2026-09), so the
-      # dated deferral decision 21 carried is closed and this step fails the
-      # lane again on any new breach.
-      - name: CRAP ceiling (crap4py)
-        run: crap4py research_vault --lcov lcov.info --max-crap 30
-      # The vendored Obsidian plugins are upstream's release bytes, byte for
-      # byte (SOURCE.json hashes them); their duplication is not ours to fix.
-      - name: Duplicate gate (drywall)
-        run: drywall research_vault --exclude 'research_vault/templates/obsidian/plugins/**'
+          sudo install -m 0755 "$RUNNER_TEMP/actionlint" /usr/local/bin/actionlint
+      # The gate itself is defined once, in the script a contributor runs:
+      # form and lint, the binary hooks, actionlint, the offline suite with
+      # branch coverage, the CRAP ceiling and the duplicate gate.
+      - name: The gate (same command as local)
+        run: python scripts/local_check.py
   mutation-gate:
     # Not a required check: a landing does not wait for it. It runs after
     # `quality` on every push and on workflow_dispatch, diffs origin/main...HEAD

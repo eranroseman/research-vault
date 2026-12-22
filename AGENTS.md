@@ -1,6 +1,6 @@
 # research-vault
 
-Commit with explicit pathspec (`git commit -- <files>`); parallel sessions share this checkout — never revert or restore another session's uncommitted files, report the precondition as unmeetable instead. (Index-only changes like `git rm --cached` can't ride a pathspec commit — verify a clean `git status --porcelain`, then commit through the index.)
+Commit with explicit pathspec (`git add <files> && git commit -m <msg> -- <files>`); parallel sessions share this checkout — never revert or restore another session's uncommitted files, report the precondition as unmeetable instead. (Index-only changes like `git rm --cached` can't ride a pathspec commit — verify a clean `git status --porcelain`, then commit through the index.)
 
 Testing and Zotero probing — including the live legs that offline runs silently skip: `docs/agents/testing.md`.
 
@@ -23,7 +23,7 @@ This repository is the product source and is read as a repository: vault rules a
 
 ### Git
 
-Push the branch; when its required check is green, `git merge --ff-only` it into `main` and push. A `--no-ff` merge mints a sha no check has run on and the push is refused; a branch behind `main` cannot fast-forward — rebase, push the branch again, wait again. Fetch before claiming something is absent from the remote.
+Land with `python scripts/land.py` from the branch's own worktree; it rebases, waits for the required `quality` check on the exact commit, pushes it to `main` by ref, and prints the worktree cleanup. `python scripts/local_check.py` runs that same check locally. Fetch before claiming something is absent from the remote.
 
 For issue-backed changes, complete [ticket closeout](docs/agents/issue-tracker.md#ticket-closeout) after confirming the commit is on remote `main`.
 
