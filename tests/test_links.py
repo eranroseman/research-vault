@@ -1052,3 +1052,52 @@ def test_rewrite_key_repoints_both_forms_and_keeps_the_title():
         '[new2020](/literature/new2020.md) [x](/literature/new2020.md#^c-1 "why")'
         " ![](/literature/new2020.md (t))\n"
     )
+
+
+# --- a path-written display text on a re-key (#270) -------------------------
+
+
+@pytest.mark.parametrize(
+    ("shown", "renamed"),
+    [
+        ("literature/old2020", "literature/new2020"),
+        ("literature/old2020.md", "literature/new2020.md"),
+        ("/literature/old2020", "/literature/new2020"),
+        ("/literature/old2020.md", "/literature/new2020.md"),
+        ("Literature/OLD2020", "Literature/new2020"),
+        ("LITERATURE/Old2020.MD", "LITERATURE/new2020.MD"),
+        ("../literature/old2020", "../literature/new2020"),
+        ("literature/old2020 > ^c-1", "literature/new2020 > ^c-1"),
+        ("/literature/old2020 > ^c-1", "/literature/new2020 > ^c-1"),
+        ("old2020 > Methods > old2020", "new2020 > Methods > old2020"),
+        # Not the old note's path: kept.
+        ("literature/old2020a", "literature/old2020a"),
+        ("literature/old2020/", "literature/old2020/"),
+        ("other/old2020", "other/old2020"),
+        ("/old2020", "/old2020"),
+        ("OLD2020", "OLD2020"),
+        ("see literature/old2020", "see literature/old2020"),
+        ("literature/old2020 >x", "literature/old2020 >x"),
+        ("literature/old2020/.", "literature/old2020/."),
+    ],
+)
+def test_rewrite_key_renames_a_display_text_naming_the_old_path(shown, renamed):
+    text = f"[{shown}](/literature/old2020.md#^c-1)\n"
+    assert links.rewrite_key(text, "old2020", "new2020", source="projects/a.md") == (
+        f"[{renamed}](/literature/new2020.md#^c-1)\n"
+    )
+
+
+def test_a_normalised_path_link_carries_no_stale_path_after_a_re_key(tmp_path):
+    out, _ = links.normalize(
+        "[[literature/smith2020]] [[/literature/smith2020#^c-1]]\n",
+        _index(tmp_path),
+        source="projects/brief/draft.md",
+    )
+    rekeyed = links.rewrite_key(
+        out, "smith2020", "smith2021", source="projects/brief/draft.md"
+    )
+    assert rekeyed == (
+        "[literature/smith2021](/literature/smith2021.md) "
+        "[/literature/smith2021 > ^c-1](/literature/smith2021.md#^c-1)\n"
+    )

@@ -246,7 +246,7 @@ def test_rewrite_surfaces_touches_every_citation_and_wikilink_shape(tmp_vault):
         "See [@new2020, p. 3] and [@new2020] and [[new2020]] and [[new2020#^c-1]] and [[new2020|alias]] and [new2020](/literature/new2020.md#^c-1).\n"
     )
     assert (tmp_vault / "wiki" / "sources" / "A.md").read_text() == (
-        "---\ntype: source\n---\n[[new2020]] and [../../literature/old2020.md](/literature/new2020.md) and [[older2020]]\n"
+        "---\ntype: source\n---\n[[new2020]] and [../../literature/new2020.md](/literature/new2020.md) and [[older2020]]\n"
     )
 
 

@@ -615,12 +615,28 @@ def link_names_note(link: Link, key: str, *, source: str) -> bool:
     return not is_external(link) and names_note(link.target, key, source=source)
 
 
+def _renamed_text(shown: str, old: str, new: str, *, source: str) -> str:
+    """A markdown link's display text with ``old`` renamed where the text names
+    the old note: the key or a path to it, as ``names_note`` reads a target,
+    alone or before the `` > `` the normaliser renders a subpath with. Any
+    other text is the person's words and stays."""
+    head, separator, tail = shown.partition(" > ")
+    if head == old:
+        return new + separator + tail
+    if not names_note(head, old, source=source):
+        return shown
+    start = max(head.rfind("/"), head.rfind("\\")) + 1
+    end = start + len(old)
+    if head[start:end].lower() != old.lower():
+        return shown  # `literature/<old>/.`: named, but not by its last part
+    return head[:start] + new + head[end:] + separator + tail
+
+
 def rewrite_key(text: str, old: str, new: str, *, source: str) -> str:
     """Rename every link naming ``old``: a wikilink keeps its form (a table's
-    ``\\|`` included), a markdown
-    link is re-pointed at ``/literature/<new>.md`` with its subpath and title, and a
-    display text equal to the old key, or starting ``<old> > `` as the
-    normaliser renders a subpath link, has the key renamed."""
+    ``\\|`` included), a markdown link is re-pointed at
+    ``/literature/<new>.md`` with its subpath and title, and a display text
+    that names the old note has the key renamed (``_renamed_text``)."""
     pieces: list[str] = []
     cursor = 0
     for link in find_links(text):
@@ -634,9 +650,7 @@ def rewrite_key(text: str, old: str, new: str, *, source: str) -> str:
             alias = f"{separator}{link.alias}" if link.alias is not None else ""
             replacement = f"{bang}[[{new}{link.subpath}{alias}]]"
         else:
-            shown = link.alias or ""
-            if shown == old or shown.startswith(f"{old} > "):
-                shown = new + shown[len(old) :]
+            shown = _renamed_text(link.alias or "", old, new, source=source)
             destination = _destination(link, f"literature/{new}.md")
             replacement = f"{bang}[{shown}]({destination})"
         pieces.append(text[cursor : link.start])
