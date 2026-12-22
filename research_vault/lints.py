@@ -989,7 +989,7 @@ def _merge_removals(
     loser's note, and records are write-once
     (`_is_append_only_path`), so a record already in the base attests no later
     deletion — a different item may hold the freed key by then. The record is
-    read as `lint_propagation` reads one (`propagate.plan_from_document`, flat
+    read as `lint_propagation` reads one (`propagate.applied_view`, flat
     `*.json` under `system/propagations/`) and must carry the apply's stamp;
     `lint_propagation` reports one that does not read.
     """
@@ -1009,7 +1009,7 @@ def _merge_removals(
             continue
         try:
             document = json.loads((image.data or b"").decode("utf-8"))
-            record = propagate.plan_from_document(document, raw_path)
+            record = propagate.applied_view(document, raw_path)
         except (UnicodeDecodeError, ValueError, KeyError, TypeError):
             continue
         if isinstance(document.get("applied_at"), str) and isinstance(

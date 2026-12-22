@@ -31,7 +31,7 @@ _Avoid_: synthesis layer, synthesis note (the layer moved under `wiki/` and took
 
 **System folder**: The vault's support artifacts (`system/`): templates, bases, the CSL file (`system/bibliography.json`), the Obsidian seed record (`system/obsidian-seed.json`), the compiled-page record (`system/compiled-pages.json`: the hash of every file under `wiki/`, which the `compiled-layer` check compares against) and the applied propagation plans (`system/propagations/`).
 
-**Propagation plan**: The computed description of one re-key pass — the old→new mapping, the item key behind it, the note rename, every surface to rewrite with its hash as it stands — printed for a person to approve and applied only against its own sha256. The applied plan, kept under `system/propagations/` and never rewritten, is the record a reader follows an old key forward through and the residue check reads.
+**Propagation plan**: The computed description of one re-key pass — the old→new mapping, the item key behind it, the note rename, every surface to rewrite with its hash as it stands — printed for a person to approve and applied only against its own sha256. The applied plan, kept under `system/propagations/` and never rewritten, is the record a reader follows an old key forward through and the residue check reads. A record holds the approved plan verbatim; outcomes go in separate keys.
 
 ### Ingest
 

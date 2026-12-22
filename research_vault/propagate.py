@@ -55,6 +55,10 @@ class Plan(NamedTuple):
     # empty for a re-key. The note is verified against, and recaptured as, the
     # survivor, and apply removes it when the survivor already has a note.
     merges: dict[str, str]
+    # A merged loser's citation key -> the item key its own note records: the
+    # item the survivor `dc:replaces`. The residue lint tells the merged-away
+    # item, kept or restored under its name, from a fresh item minted there.
+    replaced_item_keys: dict[str, str]
     # A merged loser's citation key -> its note's path, when the survivor
     # already has a note and apply removes the loser's (ADR 0003's scope note
     # of 2026-11-07). Hashed with the rest, so the person approves the removal.
@@ -358,6 +362,7 @@ def plan(
         ]
     sources, outcomes = _sources(vault, targets)
     item_keys: dict[str, str] = {}
+    replaced_item_keys: dict[str, str] = {}
     removes: dict[str, str] = {}
     removes_sha256: dict[str, str] = {}
     # Target name -> (item key, server id, old key) of the entry that will
@@ -420,6 +425,8 @@ def plan(
             )
             continue
         item_keys[old] = item_key
+        if old in merges:
+            replaced_item_keys[old] = provenance.item_key
     if outcomes:
         return None, outcomes
     rekeys = {old: new for old, new in targets.items() if old != new}
@@ -433,6 +440,7 @@ def plan(
         rekeys,
         item_keys,
         merges,
+        replaced_item_keys,
         removes,
         removes_sha256,
         surfaces,
@@ -450,8 +458,11 @@ def _document(plan: Plan) -> dict:
         "removes": dict(plan.removes),
         "surfaces": [surface._asdict() for surface in plan.surfaces],
     }
-    # Only when a removal binds bytes: a plan with none keeps the shape, and
-    # so the hash, a release before this field printed for it.
+    # Each only when it holds something (a merge; a removal that binds bytes):
+    # a plan with none keeps the shape, and so the hash, a release before the
+    # field printed for it.
+    if plan.replaced_item_keys:
+        document["replaced_item_keys"] = dict(plan.replaced_item_keys)
     if plan.removes_sha256:
         document["removes_sha256"] = dict(plan.removes_sha256)
     return document
@@ -473,8 +484,9 @@ def write_plan(vault_root, plan: Plan) -> Path:
 
 
 def plan_from_document(data, source) -> Plan:
-    """A plan or applied record's document, as ``read_plan`` and the
-    evidence-layer lint read it; ValueError, KeyError or TypeError otherwise."""
+    """The plan a document holds, as it was approved, refused entries
+    included; ValueError, KeyError or TypeError otherwise. A record is read
+    through ``applied_view``."""
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
         raise ValueError(f"not a propagation plan: {source}")
     return Plan(
@@ -484,6 +496,8 @@ def plan_from_document(data, source) -> Plan:
         dict(data["item_keys"]),
         # Absent from a document written before #183: a re-key.
         dict(data.get("merges", {})),
+        # Absent from a re-key, and from a merge written before this field.
+        dict(data.get("replaced_item_keys", {})),
         dict(data.get("removes", {})),
         # Absent from a plan with no removal, and from a document written
         # before this field existed: that document still hashes to its printed
@@ -495,6 +509,29 @@ def plan_from_document(data, source) -> Plan:
 
 def read_plan(path) -> Plan:
     return plan_from_document(json.loads(Path(path).read_text(encoding="utf-8")), path)
+
+
+def applied_view(document, source) -> Plan:
+    """What an applied record's plan did: the approved plan minus every entry
+    apply ``refused``, the one reading of a record its consumers share. A
+    record written before ``refused`` existed was pruned instead, so nothing
+    is missing from it. Raises as ``plan_from_document`` does."""
+    approved = plan_from_document(document, source)
+    refused = document.get("refused", [])
+    if not isinstance(refused, list) or not all(isinstance(k, str) for k in refused):
+        raise TypeError(f"refused is not a list of citation keys: {source}")
+
+    def kept(entries: dict[str, str]) -> dict[str, str]:
+        return {old: value for old, value in entries.items() if old not in refused}
+
+    return approved._replace(
+        mapping=kept(approved.mapping),
+        item_keys=kept(approved.item_keys),
+        merges=kept(approved.merges),
+        replaced_item_keys=kept(approved.replaced_item_keys),
+        removes=kept(approved.removes),
+        removes_sha256=kept(approved.removes_sha256),
+    )
 
 
 def rewrite_text(text: str, old: str, new: str, *, source: str) -> str:
@@ -584,10 +621,9 @@ def _apply_entry(
     target = literature_notes.note_path(vault, new)
     if source.name != target.name and removal is None:
         if target.exists() or target.is_symlink():
-            # ADR 0002: the record tells what happened, so an entry refused
-            # here leaves it; lint_propagation reads no re-key that never was.
-            for field in ("mapping", "item_keys", "merges"):
-                document[field].pop(old, None)
+            # ADR 0002: the record tells what happened, beside the plan it
+            # was approved as; `applied_view` reads no re-key that never was.
+            document["refused"].append(old)
             return [
                 _refusal(
                     old,
@@ -700,13 +736,15 @@ def apply(
     if refused:
         return refused
     presealed = _preseal(vault)
-    # The approved plan verbatim, then what applying it did, which the
-    # evidence-layer lint reads: `removed`, the removals that happened (a
+    # The approved plan verbatim, so it still hashes to `approved_plan_sha256`,
+    # then what applying it did, in separate keys: `refused`, the old keys of
+    # the entries the backstop refused (`applied_view` drops them); `removed`, the removals that happened (a
     # planned one whose recapture failed is in `removes` only), and `moved`,
     # each merge loser's note renamed onto the survivor's path.
     document = _document(approved)
     document["applied_at"] = now.replace(microsecond=0).isoformat()
     document["approved_plan_sha256"] = approved_sha256
+    document["refused"] = []
     document["removed"] = []
     document["moved"] = {}
     outcomes = []
@@ -725,6 +763,7 @@ def apply(
                 _losers(approved, sources, old),
             )
         )
+    document["refused"].sort()
     document["removed"].sort()
     record = vault / RECORD_DIR / f"{approved.operation_id}.json"
     record.parent.mkdir(parents=True, exist_ok=True)
@@ -773,29 +812,88 @@ def _reseal(vault: Path, rewritten: list[str]) -> list[Outcome]:
     return [o for o in compiled.seal(vault, pages) if o.result is not Result.MATCHED]
 
 
-def read_records(vault_root) -> list[Plan]:
+def _read_documents(vault_root) -> list[tuple[str, dict]]:
+    """Every applied record's vault path and document, oldest first."""
+    vault = Path(vault_root)
     return [
-        read_plan(path)
-        for path in structure.folder_paths(Path(vault_root), RECORD_DIR, "*.json")
+        (
+            path.relative_to(vault).as_posix(),
+            json.loads(path.read_text(encoding="utf-8")),
+        )
+        for path in structure.folder_paths(vault, RECORD_DIR, "*.json")
     ]
 
 
-def _stale_keys(records: list[Plan]) -> dict[str, tuple[str, str, str | None]]:
-    """Old key -> (new key, operation id, item key) after every record, oldest first.
+def read_records(vault_root) -> list[Plan]:
+    """Every applied record's applied view, oldest first."""
+    return [
+        applied_view(document, path) for path, document in _read_documents(vault_root)
+    ]
+
+
+class _StaleKey(NamedTuple):
+    """One key a record mapped away, as the residue lint judges it."""
+
+    new: str
+    operation_id: str
+    # The items this mapping speaks for: the one the note became and, for a
+    # merge, the one it replaced. A note recording any other item is a fresh
+    # holder of the freed name.
+    item_keys: tuple[str, ...]
+    # Apply kept the loser's note it was to remove, and filed that itself.
+    kept: bool
+
+
+def _stale_keys(records: list[tuple[str, dict]]) -> dict[str, _StaleKey]:
+    """Old key -> what mapped it away, after every record, oldest first.
 
     A later record supersedes an earlier one: a key a later plan mapped *to*
     is a current name again (a→b then b→a leaves only `b` stale), so the fold
     drops it before recording the new mapping. Without this, the first record
     would flag every surface naming `a` forever, and `propagation` closes
-    `commit`. The item key rides along so the lint can tell the same item
+    `commit`. The item keys ride along so the lint can tell the same item
     back under a retired name from a different item that now holds it.
     """
-    stale: dict[str, tuple[str, str, str | None]] = {}
-    for record in records:
+    stale: dict[str, _StaleKey] = {}
+    for path, document in records:
+        record = applied_view(document, path)
+        removed = document.get("removed")
         for old, new in record.mapping.items():
+            note = f"literature/{old}.md"
+            identities = (
+                record.item_keys.get(old),
+                record.merges.get(old),
+                record.replaced_item_keys.get(old),
+            )
             stale.pop(new, None)
-            stale[old] = (new, record.operation_id, record.item_keys.get(old))
+            stale[old] = _StaleKey(
+                new,
+                record.operation_id,
+                tuple(key for key in identities if key is not None),
+                record.removes.get(old) == note
+                and not (isinstance(removed, list) and note in removed),
+            )
     return stale
+
+
+def _approval_faults(path: str, document: dict) -> list[Outcome]:
+    """A record that carries ``refused`` holds the approved plan verbatim, so
+    the plan hashes to its approval and ``refused`` names its entries. An
+    older record was pruned instead and is not checked: it cannot pass, and
+    the folder is append-only."""
+    if "refused" not in document:
+        return []
+    approved = plan_from_document(document, path)
+    target = RepoPath(os.fsencode(path))
+    faults = []
+    if plan_sha256(approved) != document.get("approved_plan_sha256"):
+        faults.append("mismatch — its plan does not hash to its approved_plan_sha256")
+    faults.extend(
+        f"schema-violation — refused names {old}, which the plan does not"
+        for old in document["refused"]
+        if old not in approved.mapping and old not in approved.merges
+    )
+    return [Outcome(CHECK, target, Result.UNMATCHED, reason) for reason in faults]
 
 
 def _stale(relative: str, old: str, new: str, operation_id: str) -> Outcome:
@@ -810,7 +908,9 @@ def _stale(relative: str, old: str, new: str, operation_id: str) -> Outcome:
 def lint_propagation(vault_root) -> list[Outcome]:
     vault = Path(vault_root)
     try:
-        records = read_records(vault)
+        records = _read_documents(vault)
+        stale_keys = _stale_keys(records)
+        faults = [row for path, d in records for row in _approval_faults(path, d)]
     except OSError as error:
         return [
             Outcome(
@@ -840,7 +940,7 @@ def lint_propagation(vault_root) -> list[Outcome]:
             )
         ]
     texts: list[tuple[str, str, list[links.Link]]] = []
-    outcomes: list[Outcome] = []
+    outcomes: list[Outcome] = faults
     for path, relative in _surfaces(vault):
         # One surface nobody can read is a row against that surface, not the
         # end of the walk: the rest of the vault is still judged for residue.
@@ -863,18 +963,18 @@ def lint_propagation(vault_root) -> list[Outcome]:
             continue
         texts.append((relative, text, links.find_links(text)))
     recorded = {path.name: p for path, p in lifecycle._provenances(vault)}
-    for old, (new, operation_id, item_key) in _stale_keys(records).items():
+    for old, (new, operation_id, item_keys, kept) in stale_keys.items():
         provenance = recorded.get(f"{old}.md")
         if (
             provenance is not None
-            and item_key is not None
-            and provenance.item_key != item_key
+            and item_keys
+            and provenance.item_key not in item_keys
         ):
             # A different item now holds this name — a fresh item minted under
             # the freed key and captured normally — so the mapping's claim on
             # the name ends: the item key is identity, the name only a name.
             continue
-        if (vault / "literature" / f"{old}.md").is_file():
+        if not kept and (vault / "literature" / f"{old}.md").is_file():
             outcomes.append(_stale(f"literature/{old}.md", old, new, operation_id))
         outcomes.extend(
             _stale(relative, old, new, operation_id)

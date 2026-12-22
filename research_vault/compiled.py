@@ -333,7 +333,9 @@ def propagated_by(
         return None
     for path in structure.folder_paths(vault, propagate.RECORD_DIR, "*.json"):
         try:
-            record = propagate.read_plan(path)
+            record = propagate.applied_view(
+                json.loads(path.read_text(encoding="utf-8")), path
+            )
         except (OSError, ValueError, KeyError, TypeError):
             continue  # lint_propagation reports the unreadable record
         text = old

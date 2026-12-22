@@ -1709,11 +1709,17 @@ def test_apply_entry_never_renames_onto_an_existing_path(tmp_vault, monkeypatch,
         {"old2020": "new2020"},
         {"old2020": "NEW00001"},
         {"old2020": "NEW00001"},
+        {"old2020": "E352DFS8"},
         {},
         {},
         (),
     )
-    document = {**propagate._document(approved), "removed": [], "moved": {}}
+    document = {
+        **propagate._document(approved),
+        "refused": [],
+        "removed": [],
+        "moved": {},
+    }
     outcomes = propagate._apply_entry(
         tmp_vault,
         None,
@@ -1733,12 +1739,13 @@ def test_apply_entry_never_renames_onto_an_existing_path(tmp_vault, monkeypatch,
         )
     ]
     assert seen == []
-    # The refused entry leaves the record; it never happened.
+    # The approved plan stays as approved; the refusal is an outcome beside it.
     assert (document["removed"], document["moved"]) == ([], {})
+    assert document["refused"] == ["old2020"]
     assert (document["mapping"], document["item_keys"], document["merges"]) == (
-        {},
-        {},
-        {},
+        approved.mapping,
+        approved.item_keys,
+        approved.merges,
     )
     assert (tmp_vault / "literature" / "old2020.md").read_bytes() == loser
     assert target.is_symlink() == (shape == "dangling-symlink")
@@ -1844,10 +1851,9 @@ def test_a_merge_loser_onto_another_items_claim_names_the_claim(tmp_vault, monke
     )
 
 
-def test_a_backstop_refused_entry_leaves_no_stale_key(tmp_vault, monkeypatch):
-    """The record names only what was applied. An entry the backstop
-    refused keeps its old key live, so lint_propagation must not call the
-    surfaces naming it stale."""
+def _apply_with_a_refused_entry(tmp_vault, monkeypatch):
+    """Apply old2020→new2020 and other2020→zzz2020, the second refused by the
+    backstop; ``(planned, sha, record document)``."""
     _seed(tmp_vault)
     (tmp_vault / "literature" / "other2020.md").write_text(
         _note("F441KKD2", "other2020")
@@ -1880,12 +1886,194 @@ def test_a_backstop_refused_entry_leaves_no_stale_key(tmp_vault, monkeypatch):
             tmp_vault / "system" / "propagations" / f"{planned.operation_id}.json"
         ).read_text()
     )
-    assert record["mapping"] == {"old2020": "new2020"}
-    assert "other2020" not in record["item_keys"]
+    return planned, sha, record
+
+
+def test_a_backstop_refused_entry_leaves_no_stale_key(tmp_vault, monkeypatch):
+    """The record's applied view names only what was applied. An entry the
+    backstop refused keeps its old key live, so lint_propagation must not call
+    the surfaces naming it stale."""
+    _apply_with_a_refused_entry(tmp_vault, monkeypatch)
+    (applied,) = propagate.read_records(tmp_vault)
+    assert applied.mapping == {"old2020": "new2020"}
+    assert applied.item_keys == {"old2020": "E352DFS8"}
     stale = [
         o for o in propagate.lint_propagation(tmp_vault) if "stale-key" in o.reason
     ]
     assert not [o for o in stale if "other2020" in o.reason], stale
+
+
+def test_a_record_holds_the_approved_plan_verbatim_and_outcomes_in_separate_keys(
+    tmp_vault, monkeypatch
+):
+    """A record holds the approved plan verbatim; outcomes go in separate
+    keys. So the record's plan still hashes to the hash the person approved,
+    whatever apply refused."""
+    planned, sha, record = _apply_with_a_refused_entry(tmp_vault, monkeypatch)
+    assert record["mapping"] == planned.mapping
+    assert record["item_keys"] == planned.item_keys
+    assert record["merges"] == planned.merges
+    assert record["refused"] == ["other2020"]
+    assert record["approved_plan_sha256"] == sha
+    assert propagate.plan_sha256(propagate.plan_from_document(record, "r")) == sha
+
+
+def test_a_clean_apply_records_an_empty_refused_list(tmp_vault, monkeypatch):
+    _seed(tmp_vault)
+    client = _zotero(monkeypatch)
+    _, path, digest = _planned(tmp_vault, client)
+    monkeypatch.setattr(propagate.capture, "capture", lambda *_a, **_k: [])
+    propagate.apply(tmp_vault, client, path, digest)
+    (record,) = (tmp_vault / "system" / "propagations").glob("*.json")
+    assert json.loads(record.read_text())["refused"] == []
+
+
+def test_propagated_by_never_replays_a_refused_rewrite(tmp_vault, monkeypatch):
+    planned, _sha, _record = _apply_with_a_refused_entry(tmp_vault, monkeypatch)
+    base = compiled._Local(tmp_vault)
+
+    def vouched(old, new):
+        return compiled.propagated_by(
+            f"[@{old}]", f"[@{new}]", tmp_vault, "wiki/x.md", base, "0" * 64
+        )
+
+    assert vouched("old2020", "new2020") == planned.operation_id
+    assert vouched("other2020", "zzz2020") is None
+
+
+@pytest.mark.parametrize(
+    ("edit", "reason"),
+    [
+        (
+            {"mapping": {"old2020": "forged", "other2020": "zzz2020"}},
+            "mismatch — its plan does not hash to its approved_plan_sha256",
+        ),
+        (
+            {"refused": ["nobody2020"]},
+            "schema-violation — refused names nobody2020, which the plan does not",
+        ),
+        ({"refused": "old2020"}, "schema-violation — unreadable propagation record"),
+    ],
+    ids=["plan-field", "unknown-refused-key", "refused-not-a-list"],
+)
+def test_lint_checks_a_record_that_carries_refused_against_its_approval(
+    tmp_vault, monkeypatch, edit, reason
+):
+    _planned, _sha, document = _apply_with_a_refused_entry(tmp_vault, monkeypatch)
+    (record,) = (tmp_vault / "system" / "propagations").glob("*.json")
+
+    def held():
+        return [
+            o.reason
+            for o in propagate.lint_propagation(tmp_vault)
+            if "stale-key" not in o.reason and o.result is Result.UNMATCHED
+        ]
+
+    assert held() == []
+    record.write_text(propagate._canonical({**document, **edit}))
+    (row,) = held()
+    assert row.startswith(reason)
+    # Written before `refused` existed: a pruned plan never hashed to its
+    # approval, and the folder is append-only.
+    legacy = {**document, "mapping": {"old2020": "forged"}}
+    del legacy["refused"]
+    record.write_text(propagate._canonical(legacy))
+    assert held() == []
+
+
+def test_a_re_key_only_plan_keeps_its_document_and_hash():
+    """No merge, no new field: the digest is the one an earlier release
+    printed for this document."""
+    document = {
+        "schema": "research-vault.propagation.v1",
+        "operation_id": "propagate-20261024T100000Z",
+        "date": "2026-10-24",
+        "mapping": {"old2020": "new2020"},
+        "item_keys": {"old2020": "E352DFS8"},
+        "merges": {},
+        "removes": {},
+        "surfaces": [{"path": "projects/brief/draft.md", "sha256": "0" * 64}],
+    }
+    plan = propagate.plan_from_document(document, "x")
+    assert propagate._document(plan) == document
+    assert propagate.plan_sha256(plan) == (
+        "023f50beb1b281b40fbc68e48149b9d79877aee937b3a694368ac8ec582a7450"
+    )
+
+
+def _merged(vault, monkeypatch, *, kept):
+    """old2020 merged into new2020, which has a note: the loser's note removed,
+    or ``kept`` because the survivor's recapture did not match. Returns the
+    loser note's bytes; a late project page then cites the old key."""
+    _seed(vault)
+    loser = (vault / "literature" / "old2020.md").read_bytes()
+    _survivor_note(vault)
+    client = _merge_fake(monkeypatch, survivor_has_note=True)
+    _plan, path, sha = _planned(vault, client, mapping=None)
+    result = Result.UNREACHABLE if kept else Result.MATCHED
+    reason = "outage — refused" if kept else "matched"
+    _stub_capture(monkeypatch, vault, Outcome("capture", "new2020", result, reason))
+    propagate.apply(vault, client, path, sha)
+    assert (vault / "literature" / "old2020.md").exists() == kept
+    (vault / "projects" / "brief" / "late.md").write_text(
+        '---\ntype: "project"\n---\n[@old2020]\n'
+    )
+    return loser
+
+
+def _stale_targets(vault):
+    return {
+        o.target
+        for o in propagate.lint_propagation(vault)
+        if o.result is Result.UNMATCHED and o.reason.startswith("stale-key — ")
+    }
+
+
+_LATE = "path-bytes:projects/brief/late.md"
+_LOSER = "path-bytes:literature/old2020.md"
+
+
+def test_a_merge_plan_records_each_losers_own_item_key(tmp_vault, monkeypatch):
+    _seed(tmp_vault)
+    _survivor_note(tmp_vault)
+    client = _merge_fake(monkeypatch, survivor_has_note=True)
+    planned, path, _sha = _planned(tmp_vault, client, mapping=None)
+    assert json.loads(path.read_text())["replaced_item_keys"] == {"old2020": "E352DFS8"}
+    assert propagate.read_plan(path) == planned
+
+
+def test_a_restored_merge_loser_and_what_cites_it_are_stale(tmp_vault, monkeypatch):
+    """`git checkout` brings the loser's note back with the loser's own item
+    key: that is the merged-away item, not a fresh one under a freed name."""
+    loser = _merged(tmp_vault, monkeypatch, kept=False)
+    (tmp_vault / "literature" / "old2020.md").write_bytes(loser)
+    assert _stale_targets(tmp_vault) == {_LOSER, _LATE}
+
+
+def test_a_kept_merge_loser_is_exempt_but_what_cites_it_is_stale(
+    tmp_vault, monkeypatch
+):
+    """Apply already filed `merged — kept` for the note itself."""
+    _merged(tmp_vault, monkeypatch, kept=True)
+    assert _stale_targets(tmp_vault) == {_LATE}
+
+
+def test_a_third_item_under_a_merged_away_name_is_current(tmp_vault, monkeypatch):
+    _merged(tmp_vault, monkeypatch, kept=False)
+    (tmp_vault / "literature" / "old2020.md").write_text(_note("FRESH001", "old2020"))
+    assert _stale_targets(tmp_vault) == set()
+
+
+def test_a_merge_record_without_the_losers_item_key_keeps_the_old_skip(
+    tmp_vault, monkeypatch
+):
+    loser = _merged(tmp_vault, monkeypatch, kept=False)
+    (tmp_vault / "literature" / "old2020.md").write_bytes(loser)
+    (record,) = (tmp_vault / "system" / "propagations").glob("*.json")
+    document = json.loads(record.read_text())
+    del document["replaced_item_keys"], document["refused"]
+    record.write_text(propagate._canonical(document))
+    assert _stale_targets(tmp_vault) == set()
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
