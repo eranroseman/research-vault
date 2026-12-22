@@ -536,7 +536,11 @@ def _nested(levels: int, style: str) -> str:
 @pytest.mark.parametrize("style", ["flow", "block"])
 def test_read_okf_refuses_nesting_past_the_recursion_limit(style):
     limit = sys.getrecursionlimit()
-    with pytest.raises(frontmatter.FrontmatterError, match="nested deeper than"):
+    # A libyaml built with its own depth limit refuses first, in its own words.
+    with pytest.raises(
+        frontmatter.FrontmatterError,
+        match=r"nested deeper than|exceeded maximum nesting depth",
+    ):
         frontmatter.read_okf(_nested(limit + 1, style))
     data, _ = frontmatter.read_okf(_nested(100, style))
     assert list(data) == ["a"]
