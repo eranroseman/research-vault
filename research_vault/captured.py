@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import bibliography, clock, frontmatter, links, literature_notes, structure
 from .outcome import Outcome, Result
-from .pathcodec import RepoPath, decode_repo_path
+from .pathcodec import RepoPath
 
 CHECK = "captured-set"
 LEDGER_PATH = literature_notes.LEDGER_PATH
@@ -126,15 +126,17 @@ def link_index(vault_root) -> links.Index:
     return links.Index.build(vault, *literature_paths(vault))
 
 
+def _is_bare_name(link: links.Link) -> bool:
+    """Whether ``links.Index.resolve`` looks the target up among the recorded
+    keys, titles and aliases, whichever syntax wrote it."""
+    return "/" not in link.target and not links.is_attachment(link.target)
+
+
 def _is_path_shaped(link: links.Link) -> bool:
     """#208's split: a markdown destination, a target with a `/` or an attachment
     extension names a file, so an unresolved one is `dead-link`; anything else is
     a would-be citation."""
-    return (
-        link.kind == "markdown"
-        or "/" in link.target
-        or links.is_attachment(link.target)
-    )
+    return link.kind == "markdown" or not _is_bare_name(link)
 
 
 def _unresolved(
@@ -178,10 +180,11 @@ def _reportable(text: str) -> str:
 
 
 def _textual(
-    vault: Path, entries: list[_Entry], unread: frozenset[str] = frozenset()
+    vault: Path, entries: list[_Entry], *, unread: bool = False
 ) -> list[Outcome]:
-    """``unread`` holds the names of the notes nobody could read: a citation
-    of one is not a citation of nothing."""
+    """``unread`` says some literature note could not be read. The key, title
+    and aliases it records are unknown, so a name nothing else holds may be
+    its, which its own outage row covers (#175)."""
     outcomes: list[Outcome] = []
     pages = structure.folder_paths(vault, "wiki", "**/*.md")
     if not pages:
@@ -207,7 +210,7 @@ def _textual(
             continue
         for match in _CITATION.finditer(text):
             key = match.group("key")
-            if key not in keys and key not in unread:
+            if key not in keys and not unread:
                 outcomes.append(
                     Outcome(
                         CHECK,
@@ -223,7 +226,7 @@ def _textual(
             if links.is_external(link) or links.is_folder(link.target):
                 continue
             hits = index.resolve(link.target, source=relative)
-            if len(hits) == 1 or (not hits and link.target in unread):
+            if len(hits) == 1 or (not hits and unread and _is_bare_name(link)):
                 continue
             # Reported as written, alias, subpath and percent-encoding included,
             # so the finding's text is what the file says and grepping the vault
@@ -396,15 +399,9 @@ def lint_captured_set(
 ) -> list[Outcome]:
     vault = Path(vault_root)
     entries, outcomes = _read_notes(vault)  # read once, for both halves
-    unread = frozenset(
-        Path(os.fsdecode(decode_repo_path(str(o.target)))).stem
-        for o in outcomes
-        if o.result is Result.UNREACHABLE
-    )
-    outcomes += _textual(vault, entries, unread)
-    outcomes += _structural(
-        vault, entries, as_of, bibliography_universe, unread=bool(unread)
-    )
+    unread = any(o.result is Result.UNREACHABLE for o in outcomes)
+    outcomes += _textual(vault, entries, unread=unread)
+    outcomes += _structural(vault, entries, as_of, bibliography_universe, unread=unread)
     if all(o.result is Result.SKIPPED for o in outcomes):
         # One verdict per run: the summary row exists only when nothing failed or was
         # unreachable in either half, so a report never says matched and unmatched

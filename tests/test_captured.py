@@ -605,6 +605,36 @@ def test_textual_half_walks_past_an_excluded_page_and_an_unreadable_one(tmp_vaul
     ]
 
 
+def test_an_unread_note_may_record_any_key_title_or_alias(tmp_vault):
+    """#175: while one literature note cannot be read, no name is called
+    uncaptured; a link by path does not turn on what the note records."""
+    _note(tmp_vault, "smith2020", "SMITH001")
+    (tmp_vault / "literature" / "locked.md").mkdir()  # unreadable as a file
+    (tmp_vault / "wiki").mkdir(exist_ok=True)
+    (tmp_vault / "wiki" / "c.md").write_text(
+        "---\ntype: source\n---\n[[A title]] [t](A%20title.md) [@re-keyed2020] "
+        "[[sources/Ghost]] ![[ghost.png]]\n"
+    )
+    rows = [
+        (o.target, o.result, o.check)
+        for o in captured.lint_captured_set(tmp_vault)
+        if o.result is not Result.SKIPPED
+    ]
+    assert rows == [
+        ("path-bytes:literature/locked.md", Result.UNREACHABLE, "captured-set"),
+        ("path-bytes:wiki/c.md", Result.UNMATCHED, "dead-link"),
+        ("path-bytes:wiki/c.md", Result.UNMATCHED, "dead-link"),
+    ]
+    (tmp_vault / "literature" / "locked.md").rmdir()
+    assert (
+        sum(
+            o.reason.startswith("not-captured — ")
+            for o in captured.lint_captured_set(tmp_vault)
+        )
+        == 2
+    )
+
+
 def test_literature_paths_collects_titles_and_aliases_and_tolerates_their_absence(
     tmp_vault,
 ):
