@@ -4524,11 +4524,9 @@ def test_the_planted_defects_fixture_still_lists_the_consent_forms_20_minutes():
     path = str(FIXTURES / "proposal-with-defects.md")
     out = run("draft", path, "--numbers").stdout.splitlines()
     assert out[0].endswith("; left out: none")
-    group = out.index(next(line for line in out if line.startswith("20: ")))
-    assert any(
-        line.startswith("  Appendix B: consent form (line ") and "20 minutes" in line
-        for line in out[group + 1 :]
-    )
+    listed = out[out.index("20: 1 occurrence") + 1]
+    assert listed.startswith("  Appendix B: consent form (line ")
+    assert "20 minutes" in listed
     body = run("draft", path, "--numbers", "--scope", "body").stdout
     assert "20 minutes" not in body
 
@@ -4545,10 +4543,9 @@ def test_the_numbers_sections_are_the_headings_at_the_references_level():
     )
     assert _coverage(text, "body")[1] == ["Appendices"]
     # without References, the shallowest level in the draft
-    assert _coverage("## Design\n\n### Task\n\nIt takes 35 minutes.\n") == (
-        [("Design", 1)],
-        [],
-    )
+    assert _coverage(
+        "## Design\n\n### Task\n\nIt takes 35 minutes.\n\n## Aims\n\nNone.\n"
+    ) == ([("Design", 1), ("Aims", 0)], [])
 
 
 def test_an_appendix_at_another_level_is_still_scoped_as_an_appendix():
@@ -4577,3 +4574,102 @@ def test_an_appendix_before_references_is_outside_the_body_scope():
         "## References\n\n[1] A.\n"
     )
     assert _coverage(text, "body") == ([("Design", 1)], ["Appendix A"])
+
+
+def test_without_references_a_lone_opening_title_is_no_section(tmp_path):
+    text = (
+        "# My title\n\n## Introduction\n\nIt takes 35 minutes.\n\n"
+        "## Design\n\nIt takes 45 minutes.\n"
+    )
+    before = "(before the first heading)"
+    assert _coverage(text) == ([(before, 0), ("Introduction", 1), ("Design", 1)], [])
+    assert _numbers_lines(tmp_path, "--scope", "Introduction", text=text) == [
+        f"Covered: Introduction (1); left out: {before}, Design",
+        "35: 1 occurrence",
+        "  Introduction (line 5): It takes 35 minutes.",
+    ]
+    # an Appendix beside the title leaves it alone at its level
+    assert _coverage(text + "\n# Appendix A\n\n20 minutes.\n", "Design")[0] == [
+        ("Design", 1)
+    ]
+    # two headings at the shallowest level: neither is a title
+    assert _coverage(text + "\n# Notes\n\n20 minutes.\n")[0] == [
+        ("My title", 2),
+        ("Notes", 1),
+    ]
+    # a title with nothing below it is the only section there is
+    assert _coverage("# My title\n\n24 participants.\n") == ([("My title", 1)], [])
+
+
+def test_headings_shallower_than_references_are_sections(tmp_path):
+    text = (
+        "# Introduction\n\nIt takes 35 minutes.\n\n# Discussion\n\n"
+        "It takes 45 minutes.\n\n## References\n\n[1] A.\n\n"
+        "# Appendix A\n\nIt takes 20 minutes.\n"
+    )
+    assert _coverage(text) == (
+        [("Introduction", 1), ("Discussion", 1), ("Appendix A", 1)],
+        [],
+    )
+    assert _numbers_lines(tmp_path, "--scope", "Discussion", text=text) == [
+        "Covered: Discussion (1); left out: Introduction, Appendix A",
+        "45: 1 occurrence",
+        "  Discussion (line 7): It takes 45 minutes.",
+    ]
+
+
+def test_no_number_under_a_heading_is_credited_to_the_text_before_the_first():
+    tail = "## Design\n\n35 minutes.\n\n## References\n\n[1] A.\n"
+    for text, name in (
+        ("# My title\n\nWe recruit 24 participants.\n\n" + tail, "My title"),
+        ("### Preface\n\nWe recruit 24 participants.\n\n" + tail, "Preface"),
+        ("# My title\n\n### Preface\n\n24 participants.\n\n" + tail, "Preface"),
+    ):
+        covered, _ = _coverage(text)
+        assert (name, 1) in covered
+        assert ("(before the first heading)", 1) not in covered
+        assert _coverage(text, name)[0] == [(name, 1)]
+
+
+def test_an_appendix_under_references_is_left_out_until_the_scope_asks(tmp_path):
+    text = (
+        "## Design\n\nIt takes 35 minutes.\n\n## References\n\n"
+        "[1] A. 88 participants.\n\n### Appendix A\n\nIt takes 20 minutes.\n\n"
+        "### Books\n\n[2] B. 99 participants.\n"
+    )
+    assert _numbers_lines(tmp_path, text=text) == [
+        "Covered: Design (1); left out: Appendix A",
+        "35: 1 occurrence",
+        "  Design (line 3): It takes 35 minutes.",
+    ]
+    assert _coverage(text, "body") == ([("Design", 1)], ["Appendix A"])
+    for scope in ("appendices", "Appendix A"):
+        assert _numbers_lines(tmp_path, "--scope", scope, text=text) == [
+            "Covered: Appendix A (1); left out: Design",
+            "20: 1 occurrence",
+            "  Appendix A (line 11): It takes 20 minutes.",
+        ]
+
+
+def test_a_heading_with_a_comma_is_named_as_the_report_prints_it():
+    text = (
+        "## Design, analysis\n\n35 minutes.\n\n## Design notes\n\n45 minutes.\n\n"
+        "## Aims\n\n55 minutes.\n"
+    )
+    assert _coverage(text, "Design, analysis") == (
+        [("Design, analysis", 1)],
+        ["Design notes", "Aims"],
+    )
+    # no heading reads so as a whole: a list, as before
+    assert _coverage(text, "Aims, Design notes")[0] == [
+        ("Design notes", 1),
+        ("Aims", 1),
+    ]
+    # `Design notes` holds no comma, so this is a list too
+    listed = text + "\n## Notes\n\n65 minutes.\n"
+    assert ("Notes", 1) in _coverage(listed, "Design, notes")[0]
+    # a list whose last name holds ` or ` is still a list
+    assert _coverage(text, "Aims, Methods or Design notes")[0] == [
+        ("Design notes", 1),
+        ("Aims", 1),
+    ]

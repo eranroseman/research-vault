@@ -29,9 +29,11 @@ list. With --json,
 
 --scope limits the number report to the body as the word count reads it, the
 appendices or the named sections (default all: the whole draft except
-References); a scope that matches no section is an argument error. The first
-line of a non-empty number report names the sections covered, each with its
-number of listed occurrences, and those left out.
+References, an appendix nested under it included); a scope that matches no
+section is an argument error. A scope with a comma is tried as one heading
+before it is read as a list. The first line of a non-empty number report names
+the sections covered, each with its number of listed occurrences, and those
+left out.
 
 A review with --draft verifies current-pass evidence against the supplied draft,
 retaining the shape-only check for earlier reviews when no draft is supplied.
@@ -85,7 +87,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from functools import cmp_to_key
 from pathlib import Path
-from typing import TYPE_CHECKING, NoReturn, Protocol
+from typing import TYPE_CHECKING, NamedTuple, NoReturn, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
@@ -2351,38 +2353,87 @@ class ScopeError(ValueError):
     """A `--numbers` scope that selects no section of the draft."""
 
 
+class NumberSection(NamedTuple):
+    heading: str
+    part: str  # `body`, `appendices`, or empty for other text after References
+    under_references: bool  # an appendix there is read only when the scope asks
+
+
+def _section_level(
+    lines: Sequence[str],
+    heads: Sequence[tuple[str, int, int]],
+    references: int | None,
+    appendices: Sequence[tuple[int, int]],
+) -> tuple[int, int | None]:
+    """The level sections stand at, and the line of a bare title. The level is
+    that of References, else the shallowest. A title is a first heading alone
+    at the shallowest level, appendices aside; without References, sections
+    then stand at the next level down. It is bare when no text follows it
+    before the next heading; otherwise it names that text."""
+    plain = [
+        (number, depth)
+        for _, number, depth in heads
+        if not any(start <= number <= end for start, end in appendices)
+    ]
+    depths = sorted(depth for _, depth in plain)
+    level = depths[0] if depths else min((d for _, _, d in heads), default=0)
+    if references is not None:
+        level = heads[references][2]
+    if (
+        not plain
+        or plain[0] != heads[0][1:]
+        or plain[0][1] != depths[0]
+        or depths.count(depths[0]) > 1
+        or (references is not None and plain[0][1] >= level)
+    ):
+        return level, None
+    if references is None and len(depths) > 1:
+        level = depths[1]
+    title = heads[0][1]
+    end = heads[1][1] - 1 if len(heads) > 1 else len(lines)
+    if len(depths) == 1 or any(line.strip() for line in lines[title:end]):
+        return level, None
+    return level, title
+
+
 def _number_sections(
     lines: Sequence[str], heads: Sequence[tuple[str, int, int]]
-) -> tuple[list[tuple[str, str]], dict[int, int]]:
-    """The sections the number report can read, as (name, part), and the
-    section index of each line. The part is `body` or `appendices` as the word
-    count splits them, or empty for other text after References.
+) -> tuple[list[NumberSection], dict[int, int]]:
+    """The sections the number report can read, split into body and appendices
+    as the word count splits them, and the section index of each line.
 
-    A section is a heading at the level of References, or at the shallowest
-    level without one. A shallower heading after the first section and an
-    Appendix at another level start one too, so every line has an owner; the
-    innermost wins. References itself has none."""
+    A section is a heading at the section level or shallower. A deeper
+    heading inside no section and an Appendix at another level start one too,
+    so every line under a heading has an owner; the innermost wins.
+    References itself has none, but an Appendix under it does."""
     references = _references_index(heads)
     _, appendices = _draft_body(lines, heads, references)
     skip = (0, -1)
-    level = min((depth for _, _, depth in heads), default=0)
     if references is not None:
         skip = _block_of(heads, references, len(lines))
-        level = heads[references][2]
+    level, bare_title = _section_level(lines, heads, references, appendices)
     spans = [("(before the first heading)", 1, len(lines))]
-    begun = False
+    held = 0  # the last line inside a section so far
     for index, (text, number, depth) in enumerate(heads):
-        begun = begun or depth == level
+        if number == bare_title:
+            continue
         nested = any(start < number <= end for start, end in appendices)
-        if (begun and depth <= level) or (_matches(text, "Appendix") and not nested):
-            spans.append((text, *_block_of(heads, index, len(lines))))
+        if (
+            depth <= level
+            or number > held
+            or (_matches(text, "Appendix") and not nested)
+        ):
+            start, end = _block_of(heads, index, len(lines))
+            spans.append((text, start, end))
+            held = max(held, end)
     owners = {
         number: index
         for index, (_, start, end) in enumerate(spans)
         for number in range(start, end + 1)
         if not skip[0] <= number <= skip[1]
+        or any(skip[0] < first <= number <= last for first, last in appendices)
     }
-    sections: list[tuple[str, str]] = []
+    sections: list[NumberSection] = []
     renumbered: dict[int, int] = {}
     for number in sorted(owners):
         if owners[number] in renumbered or not lines[number - 1].strip():
@@ -2391,7 +2442,9 @@ def _number_sections(
         part = "body" if references is None or number < skip[0] else ""
         if any(start <= number <= end for start, end in appendices):
             part = "appendices"
-        sections.append((spans[owners[number]][0], part))
+        sections.append(
+            NumberSection(spans[owners[number]][0], part, skip[0] <= number <= skip[1])
+        )
     return sections, {
         number: renumbered[index]
         for number, index in owners.items()
@@ -2399,20 +2452,34 @@ def _number_sections(
     }
 
 
-def _covered_sections(sections: Sequence[tuple[str, str]], scope: str) -> set[int]:
+def _named_whole(sections: Sequence[NumberSection], scope: str) -> set[int]:
+    """The sections whose heading holds a comma and starts with the whole scope."""
+    target = _singular(_norm(scope)).split()
+    return {
+        index
+        for index, section in enumerate(sections)
+        if target
+        and "," in section.heading
+        and _singular(_norm(section.heading)).split()[: len(target)] == target
+    }
+
+
+def _covered_sections(sections: Sequence[NumberSection], scope: str) -> set[int]:
     if scope == "all":
-        return set(range(len(sections)))
+        return {i for i, section in enumerate(sections) if not section.under_references}
+    if "," in scope and (whole := _named_whole(sections, scope)):
+        return whole
     keyword = scope in ("body", "appendices")
     names = [scope] if keyword else [n.strip() for n in scope.split(",") if n.strip()]
     covered: set[int] = set()
     for name in names or [scope]:
         matched = {
             index
-            for index, (heading, part) in enumerate(sections)
-            if (part == name if keyword else _matches(heading, name))
+            for index, section in enumerate(sections)
+            if (section.part == name if keyword else _matches(section.heading, name))
         }
         if not matched:
-            known = ", ".join(heading for heading, _ in sections) or "nothing"
+            known = ", ".join(section.heading for section in sections) or "nothing"
             raise ScopeError(f"no section matches `{name}`; the report reads: {known}")
         covered |= matched
     return covered
@@ -2500,13 +2567,13 @@ def numbers_report(lines: Sequence[str], scope: str = "all") -> tuple[list[dict]
     )
     return report, {
         "covered": [
-            {"section": heading, "count": counts[index]}
-            for index, (heading, _) in enumerate(sections)
+            {"section": section.heading, "count": counts[index]}
+            for index, section in enumerate(sections)
             if index in covered
         ],
         "left_out": [
-            heading
-            for index, (heading, _) in enumerate(sections)
+            section.heading
+            for index, section in enumerate(sections)
             if index not in covered
         ],
     }
