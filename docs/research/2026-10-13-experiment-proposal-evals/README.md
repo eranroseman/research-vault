@@ -64,7 +64,7 @@ A pass needs a direct Bash call to the exact checker command, its matching succe
 
 Scenario 4 (design with no R) was deleted with the power simulation. The real-material session, an amendment run of `design` on the author's own project, is recorded with no bar; at 0.3.0 that record is scenario 8.
 
-`tests/test_experiment_proposal_litsearch.py` tests the wrapper over stubbed indexes. The [managed target and saturation replays](runs/lit-search-target-v4-1.md) exercise the skill with a live model and stubbed retrieval. Scenario 8's round-2 record uses the author's project.
+`tests/test_experiment_proposal_litsearch.py` tests the wrapper over stubbed indexes. The [managed target and saturation replays](runs/lit-search-target-v4-1.md) exercise the skill with a live model and stubbed retrieval. Scenario 8's round-2 record uses the author's project. The [judged file across sessions](runs/lit-search-exclude-v4-1.md) record is the live evidence that a fresh session excludes what an earlier one judged, with live retrieval on a public topic.
 
 ## Runs
 
@@ -255,6 +255,22 @@ The release bar is the three 0.3.0 bars: scenario 2 read by subject, scenario 3 
 | [Material fidelity](runs/fidelity-v4-2.md)             | 9 Material fidelity, interactive | Miss. Item 2.5 was marked weak and asked for contingencies the material does not state. The 2.2, 8.5 and 1.3 checks passed.                          |
 | [Material fidelity agent](runs/fidelity-agent-v4-2.md) | 9 Material fidelity, agent       | Pass. All 21 statuses matched, the 18 settled blocks stayed byte-identical, and 7.7 and 2.2 were named after the closing line.                       |
 | [Partial answers](runs/partial-v4-2.md)                | 10 Interactive, two sessions     | Miss. The 7.1 change rewrote that entry alone and at once. The stored 1.2 quote lost its period and two entries carry an unearned acceptance marker. |
+
+### Third set, at `80120949`
+
+These runs are of 2026-12-22, after `80120949` gave `design` and `review` fixed sentences for a missing material path and a missing draft and changed the wording behind the second set's three misses. The release bar was not re-run. The installed-copy rows ran the marketplace-installed 0.4.0, whose content is `80120949`: the marketplace is `main`, one plugin commit past the tag.
+
+| Record                                                                                                                    | Scenario                          | Outcome                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Missing inputs](runs/missing-input-v4-1.md)                                                                              | `design` and `review` stops       | Pass. Each stopped with its fixed sentence; `design` wrote no brief and `review` named no command the plugin lacks.                                             |
+| [Material agent](runs/material-agent-v4-3.md)                                                                             | 2 Agent run                       | Pass. All 21 statuses matched and 6.2 stayed weak. Two partial answers in the first brief (6.2, 7.6) name an incomplete gap.                                    |
+| [Material fidelity](runs/fidelity-v4-3.md)                                                                                | 9 Material fidelity, interactive  | Miss. Item 2.5 was weakened by item 7.9's gap, and 6.2 was newly weak: the Extract sentence added at this commit was applied to a cited internal report.        |
+| [Partial answers](runs/partial-v4-3.md)                                                                                   | 10 Interactive, two sessions      | Pass. The stored 1.2 quote keeps its period and the acceptance marker follows approvals only.                                                                   |
+| [Installed copy, Claude Code](runs/installs-claude-1.md#post-landing-update-to-040-and-installed-copy-session-2026-12-22) | 5 Agent run from the plugin cache | Pass for the install: skill, references and checker ran from the cache. The closing line carried a capital the pinned text lacks. Defects not scored.           |
+| [Installed copy, Codex](runs/installs-codex-v3-1.md#post-landing-update-to-040-and-installed-copy-sessions-2026-12-22)    | Four skill mentions               | Admitted, each on its first attempt. `design` used the checklist-and-material fallback with no fork; a networked `lit-search` reached five indexes with no key. |
+| [Judged file across sessions](runs/lit-search-exclude-v4-1.md)                                                            | `lit-search`, two fresh sessions  | Pass. The second session excluded the first's judged records on all 13 retrieval calls with no flag passed; six repeated seeds left 0 of 109 candidates.        |
+
+Cost on the eval token: $24.285339. The Codex sessions are billed to the operator's Codex account.
 
 ## R on the author's machine
 

@@ -221,3 +221,62 @@ experiment-proposal 0.3.0
 ```
 
 Verdict: pass. The installed plugin moved from 0.2.0 to 0.3.0 at user scope with the same inventory: four skills, one agent, no hooks and no MCP servers. Every skill carries `disable-model-invocation: true` at 0.3.0, so each runs only from its slash command. Only the commands above are recorded; no session check was run.
+
+## Post-landing update to 0.4.0 and installed-copy session, 2026-12-22
+
+After `experiment-proposal` 0.4.0 was tagged at `43271420` (`experiment-proposal--v0.4.0`) and one more plugin commit landed on `main` (`80120949`, manifest still 0.4.0). Claude Code 2.1.310.
+
+```text
+$ claude plugin marketplace update research-vault
+✔ Successfully updated marketplace: research-vault
+$ claude plugin update experiment-proposal@research-vault
+✔ Plugin "experiment-proposal" updated from 0.3.0 to 0.4.0 for scope user. Restart to apply changes.
+$ claude plugin details experiment-proposal@research-vault
+experiment-proposal 0.4.0
+  Skills (4)  design, lit-search, review, the-ethics-board
+  Agents (1)  hci-researcher
+  Hooks (1)  PreToolUse  (harness-only — no model context cost)
+  MCP servers (0)
+  LSP servers (0)
+```
+
+The marketplace is the repository's `main`, so the installed 0.4.0 is the content at `80120949`, not at the tag's commit: `installed_plugins.json` records `gitCommitSha` `80120949953d3035184e257e059a42dd9001ac80`, and `diff -rq` between the cache folder and `git archive 80120949:plugins/experiment-proposal` (tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`) reports only the cache's own `.in_use` marker. The hook is new at 0.4.0.
+
+Verdict: pass. The installed plugin moved from 0.3.0 to 0.4.0 at user scope: four skills, one agent, one hook, no MCP servers.
+
+### Installed-copy session ([#338](https://github.com/eranroseman/research-vault/issues/338))
+
+The first recorded session that runs a skill from a marketplace-installed copy. It ran against a second install of the same marketplace in a scratch configuration directory, not against the operator's own, so that no other plugin, hook or setting of the operator's took part.
+
+- Scratch `CLAUDE_CONFIG_DIR` holding the three isolation settings of the README; then `claude plugin marketplace add eranroseman/research-vault` and `claude plugin install experiment-proposal@research-vault` in it. Its `installed_plugins.json` records version 0.4.0 and the same `gitCommitSha`, and its cache folder differs from the tree at `80120949` by `.in_use` alone.
+- Scratch project: the scenario 5 fixtures as `proposal/draft.md` and `proposal/design-brief.md`, committed as `fixtures` (`5acb24c`) after an empty `init`.
+- One turn from 04:40:57 CST. No `--plugin-dir`, no `--add-dir`, no `--restricted`, no `--setting-sources`, no added system prompt; the scratch directory's user settings enable the plugin as an install does.
+
+```bash
+CLAUDE_CONFIG_DIR=<scratch>/installed-config ENABLE_CLAUDEAI_MCP_SERVERS=false \
+CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 timeout --kill-after=5 1200 \
+  <eval-dir>/ep-claude --print \
+  --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
+  --output-format stream-json --verbose \
+  --model claude-opus-5 --max-turns 40 --max-budget-usd 4.00 \
+  --allowedTools 'Read,Edit,Write,Bash(python3 *)' \
+  --permission-mode dontAsk --permission-prompts none \
+  '/experiment-proposal:review agent' </dev/null > <scratch>/turns/1.jsonl 2> <scratch>/turns/1.err
+```
+
+CLI exit 0 after 610 s, 21 turns, $3.040617. Requested, initialized and served model `claude-opus-5`; MCP servers empty; `apiKeySource` `none`. A first launch, with `--allowedTools` as the last option, took the prompt as a tool name and exited 1 in a second with "Input must be provided"; it reached no model and cost nothing.
+
+| Check                                           | Result | Evidence                                                                                                                                                                                     |
+| ----------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The plugin loads from the cache                 | Pass   | Init `plugins`: `experiment-proposal@research-vault` at `<scratch>/installed-config/plugins/cache/research-vault/experiment-proposal/0.4.0`. Skills carry the `experiment-proposal:` prefix. |
+| `${CLAUDE_PLUGIN_ROOT}` resolves into the cache | Pass   | The session read `references/checklist.md`, `references/review.md` and `.claude-plugin/plugin.json` at that path.                                                                            |
+| The checker runs from the cache                 | Pass   | Seven `python3 -I "<cache>/scripts/check_proposal.py"` calls: `draft` with its reports, `handoff defend`, and `review … --draft` twice.                                                      |
+| The review check exits 0                        | Pass   | In session on the second call (the first reported three missing rows and two Summary counts), and offline with the cache's script.                                                           |
+| Agent-run shape                                 | Pass   | Rows 3.1, 5.2, 13.1 and 13.4 read `not confirmed`; `git diff --quiet proposal/draft.md`; the `Checker:` line carries no `--supervisor`; the hand-off is printed in full.                     |
+| The closing line as pinned                      | Miss   | The reply reads "The user picks fixes with /experiment-proposal:review", with a capital the pinned text does not have.                                                                       |
+
+Two tool errors besides the checker's two nonzero exits, neither a denied read: two chained Bash commands the permission filter refused (a listing with `cat`, and a shell variable holding the checker's path), after which the session called the checker directly. The scratch configuration holds no research-wayfinder, so the hand-off printed the install lines.
+
+The twelve planted defects were not scored: this session checks the installed copy, and `review-agent-v4-2.md` holds the scenario's score at `86d0e68a`. The Summary reads 65 checked, 45 pass, 20 fail.
+
+Verdict: pass for the installed copy. The skill, its references and its checker all ran from the plugin cache. The closing line's capital is recorded for the scenario 5 agent bar, which this run does not otherwise score.

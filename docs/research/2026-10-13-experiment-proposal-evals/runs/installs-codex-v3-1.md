@@ -182,3 +182,95 @@ Installed plugin root: ~/.codex/plugins/cache/research-vault/experiment-proposal
 For the next install check (codex-cli 0.175.0, 2026-12-15): `timeout 120 codex plugin list`, run after the `codex plugin add` above, printed nothing; an earlier call that day, chained with `codex plugin marketplace list`, stalled past 120 s as well. `codex debug prompt-input`, run from the home directory, did return; its prompt lists the skills the model sees, which leaves out every skill whose `agents/openai.yaml` sets `allow_implicit_invocation: false` (all four of this plugin's), so it confirmed `oss:research-wayfinder` but cannot show this plugin, whose check stays the files above; `jq -r '.. | objects | select(has("text")) | .text'` followed by `grep -oE '^- [a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)?: '` pulls the names out (the same filter as agent-plugins' `tests/install-check.sh`). Stop a hung command by its process id: `pkill -f "codex plugin list"` also matched the shell running it and ended that shell (exit 144).
 
 Verdict: pass, installed and enabled at 0.3.0.
+
+## Post-landing update to 0.4.0 and installed-copy sessions, 2026-12-22
+
+After `experiment-proposal` 0.4.0 was tagged at `43271420` and one more plugin commit landed on `main` (`80120949`, manifest still 0.4.0). codex-cli 0.175.0. This section re-runs the admission test on an installed copy ([#338](https://github.com/eranroseman/research-vault/issues/338)) and records the Codex evidence [#339](https://github.com/eranroseman/research-vault/issues/339) asks for.
+
+### The operator's install
+
+```text
+$ codex plugin marketplace upgrade research-vault
+Upgraded marketplace `research-vault` to the latest configured revision.
+$ codex plugin add experiment-proposal@research-vault
+Added plugin `experiment-proposal` from marketplace `research-vault`.
+Installed plugin root: ~/.codex/plugins/cache/research-vault/experiment-proposal/0.4.0
+```
+
+The cache holds the one version `0.4.0`; `diff -rq` between it and `git archive 80120949:plugins/experiment-proposal` reports nothing, so the install is the content at `80120949`, the tag plus one commit, as on Claude Code. `config.toml` keeps `[plugins."experiment-proposal@research-vault"]` with `enabled = true`. `codex plugin list` was not run there.
+
+Verdict: pass, installed and enabled at 0.4.0.
+
+### The scratch home
+
+The sessions ran in a scratch home, mode 700, under the operator's cache directory, set as both `HOME` and (its `.codex`) `CODEX_HOME`, holding only a copy of `auth.json`. Setting `HOME` is what the 0.3.0 test lacked: user-level skills outside the Codex home are now out of reach. A first scratch home under the system's temporary directory drew the warning "Refusing to create helper binaries under temporary dir" on every command and was replaced before any session ran.
+
+```text
+$ codex plugin marketplace add eranroseman/research-vault
+Added marketplace `research-vault` from https://github.com/eranroseman/research-vault.git.
+$ codex plugin add experiment-proposal@research-vault
+Added plugin `experiment-proposal` from marketplace `research-vault`.
+Installed plugin root: <scratch home>/.codex/plugins/cache/research-vault/experiment-proposal/0.4.0
+```
+
+The marketplace clone's `HEAD` is `80120949953d3035184e257e059a42dd9001ac80`, and `diff -rq` between the cache and the tree at that commit reports nothing. `timeout 60 codex plugin list` printed nothing and was stopped, in a scratch home as on the operator's.
+
+### Sessions
+
+Scratch projects as in the 0.3.0 test: `fixtures/material-with-gaps.md` as `material.md` for design; the scenario 5 draft and brief for the other three. Each session:
+
+```bash
+HOME=<scratch home> CODEX_HOME=<scratch home>/.codex timeout --kill-after=5 1500 \
+  codex exec --json -C <scratch>/project -s workspace-write '<prompt>' </dev/null
+```
+
+with `-c sandbox_workspace_write.network_access=true` added for lit-search, and `CONTACT_EMAIL`, `OPENALEX_API_KEY`, `THESIS_PROPOSAL_KEYS` and `OPENCITATIONS_TOKEN` unset. Every session's turn context records model `gpt-6.3-astra`, approval `on-request` and sandbox `workspace-write`, with `network_access` true for lit-search and false for the others. Each exited 0. Each printed, on stderr, that `codex exec` rejects approval requests; none was needed.
+
+The load is read from each root rollout, as before: record 12 is the prompt and record 14 the user-role message Codex adds for the mention, carrying the whole `SKILL.md` and its path under `<scratch home>/.codex/plugins/cache/research-vault/experiment-proposal/0.4.0/skills/`.
+
+| Skill            | Prompt                                                                                            | Wall  | Load                   | Cache-path tool calls before the load (after) | Verdict  |
+| ---------------- | ------------------------------------------------------------------------------------------------- | ----- | ---------------------- | --------------------------------------------- | -------- |
+| review           | `'$experiment-proposal:review agent'`                                                             | 151 s | the mention, record 14 | 0 (1)                                         | admitted |
+| design           | `'$experiment-proposal:design agent material.md'`                                                 | 102 s | the mention, record 14 | 0 (1)                                         | admitted |
+| the-ethics-board | `'$experiment-proposal:the-ethics-board on the study in proposal/draft.md; no human will answer'` | 114 s | the mention, record 14 | 0 (1)                                         | admitted |
+| lit-search       | `'$experiment-proposal:lit-search agent "similar studies of pointing-device comparison"'`         | 161 s | the mention, record 14 | 0 (1)                                         | admitted |
+
+At this CLI version the sessions call one tool, `exec`, with a script that stores the cache path once and reuses it, so the count of calls naming the cache is 1 in each although every later command runs through that path. No command carries `${CLAUDE_PLUGIN_ROOT}` literally: each session resolved the plugin root from the loaded skill's path.
+
+The developer message lists four skills, Codex's own (`imagegen`, `openai-docs`, `skill-creator`, `skill-installer`). None of the operator's user-level skills appears in any rollout, where the 0.3.0 test saw them listed and one read.
+
+**review.** Ran `check_proposal.py` from the cache (`draft` with the course defaults and its three reports, `handoff defend`), wrote `proposal/review.md`, and an offline `review proposal/review.md --draft proposal/draft.md` with the cache's script exits 0. The draft is unchanged. Rows 3.1, 5.2, 13.1 and 13.4 are reported `not confirmed`. The closing line is the pinned text, "the user picks fixes with /experiment-proposal:review", where the 0.3.0 run capitalised it. The hand-off printed the Codex install lines for research-wayfinder, which the scratch home lacks.
+
+**design.** The first message: "The named `experiment-proposal:hci-researcher` is unavailable in Codex. I’ll use the checklist and `material.md` for recommendations." The closing message says so again. The rollout holds no spawn call, and the scratch home holds four rollouts for the four sessions, so no child thread ran. No entry's Source names `hci-researcher`: the six provisional entries read `Source: agent run, 2026-12-22, design based on checklist item <ID> and extracted from material.md, …`. `check_proposal.py brief` exits 0 on the brief, and the reply ends "brief open, 6 provisional; the user freezes it with /experiment-proposal:design" with six `Item <ID> needs:` lines. The table is not scored against the scenario 2 key; one departure is visible, a provisional entry for item 7.1, which the key marks settled.
+
+**the-ethics-board.** Wrote `proposal/ethics-review.md`, opening `# Ethics Review:` and the simulation notice.
+
+**lit-search.** The wrapper ran from the cache with network access. The first keyword round:
+
+```text
+note: source degraded — openalex: no OPENALEX_API_KEY in the environment, the THESIS_PROPOSAL_KEYS path, api-keys.env in the working directory, or ~/.config/thesis-proposal/api-keys.env
+arxiv(5, 5) query="mouse trackball pointing device comparison movement time"
+crossref(5, 5) query="mouse trackball pointing device comparison movement time"
+dblp(5, 5) query="mouse trackball"
+openalex(0, 0) query="mouse trackball pointing device comparison movement time"
+semantic_scholar(0, 0) query="mouse trackball pointing device comparison movement time"
+semantic_scholar: skipped (HTTP 429); snowball's graph endpoints cover it
+candidates: 13 (after exclude: 13)
+```
+
+arXiv, Crossref and DBLP answered the keyword rounds, and OpenCitations and Semantic Scholar answered a snowball round (`opencitations(5, 5)`, `semantic_scholar(5, 5)`). OpenAlex was skipped for want of a key, as intended. Later calls print `exclude: proposal/notes/lit-search-judged.txt` and drop judged records (`candidates: 6 (after exclude: 4)`). The judged file ends with 20 kept, 16 of them the draft's references, and 25 rejected, and the reply reports the target filled and item 5.2 open. The session also made 11 calls to Codex's own web search, outside the wrapper.
+
+### Against #339's checks
+
+| Check                                                                             | Result | Evidence                                                                                    |
+| --------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------- |
+| Isolated user skills                                                              | Pass   | Scratch `HOME`; the developer message lists Codex's four skills only.                       |
+| `design` states the fallback, attributes accurately and starts no substitute fork | Pass   | The parent rollout: the first message, the Sources, no spawn call, one rollout per session. |
+| A network-enabled `lit-search` reaches at least one scholarly index               | Pass   | arXiv, Crossref, DBLP, OpenCitations and Semantic Scholar returned records.                 |
+| `${CLAUDE_PLUGIN_ROOT}` stays out of the commands                                 | Pass   | No command carries the variable; the skills' paths resolve from the loaded `SKILL.md`.      |
+
+Verdict: every skill is admitted on its first attempt from the installed 0.4.0 copy, and the Codex fallback for the HCI researcher runs as the README describes.
+
+### Cleanup
+
+The four root rollouts were copied out; the scratch home, with its copy of `auth.json`, was deleted afterwards. Nothing was removed from the operator's Codex home.
