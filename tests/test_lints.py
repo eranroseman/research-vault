@@ -1251,6 +1251,8 @@ def test_unparseable_base_frontmatter_does_not_auto_attest_via_a_valid_candidate
             "zotero-server-id",
         )
     } | {
+        # #283: an unread base may have held the lists the candidate lacks.
+        "schema-violation — frontmatter malformed in the base, so removals from verified and failed-verification cannot be checked",
         # `_body_bytes` fails closed on the unparseable side too, so the body
         # comparison cannot be silenced by the frontmatter that hid it.
         "drift — literature note body changed without writer attestation",
@@ -2691,4 +2693,93 @@ def test_published_drift_without_a_snapshot_rows_a_file_it_cannot_read(fixture_v
         draft.chmod(0o644)
     assert [(o.target, o.result) for o in rows] == [
         ("path-bytes:projects/brief/draft.md", Result.UNREACHABLE)
+    ]
+
+
+# --- #283: a malformed verifier list is a row, not an empty list ---
+
+_EVENTS = [
+    ("human:x", "2026-09-01", "quote"),
+    ("human:x", "2026-09-02", "quote"),
+]
+_EVENT_LINES = "".join(
+    f'  - {{by: "{by}", at: "{at}", check: "{check}"}}\n' for by, at, check in _EVENTS
+)
+
+
+def test_a_malformed_candidate_list_names_no_removal_that_never_happened(fixture_vault):
+    note, base = _event_note(fixture_vault, _EVENTS, [])
+    note.write_text(
+        must_replace(
+            note.read_text(),
+            _EVENT_LINES,
+            _EVENT_LINES + '  - {by: "human:x", check: "quote"}\n',
+        )
+    )
+    assert _list_rows(fixture_vault, base) == [
+        ("schema-violation — verified list malformed", "verifier-lists")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("lists", "field"),
+    [
+        (
+            ([], [("update-notice", "UNMATCHED"), ("quote", "UNMATCHED")]),
+            "failed-verification",
+        ),
+        (([("human:x", "soon", "quote")], []), "verified"),
+    ],
+    ids=["unsorted-failures", "undated-event"],
+)
+def test_a_malformed_base_list_cannot_hide_its_removals(fixture_vault, lists, field):
+    note = fixture_vault / "literature" / "smith2020.md"
+    clean = note.read_text()
+    _note, base = _event_note(fixture_vault, *lists)
+    # Standing, it was somebody's commit already, and is not raised again.
+    assert _list_rows(fixture_vault, base) == []
+    note.write_text(clean)
+    assert _list_rows(fixture_vault, base) == [
+        (
+            f"schema-violation — {field} list malformed in the base, so its removals cannot be checked",
+            "verifier-lists",
+        )
+    ]
+
+
+def test_an_unparseable_base_cannot_hide_its_removals(fixture_vault):
+    note = fixture_vault / "literature" / "smith2020.md"
+    clean = note.read_text()
+    _with_lists(note, _EVENTS, [])
+    _note, base = _commit_note(
+        fixture_vault, must_replace(note.read_text(), "\n---\n", _UNPARSEABLE), "torn"
+    )
+    note.write_text(clean)
+    assert _list_rows(fixture_vault, base) == [
+        (
+            "schema-violation — frontmatter malformed in the base, so removals from verified and failed-verification cannot be checked",
+            "verifier-lists",
+        )
+    ]
+
+
+def test_a_failure_row_removed_beside_a_malformed_verified_list_is_still_drift(
+    fixture_vault,
+):
+    """No event in a malformed list can be read as the pass that excuses it."""
+    note, base = _event_note(fixture_vault, _EVENTS, [("quote", "UNMATCHED")])
+    text = must_replace(note.read_text(), 'at: "2026-09-02"', 'at: "soon"')
+    note.write_text(
+        must_replace(
+            text,
+            'failed-verification:\n  - {check: "quote", result: "UNMATCHED"}\n',
+            "",
+        )
+    )
+    assert _list_rows(fixture_vault, base) == [
+        (
+            "drift — failed-verification row for quote removed without a passing event",
+            "verifier-lists",
+        ),
+        ("schema-violation — verified list malformed", "verifier-lists"),
     ]

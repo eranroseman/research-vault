@@ -820,18 +820,73 @@ def _restored_reason(base_data: dict, candidate_data: dict) -> str | None:
     return None
 
 
-def _events_of(data: dict | None) -> list[tuple[str, str, str]]:
-    parsed, malformed = events._verified_events(data or {})
-    if malformed:
-        return []
+def _events_of(data: dict) -> list[tuple[str, str, str]]:
+    parsed, _malformed = events._verified_events(data)
     return [
         (str(e.get("by")), str(e.get("at")), str(e.get("check", ""))) for e in parsed
     ]
 
 
-def _failures_of(data: dict | None) -> dict[str, str]:
-    rows, malformed = events._failure_rows(data or {})
-    return {} if malformed else {row["check"]: row["result"] for row in rows}
+def _failures_of(data: dict) -> set[str]:
+    rows, _malformed = events._failure_rows(data)
+    return {row["check"] for row in rows}
+
+
+def _malformed_list_reason(field, read, base_data, candidate_data) -> str | None:
+    """Why ``field`` cannot be diffed between the sides, or None when it can.
+
+    A malformed list both sides carry unchanged was raised by the commit that
+    brought it in; no entry left it here, so it is not raised again.
+    """
+    if base_data.get(field) == candidate_data.get(field):
+        return None
+    if read(candidate_data)[1]:
+        return f"schema-violation — {field} list malformed"
+    if read(base_data)[1]:
+        return (
+            f"schema-violation — {field} list malformed in the base, "
+            "so its removals cannot be checked"
+        )
+    return None
+
+
+def _verifier_list_reasons(base_data: dict | None, candidate_data: dict) -> list[str]:
+    """What the diff did to the two lists that a person must answer for. A side
+    that does not read is said to be malformed, never diffed as empty (#283)."""
+    if base_data is None:
+        reason = (
+            "schema-violation — frontmatter malformed in the base, so removals "
+            "from verified and failed-verification cannot be checked"
+        )
+        return [reason]
+    events_fault = _malformed_list_reason(
+        "verified", events._verified_events, base_data, candidate_data
+    )
+    failures_fault = _malformed_list_reason(
+        events.FAILURES_FIELD, events._failure_rows, base_data, candidate_data
+    )
+    reasons = [fault for fault in (events_fault, failures_fault) if fault is not None]
+    # What this diff appended: the candidate's events no base event accounts
+    # for. A check that already had an event in base still passes when the
+    # diff appends another (pass, fail, pass: `events.record_pass` drops the
+    # failure row and appends). A malformed list names no pass to count.
+    appended: list[tuple[str, str, str]] = []
+    if events_fault is None:
+        appended = _events_of(candidate_data)
+        for event in _events_of(base_data):
+            if event in appended:
+                appended.remove(event)
+            else:
+                by, at, check = event
+                reasons.append(f"drift — verified event removed: {check}@{at} by {by}")
+    if failures_fault is None:
+        passed = {check for _by, _at, check in appended}
+        vanished = _failures_of(base_data) - _failures_of(candidate_data)
+        reasons.extend(
+            f"drift — failed-verification row for {check} removed without a passing event"
+            for check in sorted(vanished - passed)
+        )
+    return reasons
 
 
 def _verifier_list_outcomes(raw_path, base_data, candidate_data) -> list[Outcome]:
@@ -841,42 +896,19 @@ def _verifier_list_outcomes(raw_path, base_data, candidate_data) -> list[Outcome
     person's additions and the removed entry (`hash_basis`), because the note's
     canonical bytes exclude the lists; an acked removal is raised again
     wherever its base moves, after an unrelated commit or a history rewrite
-    (`VERIFIER_LISTS`)."""
-    if base_data is None or candidate_data is None:
+    (`VERIFIER_LISTS`). An unparseable candidate is evidence-layer's own row."""
+    if candidate_data is None:
         return []
-    extra = {"hash_basis": VERIFIER_LISTS}
-
-    def row(reason: str) -> Outcome:
-        return Outcome(
+    return [
+        Outcome(
             "evidence-layer",
             RepoPath(raw_path),
             Result.UNMATCHED,
             reason,
-            extra=extra,
+            extra={"hash_basis": VERIFIER_LISTS},
         )
-
-    rows: list[Outcome] = []
-    before, after = _events_of(base_data), _events_of(candidate_data)
-    remaining = list(after)
-    for event in before:
-        if event in remaining:
-            remaining.remove(event)
-        else:
-            by, at, check = event
-            rows.append(row(f"drift — verified event removed: {check}@{at} by {by}"))
-    # What this diff appended: the candidate's events no base event accounts
-    # for. A check that already had an event in base still passes when the
-    # diff appends another (pass, fail, pass: `events.record_pass` drops the
-    # failure row and appends).
-    passed = {check for _by, _at, check in remaining}
-    vanished = set(_failures_of(base_data)) - set(_failures_of(candidate_data))
-    rows.extend(
-        row(
-            f"drift — failed-verification row for {check} removed without a passing event"
-        )
-        for check in sorted(vanished - passed)
-    )
-    return rows
+        for reason in _verifier_list_reasons(base_data, candidate_data)
+    ]
 
 
 def _capture_monitor_outcomes(raw_path, base_data, candidate_data) -> list[Outcome]:

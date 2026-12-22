@@ -8832,3 +8832,26 @@ def test_verify_scans_the_wiki_for_disputes_once_and_rows_each_bad_page_once(
     assert sorted(
         str(o.extra["note_path"]) for o in rows if o.target == "counter#^c-dddd4444"
     ) == [f"path-bytes:wiki/concepts/{name}.md" for name in ("one", "three", "two")]
+
+
+# --- #283: what an acknowledgment of a malformed list covers ---
+
+
+def test_verifier_lists_bytes_moves_with_a_malformed_lists_content():
+    """An ack accepts the malformed list the person saw. An entry taken out of
+    it later cannot be named, so it must move the hash instead."""
+
+    def basis(header: str) -> bytes:
+        text = f"---\n{header}---\n"
+        return verify._verifier_lists_bytes(
+            gitstate.FileImage(b"n.md", "file", 0o100644, text.encode())
+        )
+
+    event = '  - {by: "human:x", at: "2026-09-01", check: "doi"}\n'
+    undated = '  - {by: "human:x", check: "doi"}\n'
+    assert basis(f"verified:\n{event}{undated}") != basis(f"verified:\n{undated}")
+    failures = '  - {check: "z", result: "UNMATCHED"}\n'
+    unsorted = failures + '  - {check: "a", result: "UNMATCHED"}\n'
+    assert basis(f"failed-verification:\n{unsorted}") != basis(
+        f"failed-verification:\n{unsorted}{failures}"
+    )

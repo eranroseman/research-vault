@@ -294,7 +294,9 @@ def _verifier_lists_bytes(image) -> bytes:
     change the hash between the run that raises a row and the run after the
     ack, and the ack would never hold. Verify's own events (machine-class `by`)
     and the verify-owned failure rows are therefore left out; what remains is
-    the lists' hand-written content, canonical JSON.
+    the lists' hand-written content, canonical JSON. Verify writes no list that
+    is malformed, so one is there whole: an entry later taken out of it cannot
+    be named, and must lapse the ack instead (#283).
     """
     data: dict = {}
     if image is not None and image.kind == "file":
@@ -310,9 +312,13 @@ def _verifier_lists_bytes(image) -> bytes:
         for event in parsed
         if not str(event["by"]).startswith(lints._MACHINE_ACTOR_PREFIX)
     ]
-    return json.dumps(
-        {"verified": written, "malformed": malformed}, sort_keys=True, default=str
-    ).encode("utf-8")
+    basis = {
+        "verified": data["verified"] if malformed else written,
+        "malformed": malformed,
+    }
+    if events._failure_rows(data)[1]:
+        basis[events.FAILURES_FIELD] = data[events.FAILURES_FIELD]
+    return json.dumps(basis, sort_keys=True, default=str).encode("utf-8")
 
 
 def _lists_with_reason(_data: bytes, outcome, candidate_image, base_snapshot) -> bytes:

@@ -2469,11 +2469,11 @@ research_vault/verify.py::func/_verifier_lists_bytes::-                (image.da
 # reason: equivalent on the grammar: lints._frontmatter decodes the candidate image as strict UTF-8 and parses it with this same frontmatter.parse, and returns None (no verifier-list row) on either failure. So every image a VERIFIER_LISTS row hashes decodes and parses cleanly here, so this except branch never runs on an image that reaches it
 research_vault/verify.py::func/_verifier_lists_bytes::-            data = {}\n+            data = None
 # reason: equivalent on the grammar: every value json.dumps meets here is JSON-native. Events pass _valid_event (by/at/check are str per _single_line), malformed is a bool, and frontmatter.parse yields only str/int, so the default hook is never called
-research_vault/verify.py::func/_verifier_lists_bytes::-        {"verified": written, "malformed": malformed}, sort_keys=True, default=str\n+        {"verified": written, "malformed": malformed}, sort_keys=True, default=None
+research_vault/verify.py::func/_verifier_lists_bytes::-    return json.dumps(basis, sort_keys=True, default=str).encode("utf-8")\n+    return json.dumps(basis, sort_keys=True, default=None).encode("utf-8")
 # reason: equivalent on the grammar: every value json.dumps meets here is JSON-native. Events pass _valid_event (by/at/check are str per _single_line), malformed is a bool, and frontmatter.parse yields only str/int, so dropping the default hook changes nothing
-research_vault/verify.py::func/_verifier_lists_bytes::-        {"verified": written, "malformed": malformed}, sort_keys=True, default=str\n-    ).encode("utf-8")\n+        {"verified": written, "malformed": malformed}, sort_keys=True, ).encode("utf-8")
+research_vault/verify.py::func/_verifier_lists_bytes::-    return json.dumps(basis, sort_keys=True, default=str).encode("utf-8")\n+    return json.dumps(basis, sort_keys=True, ).encode("utf-8")
 # reason: encoding alias: codec-name lookup is case-insensitive, so "UTF-8" and "utf-8" encode the same bytes
-research_vault/verify.py::func/_verifier_lists_bytes::-    ).encode("utf-8")\n+    ).encode("UTF-8")
+research_vault/verify.py::func/_verifier_lists_bytes::-    return json.dumps(basis, sort_keys=True, default=str).encode("utf-8")\n+    return json.dumps(basis, sort_keys=True, default=str).encode("UTF-8")
 research_vault/verify.py::func/_warning_effectiveness::-                notice_date,
 research_vault/verify.py::func/_warning_effectiveness::-                notice_date,\n+                None,
 research_vault/verify.py::func/_warning_effectiveness::-                target_kind=outcome.target_kind,\n-            )\n+                )
