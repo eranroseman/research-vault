@@ -685,6 +685,25 @@ def test_current_lists_a_singular_heading_whose_title_goes_on_with_the_list(
     assert _by_item(report)["7.1"]["status"] == "amended"
 
 
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "2026-11-02, items 7.1 and 8.3, 8.5 and 10.1 new counts",
+        "2026-11-02, items 7.1 and 8.3, 8.5 and 10.1 - new counts",
+        "2026-11-02, items 7.1 and 8.3, 8.5 & 10.1. New counts",
+        "2026-11-02, item 7.1, 8.3 and 8.5 new counts",
+    ],
+)
+def test_current_lists_a_heading_whose_list_runs_into_its_title(tmp_path, heading):
+    """Issue #413: `brief` cannot tell the list from `1.5 and 2.0 m distances`, so
+    the report shows both."""
+    text = _amended(_amendment(heading))
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    assert run("brief", str(path)).returncode == 0
+    assert [block["heading"] for block in _current(text)["unplaced"]] == [heading]
+
+
 def test_current_lists_the_blocks_it_does_not_read(tmp_path):
     """Issue #413: an entry without a title, and an entry or amendment outside the
     two sections, which the older brief's check does not look at either."""
@@ -5373,9 +5392,14 @@ def test_the_brief_reference_has_a_two_file_source_the_checker_accepts(tmp_path)
     )
     assert passages == ["body.md", "appendix-a.md"]
     path = tmp_path / "brief.md"
-    path.write_text(mutate(valid_brief(), "- Source: user, round 1", examples[0]))
+    # Issue #408: from 0.5.0 the checker compares both names with the header
+    listed = valid_brief(version="0.5.0", material=tuple(passages))
+    path.write_text(mutate(listed, "- Source: user, round 1", examples[0]))
     result = run("brief", str(path))
     assert result.returncode == 0, result.stdout
+    only_one = valid_brief(version="0.5.0", material=("body.md",))
+    path.write_text(mutate(only_one, "- Source: user, round 1", examples[0]))
+    assert "Source quotes appendix-a.md, which" in run("brief", str(path)).stdout
 
 
 # --------------------------------------------------------------------------
@@ -5403,7 +5427,8 @@ def _checked(tmp_path, text: str) -> list[tuple[str, str, str]]:
     lines = result.stdout.splitlines()
     assert result.returncode == int(bool(lines)), result.stderr
     matches = [(SUFFIX.search(line), message_of(line)) for line in lines]
-    return [(m["rule"], m["item"], text) for m, text in matches if m]
+    assert all(match for match, _ in matches), result.stdout
+    return [(m["rule"], m["item"], message) for m, message in matches if m]
 
 
 NO_MATERIAL = (
@@ -5428,7 +5453,9 @@ STATUSES_OF_A_BRIEF = pytest.mark.parametrize("status", ["open", "frozen 2026-10
         (("",), [NO_MATERIAL]),
         (("none", "notes.md"), [NONE_BESIDE_A_FILE]),
         (("notes.md", "none"), [NONE_BESIDE_A_FILE]),
+        (("None", "notes.md"), [NONE_BESIDE_A_FILE]),
         (("none",), []),
+        (("None",), []),
         (("body.md", "appendix-a.md"), []),
     ],
 )
@@ -5506,6 +5533,28 @@ def test_a_source_extracted_from_an_unlisted_file_is_one_defect_naming_item_and_
             'extracted from body.md, "so "AB," then BA" (A); extracted from b.md, "b" (B)',
             ["b.md"],
         ),
+        # nor does a passage that ends in a digit
+        (
+            'extracted from body.md, "groups of 24" in Design; extracted from b.md, "b" (B)',
+            ["b.md"],
+        ),
+        (
+            'extracted from body.md, "groups of 24". Extracted from b.md, "b" (B)',
+            ["b.md"],
+        ),
+        (
+            'extracted from body.md, "groups of 24" and extracted from b.md, "b" (B)',
+            ["b.md"],
+        ),
+        # the short form, `extracted from` written once
+        ('extracted from body.md, "a" (S1); b.md, "b" (S2)', ["b.md"]),
+        ('extracted from body.md, "a" (S1) and b.md, "b" (S2)', ["b.md"]),
+        ('extracted from body.md, "a" (S1), b.md, "b" (S2)', ["b.md"]),
+        ('extracted from body.md, "a" (S1; S2); my b.md, "b" (S2)', ["my b.md"]),
+        ('extracted from body.md, "groups of 24" in Design; b.md, "b" (B)', ["b.md"]),
+        ('user, round 2 (the order); design.md, "b" (B)', ["design.md"]),
+        # a file named anywhere in the running text, with its passage
+        ('extracted from body.md, "a" (A); also extracted from b.md, "b"', ["b.md"]),
     ],
 )
 def test_every_passage_of_a_source_that_quotes_several_is_checked(
@@ -5550,6 +5599,21 @@ def test_a_partial_answer_extracted_from_an_unlisted_file_is_a_defect(tmp_path):
         'extracted from the design arguments, "phrases from a standard set"',
         "extracted from the invocation arguments",
         'extracted from body.md, "phrases extracted from a corpus, in two sets" (A)',
+        "extracted from body.md, \u201cphrases extracted from a corpus, in two\u201d (A)",
+        "user, round 2 (the phrases extracted from the MacKenzie set)",
+        "user, round 2 (the order; extracted from the MacKenzie set)",
+        "hci-researcher (criteria extracted from Soukoreff 2003)",
+        "hci-researcher, criteria extracted from Soukoreff 2003",
+        'extracted from the conversation, "x"',
+        'extracted from the message, "x"',
+        'extracted from the invoking message, "x y"',
+        'extracted from The Arguments ("x")',
+        'extracted from the conversation, "x y" (first message)',
+        # another passage of the same file, and another source with its words
+        'extracted from body.md, "a" (S1); "b" (S2) and "c" (S3)',
+        'extracted from body.md, "a" (S1); Table 2, "b" (S2)',
+        'extracted from body.md, "a" (S1); user, round 2, "b"',
+        'extracted from body.md, "a" (S1); body.md, "b" (S2)',
     ],
 )
 def test_other_sources_are_unaffected(tmp_path, source):
@@ -5619,6 +5683,18 @@ def test_a_listed_name_covers_no_longer_name():
     assert checker.extracted_files(source, ["notes", "notes, v2.md"]) == [
         "notes, v2.md"
     ]
+
+
+def test_a_file_whose_name_opens_like_the_message_is_a_file():
+    """Issue #408: only the words given to the run are no file."""
+    source = 'extracted from the message log.md, "x" (y)'
+    assert checker.extracted_files(source, []) == ["the message log.md"]
+
+
+def test_a_listed_name_with_a_semicolon_is_one_file():
+    """Issue #408: the second half is not read as a file of its own."""
+    source = 'extracted from a; b.md, "x" (y)'
+    assert checker.extracted_files(source, ["a; b.md"]) == ["a; b.md"]
 
 
 def test_the_material_lines_are_read_in_order():
@@ -6264,7 +6340,23 @@ def test_a_named_path_that_is_no_brief_exits_2(studies):
     for args in (("proposal/draft.md",), ("proposal/draft.md", "--new")):
         result = locate(studies, *args)
         assert result.returncode == 2
-        assert result.stderr == "a brief's path ends in design-brief.md\n"
+        assert result.stderr == "a brief's file name is design-brief.md\n"
+    # a name that only ends so is material, and the message says why
+    renamed = locate(studies, "notes/old-design-brief.md", "--new")
+    assert renamed.returncode == 2
+    assert renamed.stderr == "a brief's file name is design-brief.md\n"
+
+
+def test_a_path_that_cannot_be_read_exits_2(studies):
+    named = "d" * 300 + "/design-brief.md"
+    for args in ((named,), (named, "--new")):
+        result = locate(studies, *args)
+        assert result.returncode == 2
+        assert result.stdout == ""
+        assert result.stderr == f"{named}: cannot read: File name too long\n"
+
+
+SKIPPED = "skipped, no readable `Checklist: experiment-proposal <version>` line\n"
 
 
 def test_a_file_named_design_brief_without_the_header_is_no_brief(studies):
@@ -6274,9 +6366,17 @@ def test_a_file_named_design_brief_without_the_header_is_no_brief(studies):
     binary = studies / "scan" / "design-brief.md"
     binary.parent.mkdir()
     binary.write_bytes(b"\xff\xfe\x00")
-    assert locate(studies).stdout.splitlines() == PROPOSAL_DEFAULTS
+    skipped = [f"{name}/design-brief.md: {SKIPPED}" for name in ("marketing", "scan")]
+    result = locate(studies)
+    assert result.stdout.splitlines() == PROPOSAL_DEFAULTS
+    assert result.stderr == "".join(skipped)
     write_brief(studies, "docs")
-    assert locate(studies).stdout.splitlines() == lines_for("docs")
+    result = locate(studies)
+    assert result.stdout.splitlines() == lines_for("docs")
+    assert result.stderr == "".join(skipped)
+    # relative to the working directory, and not said of a named brief
+    assert f"../scan/design-brief.md: {SKIPPED}" in locate(studies / "docs").stderr
+    assert locate(studies, "docs/design-brief.md").stderr == ""
     # the line in the text of a file, past its header, does not make it one
     other.write_text("# Notes\n\n## A\n\nChecklist: experiment-proposal 0.4.2\n")
     assert locate(studies).stdout.splitlines() == lines_for("docs")
@@ -6287,7 +6387,9 @@ def test_a_tracked_brief_that_was_deleted_is_no_brief(studies):
     gone = write_brief(studies, "docs/a")
     subprocess.run(["git", "-C", str(studies), "add", "."], check=True)
     gone.unlink()
-    assert locate(studies).stdout.splitlines() == PROPOSAL_DEFAULTS
+    result = locate(studies)
+    assert result.stdout.splitlines() == PROPOSAL_DEFAULTS
+    assert result.stderr == ""
     write_brief(studies, "docs/b")
     assert locate(studies).stdout.splitlines() == lines_for("docs/b")
 

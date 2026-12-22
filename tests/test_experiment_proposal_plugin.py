@@ -1325,6 +1325,8 @@ def test_designs_unpinned_rules_are_pinned():
                 "Preserve qualifiers throughout.",
                 "Mark absent decisions `missing`, unsupported ones `weak`.",
                 "Show both passages and ask which governs in its round.",
+                "Write the open brief with entries only for settled items and run the checker.",
+                "and go on only once the question is theirs (an agent run stops here; see Agent run).",
                 "Methodological concerns alone never change extraction.",
                 "Done when every design-tree item has a row and the user has seen the table.",
             ),
@@ -1333,6 +1335,7 @@ def test_designs_unpinned_rules_are_pinned():
             _design_step(3),
             (
                 "Run the frontier report before each round and after updates.",
+                "Ask the whole frontier in order and wait (an agent run does not wait; see Agent run).",
                 "Start each question `Q<n> (item <ID>):` in plain language, glossing technical terms once.",
                 "Keep the old choice until they supply or approve its replacement.",
                 "Item 6.2 keeps the hypothesis or question form fixed by settled 6.1.",
@@ -1353,7 +1356,7 @@ def test_designs_unpinned_rules_are_pinned():
         (
             _design_step(4),
             (
-                "delegate one question per call to `hci-researcher`",
+                "and wherever a recommendation needs HCI judgment, delegate one question per call to `hci-researcher`",
                 "with the question's item ID, relevant excerpts, and a separate fixed list",
             ),
         ),
@@ -1379,6 +1382,7 @@ def test_designs_unpinned_rules_are_pinned():
         (
             _design_step(7),
             (
+                "With the user's approval of the brief, set `Status: frozen <YYYY-MM-DD>`, run the checker again, and commit only when it exits 0:",
                 "without a repository the brief stays `open`, and you name what remains: `git init`, then the freeze.",
                 "Done when the commit exists",
                 "A frozen entry is never edited; a change is an amendment.",
@@ -2121,8 +2125,8 @@ def test_design_reads_several_material_paths_and_nothing_else():
         "Every other argument names the material.",
         (
             "The arguments are several paths only when every one has a slash or a file "
-            "extension, the token `agent` aside; anything else is a single path or an "
-            "idea in words."
+            "extension, the token `agent` and a first path to a brief aside; anything "
+            "else is a single path or an idea in words."
         ),
         "A path with spaces is quoted.",
         (
@@ -2161,8 +2165,8 @@ def test_the_brief_shape_says_every_passage_names_its_file():
     text = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
     entries = text.split("\n## Entries\n", 1)[1].split("\n## ", 1)[0]
     assert (
-        "When a Source quotes several files, every quoted passage names its own file:"
-        in entries
+        "When a Source quotes several files, every quoted passage names its own file. "
+        "Repeat `extracted from <file>` before the passages of each file:" in entries
     )
 
 
@@ -2228,7 +2232,16 @@ def test_the_brief_reference_describes_the_material_lines():
         assert sentence in header, sentence
     entries = text.split("\n## Entries\n", 1)[1].split("\n## ", 1)[0]
     assert '`extracted from the arguments, "<quote>"`' in entries
+    assert (
+        "Words from the invoking message or the conversation before round 1 are "
+        "written in the arguments form too." in entries
+    )
     assert "Name a file as its `Material:` line does." in entries
+    open_items = text.split("\n## Open items\n", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "Use `user, round N`, `extracted from <file>, <location>` or "
+        '`extracted from the arguments, "<quote>"` as source.' in open_items
+    )
 
 
 def test_the_readme_describes_the_material_check():
@@ -2290,8 +2303,8 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
         _skill_text("design").split("## Agent run", 1)[1].split("## Steps", 1)[0]
     )
     first = (
-        "When the first path ends in `design-brief.md`, it is the brief to work on and "
-        "any later paths are material, even when one is another brief."
+        "When the first path's file name is `design-brief.md`, it is the brief to work "
+        "on and any later paths are material, even when one is another brief."
     )
     assert f"{first} Every other argument names the material." in agent_run
     start = _design_step(1)
@@ -2305,8 +2318,8 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
         SEVERAL_BRIEFS,
         "Check every material path",
         (
-            "This stop covers the material paths only, not a first path ending in "
-            "`design-brief.md`."
+            "This stop covers the material paths only, not a first path whose file "
+            "name is `design-brief.md`."
         ),
         (
             "Default a new draft to the printed `draft:` path unless the user names "
@@ -2352,8 +2365,8 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
     inputs = review.split("1. **Inputs.**", 1)[1].split("\n2. **", 1)[0]
     sentences = (
         (
-            "Run `check_proposal.py locate`, followed by the named path when it ends in "
-            "`design-brief.md`, and take the paths from the printed lines."
+            "Run `check_proposal.py locate`, followed by the named path when its file "
+            "name is `design-brief.md`, and take the paths from the printed lines."
         ),
         SEVERAL_BRIEFS,
         "If a named brief does not exist, stop with the script's sentence.",
@@ -2371,6 +2384,14 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
         "note it in the review." in files
     )
     assert "Write only the review and, for picked fixes, the draft." in review
+    assert (
+        "Write the review beside the brief and apply only fixes the user picks by "
+        "number." in review.split("## Files", 1)[0]
+    )
+    assert (
+        'Run `check_proposal.py review "<the review\'s path>" --draft <draft path>` and '
+        "fix every line it reports." in review.split("5. **Write.**", 1)[1]
+    )
 
 
 def test_lit_search_passes_a_named_studys_judged_file_to_every_call():
@@ -2389,8 +2410,8 @@ def test_lit_search_passes_a_named_studys_judged_file_to_every_call():
     need = text.split("1. **The need.**", 1)[1].split("\n2. **", 1)[0]
     sentences = (
         (
-            "Run `check_proposal.py locate`, followed by the named path when it ends in "
-            "`design-brief.md`, and take the paths from the printed lines."
+            "Run `check_proposal.py locate`, followed by the named path when its file "
+            "name is `design-brief.md`, and take the paths from the printed lines."
         ),
         SEVERAL_BRIEFS,
         "If a named brief does not exist, stop with the script's sentence.",
@@ -2403,6 +2424,10 @@ def test_lit_search_passes_a_named_studys_judged_file_to_every_call():
     assert -1 not in places, places
     assert places == sorted(places)
     assert "Keep round output only through `--out <notes>/<file>`" in text
+    assert (
+        "The script reads the study's judged file by default, `--exclude FILE` names "
+        "another, and `--no-exclude` disables filtering for retrieval." in text
+    )
     assert "only for references in the draft at the `draft:` path" in text
 
 
@@ -2476,6 +2501,6 @@ def test_the_readme_shows_a_second_study():
         if line.startswith("| `/experiment-proposal:design`")
     )
     assert (
-        "When the first path ends in `design-brief.md`, it is the brief to work on."
-        in row
+        "When the first path's file name is `design-brief.md`, it is the brief to work "
+        "on." in row
     )

@@ -4,7 +4,12 @@ Issue [#403](https://github.com/eranroseman/research-vault/issues/403) splits `p
 
 ## Measure
 
-Each fragment of the skill is deleted, one at a time, in a scratch copy of the `skills` folder, and the plugin tests that read the skill run with `SKILLS_DIR` set to that copy. A deletion that leaves them green marks an untested fragment. A fragment is a frontmatter line, a heading, or a sentence of the body, split again at each `;` outside a code span. The tests to run are the ones that fail when the skill file is absent, and the unmodified copy must pass.
+Each fragment of the skill is deleted, one at a time, in a scratch copy of the `skills` folder, and the plugin tests that read the skill run with `SKILLS_DIR` set to that copy. A deletion that leaves them green marks an untested fragment. A fragment is a non-empty frontmatter line or a piece of a body line. A body line, a heading or a whole numbered step, is cut in two places:
+
+- After a `.`, `!` or `?` and any run of `"`, `` ` ``, `)` or `*` behind it, where a space follows and then a capital letter, `` ` ``, `"`, `“`, `(`, `*` or `$`. The full stop of a step's number is no cut, so the number stays with the step's first sentence.
+- After `; ` where the number of backticks before it on the line is even, which is outside a code span.
+
+The tests to run are the ones that fail when the skill file is absent, and the unmodified copy must pass.
 
 | Date       | Commit                              | Deletions left green |
 | ---------- | ----------------------------------- | -------------------- |
@@ -12,7 +17,7 @@ Each fragment of the skill is deleted, one at a time, in a scratch copy of the `
 | 2026-12-22 | `54f45f61`, before the new test     | 57 of 178            |
 | 2026-12-22 | `54f45f61` with the new test        | 6 of 178             |
 
-The triage's script was not kept, so its fragments may be cut differently and the first row is not comparable with the others.
+The script that ran the second and third rows is not tracked; the rule above is all of its splitting. The triage's script was not kept, so its fragments may be cut differently and the first row is not comparable with the others.
 
 ## Fragments still untested
 

@@ -27,7 +27,8 @@ directory, as `<key>: <path>`: brief, review, ethics-review, notes and draft.
 They share the folder of the study's design-brief.md, except a draft that the
 brief's `Draft:` line puts elsewhere. With no path it takes the only file of
 that name in the project whose header has the `Checklist:` line, committed or
-not; git-ignored files are not searched. The project is the git repository or,
+not; git-ignored files are not searched, and stderr names each file of that name
+it skips for want of the line. The project is the git repository or,
 outside one, the working directory, without its dot-directories and
 node_modules. With no such file it gives proposal/, the working directory's when
 that folder exists and otherwise the project's, and with several it lists them.
@@ -180,10 +181,30 @@ HEADER_STATUS = re.compile(r"^Status: (open|frozen (\d{4}-\d{2}-\d{2}))$")
 HEADER_VERSION = re.compile(r"^Checklist: experiment-proposal \d+\.\d+\.\d+$")
 MATERIAL = re.compile(r"^Material: (.+)$")
 NO_MATERIAL = "none"
-EXTRACTED = re.compile(r"\bextracted from ", re.IGNORECASE)
 # A quoted passage in a Source. A `"` after a digit is an inch mark unless the
-# location, the next part or the end follows it.
-PASSAGE = re.compile(r'''(?<![^\s(])"(?:[^"]|(?<=\d)"(?!\s*(?:[(;,]|$)))*"''')
+# location, the next part or the end follows it, or the next `"` opens a passage.
+PASSAGE = re.compile(
+    r"""(?<![^\s(])(?:"(?:[^"]|(?<=\d)"(?!\s*(?:[(;,]|$)|[^"]*[\s(]"))*"|“[^”]*”)"""
+)
+# A location, or a note on who supplied what.
+NOTE = re.compile(r"\((?:[^()]|\([^()]*\))*\)")
+# Where a Source, its passages and notes blanked, names a file: `extracted from `
+# opening a part, or before `<name>.<ext>, "` anywhere, and that name alone opening
+# a later part (the short form).
+FILE_NAMED = re.compile(
+    r"""(?:^|;|["”)](?:[.,]|\s+and\b))\s*(?:and\s+)?extracted\ from[ ]
+    |\bextracted\ from\ (?=[^;"“]*\.[a-z]\w*,\ ["“])
+    |(?:;|["”)](?:,|[.,]?\s+and\b))\s*(?:and\s+)?
+     (?![^;"“”]*\bextracted\ from\ |user,\ |hci-researcher[ ,]|design,\ |agent\ run,\ )
+     (?=[^\s;"“”][^;"“”]*\.[a-z]\w*,\ ["“])""",
+    re.IGNORECASE | re.VERBOSE,
+)
+# The words given to the run, in the arguments or a message.
+NOT_A_FILE = re.compile(
+    r"(?:\S.* )?arguments"
+    r"|the (?:\S+ )?(?:arguments|conversation|message)(?![\w/-])(?!.*\.[a-z]\w*$).*",
+    re.IGNORECASE,
+)
 ENTRY = re.compile(r"^### (\d{1,2}\.\d{1,2}) (.+)$")
 ITEM_ID = r"\d{1,2}\.\d{1,2}"
 # In the older list form an ID counts only when it stands alone between commas:
@@ -196,7 +217,9 @@ AMENDMENT = re.compile(
 LIST_GOES_ON = re.compile(
     rf"(?:and )?{ITEM_ID}(?:(?:, and |, | and | & ){ITEM_ID})*(?:[,:;]|$)"
 )
-# Such a title is refused here, or its items would be lost.
+# A title that may go on with it: the report lists `1.5 and 2.0 m distances` too.
+LIST_MAY_GO_ON = re.compile(rf"(?:and )?{ITEM_ID}(?:[,:;]|$| (?:and|&) {ITEM_ID})")
+# A title that does go on is refused here, or its items would be lost.
 AMENDMENT_SEVERAL = re.compile(
     rf"^(\d{{4}}-\d{{2}}-\d{{2}}), items ({ITEM_ID}(?:, {ITEM_ID})* and {ITEM_ID}), "
     rf"(?!{LIST_GOES_ON.pattern})(.+)$"
@@ -649,8 +672,9 @@ def _older_than_shape(version: str, shape: tuple[int, ...] = SHAPE_VERSION) -> b
 
 
 def material_of(header: Sequence[str]) -> list[str]:
-    """The values of the `Material:` lines, in order."""
-    return [match[1].strip() for line in header if (match := MATERIAL.match(line))]
+    """The values of the `Material:` lines, in order; `none` in any case is `none`."""
+    values = [match[1].strip() for line in header if (match := MATERIAL.match(line))]
+    return [NO_MATERIAL if v.lower() == NO_MATERIAL else v for v in values]
 
 
 def material_defects(add: Adder, header: Sequence[str]) -> None:
@@ -671,26 +695,29 @@ def _same_path(name: str) -> str:
 
 
 def extracted_files(source: str, listed: Sequence[str]) -> list[str]:
-    """The file each `extracted from ` outside a quoted passage names, as written.
-    It is the longest listed path that a comma or the end follows, so a listed name
-    may hold commas; otherwise the text up to the quoted passage, else up to the
-    next comma. The arguments are not a file."""
-    masked = PASSAGE.sub(lambda match: " " * len(match[0]), source)
+    """The files a Source names (FILE_NAMED), as written. A name is the longest
+    listed path that a comma or the end follows, so a listed name may hold commas;
+    otherwise the text up to the quoted passage, else up to the next comma. The
+    arguments and the conversation are not a file."""
+
+    def blank(match: re.Match[str]) -> str:
+        return match[0][0] + " " * (len(match[0]) - 2) + match[0][-1]
+
+    masked = NOTE.sub(blank, PASSAGE.sub(blank, source))
     paths = {_same_path(path) for path in listed}
-    marks = list(EXTRACTED.finditer(masked))
-    ends = [mark.start() for mark in marks[1:]] + [len(source)]
     files = []
-    for mark, end in zip(marks, ends, strict=False):
-        text = source[mark.end() : end]
+    at = 0
+    while mark := FILE_NAMED.search(masked, at):
+        text = source[mark.end() :]
         prefixes = [text[: cut.start()] for cut in re.finditer(r",|$", text)]
         name = next((p for p in reversed(prefixes) if _same_path(p) in paths), None)
         if name is None:
-            part = text[: len(masked[mark.end() : end].partition(";")[0])]
-            before, quoted, _ = part.partition(', "')
+            part = text[: len(masked[mark.end() :].partition(";")[0])]
+            before, *quoted = re.split(r', ["“]', part, maxsplit=1)
             name = before if quoted else part.partition(",")[0]
-        name = name.strip()
-        if not name.endswith("arguments"):
-            files.append(name)
+        at = mark.end() + len(name)
+        if not NOT_A_FILE.fullmatch(name.strip()):
+            files.append(name.strip())
     return files
 
 
@@ -3245,7 +3272,7 @@ def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
             if (
                 not named
                 or not placeable.issuperset(named)
-                or LIST_GOES_ON.match(title)
+                or LIST_MAY_GO_ON.match(title)
             ):
                 unplaced.append({"line": number, "heading": heading, "data": data})
             for item_id in placeable.intersection(named):
@@ -3351,8 +3378,8 @@ def _brief_header(path: Path) -> list[str]:
     return header_of(lines, sections_of(lines))
 
 
-def find_briefs(root: Path) -> list[Path]:
-    """Every brief under `root`, relative to it and sorted."""
+def _brief_files(root: Path) -> list[Path]:
+    """Every file under `root` with a brief's name, relative to it and sorted."""
     # -z: git quotes and escapes a non-ASCII path without it
     listed = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     if listed is not None:
@@ -3370,10 +3397,18 @@ def find_briefs(root: Path) -> list[Path]:
     return sorted(
         name
         for name in names
-        if name.name == BRIEF_NAME
-        # empty for a tracked file deleted from the work tree
-        and _checklist_version(_brief_header(root / name)) is not None
+        # a tracked file may be deleted from the work tree
+        if name.name == BRIEF_NAME and os.path.lexists(root / name)
     )
+
+
+def _is_brief(path: Path) -> bool:
+    return _checklist_version(_brief_header(path)) is not None
+
+
+def find_briefs(root: Path) -> list[Path]:
+    """Every brief under `root`, relative to it and sorted."""
+    return [name for name in _brief_files(root) if _is_brief(root / name)]
 
 
 def _recorded_draft(root: Path, brief: str, recorded: str) -> str:
@@ -3401,7 +3436,7 @@ def study_paths(
     else:
         brief = posixpath.normpath(named)
         if posixpath.basename(brief) != BRIEF_NAME:
-            raise ValueError(f"a brief's path ends in {BRIEF_NAME}")
+            raise ValueError(f"a brief's file name is {BRIEF_NAME}")
         if not new and not (root / brief).is_file():
             raise NoBrief(brief)
     folder = posixpath.dirname(brief)
@@ -3423,12 +3458,20 @@ def study_paths(
 
 
 def locate(cwd: Path, named: str | None = None, *, new: bool = False) -> dict[str, str]:
-    """`study_paths` for the project `cwd` is in, every path relative to `cwd`."""
+    """`study_paths` for the project `cwd` is in, every path relative to `cwd`.
+    A search says on stderr which files of a brief's name it skipped."""
     root = project_root(cwd)
 
     def here(path: str) -> str:
         return _relative(root / path, cwd)
 
+    for name in _brief_files(root) if named is None else ():
+        if not _is_brief(root / name):
+            print(
+                f"{here(name.as_posix())}: skipped, no readable "
+                "`Checklist: experiment-proposal <version>` line",
+                file=sys.stderr,
+            )
     # a project in a subfolder of a larger repository keeps its own proposal/
     own = cwd / DEFAULT_FOLDER
     try:
@@ -3448,6 +3491,7 @@ def locate(cwd: Path, named: str | None = None, *, new: bool = False) -> dict[st
 def run_locate(named: str | None, *, new: bool, as_json: bool) -> int:
     try:
         paths = locate(Path.cwd(), named, new=new)
+        missing = not Path(paths["brief"]).is_file()
     except SeveralBriefs as error:
         several = {"several": error.briefs}
         print(json.dumps(several, indent=2, ensure_ascii=False) if as_json else error)
@@ -3455,12 +3499,14 @@ def run_locate(named: str | None, *, new: bool, as_json: bool) -> int:
     except ValueError as error:
         print(error, file=sys.stderr)
         return 2
+    except OSError as error:
+        print(f"{named or '.'}: cannot read: {error.strerror}", file=sys.stderr)
+        return 2
     if as_json:
         print(json.dumps(paths, indent=2, ensure_ascii=False))
         return 0
     for key, path in paths.items():
-        missing = key == "brief" and not Path(path).is_file()
-        print(f"{key}: {path}{' (new)' if missing else ''}")
+        print(f"{key}: {path}{' (new)' if missing and key == 'brief' else ''}")
     return 0
 
 
@@ -3488,7 +3534,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     finder = commands.add_parser("locate")
     finder.add_argument(
-        "path", nargs="?", help=f"a brief's path, ending in {BRIEF_NAME}"
+        "path", nargs="?", help=f"the path of a brief, a file named {BRIEF_NAME}"
     )
     finder.add_argument(
         "--new", action="store_true", help="accept a path with no brief yet"
