@@ -5341,6 +5341,23 @@ def test_the_agent_run_entry_of_issue_386_is_rejected(tmp_path):
     assert any("user, round N" in line for line in lines), result.stdout
 
 
+def test_the_brief_reference_has_a_two_file_source_the_checker_accepts(tmp_path):
+    """Issue #415."""
+    reference = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    examples = re.findall(
+        r"^- Source: extracted from .*; extracted from .*$", reference, re.MULTILINE
+    )
+    assert len(examples) == 1, examples
+    passages = re.findall(
+        r'extracted from ([^,;]+), "[^"]+" \([^)]+\)(?:; |$)', examples[0]
+    )
+    assert passages == ["body.md", "appendix-a.md"]
+    path = tmp_path / "brief.md"
+    path.write_text(mutate(valid_brief(), "- Source: user, round 1", examples[0]))
+    result = run("brief", str(path))
+    assert result.returncode == 0, result.stdout
+
+
 def test_frontier_neighbors_counts_and_waits(tmp_path):
     path = tmp_path / "brief.md"
     text = valid_brief("open")

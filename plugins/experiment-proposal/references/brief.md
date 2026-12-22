@@ -33,6 +33,12 @@ One entry under Decisions per answered design-tree item (the checklist items who
 
 The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes" alone. Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, `design` for this skill's own recommendation, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in. A Source may quote several passages with their locations and names who supplied each part, e.g. `Source: user, round 2 (the criteria); hci-researcher (the screening method)`. Attribute only the user's own words to them. When extracting without a stated contingency write `Would change if: Not stated in the material.`
 
+When a Source quotes several files, every quoted passage names its own file:
+
+```markdown
+- Source: extracted from body.md, "Each participant uses both keyboards, in one of two orders." (Design); extracted from appendix-a.md, "Two orders are all two conditions allow." (Order list)
+```
+
 `Status:` is one of three words:
 
 - `settled`: the user decided. An accepted recommendation to revisit after the pilot stays settled with the condition under `Would change if`.

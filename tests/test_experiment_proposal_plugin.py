@@ -125,7 +125,11 @@ DESCRIPTIONS = {
     "lit-search": "Searches scholarly indexes and snowballs from seed DOIs for a literature review's sources, appending judged records to proposal/notes/lit-search-judged.txt.",
     "the-ethics-board": "Rehearses an ethics-committee review of the study and writes proposal/ethics-review.md.",
 }
-ARGUMENT_HINT = "[agent] [path or need]"
+ARGUMENT_HINTS: dict[str, str] = {
+    "design": "[agent] [path ...] or [need]",
+    "review": "[agent] [path or need]",
+    "lit-search": "[agent] [path or need]",
+}
 
 
 @pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
@@ -152,7 +156,7 @@ def test_skill_frontmatter_disables_model_invocation_and_says_what_it_does(
     )
     assert raw["description"].rstrip().endswith('"')
     if skill_dir.name in OWN_SKILLS:
-        assert data.get("argument-hint") == ARGUMENT_HINT
+        assert data.get("argument-hint") == ARGUMENT_HINTS[skill_dir.name]
         assert set(data) == {
             "name",
             "description",
@@ -1949,3 +1953,73 @@ def test_the_readme_names_the_report_of_current_decisions():
         ),
     ):
         assert sentence in text, sentence
+
+
+def test_design_reads_several_material_paths_and_nothing_else():
+    """Issue #415."""
+    design = _skill_text("design")
+    agent_run = design.split("## Agent run", 1)[1].split("## Steps", 1)[0]
+    for sentence in (
+        "/experiment-proposal:design agent body.md appendix-a.md",
+        "Every other argument names the material.",
+        (
+            "The arguments are several paths only when every one has a slash or a file "
+            "extension, the token `agent` aside; anything else is a single path or an "
+            "idea in words."
+        ),
+        "A path with spaces is quoted.",
+        (
+            "On a host that passes no arguments (Codex), the files named in the message "
+            "are read by the same rule"
+        ),
+    ):
+        assert sentence in agent_run, sentence
+    start = _design_step(1)
+    for sentence in (
+        (
+            "Check every material path the arguments or the message name before reading "
+            "any. If nothing exists at one, stop in either mode, write no brief and say: "
+            '"No material at <path as given>; name a path that exists." With several '
+            "paths, say the sentence once for every missing path."
+        ),
+        # Issue #415 leaves the folder rule of a single path as it was.
+        (
+            "Read the material the arguments or the user name and the folder it points "
+            "at, and nothing else in the project. With several paths, read those files "
+            "and nothing else in the project: the folder rule is for a single path."
+        ),
+    ):
+        assert sentence in start, sentence
+    assert (
+        "each with file and heading or line; every quoted passage names its own file."
+        in _design_step(2)
+    )
+    # The subagent gets excerpts, never the list of files.
+    assert "relevant excerpts" in _design_step(4)
+    assert "Use the supplied passages and no project files" in _design_step(4)
+
+
+def test_the_brief_shape_says_every_passage_names_its_file():
+    """Issue #415. The checker tests run the two-file example."""
+    text = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    entries = text.split("\n## Entries\n", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "When a Source quotes several files, every quoted passage names its own file:"
+        in entries
+    )
+
+
+def test_the_readme_shows_design_with_several_material_paths():
+    """Issue #415."""
+    text = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    row = next(
+        line
+        for line in text.splitlines()
+        if line.startswith("| `/experiment-proposal:design`")
+    )
+    assert (
+        "Takes one material path or several, a path with spaces quoted; with several "
+        "it reads those files and nothing else in the project." in row
+    )
+    assert 'claude -p "/experiment-proposal:design agent body.md appendix-a.md"' in text
+    assert "in Codex, name the files in the message" in text
