@@ -1012,7 +1012,7 @@ def _words(path: Path) -> int:
 
 
 WORD_BUDGETS = {
-    "skills/design/SKILL.md": 1800,
+    "skills/design/SKILL.md": 1850,
     "skills/review/SKILL.md": 1300,
     "skills/lit-search/SKILL.md": 900,
     "references/brief.md": 750,
@@ -1089,6 +1089,25 @@ def test_the_second_replay_set_misses_are_ruled_in_the_text():
     # not H2's, and the 7.6 gap left out the rating's operational definition.
     assert "what is missing is named clause by clause and one by one" in checklist
     assert "every missing required detail, as the checklist reads `each`" in extract
+
+
+def test_a_refinement_of_the_users_words_is_flagged_under_the_question():
+    # Scenario 2 interactive at 86d0e68a: a recommendation on item 7.7 split
+    # "the same phrase set" between the two keyboard blocks and kept the
+    # user's words, so a bare yes would have changed how they are carried out
+    # with nothing under the question to say so.
+    design = _skill_text("design")
+    rounds = design.split("3. **Rounds.**", 1)[1].split(
+        "4. **The HCI researcher.**", 1
+    )[0]
+    rule = (
+        "When a recommendation says how a settled choice or a confirmed part is "
+        "carried out beyond the user's words, add "
+        '`Refines what you wrote: "<their words>"` and the detail a yes adds.'
+    )
+    assert rule in rounds
+    concerns = "outside anything a yes accepts. "
+    assert concerns + rule in rounds
 
 
 def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
