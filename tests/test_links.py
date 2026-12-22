@@ -1,3 +1,4 @@
+import time
 from pathlib import Path
 
 import pytest
@@ -1101,3 +1102,27 @@ def test_a_normalised_path_link_carries_no_stale_path_after_a_re_key(tmp_path):
         "[literature/smith2021](/literature/smith2021.md) "
         "[/literature/smith2021 > ^c-1](/literature/smith2021.md#^c-1)\n"
     )
+
+
+# --- the line-field mask's cost (#272) --------------------------------------
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        " " * 20_000,
+        "- " + " " * 20_000,
+        "\t" * 20_000 + "x",
+        "1. " + " " * 20_000 + ":",
+    ],
+    ids=["spaces", "list-marker", "tabs-then-text", "ordered-then-colon"],
+)
+def test_the_line_field_mask_reads_a_long_blank_run_in_linear_time(tmp_path, line):
+    """The whitespace prefix and the key both matched spaces, so 20,000 of
+    them took 2.7 s on an idle machine. Linear is milliseconds; the bound
+    leaves a loaded one room."""
+    index = _index(tmp_path)
+    started = time.perf_counter()
+    out, problems = links.normalize(line + "\n", index, source="projects/a.md")
+    assert time.perf_counter() - started < 1
+    assert (out, problems) == (line + "\n", [])

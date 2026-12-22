@@ -404,7 +404,12 @@ _NOT_LINE_END = re.compile(r"[^\r\n]")
 # A value may hold `[[…]]`, and a markdown link's brackets or parentheses
 # one level deep. `claims.FIELD_RE`, the claim readers' narrower spelling,
 # is frozen and masked beside these, never widened.
-_LINE_FIELD = r"^[ \t]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?[^:\n\[\]()`]+?::[^\n]*"
+# A line's key starts with no space: were it to match the prefix's spaces too,
+# a long blank run would be scanned once for every way to split it.
+_LINE_FIELD = (
+    r"^[ \t]*(?:[-*+][ \t]+|\d+[.)][ \t]+)?"
+    r"[^ \t:\n\[\]()`][^:\n\[\]()`]*?::[^\n]*"
+)
 _BRACKET_FIELD = r"\[[^\[\]()`:\n]+::(?:[^\[\]\n]|\[\[[^\[\]\n]*\]\]|\[[^\[\]\n]*\])*\]"
 _PAREN_FIELD = r"\([^\[\]()`:\n]+::(?:[^()\n]|\([^()\n]*\))*\)"
 _INLINE_FIELD = re.compile(
