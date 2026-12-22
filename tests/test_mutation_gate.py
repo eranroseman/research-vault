@@ -12,6 +12,7 @@ import argparse
 import ast
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -436,6 +437,7 @@ def test_changed_modules_lists_modified_core_files(tmp_path: Path):
     git("config", "user.name", "t")
     (repo / "research_vault" / "x.py").write_text("A = 1\n", encoding="utf-8")
     (repo / "research_vault" / "__init__.py").write_text("", encoding="utf-8")
+    (repo / "pyproject.toml").write_text(COPYING_CONFIG, encoding="utf-8")
     git("add", ".")
     git("commit", "-q", "-m", "base")
     git("checkout", "-q", "-b", "feature")
@@ -456,6 +458,9 @@ def test_changed_modules_aborts_with_the_command_when_base_does_not_resolve(
     repo = tmp_path / "repo"
     repo.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True, capture_output=True)
+    (repo / "pyproject.toml").write_text(COPYING_CONFIG, encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "base"], cwd=repo, check=True)
 
     with pytest.raises(mutation_gate.GitCommandError) as caught:
         changed_modules("no-such-ref", cwd=repo)
@@ -466,6 +471,14 @@ def test_changed_modules_aborts_with_the_command_when_base_does_not_resolve(
     assert "\n" not in message
     assert isinstance(caught.value, mutation_gate.GateAbortError)
     assert isinstance(caught.value.__cause__, subprocess.CalledProcessError)
+
+
+# A [tool.mutmut] table with one also_copy directory and one file.
+COPYING_CONFIG = """\
+[tool.mutmut]
+source_paths = [ "research_vault" ]
+also_copy = [ "hooks", "README.md" ]
+"""
 
 
 def _dirty_repo(tmp_path: Path) -> Path:
@@ -484,6 +497,10 @@ def _dirty_repo(tmp_path: Path) -> Path:
     git("config", "user.name", "t")
     (repo / "research_vault" / "x.py").write_text("A = 1\n", encoding="utf-8")
     (repo / "research_vault" / "__init__.py").write_text("", encoding="utf-8")
+    (repo / "pyproject.toml").write_text(COPYING_CONFIG, encoding="utf-8")
+    (repo / "hooks").mkdir()
+    (repo / "hooks" / "guard.py").write_text("B = 1\n", encoding="utf-8")
+    (repo / "README.md").write_text("read me\n", encoding="utf-8")
     git("add", ".")
     git("commit", "-q", "-m", "base")
     (repo / "research_vault" / "x.py").write_text("A = 2\n", encoding="utf-8")
@@ -544,6 +561,40 @@ def test_the_refusal_sees_an_unstaged_modification(tmp_path: Path):
     with pytest.raises(mutation_gate.DirtyTreeError) as caught:
         mutation_gate._refuse_dirty_tree(repo)
     assert "research_vault/x.py" in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "relpath",
+    [
+        "pyproject.toml",  # copied by mutmut on its own account
+        "hooks/guard.py",  # an also_copy directory
+        "README.md",  # an also_copy file
+    ],
+)
+@pytest.mark.parametrize("dirt", ["unstaged", "staged", "untracked"])
+def test_the_refusal_covers_everything_mutmut_copies(tmp_path: Path, relpath, dirt):
+    """#168: mutmut measures source_paths, tests/, pyproject.toml and every
+    also_copy entry, so an uncommitted edit to any of them can turn a survivor
+    into a kill on a state `main` never has. The set is mutmut's own
+    configuration, not a list restated in the gate."""
+    repo = _committed_repo(tmp_path)
+    path = repo / relpath
+    if dirt == "untracked":
+        subprocess.run(["git", "rm", "-q", "--cached", relpath], cwd=repo, check=True)
+        subprocess.run(["git", "commit", "-q", "-m", "untrack"], cwd=repo, check=True)
+    else:
+        path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    if dirt == "staged":
+        subprocess.run(["git", "add", relpath], cwd=repo, check=True)
+
+    with pytest.raises(mutation_gate.DirtyTreeError, match=re.escape(relpath)):
+        mutation_gate._refuse_dirty_tree(repo)
+
+
+def test_the_refusal_ignores_a_file_mutmut_does_not_copy(tmp_path: Path):
+    repo = _committed_repo(tmp_path)
+    (repo / "notes.md").write_text("scratch\n", encoding="utf-8")
+    mutation_gate._refuse_dirty_tree(repo)  # no raise
 
 
 def test_gate_main_aborts_on_a_dirty_tree(tmp_path: Path, monkeypatch, capsys):

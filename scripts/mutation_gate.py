@@ -6,9 +6,11 @@ Invoked explicitly as `python scripts/mutation_gate.py` — no shebang on purpos
 Gate mode (default): mutation-test the research_vault modules changed since
 --base, fail (exit 1) on any survivor whose key is absent from the committed
 baseline. The gate SELECTS from commits (`<base>...HEAD`) and MEASURES the
-working tree (mutmut copies it; _tree_digest hashes it), so both modes refuse
-a dirty research_vault/ or tests/ tree up front -- an uncommitted edit would
-otherwise measure nothing and read as a pass (#133).
+working tree, so both modes refuse up front an uncommitted change to anything
+mutmut copies into mutants/ (source_paths, tests/, pyproject.toml, every
+also_copy entry -- read from mutmut's own configuration) -- such an edit would
+otherwise measure nothing and read as a pass (#133), or change a verdict the
+committed tree would not give (#168).
 --update-baseline: measure every research_vault module and rewrite the
 baseline file with every current survivor; REFUSES to write if any module did
 not measure cleanly (a module mutmut did not finish has no survivor list, and an
@@ -272,10 +274,10 @@ class GitCommandError(GateAbortError):
 
 
 class DirtyTreeError(GateAbortError):
-    """research_vault/ or tests/ carries an uncommitted change. Gate mode
-    selects modules from `<base>...HEAD` while mutmut copies and _tree_digest
-    hashes the working tree, so an uncommitted edit measures nothing and would
-    read as a pass; --update-baseline has the same exposure (#133)."""
+    """Something mutmut copies carries an uncommitted change. Gate mode
+    selects modules from `<base>...HEAD` while mutmut measures the working
+    tree, so an uncommitted edit measures nothing and would read as a pass,
+    or skews a verdict; --update-baseline has the same exposure (#133, #168)."""
 
 
 class ModuleParseError(GateAbortError):
@@ -446,9 +448,21 @@ def _git_failure(error: subprocess.CalledProcessError) -> GitCommandError:
     )
 
 
+def _measured_paths(cwd: Path) -> list[str]:
+    """What mutmut copies into mutants/ and measures there, from the
+    configuration it reads itself: source_paths plus also_copy, to which its
+    loader adds tests/, pyproject.toml and its other defaults. Loaded afresh
+    because Config.get() is a process singleton bound to the first cwd."""
+    from mutmut.configuration import _load_config
+
+    with contextlib.chdir(cwd):
+        config = _load_config()
+    return sorted({str(path) for path in (*config.source_paths, *config.also_copy)})
+
+
 def _refuse_dirty_tree(cwd: Path) -> None:
     """Both modes, before anything is selected or measured: any status line
-    under the source trees is a refusal naming the paths. `--untracked-files=
+    under the paths mutmut copies is a refusal naming the paths. `--untracked-files=
     all` because plain `git status` honours `status.showUntrackedFiles=no`, a
     large-repo performance setting a user may carry in `~/.gitconfig`: without
     the option an untracked module prints no status line and the gate proceeds,
@@ -462,7 +476,7 @@ def _refuse_dirty_tree(cwd: Path) -> None:
                 "--porcelain",
                 "--untracked-files=all",
                 "--",
-                *SOURCE_TREES,
+                *_measured_paths(cwd),
             ],
             capture_output=True,
             text=True,
@@ -473,11 +487,10 @@ def _refuse_dirty_tree(cwd: Path) -> None:
         raise _git_failure(error) from error
     dirty = [line[3:] for line in status.splitlines() if line.strip()]
     if dirty:
-        trees = " and ".join(f"{tree}/" for tree in SOURCE_TREES)
         raise DirtyTreeError(
-            f"uncommitted changes under {trees}: {', '.join(dirty)} -- commit "
-            "first: the gate selects modules from <base>...HEAD and measures "
-            "the working tree"
+            f"uncommitted changes in what mutmut copies: {', '.join(dirty)} -- "
+            "commit first: the gate selects modules from <base>...HEAD and "
+            "measures the working tree"
         )
 
 
