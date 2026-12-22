@@ -8,6 +8,7 @@ import importlib.util
 import io
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import urllib.request
@@ -1050,3 +1051,319 @@ def test_the_vendored_fetch_opens_with_the_dblp_challenge_jar():
             if isinstance(h, urllib.request.HTTPCookieProcessor)
         ]
         assert jars == [common._JAR]
+
+
+# --------------------------------------------------------------------------
+# Issue #414: seed-bib puts a library's records in the judged file
+# --------------------------------------------------------------------------
+
+_LIBRARY = "library | already in the library"
+_BIB = """@article{doe2024,
+  title = {A title split across lines: with a colon},
+  doi = {10.1000/xyz123},
+  year = 2024,
+  month = jan,
+}
+"""
+
+
+@pytest.fixture
+def seed(tmp_path, capsys):
+    """Runs seed-bib over .bib text; returns the exit code, the judged file's
+    text and stderr. The judged file keeps its content between runs."""
+    judged = tmp_path / "judged.txt"
+    judged.touch()
+
+    def run(text, ledger=None):
+        if ledger is not None:
+            judged.write_text(ledger, encoding="utf-8")
+        bib = tmp_path / "library.bib"
+        bib.write_text(text, encoding="utf-8")
+        capsys.readouterr()
+        code = wrapper.main(["seed-bib", str(bib), "--exclude", str(judged)])
+        return code, judged.read_text(encoding="utf-8"), capsys.readouterr().err
+
+    run.judged = judged
+    return run
+
+
+@pytest.mark.parametrize(
+    "returned",
+    [
+        {"title": "Another title", "DOI": "10.1000/XYZ123"},
+        {"title": "A Title Split across Lines: With a Colon"},
+    ],
+    ids=["by DOI", "by title"],
+)
+def test_an_entry_gets_one_line_per_key(seed, monkeypatch, capsys, returned):
+    """Issue #414: excluded whichever way an index returns it."""
+    code, text, err = seed(_BIB)
+    assert code == 0
+    assert text.splitlines() == [
+        f"10.1000/xyz123 | {_LIBRARY}",
+        f"A title split across lines: with a colon | {_LIBRARY}",
+    ]
+    assert err == (
+        "seed-bib: 1 entries read, 2 lines added, 0 entries already present, "
+        "0 entries skipped\n"
+    )
+    record = {"_source": "crossref", **returned}
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: [record])
+    assert wrapper.main(["search", "q", "--exclude", str(seed.judged)]) == 1
+    assert "(after exclude: 0)" in capsys.readouterr().err
+
+
+def test_library_lines_never_count_toward_the_target(seed, federate, capsys):
+    """Issue #414: 25 library entries leave a target of 20 open."""
+    bib = "".join(
+        f"@book{{b{n}, title = {{Library book {n}}}, doi = {{10.1/b{n}}}}}\n"
+        for n in range(25)
+    )
+    code, text, _ = seed(bib, "# target: 20\n")
+    assert code == 0
+    assert text.count(_LIBRARY) == 50
+    judge = ["--exclude", str(seed.judged)]
+    assert wrapper.main(["search", "q", *judge, "--judge"]) == 0
+    round_id = _round_id(capsys.readouterr().err)
+    verdicts = '[["kept", "claim"], ["rejected", "scope"]]'
+    assert wrapper.main(["record-round", *judge, "--round", round_id, verdicts]) == 0
+    assert capsys.readouterr().err.endswith(
+        "2 records (1 kept, 1 rejected); target 20, 19 left\n"
+    )
+
+
+def test_a_library_source_the_draft_cites_counts_once(seed, federate, capsys):
+    """Issue #414: its kept line and its library lines make one kept source."""
+    kept = "10.1000/xyz123 | kept | already in the draft\n"
+    code, text, _ = seed(_BIB, f"# target: 2\n{kept}")
+    assert code == 0
+    assert text.splitlines()[1:] == [
+        kept.strip(),
+        f"A title split across lines: with a colon | {_LIBRARY}",
+    ]
+    # the kept line may also follow the library's line for the same key
+    seed.judged.write_text(f"# target: 2\n10.1000/xyz123 | {_LIBRARY}\n{kept}")
+    judge = ["--exclude", str(seed.judged)]
+    assert wrapper.main(["search", "q", *judge, "--judge"]) == 0
+    round_id = _round_id(capsys.readouterr().err)
+    verdict = '[["kept", "claim"]]'
+    assert wrapper.main(["record-round", *judge, "--round", round_id, verdict]) == 0
+    assert "(2 kept, 0 rejected); target 2, 0 left" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("field", "plain"),
+    [
+        ("title = {{The} {HCI} of {S}wipe Keyboards}", "The HCI of Swipe Keyboards"),
+        ('title = "Caf{\\\'e} Te{\\"u}fel"', "Café Teüfel"),
+        ("title = {A title\n   wrapped over lines}", "A title wrapped over lines"),
+        ("TITLE={Caf\\'{e} na\\\"{\\i}ve \\'\\i}", "Café naïve í"),
+        ("title = {Fa\\c{c}ade, \\v{S}koda, \\c c, \\~n}", "Façade, Škoda, ç, ñ"),
+        ("title = {Stra{\\ss}e, S\\o ren, {\\AA}rhus}", "Straße, Søren, Århus"),
+        ("title = {Cafe\u0301 \\& \\emph{bar}~100\\%}", "Café & bar 100%"),
+        ("title = {{A {``B''} C}}", "A ``B'' C"),
+        ("title = 1984", "1984"),
+    ],
+)
+def test_titles_match_their_plain_form(field, plain):
+    """Issue #414: braces, accents, delimiters and line wraps do not matter."""
+    records, skipped = wrapper.read_bib(f"@article{{k, {field}, booktitle = {{No}}}}")
+    assert skipped == []
+    assert [record["title"] for record in records] == [plain]
+
+
+@pytest.mark.parametrize(
+    "doi",
+    [
+        "10.1/x1",
+        "doi:10.1/x1",
+        "DOI: 10.1/X1",
+        "https://doi.org/10.1/x1",
+        "http://dx.doi.org/10.1/x1",
+    ],
+)
+def test_dois_match_however_written(doi):
+    """Issue #414."""
+    records, skipped = wrapper.read_bib(f"@article{{k, doi = {{{doi}}}}}")
+    assert skipped == []
+    assert [record["doi"] for record in records] == ["10.1/x1"]
+
+
+def test_a_doi_with_an_escaped_underscore_is_read_and_a_non_doi_is_reported():
+    records, _ = wrapper.read_bib(
+        "@article{a, doi = {10.1007/978-1{\\_}2}}\n@article{b, title = {B}, doi = {n/a}}"
+    )
+    assert [record["doi"] for record in records] == ["10.1007/978-1_2", None]
+    assert records[0]["unread"] is None
+    assert records[1]["unread"] == "b: unreadable doi"
+
+
+def test_comment_preamble_and_string_yield_no_records():
+    """Issue #414: nor does an entry inside a comment, or text between entries."""
+    text = """Exported by hand, a@example.org
+@comment{jabref-meta: {x}; @article{old, title = {Old}}}
+@PREAMBLE{ "\\newcommand{\\noop}[1]{}" }
+@string{chi = "Proceedings, title = {No}"}
+@string(uist = "Symposium")
+@article(paren, title = "In (parentheses)", journal = chi # " 2024")
+"""
+    assert wrapper.read_bib(text) == (
+        [{"doi": None, "title": "In (parentheses)", "unread": None}],
+        [],
+    )
+
+
+def test_a_second_run_adds_nothing_and_an_existing_verdict_stays(seed):
+    """Issue #414: existing lines are preserved, one without a line end too."""
+    ledger = "# target: 20\r\n10.1000/xyz123 | rejected | off topic"
+    code, first, _ = seed(_BIB, ledger)
+    assert code == 0
+    assert first.splitlines() == [
+        *ledger.splitlines(),
+        f"A title split across lines: with a colon | {_LIBRARY}",
+    ]
+    written = seed.judged.read_bytes()
+    code, _, err = seed(_BIB + _BIB)
+    assert code == 0
+    assert seed.judged.read_bytes() == written
+    assert "2 entries read, 0 lines added, 2 entries already present" in err
+
+
+def test_a_title_with_the_field_separator_or_a_hash_keeps_its_line(seed):
+    """Issue #414: such a key is quoted as the managed rounds quote it."""
+    bib = "@misc{a, title = {Swipe | tap keyboards}}\n@misc{b, title = {\\#CHI at 40}}"
+    code, text, _ = seed(bib)
+    assert code == 0
+    lines = text.splitlines()
+    assert lines[0] == rf'"Swipe \u007c tap keyboards" | {_LIBRARY}'
+    assert wrapper.ledger_statuses(lines) == ["library", "library"]
+    assert wrapper.read_exclude(lines)[1] == {"swipe tap keyboards", "chi at 40"}
+    assert "0 lines added, 2 entries already present" in seed(bib)[2]
+
+
+def test_a_pending_round_stops_the_seed_with_exit_2_and_no_write(
+    seed, federate, capsys
+):
+    """Issue #414: recording that round would drop a verdict the .bib pre-empts."""
+    assert wrapper.main(["search", "q", "--exclude", str(seed.judged), "--judge"]) == 0
+    pending = wrapper.pending_path(seed.judged).read_bytes()
+    code, text, err = seed(_BIB)
+    assert (code, text) == (2, "")
+    assert "pending judgments: use record-round before seed-bib" in err
+    assert wrapper.pending_path(seed.judged).read_bytes() == pending
+
+
+def test_the_seed_holds_the_lock_across_an_atomic_replace(seed, monkeypatch, capsys):
+    """Issue #414."""
+    original = Path.replace
+    replaced = []
+
+    def competing(source, target):
+        replaced.append(target)
+        with (
+            pytest.raises(BlockingIOError, match="in use"),
+            wrapper.judge_lock(seed.judged),
+        ):
+            pass
+        return original(source, target)
+
+    monkeypatch.setattr(Path, "replace", competing)
+    assert seed(_BIB)[0] == 0
+    assert replaced == [seed.judged]
+    with wrapper.judge_lock(seed.judged):
+        code, _, err = seed("@misc{n, title = {New}}")
+    assert code == 2
+    assert f"judged file in use: {seed.judged}" in err
+
+
+def test_a_missing_bib_or_judged_file_exits_2_naming_it(tmp_path, monkeypatch, capsys):
+    """Issue #414: nothing is created or changed, a lock file included."""
+    monkeypatch.chdir(tmp_path)
+    judged = tmp_path / "judged.txt"
+    judged.write_text("A | kept | seed\n")
+    good = tmp_path / "good.bib"
+    good.write_text(_BIB)
+    latin = tmp_path / "latin.bib"
+    latin.write_bytes(b"@misc{a, title = {Caf\xe9}}")
+    before = {path: path.read_bytes() for path in tmp_path.iterdir()}
+    for bib, ledger, named in (
+        ("missing.bib", judged, "missing.bib: cannot read"),
+        (latin, judged, f"{latin}: cannot read"),
+        (tmp_path, judged, f"{tmp_path}: cannot read"),
+        (good, "missing.txt", "missing.txt: cannot read"),
+    ):
+        assert wrapper.main(["seed-bib", str(bib), "--exclude", str(ledger)]) == 2
+        assert named in capsys.readouterr().err
+    assert wrapper.main(["seed-bib", str(good)]) == 2
+    assert str(wrapper.DEFAULT_JUDGED) in capsys.readouterr().err
+    assert {path: path.read_bytes() for path in tmp_path.iterdir()} == before
+
+
+def test_seed_bib_uses_the_default_judged_file(judged_project, capsys):
+    """Issue #414: the same default as the other commands."""
+    Path("library.bib").write_text("@misc{n, title = {New}}")
+    assert wrapper.main(["seed-bib", "library.bib"]) == 0
+    assert judged_project.read_text().endswith(f"\nNew | {_LIBRARY}\n")
+
+
+def test_malformed_entries_are_reported_and_the_rest_is_read(seed):
+    """Issue #414 and the plan's Review Focus 2: a title that cannot be read
+    costs an entry its title line only; the DOI line is still written."""
+    code, text, err = seed(
+        """@article{joined, title = "A" # " B"}
+@article{macro, title = sometitle}
+@article{unclosed, title = {Never closed, doi = {10.1/unclosed},
+}
+@article{withdoi, title = sometitle, doi = {10.1/withdoi}, month = jan}
+@article{good, title = {Good}, month = jan}
+"""
+    )
+    assert code == 0
+    assert text.splitlines() == [f"10.1/withdoi | {_LIBRARY}", f"Good | {_LIBRARY}"]
+    assert "2 entries read, 2 lines added" in err
+    assert "3 entries skipped" in err
+    lines = err.splitlines()
+    assert "seed-bib: skipped joined: unreadable title" in lines
+    assert "seed-bib: skipped macro: unreadable title" in lines
+    assert "seed-bib: skipped unclosed: unbalanced or malformed" in lines
+    assert "seed-bib: withdoi: unreadable title" in lines
+
+
+@pytest.mark.parametrize(
+    ("bad", "message"),
+    [
+        ("@misc{k, title = {Never closed", "k: unbalanced or malformed"),
+        ('@misc{k, title = "No end, year = {2020}}', "k: unbalanced or malformed"),
+        ("@misc{k, title = {A}, year = 2020", "k: unbalanced or malformed"),
+        ("@misc{k, title = {A}}, doi = {10.1/x}}", "k: unbalanced or malformed"),
+        ("@misc{k, year = 2020}", "k: no DOI and no title"),
+        ("@misc{title = {{}}}", "line 2: no DOI and no title"),
+    ],
+)
+def test_a_skipped_entry_is_named_and_the_next_one_is_read(bad, message):
+    """Issue #414."""
+    records, skipped = wrapper.read_bib(f"\n{bad}\n@misc{{good, title = {{Good}}}}\n")
+    assert skipped == [message]
+    assert [record["title"] for record in records] == ["Good"]
+
+
+def test_an_exact_title_search_still_returns_a_library_source(seed, federate, capsys):
+    """Issue #414."""
+    assert seed("@misc{s, title = {Second {T}itle}}")[0] == 0
+    command = ["search", "second title", "--exclude", str(seed.judged)]
+    assert wrapper.main(command) == 0
+    captured = capsys.readouterr()
+    assert SECOND["title"] in [r["title"] for r in yaml.safe_load(captured.out)]
+    assert 'kept "Second Title" despite the exclude' in captured.err
+
+
+def test_seed_bib_makes_no_network_call(seed, monkeypatch):
+    """Issue #414."""
+
+    def blocked(*args, **kwargs):
+        pytest.fail("seed-bib opened a socket")
+
+    monkeypatch.setattr(socket, "socket", blocked)
+    monkeypatch.setattr(socket, "create_connection", blocked)
+    monkeypatch.setattr(wrapper.common, "_get", blocked)
+    assert seed(_BIB)[0] == 0

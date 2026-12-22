@@ -10,6 +10,7 @@ Usage:
                  [--exclude FILE | --no-exclude] [--compact | --full] [--out FILE] [--judge]
 
     litsearch.py record-round [--exclude FILE] --round ID '[["kept", "reason"], ...]'
+    litsearch.py seed-bib <file.bib> [--exclude FILE]
 
 The records go to stdout as CSL-YAML with every string a double-quoted JSON
 scalar, each character outside YAML's printable set, and the line breaks NEL,
@@ -25,11 +26,21 @@ exclusion reads only the first field: every record whose DOI or title it holds
 is dropped, except, in search mode, a record whose title is the query itself
 (compared normalized): that search is the title lookup for a source's DOI, and
 the source is in the judged file by its title. A managed round also reads the
-second field: each `kept` counts toward the target. --out writes the records to
+second field: each `kept` counts toward the target. A third status, `library`,
+marks a source the user's library already holds: it is excluded like the rest
+and counts as neither kept nor rejected. --out writes the records to
 that file instead.
 With --judge and a judged file, save the candidate order and print a round ID.
 Run record-round with that ID and one verdict and reason per candidate before
 the next round. A lock file beside the judged ledger coordinates these calls.
+
+seed-bib reads a .bib file, with no network call, and appends to the judged file
+one line per key an entry has, its DOI and its title in plain text:
+`<DOI or title> | library | already in the library`. A key the file already
+holds keeps its line. Stderr names each entry skipped (unbalanced, or neither
+key readable) and each key left out of an entry that has another, then prints
+`seed-bib: N entries read, N lines added, N entries already present, N entries
+skipped`.
 
 Stderr reports `exclude: <path>` or `exclude: none`, the vendored scripts'
 own notes verbatim, then one line per index `<index>(<returned>, <kept>) query="<query>"`, the line
@@ -38,9 +49,11 @@ when that index refused a search, `kept "<title>" despite the exclude: it is
 the title searched for` for each record the exception keeps, and
 `candidates: N (after exclude: M)`.
 
-Exit 0: records printed or written. Exit 1: no record left, the round added
+Exit 0: records printed or written, or the .bib read, skipped entries
+included. Exit 1: no record left, the round added
 nothing. Exit 2: a file could not be read or written, the arguments were
-malformed, or the interpreter is older than 3.11. Exit 3: the target
+malformed, a pending round or another call blocks this one, or the interpreter
+is older than 3.11. Exit 3: the target
 is filled and no managed round was started.
 """
 
@@ -56,6 +69,7 @@ import secrets
 import stat
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
@@ -95,6 +109,58 @@ YAML_ESCAPE = re.compile(
 # Half a UTF-16 pair, from a \ud800-style escape in a server's JSON: no
 # character, so no UTF-8 file and no YAML parser holds it; it becomes U+FFFD.
 LONE_SURROGATE = re.compile(r"[\ud800-\udfff]")
+
+LIBRARY = "library"
+# A .bib file: an entry's opening, its key, a field name (or a stray word) and
+# a bare value (a number or an @string macro).
+BIB_ENTRY = re.compile(r"@\s*(\w+)\s*([{(])")
+BIB_KEY = re.compile(r"\s*([^,={}]*?)\s*,")
+BIB_FIELD = re.compile(r"[\s,]*([^\s,@{}()\"#=]+)\s*(=?)\s*")
+BIB_WORD = re.compile(r"[^\s,@{}()\"#=]*")
+BIB_DELIMITER = re.compile(r"[{}()\"]")
+# LaTeX's accent commands, each as the combining mark it stands for.
+ACCENTS = {
+    "`": "\u0300",
+    "'": "\u0301",
+    "^": "\u0302",
+    "~": "\u0303",
+    "=": "\u0304",
+    "u": "\u0306",
+    ".": "\u0307",
+    '"': "\u0308",
+    "r": "\u030a",
+    "H": "\u030b",
+    "v": "\u030c",
+    "d": "\u0323",
+    "c": "\u0327",
+    "k": "\u0328",
+    "b": "\u0331",
+}
+# An accent and its letter, braced or not; a dotless i or j takes it as i or j.
+LATEX_ACCENT = re.compile(
+    r"\\([`'^\"~=.]|[cvHukrdb](?![A-Za-z]))\s*\{?\s*"
+    r"(?:\\([ij])(?![A-Za-z])\s*|([^\W\d_]))"
+)
+LATEX_COMMAND = re.compile(r"\\([A-Za-z]+)\*?\s*")
+# The commands that print a character. Any other, such as \emph, is dropped.
+LATEX_CHARACTERS = {
+    "ss": "ß",
+    "o": "ø",
+    "O": "Ø",
+    "l": "ł",
+    "L": "Ł",
+    "ae": "æ",
+    "AE": "Æ",
+    "oe": "œ",
+    "OE": "Œ",
+    "aa": "å",
+    "AA": "Å",
+    "i": "\u0131",
+    "j": "\u0237",
+    "textendash": "\u2013",
+    "textemdash": "\u2014",
+    "textquoteright": "\u2019",
+}
 
 
 class Tee(io.TextIOBase):
@@ -364,6 +430,182 @@ def replace_text(path: Path, text: str) -> None:
             replacement.unlink(missing_ok=True)
 
 
+def append_lines(judged: Path, original: str, additions: Sequence[str]) -> None:
+    """Replace the ledger in one step, so a failed write leaves it as it was."""
+    separator = "\n" if original and not original.endswith("\n") else ""
+    replace_text(judged, original + separator + "\n".join(additions) + "\n")
+
+
+def bib_close(text: str, position: int, closer: str) -> int:
+    """Where `closer` ends the group opened just before `position`: a `}`, `)` or
+    `"` outside every inner brace pair, as BibTeX reads it."""
+    depth = 0
+    for match in BIB_DELIMITER.finditer(text, position):
+        if depth == 0 and match[0] == closer:
+            return match.start()
+        depth += {"{": 1, "}": -1}.get(match[0], 0)
+        if depth < 0:
+            break
+    raise ValueError("unbalanced or malformed")
+
+
+def bib_skip(text: str, position: int, more: str = "") -> int:
+    """The position after any whitespace, and any character of `more`."""
+    while position < len(text) and (text[position].isspace() or text[position] in more):
+        position += 1
+    return position
+
+
+def bib_value(text: str, position: int) -> tuple[str | None, int]:
+    """One field's value and the position after it. None stands for a value only
+    BibTeX can resolve: an @string macro or a # concatenation."""
+    parts: list[str | None] = []
+    while True:
+        opener = text[position : position + 1]
+        if opener and opener in '{"':
+            end = bib_close(text, position + 1, "}" if opener == "{" else '"')
+            parts.append(text[position + 1 : end])
+            position = end + 1
+        else:
+            word = BIB_WORD.match(text, position)
+            bare = word[0] if word else ""
+            parts.append(bare if bare.isdecimal() else None)
+            position += len(bare)
+        position = bib_skip(text, position)
+        if text[position : position + 1] != "#":
+            return (parts[0] if len(parts) == 1 else None), position
+        position = bib_skip(text, position + 1)
+
+
+def bib_fields(
+    text: str, position: int, closer: str
+) -> tuple[dict[str, str | None], int]:
+    """An entry's fields by lower-case name, and the position after the entry."""
+    fields: dict[str, str | None] = {}
+    while match := BIB_FIELD.match(text, position):
+        position = match.end()
+        if match[2]:
+            value, position = bib_value(text, position)
+            fields.setdefault(match[1].lower(), value)
+    end = bib_skip(text, position, ",")
+    if text[end : end + 1] != closer:
+        raise ValueError("unbalanced or malformed")
+    # A field after the entry's end: a stray brace closed the entry early.
+    if (after := BIB_FIELD.match(text, end + 1)) and after[2]:
+        raise ValueError("unbalanced or malformed")
+    return fields, end + 1
+
+
+def plain_title(value: str) -> str:
+    """A .bib title as the plain text an index returns."""
+
+    def accented(match: re.Match[str]) -> str:
+        return (match[2] or match[3]) + ACCENTS[match[1]]
+
+    text = re.sub(r"(?<!\\)\$", "", value)
+    text = LATEX_ACCENT.sub(accented, text)
+    text = LATEX_COMMAND.sub(lambda match: LATEX_CHARACTERS.get(match[1], ""), text)
+    text = text.replace("~", " ").replace("\\-", "")
+    text = re.sub(r"\\([&%$#_])", r"\1", text)
+    text = re.sub(r"[{}]", "", text).replace("\\", " ")
+    return unicodedata.normalize("NFC", " ".join(text.split()))
+
+
+def bib_doi(value: str) -> str | None:
+    bare = re.sub(r"[{}\\]", "", value).strip()
+    doi = common.clean_doi(re.sub(r"^doi:\s*", "", bare, flags=re.IGNORECASE))
+    return doi if doi and doi.startswith("10.") else None
+
+
+def read_bib(text: str) -> tuple[list[dict], list[str]]:
+    """The entries of a .bib file as {"doi", "title", "unread"}, and a message
+    `<key or line N>: <why>` for each entry skipped. `unread` is such a message
+    when one key could not be read and the other could, else None."""
+    records: list[dict] = []
+    skipped: list[str] = []
+    position = 0
+    while match := BIB_ENTRY.search(text, position):
+        # A malformed entry leaves the reading here, so the next one is found.
+        position = match.end()
+        closer = "}" if match[2] == "{" else ")"
+        if match[1].lower() in ("comment", "preamble", "string"):
+            with contextlib.suppress(ValueError):
+                position = bib_close(text, position, closer) + 1
+            continue
+        key = BIB_KEY.match(text, position)
+        name = (key and key[1]) or f"line {text.count(chr(10), 0, match.start()) + 1}"
+        try:
+            fields, position = bib_fields(text, key.end() if key else position, closer)
+        except ValueError as error:
+            skipped.append(f"{name}: {error}")
+            continue
+        doi = bib_doi(fields.get("doi") or "")
+        title = plain_title(fields.get("title") or "") or None
+        # A key that is absent or empty is no defect; one with content is.
+        unread = [
+            field
+            for field, value in (("doi", doi), ("title", title))
+            if value is None
+            and ((raw := fields.get(field, "")) is None or raw.strip("{} \t\n"))
+        ]
+        why = f"{name}: unreadable {' and '.join(unread)}" if unread else None
+        if doi or title:
+            records.append({"doi": doi, "title": title, "unread": why})
+        else:
+            skipped.append(why or f"{name}: no DOI and no title")
+    return records, skipped
+
+
+def seed_bib(judged: Path, bib: Path) -> int:
+    path = bib
+    try:
+        records, skipped = read_bib(bib.read_text(encoding="utf-8-sig"))
+        path = judged
+        with judge_lock(judged):
+            if pending_path(judged).exists():
+                print(
+                    "pending judgments: use record-round before seed-bib",
+                    file=sys.stderr,
+                )
+                return 2
+            with judged.open(encoding="utf-8", newline="") as stream:
+                original = stream.read()
+            dois, titles = read_exclude(original.removeprefix("\ufeff").splitlines())
+            additions: list[str] = []
+            present = 0
+            for record in records:
+                doi, title = record["doi"], record["title"]
+                keys: list[str] = []
+                if doi and doi not in dois:
+                    keys.append(record_key({"DOI": doi}))
+                    dois.add(doi)
+                if title and title_key(title) not in titles:
+                    keys.append(record_key({"title": title}))
+                    titles.add(title_key(title))
+                additions += [
+                    f"{key} | {LIBRARY} | already in the library" for key in keys
+                ]
+                present += not keys
+            if additions:
+                append_lines(judged, original, additions)
+    except BlockingIOError as error:
+        print(f"cannot seed: {error}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError) as error:
+        print(f"{path}: cannot read or write: {error}", file=sys.stderr)
+        return 2
+    notes = [f"skipped {message}" for message in skipped]
+    notes += [record["unread"] for record in records if record["unread"]]
+    for note in notes:
+        print(f"seed-bib: {scalar(note)[1:-1]}", file=sys.stderr)
+    print(
+        f"seed-bib: {len(records)} entries read, {len(additions)} lines added, "
+        f"{present} entries already present, {len(skipped)} entries skipped",
+        file=sys.stderr,
+    )
+    return 0
+
+
 def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
     pending = pending_path(judged)
     state = json.loads(pending.read_text(encoding="utf-8"))
@@ -417,10 +659,9 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
     rejected += added_statuses.count("rejected")
 
     if additions:
-        # Replace the ledger in one step, so a failed write leaves all judgments
-        # pending and a retry of an already written round cannot add rows twice.
-        separator = "\n" if original and not original.endswith("\n") else ""
-        replace_text(judged, original + separator + "\n".join(additions) + "\n")
+        # A failed write leaves all judgments pending, and a retry of an already
+        # written round cannot add rows twice.
+        append_lines(judged, original, additions)
     pending.unlink()
     print(
         f"recorded {len(additions)} judgments; judged file: "
@@ -451,9 +692,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit-per-seed", type=int, default=snowball.DEFAULT_PER_SEED
     )
     recorder = commands.add_parser("record-round")
-    recorder.add_argument(
-        "--exclude", type=Path, help=f"the judged file (default {DEFAULT_JUDGED})"
-    )
+    seeder = commands.add_parser("seed-bib")
+    seeder.add_argument("bib", type=Path, help="the .bib file to read")
+    for sub in (recorder, seeder):
+        sub.add_argument(
+            "--exclude", type=Path, help=f"the judged file (default {DEFAULT_JUDGED})"
+        )
     recorder.add_argument("--round", required=True, help="the printed pending-round ID")
     recorder.add_argument(
         "judgments", help="a JSON array of [verdict, reason] pairs in candidate order"
@@ -520,13 +764,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (OSError, RuntimeError, ValueError) as error:
         print(f"{selected or DEFAULT_JUDGED}: cannot read: {error}", file=sys.stderr)
         return 2
-    if args.command == "record-round":
+    if args.command in ("record-round", "seed-bib"):
         if exclude is None:
+            action = "seed" if args.command == "seed-bib" else "record round"
             print(
-                f"cannot record round: create {DEFAULT_JUDGED} or pass --exclude FILE",
+                f"cannot {action}: create {DEFAULT_JUDGED} or pass --exclude FILE",
                 file=sys.stderr,
             )
             return 2
+        if args.command == "seed-bib":
+            return seed_bib(exclude, args.bib)
         try:
             with judge_lock(exclude):
                 record_round(exclude, args.round, args.judgments)

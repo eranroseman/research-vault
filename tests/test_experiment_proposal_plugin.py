@@ -1697,3 +1697,51 @@ def test_the_readme_describes_the_numbers_scope_and_its_coverage_line():
         ),
     ):
         assert sentence in text, sentence
+
+
+def test_lit_search_seeds_the_judged_file_from_a_bib():
+    """#414: the script reads the `.bib`, after the file exists with its target,
+    and writes the `library` status, which the skill, the docstring and the
+    README describe."""
+    text = _skill_text("lit-search")
+    script = text.split("## The script", 1)[1].split("\n## ", 1)[0]
+    assert 'scripts/litsearch.py" seed-bib library.bib\n' in script
+    assert (
+        "`seed-bib` reads a `.bib` file without a network call and adds a line per "
+        "DOI and per title to the judged file, `<DOI or title> | library | already "
+        "in the library`: excluded like the rest, counted as neither kept nor "
+        "rejected."
+    ) in script
+    step = text.split("2. **The judged file.**", 1)[1].split("\n3. **", 1)[0]
+    sentences = (
+        "Create `proposal/notes/lit-search-judged.txt` if missing",
+        "By hand, seed one record a line",
+        (
+            "A source the draft cites gets its `kept` line even when a `library` "
+            "line holds it."
+        ),
+        (
+            "Then, when the user or the arguments name a `.bib` file, run "
+            "`seed-bib <file.bib>` and relay its stderr; never read the `.bib` "
+            "yourself."
+        ),
+        "Done when the file exists and every named `.bib` is seeded.",
+    )
+    places = [step.find(sentence) for sentence in sentences]
+    assert -1 not in places, places
+    assert places == sorted(places)
+
+    wrapper = (SCRIPTS / "litsearch.py").read_text(encoding="utf-8")
+    docstring = wrapper.split('"""', 2)[1]
+    assert "litsearch.py seed-bib <file.bib> [--exclude FILE]" in docstring
+    assert "`<DOI or title> | library | already in the library`" in docstring
+
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for sentence in (
+        (
+            "marks the records of a `.bib` file you name `library` in the judged file, "
+            "so they are not offered again and count toward no target"
+        ),
+        "`lit-search` keeps every judged record, kept or rejected, and every `library` record",
+    ):
+        assert sentence in readme, sentence
