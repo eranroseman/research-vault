@@ -1085,6 +1085,10 @@ def test_the_second_replay_set_misses_are_ruled_in_the_text():
     # read as challenges without a response, and the Extract sentence on
     # sources was applied to a hypothesis citing an internal report.
     assert "is item 7.9's and is not a challenge here" in checklist
+    # Scenario 2 agent, both 0.4.0 runs: the 6.2 gap named H1's sources and
+    # not H2's, and the 7.6 gap left out the rating's operational definition.
+    assert "what is missing is named clause by clause and one by one" in checklist
+    assert "every missing required detail, as the checklist reads `each`" in extract
 
 
 def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():

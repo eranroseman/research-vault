@@ -11,6 +11,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 - **scope** is `design-tree` (`design` elicits it, in rounds ordered by `depends on`) or `review-only` (checked against the draft only).
 - **depends on** lists the items that must be settled before this one is asked or checked; `none` when there are none. For `design`'s rounds only `design-tree` dependencies block a question.
 - A list after `such as` gives examples; none of them is a required part of the item.
+- `Each` means every one. An item about each hypothesis, variable or confound holds only when every clause of its text holds for every one of them; what is missing is named clause by clause and one by one, so a gap never stops at the first.
 - Cite an item anywhere as `item 7.4`, or several as `items 7.1, 7.2 and 7.5`.
 
 ## Deviations from the guide
