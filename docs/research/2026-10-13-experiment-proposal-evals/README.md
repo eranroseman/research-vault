@@ -295,6 +295,16 @@ One replay of 2026-12-22, after `b09eab3b` added the checklist's reading rule fo
 
 Cost on the eval token: $2.752082.
 
+### Sixth set, at `dd01e0e7`
+
+Three sessions of 2026-12-22 at the 0.4.2 release commit, the fresh runs #350 asks for after `07e72c0f` added the `Refines what you wrote:` line.
+
+| Record                            | Scenario                      | Outcome                                                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Material](runs/material-v4-2.md) | 2 Interactive, three sessions | Miss. Subject reading 2 of 3: one session asked settled item 7.1. Strict reading 0 of 3: every question has its unchanged line and the refinement line appears five times, but each session leaves at least one reach unmarked, most of them in the confounds question of item 7.9, and one session put the refinement line under a rewrite of H2's direction. |
+
+Cost on the eval token: $4.124724.
+
 ## R on the author's machine
 
 Historical: 0.1.0 ran a power simulation in R; 0.2.0 removed it. The record of the 0.1.0 install and dry runs stays below.
