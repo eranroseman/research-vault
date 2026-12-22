@@ -1,0 +1,344 @@
+#!/usr/bin/env python3
+"""List what a run's agents touched outside its run root, from their transcripts.
+
+Usage: python3 audit_writes.py SESSION_DIR --runner ID --run-root DIR
+           [--stamp PATH [--scan DIR ...]]
+
+SESSION_DIR is the dispatching session's transcript folder, the one holding
+``subagents/``; its own transcript is ``SESSION_DIR.jsonl`` beside it. ID is the
+runner's agent ID, or ``session`` when the session itself ran the skill. Its
+descendants are found through ``parentAgentId`` in each ``agent-<id>.meta.json``
+and labelled with that file's ``description`` and ``model`` (the transcript's
+own model where the sidecar names none).
+
+Per agent, everything outside the run root:
+
+- ``WRITE``: a Write or Edit ``file_path``, a redirect target, an ``-o`` target;
+- ``cd``: a ``cd`` target;
+- ``ran in``: the working directory of a Bash call that did not open with ``cd``;
+- ``unresolved``: a target holding a variable this script cannot expand.
+
+With --stamp (a file or a directory, as ``mkdir dispatch.stamp`` makes), files
+newer than it under each --scan folder (default: /tmp) are matched against those
+paths: written by an agent, lying where an agent worked (settle by hand), or
+another session's.
+
+Not seen in a transcript: a file a program names itself (``curl -O``, a script's
+``open()``), ``tee``, ``cp`` and ``mv`` targets, and a redirect inside a quoted
+string such as ``bash -c "..."``. Only the --stamp scan can show those.
+
+Exit status: 1 when an agent wrote outside the run root or a transcript could
+not be read, 2 for a usage error, else 0.
+"""
+
+# Paths stay strings, as the transcripts spell them.
+# ruff: noqa: PTH111, PTH117, PTH118, PTH119
+
+import argparse
+import json
+import os
+import re
+import sys
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+FILE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
+TOKEN = re.compile(
+    r"""(?P<skip>[^\S\n]+|\\\n|(?<![^\s;&|()])\#[^\n]*|\d*>&[\d-]+)
+    |(?P<op>(?:\d*|&)>>?\|?|<<<|<<-?|<|&&|\|\|?|;|&|\(|\)|\n)
+    |(?P<word>(?:\\.|'[^']*'|"(?:\\.|[^"\\])*"|[^\s;&|<>()'"\\])+)
+    |(?P<stray>.)""",
+    re.VERBOSE | re.DOTALL,
+)
+QUOTED = re.compile(r"""'([^']*)'|"((?:\\.|[^"\\])*)"|\\(.)""", re.DOTALL)
+VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
+ASSIGNMENT = re.compile(r"^(\w+)=(.*)$", re.DOTALL)
+# Commands whose -o is an option, not an output file.
+OTHER_O = {"egrep", "fgrep", "find", "grep", "ps", "rg", "set", "ssh"}
+KEYWORDS = {"!", "do", "elif", "else", "if", "then", "time", "until", "while", "{"}
+Seen = tuple[str, str]  # (kind, path)
+
+
+@dataclass
+class Agent:
+    agent_id: str
+    transcript: Path
+    role: str
+    model: str
+    seen: list[Seen] = field(default_factory=list)
+    error: str = ""
+
+
+def tokens(command: str) -> Iterator[tuple[str, str]]:
+    """(kind, text) for each operator and word, heredoc bodies skipped."""
+    position = 0
+    heredocs: list[str] = []
+    expect_delimiter = False
+    while match := TOKEN.match(command, position):
+        position = match.end()
+        kind, text = match.lastgroup or "", match.group()
+        if kind == "word" and expect_delimiter:
+            heredocs.append(QUOTED.sub(lambda m: m[1] or m[2] or m[3] or "", text))
+            expect_delimiter = False
+        elif kind in {"op", "word"}:
+            expect_delimiter = text in {"<<", "<<-"}
+            yield kind, text
+        while text == "\n" and heredocs:
+            end = re.compile(rf"^\t*{re.escape(heredocs.pop(0))}$", re.MULTILINE)
+            found = end.search(command, position)
+            position = found.end() if found else len(command)
+
+
+def expand(word: str, variables: dict[str, str]) -> str:
+    """The word unquoted, with the variables this command set filled in."""
+
+    def fill(text: str) -> str:
+        return VARIABLE.sub(lambda m: variables.get(m[1] or m[2], m[0]), text)
+
+    out, end = "", 0
+    for match in QUOTED.finditer(word):
+        out += fill(word[end : match.start()])
+        single, double, escaped = match.groups()
+        out += single if single is not None else fill(double or "") + (escaped or "")
+        end = match.end()
+    return out + fill(word[end:])
+
+
+class Shell:
+    """Walks one Bash call, keeping its working directory and variables."""
+
+    def __init__(self, cwd: str) -> None:
+        self.cwd: str | None = cwd or None
+        self.variables = {"HOME": str(Path.home())}
+        self.seen: list[Seen] = []
+
+    def resolve(self, target: str) -> str | None:
+        target = os.path.expanduser(target)
+        if "$" in target or "`" in target:
+            return None
+        if os.path.isabs(target):
+            return os.path.normpath(target)
+        return os.path.normpath(os.path.join(self.cwd, target)) if self.cwd else None
+
+    def write(self, target: str) -> None:
+        path = self.resolve(target)
+        self.seen.append(("WRITE", path) if path else ("unresolved", target))
+
+    def simple(self, words: list[str]) -> None:
+        """One simple command: its assignments, ``cd``, or ``-o`` target."""
+        while words and words[0] in KEYWORDS:
+            words = words[1:]
+        while words and (match := ASSIGNMENT.match(words[0])):
+            self.variables[match[1]] = expand(match[2], self.variables)
+            words = words[1:]
+        plain = [expand(word, self.variables) for word in words]
+        if not plain:
+            return
+        name = os.path.basename(plain[0])
+        if name == "cd":
+            target = next((w for w in plain[1:] if not w.startswith("-")), "~")
+            self.cwd = self.resolve(target)
+            self.seen.append(("cd", self.cwd) if self.cwd else ("unresolved", target))
+            return
+        if not self.seen and self.cwd:
+            self.seen.append(("ran in", self.cwd))
+        for word, following in zip(plain, [*plain[1:], ""], strict=True):
+            if word.startswith("--output="):
+                self.write(word.removeprefix("--output="))
+            elif following and is_output_flag(name, word):
+                self.write(following)
+
+    def run(self, command: str) -> list[Seen]:
+        words: list[str] = []
+        redirects: list[str] = []
+        pending = ""
+
+        def finish() -> None:
+            self.simple(words)
+            for target in redirects:
+                self.write(expand(target, self.variables))
+            words.clear()
+            redirects.clear()
+
+        for kind, text in tokens(command):
+            if kind == "word":
+                if ">" in pending:
+                    if "[[" not in words:  # there it compares strings
+                        redirects.append(text)
+                elif pending != "<" and pending != "<<<":
+                    words.append(text)
+            elif ">" not in text and "<" not in text:
+                finish()
+            pending = text if kind == "op" else ""
+        finish()
+        return self.seen
+
+
+def is_output_flag(name: str, word: str) -> bool:
+    """``-o``/``--output``; also curl's bundled ``-sSLo`` and wget's ``-O``."""
+    if name == "curl" and re.fullmatch(r"-[A-Za-z]*o", word):
+        return True
+    if name == "wget":
+        return word in {"-O", "--output-document"}
+    return word in {"-o", "--output"} and name not in OTHER_O
+
+
+def outside(path: str, root: str) -> bool:
+    real = os.path.realpath(path)
+    return real != root and not real.startswith(root + os.sep) and path[:5] != "/dev/"
+
+
+def read_agent(agent: Agent, root: str) -> None:
+    """Fill ``agent.seen`` with what its tool calls name outside ``root``."""
+    seen: dict[Seen, None] = {}
+    try:
+        # Not splitlines(): JSON leaves U+2028 and its kind raw inside a string.
+        lines = agent.transcript.read_text(encoding="utf-8").split("\n")
+        for record in map(json.loads, filter(str.strip, lines)):
+            message = record.get("message") or {}
+            agent.model = agent.model or message.get("model", "")
+            content = message.get("content")
+            for block in content if isinstance(content, list) else []:
+                if block.get("type") == "tool_use":
+                    seen.update(dict.fromkeys(tool_paths(block, record.get("cwd", ""))))
+    except (OSError, ValueError, AttributeError, TypeError) as error:
+        agent.error = f"{type(error).__name__}: {error}"
+    agent.seen = [
+        (kind, path)
+        for kind, path in seen
+        if kind == "unresolved" or outside(path, root)
+    ]
+
+
+def tool_paths(block: dict, cwd: str) -> list[Seen]:
+    given = block.get("input") or {}
+    if block.get("name") in FILE_TOOLS:
+        path = given.get("file_path") or given.get("notebook_path") or ""
+        return [("WRITE", os.path.normpath(os.path.join(cwd, path)))] if path else []
+    if block.get("name") == "Bash":
+        return Shell(cwd).run(given.get("command", ""))
+    return []
+
+
+def find_agents(session: Path, runner: str) -> list[Agent]:
+    """The runner, then its descendants, breadth first."""
+    sidecars = {
+        path.name.removeprefix("agent-").removesuffix(".meta.json"): path
+        for path in sorted(session.rglob("agent-*.meta.json"))
+    }
+    metas = {
+        agent_id: json.loads(path.read_text(encoding="utf-8"))
+        for agent_id, path in sidecars.items()
+    }
+    if runner == "session":
+        found = [Agent(runner, session.parent / f"{session.name}.jsonl", "runner", "")]
+    elif runner in metas:
+        found = []
+    else:
+        raise LookupError(f"no agent-{runner}.meta.json under {session}")
+    queue: list[str | None] = [None if runner == "session" else runner]
+    order = [] if runner == "session" else [runner]
+    while queue:
+        parent = queue.pop(0)
+        children = [i for i, m in metas.items() if m.get("parentAgentId") == parent]
+        order += children
+        queue += children
+    for agent_id in order:
+        sidecar, meta = sidecars[agent_id], metas[agent_id]
+        found.append(
+            Agent(
+                agent_id,
+                sidecar.with_name(f"agent-{agent_id}.jsonl"),
+                meta.get("description", "no description"),
+                meta.get("model", ""),
+            )
+        )
+    return found
+
+
+def newer_files(stamp: Path, folders: list[Path], root: str) -> list[str]:
+    """Files under ``folders``, outside ``root``, modified after ``stamp``."""
+    since = stamp.stat().st_mtime_ns
+    found: set[str] = set()
+    for folder in folders:
+        for directory, subdirectories, names in os.walk(folder):
+            subdirectories[:] = [
+                name
+                for name in subdirectories
+                if name != ".git" and outside(os.path.join(directory, name), root)
+            ]
+            for name in names:
+                path = os.path.join(directory, name)
+                try:
+                    if os.lstat(path).st_mtime_ns > since and outside(path, root):
+                        found.add(path)
+                except OSError:
+                    continue  # gone since the walk listed it
+    return sorted(found)
+
+
+def attribute(path: str, agents: list[Agent]) -> str:
+    real = os.path.realpath(path)
+    writers: list[str] = []
+    workers: list[str] = []
+    for agent in agents:
+        for kind, seen in agent.seen:
+            if kind == "unresolved":
+                continue
+            target = os.path.realpath(seen)
+            if kind == "WRITE" and real == target:
+                writers.append(agent.role)
+            elif kind != "WRITE" and real.startswith(target.rstrip(os.sep) + os.sep):
+                workers.append(agent.role)
+    if writers:
+        return "written by " + ", ".join(dict.fromkeys(writers))
+    if workers:
+        return "settle by hand, worked there: " + ", ".join(dict.fromkeys(workers))
+    return "another session's"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    parser.add_argument("session", type=Path, metavar="SESSION_DIR")
+    parser.add_argument("--runner", required=True, metavar="ID")
+    parser.add_argument("--run-root", type=Path, required=True, metavar="DIR")
+    parser.add_argument("--stamp", type=Path, metavar="PATH")
+    parser.add_argument("--scan", type=Path, action="append", metavar="DIR")
+    args = parser.parse_args(argv)
+    for path in (args.session, args.run_root, *(args.scan or [])):
+        if not path.is_dir():
+            parser.error(f"not a directory: {path}")
+    if args.stamp and not args.stamp.exists():
+        parser.error(f"no such stamp: {args.stamp}")
+
+    root = os.path.realpath(args.run_root)
+    try:
+        agents = find_agents(args.session.resolve(), args.runner)
+    except LookupError as error:
+        parser.error(str(error))
+    failed = False
+    lines: list[str] = []
+    for agent in agents:
+        read_agent(agent, root)
+        failed |= bool(agent.error) or any(kind == "WRITE" for kind, _ in agent.seen)
+        model = agent.model or "model unknown"
+        lines.append(f"{agent.role} [{model}] {agent.agent_id}")
+        if agent.error:
+            lines.append(f"  UNPARSED {agent.transcript}: {agent.error}")
+        lines.extend(f"  {kind} {path}" for kind, path in agent.seen)
+        if not agent.seen and not agent.error:
+            lines.append("  nothing outside the run root")
+    if args.stamp:
+        lines.append(f"files newer than {args.stamp}:")
+        folders = args.scan or [Path("/tmp")]  # noqa: S108 - where runs leaked
+        lines.extend(
+            f"  {path}: {attribute(path, agents)}"
+            for path in newer_files(args.stamp, folders, root)
+        )
+    sys.stdout.write("\n".join(lines) + "\n")
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

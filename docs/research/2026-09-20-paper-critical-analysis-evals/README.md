@@ -328,6 +328,8 @@ None of it was participant data. The judge and verifiers 1 and 3 wrote
 nothing outside the output folder, and no `.mypy_cache` came from the run.
 The new tools clause did not bind on the two subagents moved to the smaller
 model. The next rung is a mechanism, tracked in #243.
+`audit_writes.py`, beside this file, now does this audit from the
+transcripts; its docstring gives the command.
 
 Two run-log decisions are worth a sentence each:
 
