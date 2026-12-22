@@ -3561,7 +3561,8 @@ stray preamble
 - Rationale:
 stray
 ### 1.1 Duplicate
-- Status: settled
+- Status: pilot settles
+- Source: design
 ### 1.2 Unlisted
 - Rationale: accepted recommendation: calendar
 - Status: provisional
@@ -3658,6 +3659,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "open-order": frozenset(["1.1", "2.4"]),
     "open-unexpected": frozenset([None]),
     "pass-placeholder": frozenset(["8.9"]),
+    "pilot-source": frozenset(["1.1"]),
     "readiness-count": frozenset(["13.5"]),
     "readiness-pass": frozenset(["13.5"]),
     "reference-label": frozenset(["3.3"]),
@@ -3833,6 +3835,96 @@ def test_accepted_rationale_and_version(tmp_path, version, status, flagged):
     result = run("brief", str(path))
     assert ("[rationale-accepted; item 1.1]" in result.stdout) is flagged
     assert result.returncode == int(flagged)
+
+
+ENTRY_LINES_TAIL = "- Status: settled\n- Source: user, round 1"
+MATERIAL_SOURCE = 'extracted from material.md, "the pilot will refine the phrase count" (Participants)'
+
+
+@pytest.mark.parametrize(
+    ("status", "source", "flagged"),
+    [
+        ("pilot settles", MATERIAL_SOURCE, True),
+        ("pilot settles", "agent run, 2026-12-22", True),
+        ("pilot settles", "hci-researcher", True),
+        ("pilot settles", "design", True),
+        ("pilot settles", "user, round 0", True),
+        ("pilot settles", "user, round 1", False),
+        (
+            "pilot settles",
+            "user, round 4 (the pilot decision); hci-researcher (the working value)",
+            False,
+        ),
+        (
+            "pilot settles",
+            MATERIAL_SOURCE + " (the pilot's role); user, round 12 (the measure)",
+            False,
+        ),
+        ("settled", MATERIAL_SOURCE, False),
+    ],
+)
+def test_pilot_settles_needs_a_user_round(tmp_path, status, source, flagged):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        mutate(
+            valid_brief("open"),
+            ENTRY_LINES_TAIL,
+            f"- Status: {status}\n- Source: {source}",
+        )
+    )
+    result = run("brief", str(path))
+    assert ("[pilot-source; item 1.1]" in result.stdout) is flagged, result.stdout
+    assert result.returncode == int(flagged)
+
+
+@pytest.mark.parametrize(
+    ("version", "flagged"),
+    [
+        ("0.3.0", False),
+        ("0.4.1", False),
+        ("0.4.2", True),
+        ("0.4.10", True),
+        ("0.5.0", True),
+        ("1.0.0", True),
+    ],
+)
+def test_pilot_source_spares_briefs_frozen_before_the_rule(tmp_path, version, flagged):
+    path = tmp_path / "brief.md"
+    path.write_text(
+        mutate(
+            valid_brief().replace("0.2.0", version),
+            ENTRY_LINES_TAIL,
+            f"- Status: pilot settles\n- Source: {MATERIAL_SOURCE}",
+        )
+    )
+    result = run("brief", str(path))
+    assert ("[pilot-source; item 1.1]" in result.stdout) is flagged, result.stdout
+    assert result.returncode == int(flagged)
+
+
+def test_the_agent_run_entry_of_issue_386_is_rejected(tmp_path):
+    # Scenario 2 agent run at b1af814d: item 2.2 extracted as weak, then
+    # written `pilot settles` from the material alone.
+    entry = (
+        "### 2.2 Conditions, trials and session length\n"
+        "- Decision: Two conditions per participant, tap and swipe. The pilot sets the number of measured phrases per keyboard and times one full session from welcome to debriefing.\n"
+        '- Rationale: "the pilot (three people from the lab, data not reported, because lab members are not the target population) will refine the phrase count"\n'
+        "- Would change if: Not stated in the material.\n"
+        "- Status: pilot settles\n"
+        '- Source: extracted from material.md, "the pilot (three people from the lab, data not reported, because lab members are not the target population) will refine the phrase count" (## Participants); extracted from material.md, "every participant uses both keyboards" (## Variables)\n'
+    )
+    text = valid_brief("open").replace("0.2.0", "0.4.1")
+    old = re.search(r"^### 2\.2 .*?\n(?=\n)", text, re.MULTILINE | re.DOTALL)
+    assert old is not None
+    path = tmp_path / "brief.md"
+    path.write_text(text.replace(old[0], entry))
+    result = run("brief", str(path))
+    assert result.returncode == 1
+    lines = result.stdout.splitlines()
+    assert [line for line in lines if "[" in line and "item" in line] == [
+        line for line in lines if line.endswith("[pilot-source; item 2.2]")
+    ], result.stdout
+    assert any("user, round N" in line for line in lines), result.stdout
 
 
 def test_frontier_neighbors_counts_and_waits(tmp_path):

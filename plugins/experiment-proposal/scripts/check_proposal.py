@@ -95,6 +95,8 @@ SHAPE_VERSION = (0, 2)
 LOOKED_UP_VERSION = (0, 3)
 # The first version that checks accepted recommendations in frozen briefs.
 ACCEPTED_VERSION = (0, 4)
+# The first version that checks a `pilot settles` entry's Source in frozen briefs.
+PILOT_SOURCE_VERSION = (0, 4, 2)
 LOOKED_UP = re.compile(
     r"^- \S.*?: \S.* \((?!recalled,)\S.*, (\d{4}-\d{2}-\d{2})\)$", re.IGNORECASE
 )
@@ -113,6 +115,7 @@ OPEN_LINE = re.compile(r"^\d+\. (.+)$")
 OPEN_PARTIAL = re.compile(
     r'^Item (\d{1,2}\.\d{1,2}) partial: confirmed (".+") \(([^()]+)\); needs: (\S.*)$'
 )
+USER_ROUND = re.compile(r"\buser, round [1-9]\d*\b")
 PARTIAL_SOURCE = re.compile(r"user, round [1-9]\d*|extracted from \S[^()]*, \S[^()]*")
 OPEN_REF = re.compile(r"\bItems? (\d{1,2}\.\d{1,2})\b")
 COMMAND = "/experiment-proposal:"
@@ -497,9 +500,9 @@ def _checklist_version(header: Sequence[str]) -> str | None:
     )
 
 
-def _older_than_shape(version: str, shape: tuple[int, int] = SHAPE_VERSION) -> bool:
-    major, minor, _patch = version.split(".")
-    return (int(major), int(minor)) < shape
+def _older_than_shape(version: str, shape: tuple[int, ...] = SHAPE_VERSION) -> bool:
+    parts = tuple(int(part) for part in version.split("."))
+    return parts[: len(shape)] < shape
 
 
 def decisions_of(
@@ -508,6 +511,7 @@ def decisions_of(
     span: tuple[int, int],
     design_tree: set[str],
     check_accepted: bool,
+    check_pilot_source: bool,
 ) -> dict[str, str]:
     """The entries under `## Decisions`, checked. Returns item id -> Status value."""
     entries: dict[str, str] = {}
@@ -565,6 +569,19 @@ def decisions_of(
                 status_line,
                 f"entry {item_id}: Status must be settled, pilot settles or provisional; found {status_value!r}",
                 "entry-status",
+                item_id,
+            )
+        source_line, source = values.get("Source", (number, ""))
+        if (
+            check_pilot_source
+            and status_value == "pilot settles"
+            and source
+            and not USER_ROUND.search(source)
+        ):
+            add(
+                source_line,
+                f"entry {item_id}: `pilot settles` records the user's decision, and the Source names no `user, round N`; without the user's answer the entry is provisional or absent",
+                "pilot-source",
                 item_id,
             )
         if "Decision" in values:
@@ -782,8 +799,18 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
             and version is not None
             and _older_than_shape(version, ACCEPTED_VERSION)
         )
+        check_pilot_source = not (
+            frozen
+            and version is not None
+            and _older_than_shape(version, PILOT_SOURCE_VERSION)
+        )
         entries = decisions_of(
-            add, lines, by_name["Decisions"], design_tree, check_accepted
+            add,
+            lines,
+            by_name["Decisions"],
+            design_tree,
+            check_accepted,
+            check_pilot_source,
         )
     if "Looked up" in by_name and not (
         frozen and version is not None and _older_than_shape(version, LOOKED_UP_VERSION)
