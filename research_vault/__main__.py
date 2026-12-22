@@ -4,6 +4,7 @@ import argparse
 import io
 import json
 import os
+import posixpath
 import sys
 from pathlib import Path
 
@@ -170,9 +171,21 @@ def cmd_seal(args):
     """Seal compiled pages: journal → record, links normalised.
 
     Exit 0 when everything named is sealed, 1 when seal refused something
-    (each refusal held under `compiled-layer`), 2 when it could not run."""
+    (each refusal held under `compiled-layer`), 2 when it could not run: a
+    path that names nothing seal could judge refuses the whole run."""
+    named = {path: posixpath.normpath(path).lstrip("/") for path in args.paths}
     try:
-        outcomes = compiled.seal(args.vault, args.paths or None)
+        if named and (
+            unmatched := compiled.unmatched_names(args.vault, named.values())
+        ):
+            for path, name in named.items():
+                if name in unmatched:
+                    print(
+                        f"seal: {path} names no page under wiki/ and no record entry",
+                        file=sys.stderr,
+                    )
+            return 2
+        outcomes = compiled.seal(args.vault, list(named.values()) or None)
     except _NAMED_FAILURES as error:
         print(f"seal unavailable: {error}", file=sys.stderr)
         return 2

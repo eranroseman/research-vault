@@ -73,6 +73,7 @@ __all__ = [
     "seal",
     "snapshot_base",
     "stored_bytes",
+    "unmatched_names",
     "wiki_files",
     "write_record",
 ]
@@ -1020,6 +1021,20 @@ def lint_record_custody(
             )
         )
     return rows
+
+
+def unmatched_names(vault_root, names: Iterable[str]) -> set[str]:
+    """The ``names`` `seal` would pass over in silence: no file under `wiki/`,
+    no record entry, and no node (nor anything behind one) it refuses. Empty
+    when the record does not parse, since `seal` then judges no name."""
+    vault = Path(vault_root)
+    try:
+        record = load_record(vault)
+    except RecordError:
+        return set()
+    files, others = _walk(vault)
+    known = {*files, *record, *others}
+    return {n for n in names if n not in known and _behind(n, others) is None}
 
 
 def seal(

@@ -2436,3 +2436,95 @@ def test_an_unreadable_page_is_an_outage_to_the_lint_and_stops_seal(wiki_vault):
         (f"path-bytes:{relative}", Result.UNREACHABLE)
     ]
     assert (wiki_vault / compiled.RECORD_PATH).read_bytes() == record
+
+
+# The seal verb's named paths.
+
+
+def _seal_verb(vault, *paths):
+    import research_vault.__main__ as cli
+
+    return cli.main(["seal", "--vault", str(vault), *paths])
+
+
+def _untouched(vault):
+    """The bytes a refused run must leave alone."""
+    from research_vault import inbox
+
+    return [
+        path.read_bytes() if path.is_file() else None
+        for path in (vault / inbox.INBOX_PATH, vault / compiled.RECORD_PATH)
+    ]
+
+
+@pytest.mark.parametrize(
+    "spelling", ["./wiki/a.md", "wiki/../wiki/a.md", "/wiki/a.md", "wiki/a.md/"]
+)
+@pytest.mark.parametrize("journaled", [True, False], ids=["sealed", "refused"])
+def test_the_seal_verb_reads_every_spelling_of_a_page_as_its_path(
+    wiki_vault, capsys, spelling, journaled
+):
+    page = _page(wiki_vault, "wiki/a.md", "---\ntype: source\n---\na\n")
+    if journaled:
+        _journal(wiki_vault, "op1", {"wiki/a.md": _sha(page.read_bytes())})
+    expected = (_seal_verb(wiki_vault, "wiki/a.md"), capsys.readouterr().out)
+    assert expected[0] == (0 if journaled else 1)
+    (wiki_vault / compiled.RECORD_PATH).unlink(missing_ok=True)
+    assert (_seal_verb(wiki_vault, spelling), capsys.readouterr().out) == expected
+
+
+@pytest.mark.parametrize(
+    "name", ["wiki/typo.md", "wiki/A.md", "../x", "literature/a.md", "/etc/x", "wiki"]
+)
+def test_the_seal_verb_refuses_a_name_that_matches_nothing(wiki_vault, capsys, name):
+    """A usage error: the whole run is refused, the valid page stays unsealed,
+    and nothing is filed."""
+    page = _page(wiki_vault, "wiki/a.md", "---\ntype: source\n---\na\n")
+    _journal(wiki_vault, "op1", {"wiki/a.md": _sha(page.read_bytes())})
+    before = _untouched(wiki_vault)
+    for paths in ([name], ["wiki/a.md", name]):
+        assert _seal_verb(wiki_vault, *paths) == 2
+        out, err = capsys.readouterr()
+        assert out == ""
+        assert err == f"seal: {name} names no page under wiki/ and no record entry\n"
+    assert _untouched(wiki_vault) == before
+
+
+def test_the_seal_verb_names_every_path_that_matches_nothing(wiki_vault, capsys):
+    assert _seal_verb(wiki_vault, "./wiki/x.md", "y") == 2
+    assert capsys.readouterr().err.splitlines() == [
+        "seal: ./wiki/x.md names no page under wiki/ and no record entry",
+        "seal: y names no page under wiki/ and no record entry",
+    ]
+
+
+def test_the_seal_verb_still_refuses_a_symlink_as_a_row(
+    wiki_vault, tmp_path_factory, capsys
+):
+    outside = tmp_path_factory.mktemp("outside")
+    (outside / "x.md").write_text("x\n")
+    (wiki_vault / "wiki" / "linked").symlink_to(outside, target_is_directory=True)
+    for name in ("wiki/linked", "wiki/linked/x.md"):
+        assert _seal_verb(wiki_vault, name) == 1
+        out, err = capsys.readouterr()
+        assert "drift — wiki/linked is a symlink" in out
+        assert "names no page" not in err
+
+
+def test_the_seal_verb_still_judges_a_recorded_page_that_is_absent(wiki_vault, capsys):
+    compiled.write_record(wiki_vault, {"wiki/a.md": "a" * 64})
+    assert _seal_verb(wiki_vault, "wiki/a.md") == 1
+    assert "drift — wiki/a.md is recorded but absent" in capsys.readouterr().out
+    _journal(wiki_vault, "op1", {"wiki/a.md": None})
+    assert _seal_verb(wiki_vault, "wiki/a.md") == 0
+    assert compiled.load_record(wiki_vault) == {}
+
+
+def test_the_seal_verb_reports_a_malformed_record_whatever_is_named(wiki_vault, capsys):
+    record = wiki_vault / compiled.RECORD_PATH
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("{not json")
+    assert _seal_verb(wiki_vault, "wiki/typo.md") == 1
+    out, err = capsys.readouterr()
+    assert "schema-violation — compiled-page record unreadable" in out
+    assert "names no page" not in err
