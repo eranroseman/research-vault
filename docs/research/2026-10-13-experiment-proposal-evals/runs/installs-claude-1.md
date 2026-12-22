@@ -280,3 +280,20 @@ Two tool errors besides the checker's two nonzero exits, neither a denied read: 
 The twelve planted defects were not scored: this session checks the installed copy, and `review-agent-v4-2.md` holds the scenario's score at `86d0e68a`. The Summary reads 65 checked, 45 pass, 20 fail.
 
 Verdict: pass for the installed copy. The skill, its references and its checker all ran from the plugin cache. The closing line's capital is recorded for the scenario 5 agent bar, which this run does not otherwise score.
+
+## Post-landing update to 0.4.1, 2026-12-22
+
+After `experiment-proposal` 0.4.1 landed on `main` at `b0df161e` and was tagged `experiment-proposal--v0.4.1`, and before any later commit reached `main`:
+
+```text
+$ claude plugin marketplace update research-vault
+✔ Successfully updated marketplace: research-vault
+$ claude plugin update experiment-proposal@research-vault
+✔ Plugin "experiment-proposal" updated from 0.4.0 to 0.4.1 for scope user. Restart to apply changes.
+$ claude plugin details experiment-proposal@research-vault
+experiment-proposal 0.4.1
+```
+
+`installed_plugins.json` records `gitCommitSha` `b0df161eb21b7a41ebd52cb284c8d28d5305a08d`, the tag's commit, and `diff -rq` between the cache folder and `git archive b0df161e:plugins/experiment-proposal` (tree `3dc9f8d6b83cc6b206c0a9267727396fe334049a`) reports only the cache's `.in_use` marker. This time the install is the tagged content.
+
+Verdict: pass. Only the commands above are recorded; no session check was run at 0.4.1.

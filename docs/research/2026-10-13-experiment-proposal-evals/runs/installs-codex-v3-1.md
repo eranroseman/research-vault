@@ -274,3 +274,19 @@ Verdict: every skill is admitted on its first attempt from the installed 0.4.0 c
 ### Cleanup
 
 The four root rollouts were copied out; the scratch home, with its copy of `auth.json`, was deleted afterwards. Nothing was removed from the operator's Codex home.
+
+## Post-landing update to 0.4.1, 2026-12-22
+
+On the operator's Codex home, after 0.4.1 landed on `main` at `b0df161e` (tag `experiment-proposal--v0.4.1`) and before any later commit reached `main`. codex-cli 0.175.0.
+
+```text
+$ codex plugin marketplace upgrade research-vault
+Upgraded marketplace `research-vault` to the latest configured revision.
+$ codex plugin add experiment-proposal@research-vault
+Added plugin `experiment-proposal` from marketplace `research-vault`.
+Installed plugin root: ~/.codex/plugins/cache/research-vault/experiment-proposal/0.4.1
+```
+
+The cache holds the one version `0.4.1`, and `diff -rq` between it and `git archive b0df161e:plugins/experiment-proposal` reports nothing: the install is the tagged content.
+
+Verdict: pass, installed at 0.4.1. No session was run at 0.4.1.
