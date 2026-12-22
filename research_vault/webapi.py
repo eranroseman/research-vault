@@ -1,4 +1,4 @@
-"""Polite HTTP boundary for external verification APIs (spec §6)."""
+"""Polite HTTP boundary for external verification APIs."""
 
 import json
 import os

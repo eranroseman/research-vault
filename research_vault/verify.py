@@ -1,4 +1,4 @@
-"""The verification transaction: collect, plan, apply, publish (spec §6).
+"""The verification transaction: collect, plan, apply, publish.
 
 Extracted from ``__main__`` so hooks and tests consume a public seam rather
 than the CLI entrypoint's private names.
@@ -82,7 +82,7 @@ CLOSING_BY_SURFACE = {
             "dead-link",
             "capture-monitor",
             "compiled-layer",
-            # Open component findings capture filed (spec §6.4); `advisory`
+            # Open component findings capture filed; `advisory`
             # is warn-only and closes nothing (R40).
             "plugins",
             "bbt-git",
@@ -807,9 +807,9 @@ WHOLE_HISTORY = object()
 
 
 # The two-version lints, the ones that compare a base and a candidate snapshot:
-# the worktree leg runs them once, and the per-commit re-check (spec §5.3.1,
-# Q2) runs them for every commit against its parent. `lint_evidence_layer`
-# also yields Task 4's `capture-monitor` rows and Task 7's verifier-list rows.
+# the worktree leg runs them once, and the per-commit re-check
+# runs them for every commit against its parent. `lint_evidence_layer`
+# also yields the `capture-monitor` rows and the verifier-list rows.
 # Each lint is reached through `lints` at call time, so one patched in a test
 # is the one that runs.
 def _evidence_layer(_repository, base_snapshot, candidate_snapshot):
@@ -1190,8 +1190,8 @@ def _plan_state(
 ):
     """Compute one complete projection inside a materialized candidate.
 
-    ``base`` is the Zotero base URL the lifecycle leg reads (ingest spec
-    §3.4); ``verify_state`` forwards it positionally. ``recheck_commits`` is
+    ``base`` is the Zotero base URL the lifecycle leg reads;
+    ``verify_state`` forwards it positionally. ``recheck_commits`` is
     the re-check's base (`_history_outcomes`), None for no re-check.
     """
     vault = Path(vault_root)
@@ -1294,7 +1294,7 @@ def _plan_state(
             vault, as_of=detection_date, bibliography_universe=bibliography_universe
         )
     )
-    # The open component findings capture filed (spec §6.4), replayed with
+    # The open component findings capture filed, replayed with
     # their stored hash (`_hashed`) from the candidate's own queue (DP35).
     raw.extend(
         checks.Outcome(
@@ -1394,7 +1394,7 @@ def verify_state(
 
     ``recheck_commits`` also replays the two-version lints for every commit
     reachable from HEAD and not from it (a ref, or `WHOLE_HISTORY`), each
-    against its parent, a merge against every parent (spec §5.3.1, Q2)."""
+    against its parent, a merge against every parent."""
     vault = Path(vault_root)
     resolved_manifest = (
         gitstate.validate_manifest_destination(vault, Path(changed_paths_file))

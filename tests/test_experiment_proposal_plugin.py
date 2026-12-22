@@ -1,9 +1,5 @@
 """Plugin-scoped checks for ``plugins/experiment-proposal``.
 
-Spec: ``docs/superpowers/specs/2026-10-23-experiment-proposal-v3-design.md``,
-section 5 (Tests and evaluation), and the specs it supersedes for what it does
-not name, ``docs/superpowers/specs/2026-10-14-experiment-proposal-v2-design.md``
-and ``docs/superpowers/specs/2026-10-13-experiment-proposal-plugin-design.md``.
 The plugin is a second plugin in this repository's marketplace and shares no code
 with ``research_vault``; the repository's skill tests glob only the root
 ``skills/``, so this module carries the plugin's own contract: manifests, skill
@@ -171,7 +167,7 @@ def test_skill_frontmatter_disables_model_invocation_and_says_what_it_does(
 @pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
 def test_skill_has_codex_metadata_that_forbids_implicit_invocation(skill_dir):
     """Codex reads agents/openai.yaml; implicit invocation stays off until the
-    Codex test (spec section 5) says otherwise."""
+    Codex test says otherwise."""
     meta_path = skill_dir / "agents" / "openai.yaml"
     assert meta_path.is_file(), f"{skill_dir.name} lacks agents/openai.yaml"
     meta = yaml.safe_load(meta_path.read_text(encoding="utf-8"))
@@ -462,7 +458,7 @@ def test_every_vendored_file_has_a_pinned_hash():
 
 
 def test_the_vendored_scripts_are_v0_10_0():
-    """v0.9.0's gains the spec names: the candidates line, the one-seed
+    """v0.9.0's gains: the candidates line, the one-seed
     default, arXiv over https through http_xml, UTF-8 output; v0.10.0's: the
     certificate-failure remedy, and the entry points loading their own siblings
     without a bytecode cache only when run as the program, so the wrapper's
@@ -628,7 +624,7 @@ def _names_the_scripts_read_from_the_environment() -> set[str]:
 
 
 def test_the_scripts_read_exactly_the_documented_environment_names():
-    """Pinned so the lit-search SKILL.md (Task 7) can name every variable and
+    """Pinned so the lit-search SKILL.md can name every variable and
     file the scripts consult; a re-vendor that reads a new name fails here."""
     assert _names_the_scripts_read_from_the_environment() == {
         "OPENALEX_API_KEY",
@@ -644,7 +640,7 @@ def test_the_scripts_read_exactly_the_documented_environment_names():
 
 CHECKLIST = PLUGIN / "references" / "checklist.md"
 CITATION = re.compile(r"\bitems? (\d{1,2}\.\d{1,2}(?:(?:, | and )\d{1,2}\.\d{1,2})*)")
-# The spec's design tree, by step: 1 question, ethics route, data plan; 2 session
+# The design tree, by step: 1 question, ethics route, data plan; 2 session
 # estimate, pilot, timeline, challenges; 6 hypotheses, directions, interactions;
 # 7 variables, within/between, carry-over, assignment, counterbalancing,
 # controls, confounds; 8 eligibility, the justified count.
@@ -750,7 +746,6 @@ def test_checklist_names_its_provenance_the_lens_and_its_deviations():
     text = CHECKLIST.read_text(encoding="utf-8")
     assert "98b978fb74b7480c9967ceb2a1100e4560081af5" in text
     assert "the lens" in text
-    assert "2026-10-14-experiment-proposal-v2-design.md" in text
     assert "## Deviations" in text
     # The dropped step is named, so a reader knows why.
     assert "Planned Analysis" in text
@@ -1022,7 +1017,7 @@ WORD_BUDGETS = {
 
 @pytest.mark.parametrize("relative", sorted(WORD_BUDGETS))
 def test_the_file_is_within_its_word_budget(relative):
-    """Sprawl shows up red; the numbers are the spec's and move by a spec edit."""
+    """Sprawl shows up red; a budget moves only by a deliberate edit."""
     assert _words(PLUGIN / relative) <= WORD_BUDGETS[relative]
 
 

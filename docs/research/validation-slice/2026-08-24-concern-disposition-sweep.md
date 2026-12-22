@@ -4,7 +4,7 @@ Disposition: historical (2026-09-06)
 
 Independent reviewer, read-only pass, 2026-08-24. Commissioned as a merge-gate item: before
 `fix/pre-slice-batch` merges and its worktree is removed, every concern raised in a task report
-must have a disposition somewhere tracked — an issue, a spec §10 entry, the polish ledger, or an
+must have a disposition somewhere tracked — an issue, a stated-boundary entry, the polish ledger, or an
 explicit recorded decline. The reports live under `.superpowers/`, which is gitignored via
 `.git/info/exclude`; they do not survive worktree removal.
 
@@ -13,8 +13,8 @@ Scope: all 18 task reports under
 Method: extract every heading matching the concern class (`Concerns`, `Concerns carried forward`,
 `Deferred`, `not fixed`, `open question`) — **31 sections across 18 files** — then check each
 concern's current state against the tree at branch tip and against every durable destination
-(GitHub Issues, `docs/superpowers/specs/2026-08-16-foundation-spec.md` §10, the polish-pass
-section of `docs/research/validation-slice/2026-08-22-skills-layer-audit.md`, and the plan itself).
+(GitHub Issues, the recorded stated-boundary entries, and the polish-pass
+section of `docs/research/validation-slice/2026-08-22-skills-layer-audit.md`).
 Every state below was checked at tip, not read from the report that raised it.
 
 ## Result
@@ -38,9 +38,8 @@ in a report file that nothing reads again." Neither filed. Tracker holds only #1
 | A4  | Forged attestation passes the guard when `generated.by` is machine-class-shaped.                                                                                                                                                                                    | **Not a defect — a stated boundary.** The lint catches accidents and oblivious agents, not deliberate circumvention. |
 
 A4 should not be filed as a bug. It is a design boundary whose only record is the brief and the
-report, both untracked. Its home is a spec §10 stated-boundary entry — §10.2, *Identity, records,
-and trust model*, in the same register as the human-attestation entry at line 168 (both citations
-re-verified against `origin/main` `c8991d1`, after §10's restructure into six themed subsections).
+report, both untracked. Its home is a stated-boundary entry under *Identity, records,
+and trust model*, beside the human-attestation entry.
 
 ### B. Conditional declines recorded only in untracked files (2)
 
@@ -89,12 +88,12 @@ Both from Task 4, both genuine, neither with a home outside the report.
 | Source                  | Concern                                                                    | Disposition, verified at tip                                                                                                                                                                                                                                                                               |
 | ----------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Tasks 2, 5, 9, 10, 15   | "None"                                                                     | —                                                                                                                                                                                                                                                                                                          |
-| Task 1                  | Live legs not run                                                          | Plan defers live verification to Task 21 Step 3. Disposed by plan text.                                                                                                                                                                                                                                    |
+| Task 1                  | Live legs not run                                                          | Deferred to Task 21 Step 3's live verification. Disposed.                                                                                                                                                                                                                                                  |
 | Task 1                  | Two unplanned table realignments                                           | Verified scope-limited, suite green.                                                                                                                                                                                                                                                                       |
 | Task 14                 | `DTZ007` `noqa` judgment call                                              | Recorded in a code comment at the site. Disposed in code.                                                                                                                                                                                                                                                  |
-| Task 16                 | #17 referenced, not closed                                                 | Issue #17 open, plus a spec §10:168 entry. Disposed twice over.                                                                                                                                                                                                                                            |
+| Task 16                 | #17 referenced, not closed                                                 | Issue #17 open, plus a stated-boundary entry. Disposed twice over.                                                                                                                                                                                                                                         |
 | Task 17                 | Fixture migration width                                                    | Verified empirically before commit.                                                                                                                                                                                                                                                                        |
-| Task 2b                 | `open_q` render question                                                   | Routed to Task 13 Step 1, which states it rides after the commit as author-side verification. Disposed by plan text.                                                                                                                                                                                       |
+| Task 2b                 | `open_q` render question                                                   | Routed to Task 13 Step 1, which rides it after the commit as author-side verification. Disposed.                                                                                                                                                                                                           |
 | Task 2c #1              | Surface list omits root `log.md`                                           | **Fixed.** Template preamble now reads "`literature/`, `log/`, `log.md`, and `inbox/review-queue.md`".                                                                                                                                                                                                     |
 | Task 2c #2              | "warned in session and caught at commit" is precise only for `literature/` | **Fixed, and the model disposition of this whole sweep.** The false clause is gone — the preamble now says "don't edit them by hand" — *and* the reproduction became the trigger evidence in Task 19b's own header, cited there in full. A concern that changed a shipped file and created a planned task. |
 | Task 2d                 | `[*]` section over-broad                                                   | **Moot.** No `[*]` section exists at tip.                                                                                                                                                                                                                                                                  |
@@ -106,7 +105,7 @@ Both from Task 4, both genuine, neither with a home outside the report.
 
 The controller's relay states that this reviewer routed the three 17b round-0 concerns to the
 issue tracker. That is a misattribution, and it matters here because this sweep exists to fix a
-record-keeping failure. This session reviewed the plan and its ledger (`bd64dcb`), the two
+record-keeping failure. This session reviewed the batch ledger (`bd64dcb`), the two
 addenda `91dfa70`/`1ed029c`, and re-ran the boundary SHA-walk (`6e871d9`). It did not review Task
 17b. The routing was promised by the **17b task reviewer** — `task-17b-review.md:216-217`, "per
 AGENTS.md this repo tracks work in GitHub Issues; it should be filed, not left as a paragraph in a
@@ -122,7 +121,7 @@ failed, and a sweep built to catch that class should not begin by mis-assigning 
 
 1. **File A1–A3** as issues before merge. Drafts are ready; filing is an outward-facing action on
    the author's account and is held pending the author's own word rather than a relay.
-2. **A4 to spec §10** as a stated-boundary entry, not an issue.
+2. **A4 as a stated-boundary entry**, not an issue.
 3. **B1–B2** need their recurrence condition written somewhere that gets read — the polish
    ledger, or an issue labelled for triage. A condition recorded only in a file about to be
    deleted is not a disposition.

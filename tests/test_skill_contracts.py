@@ -1,4 +1,4 @@
-"""Generic contract every shipped ``skills/*/SKILL.md`` must satisfy (spec §7, §8).
+"""Generic contract every shipped ``skills/*/SKILL.md`` must satisfy.
 
 Unlike ``test_skill_files.py`` (setup-vault-specific content acceptance),
 this module asserts only what the control model and plugin architecture
@@ -22,12 +22,12 @@ SKILLS_DIR = REPOSITORY / "skills"
 TEMPLATES_DIR = REPOSITORY / "research_vault" / "templates"
 PACKAGE_DIR = REPOSITORY / "research_vault"
 
-# Control model (spec §7/§8): entry skills ship
+# Control model: entry skills ship
 # `disable-model-invocation: true` so they never enter the model catalog;
 # every other shipped skill is model-invocable AND
 # user-invocable, so it carries neither `disable-model-invocation` nor
 # `user-invocable`. This list grows by one name as each entry skill ships,
-# and shrinks only when a spec retires one (critical-analysis-report merged
+# and shrinks only when one is retired (critical-analysis-report merged
 # into paper-critical-analysis, 2026-10-04).
 ENTRY_SKILLS = {
     "setup-vault",
@@ -131,7 +131,7 @@ def test_invocation_flags_match_the_ruled_control_model(skill_md):
             f"{name} is model-invocable and "
             "user-invocable and must not ship disable-model-invocation"
         )
-    # Reserved for future machine contracts; no skill ships it yet (spec §7).
+    # Reserved for future machine contracts; no skill ships it yet.
     assert "user-invocable" not in data, (
         f"{name}: user-invocable is reserved for future machine contracts"
     )

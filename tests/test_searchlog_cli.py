@@ -1,4 +1,4 @@
-"""The `search-log` verb: PRISMA-S search provenance (spec §7 `find-sources` row).
+"""The `search-log` verb: PRISMA-S search provenance.
 
 Project-scoped, append-only ``projects/<name>/search-log.md``. Two record
 kinds through one verb, mutually exclusive per call: a search-run entry
@@ -575,7 +575,7 @@ def test_find_sources_skill_routes_every_mechanical_act_through_the_verb():
 
 
 def test_find_sources_skill_never_applies_check_result_vocabulary_to_a_search():
-    """MATCHED/UNMATCHED/UNREACHABLE/SKIPPED are spec §6's vocabulary for a
+    """MATCHED/UNMATCHED/UNREACHABLE/SKIPPED are the vault's vocabulary for a
     *check* with a real `Result` — a search has none. The skill may explain
     that boundary in prose (it does, once, to stop a future editor
     re-introducing the mistake), but must never hand an agent one of these

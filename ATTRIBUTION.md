@@ -10,9 +10,8 @@ ______________________________________________________________________
 
 ## Founding guidelines
 
-These bind the design and are indexed, never translated, by the assembly
-spec's obligations index (`docs/superpowers/specs/2026-09-05-assembly-design.md` §4). Ideas only — no code or content is copied from any
-of them.
+These bind the design and are indexed, never translated. Ideas only — no code
+or content is copied from any of them.
 
 | Guideline                 | Author or body                  | Use                                                                                                                                                                                    |
 | ------------------------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -130,8 +129,7 @@ is the author's own, adapted from the Research Methods in HCI course materials
 (the project assignment and the course methods guide), its test table aligned
 with UCLA OARC's test-selection table; restated, not quoted.
 
-The retired `critical-analysis-report` skill was merged into this one
-(spec: `docs/superpowers/specs/2026-10-04-paper-critical-analysis-merge-design.md`).
+The retired `critical-analysis-report` skill was merged into this one.
 Its material — the report outline, the notes-file structure that became the
 evidence file, the checker, and the background file — derives from the vault
 owner's own guide to critical analysis of a research paper; no third-party
@@ -185,7 +183,7 @@ installed.
 | [Obsidian ITS Theme snippets](https://github.com/SlRvb/Obsidian--ITS-Theme)  | SlRvb                                                | **GPL-2.0** | **Licence hazard.** Attractive Dataview-card and image snippets, but GPL-2.0 into an MIT repository is a one-way door. Cite the technique; do not vendor the file. |
 | [obsidian-skills](https://github.com/kepano/obsidian-skills)                 | kepano                                               | MIT         | Named by `skills/setup-vault` as a scriptable companion install, restart-to-activate.                                                                              |
 | Calendar, Thino, Excalidraw, Banners                                         | Liam Cain; Quorafind; Zsolt Viczian; Danny Hernandez | various     | Present in `claude-obsidian`'s contributor vault and **not endorsed by it** — listed there as historical state absent from its artifact. Screen independently.     |
-| [obsidian-reference-map](https://github.com/anoopkcn/obsidian-reference-map) | anoopkcn                                             | —           | Screened and rejected for capture: within-note and stale (`docs/superpowers/specs/2026-09-06-import-redesign-design.md` §3.8).                                     |
+| [obsidian-reference-map](https://github.com/anoopkcn/obsidian-reference-map) | anoopkcn                                             | —           | Screened and rejected for capture: within-note and stale.                                                                                                          |
 | [ZotLit](https://github.com/aidenlx/zotlit)                                  | aidenlx                                              | —           | Screened: clears three floors, reads SQLite directly, never reads the extracted-text cache.                                                                        |
 | [MarkDB-Connect](https://github.com/daeh/zotero-markdb-connect)              | daeh                                                 | —           | Composes with this design, writing one tag and no files.                                                                                                           |
 

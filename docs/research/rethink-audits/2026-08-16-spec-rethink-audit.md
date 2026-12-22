@@ -1,8 +1,8 @@
-# Rethink audit — foundation spec
+# Rethink audit — foundation design
 
 Disposition: historical (2026-09-06)
 
-Clean-slate redesign audit of [docs/superpowers/specs/2026-08-16-foundation-spec.md](../../superpowers/specs/2026-08-16-foundation-spec.md), run before approval at the author's request, with the widest prior-art net: products, mass-deployed systems, standards, and peer-reviewed literature. Method: rethink-audit (requires → prior-art → design → gap → migrate → trade-offs). Raw findings: [docs/research/raw/wide-prior-art/](../raw/wide-prior-art/) — 85 findings, each verdict-tagged CHANGES-SPEC / CONFIRMS-SPEC / IRRELEVANT.
+Clean-slate redesign audit of research-vault's foundation design, run before approval at the author's request, with the widest prior-art net: products, mass-deployed systems, standards, and peer-reviewed literature. Method: rethink-audit (requires → prior-art → design → gap → migrate → trade-offs). Raw findings: [docs/research/raw/wide-prior-art/](../raw/wide-prior-art/) — 85 findings, each verdict-tagged CHANGES-SPEC / CONFIRMS-SPEC / IRRELEVANT.
 
 ## requires:
 
@@ -33,7 +33,7 @@ R1 zero fabricated citations, claims traceable to source + locator, defensible u
 
 ## migrate:
 
-One spec amendment pass before approval, ordered §5 schema → §6 gates/lints → §7 skills → §9 drill → §10 register. Applied 2026-08-16 (see spec git history for the diff).
+One amendment pass before approval, ordered schema → gates/lints → skills → drill → register. Applied 2026-08-16.
 
 ## trade-offs:
 

@@ -59,7 +59,7 @@ def test_fix_with_paths_touches_only_those_paths_and_the_log(tmp_vault):
 
 
 def test_fix_leaves_the_skipped_surfaces_alone(tmp_vault):
-    """§5.2: literature/, log/, log.md, the review queue, the propagation
+    """The literature/, log/, log.md, the review queue, the propagation
     records, wiki/ and fulltext/ are never normalised."""
     _page(tmp_vault, "wiki/concepts/Only Here.md", "---\ntype: concept\n---\n")
     page = _page(
@@ -285,7 +285,7 @@ def test_a_listed_path_outside_the_vault_reaches_stamp_and_an_excluded_one_does_
 
 
 def test_fix_with_no_paths_touches_only_the_root_log(tmp_vault):
-    """`paths=[]` (Task 8's call) regenerates root `log.md` and nothing else."""
+    """`paths=[]` regenerates root `log.md` and nothing else."""
     _page(tmp_vault, "wiki/concepts/Only Here.md", "---\ntype: concept\n---\n")
     note = _page(tmp_vault, "inbox/a.md", "a thought\n")
     draft = _page(tmp_vault, "projects/brief/draft.md", "See [[Only Here]].\n")

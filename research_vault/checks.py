@@ -1,4 +1,4 @@
-"""Citation checkers (spec §6). Shared Outcome dataclass; four-state everywhere."""
+"""Citation checkers. Shared Outcome dataclass; four-state everywhere."""
 
 import csv
 import os
@@ -628,7 +628,7 @@ def _arxiv_version_outcome(
     )
     if status != 200 or not isinstance(text, str):
         return _provider_unreachable(target, "arXiv")
-    # defusedxml is lazy-imported here (spec §8 dependency discipline): the gate path
+    # defusedxml is lazy-imported here: the gate path
     # never parses XML, so core startup is unchanged. Its hardened parser is
     # byte-equivalent on well-formed input and still raises the stdlib ParseError on
     # malformed input; entity/DTD/external-reference attacks raise DefusedXmlException

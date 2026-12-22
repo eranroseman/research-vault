@@ -2,7 +2,7 @@
 
 Every offline test that needs Zotero installs one of these on a client. It
 answers by exact path (query string included) so a test asserts the wire
-shape spec §3.7 records, and it logs every call in order.
+shape, and it logs every call in order.
 """
 
 import json

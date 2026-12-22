@@ -165,7 +165,7 @@ def test_render_field_mapping_matches_the_same_mapping_as_a_list_item():
     assert list_line == f"  - {field_inner}"
 
 
-# --- the sourcing screen's four gaps (pre-lane-2 spec §5.1) --------------------
+# --- the sourcing screen's four gaps --------------------
 # python-frontmatter 1.3.0 failed every must below (measured 2026-09-17); the
 # in-tree module stays, so each gap the screen found untested is pinned here.
 

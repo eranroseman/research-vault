@@ -1,12 +1,12 @@
-"""The `trust-tier` subcommand: a read-only report over events.trust_tier (spec §5).
+"""The `trust-tier` subcommand: a read-only report over events.trust_tier.
 
 `events.trust_tier` derives a literature note's cumulative verification tier
 (unverified / machine-confirmed / human-reviewed). `project-flow`'s
 resume-orientation step needs to display each cited note's tier, and a
 prompt skill cannot call a Python function, so this is the invocable
 surface: the `factcheck` precedent (a read-only mechanical part joins the
-one binary as a branch-1 bare report noun, docs/agents/terminology.md §4.3; spec
-§7's one-binary/one-exit-code-contract CLI). It writes nothing — no event,
+one binary as a branch-1 bare report noun, docs/agents/terminology.md §4.3; the
+one-binary/one-exit-code-contract CLI). It writes nothing — no event,
 status, tag, hold, or ack — the same shape as `verify`/`factcheck`.
 """
 

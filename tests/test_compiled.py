@@ -881,7 +881,7 @@ def test_the_record_lookup_costs_a_bounded_number_of_git_calls(wiki_vault, monke
     assert len(calls) <= 12, calls
 
 
-# Survivor triage (Plan C Task 4): what the record lookup reads from git.
+# Survivor triage: what the record lookup reads from git.
 
 _REWRITTEN = "---\ntype: source\n---\nAs [@new2020, p. 3] shows.\n"
 
@@ -1177,7 +1177,7 @@ def test_sealed_bytes_only_a_merge_resolution_wrote_are_read_from_head(wiki_vaul
     ]
 
 
-# Survivor triage (Plan C Task 4): the judges' sealed-bytes reads.
+# Survivor triage: the judges' sealed-bytes reads.
 
 
 def _versions(vault, relative, *bodies):
@@ -1367,7 +1367,7 @@ def test_a_sealed_page_edited_into_bytes_that_are_not_utf8_differs(wiki_vault):
     ]
 
 
-# Survivor triage (Plan C Task 4): journal_hashes, the link-only test, seal,
+# Survivor triage: journal_hashes, the link-only test, seal,
 # the two lints and the record's custody.
 
 

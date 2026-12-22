@@ -121,9 +121,7 @@ def test_refresh_after_compile_embeds_the_page_and_completes_the_note(
     client = _client(monkeypatch, fake)
     capture.capture(tmp_vault, client, ["E352DFS8"])
     note = tmp_vault / "literature" / "jakesch.etal2023a.md"
-    assert (
-        "## Compiled" not in note.read_text()
-    )  # capture runs before compile (§3.3 step 5)
+    assert "## Compiled" not in note.read_text()  # capture runs before compile
     ledger = tmp_vault / "wiki" / "meta" / "ledgers" / "source-ledger.json"
     ledger.parent.mkdir(parents=True, exist_ok=True)
     ledger.write_text(
@@ -286,7 +284,7 @@ def test_cmd_capture_holds_a_lifecycle_row_under_the_capture_check(
     they are (check ``lifecycle``); the verb holds every row under its own
     check, ``capture`` — the id a reader of the queue attributes the run to.
     Pinned when ``_print_and_hold`` grew a ``check`` parameter for ``compile``'s
-    reuse (Task 6 fix wave): the hold must not follow the row's check."""
+    reuse: the hold must not follow the row's check."""
     import research_vault.__main__ as cli
     from research_vault import inbox, lifecycle
 
@@ -559,7 +557,7 @@ def test_a_note_recording_another_database_is_refused_not_read(tmp_vault, monkey
 def test_a_mid_run_412_writes_the_notes_before_the_vault_row(tmp_vault, monkeypatch):
     """The database moves between two items. The notes written before it moved
     stay written — the run's record of what it did — and the `vault` row ends
-    the list. Their entries move with them (§5.3.7, P9): the CSL file holds
+    the list. Their entries move with them: the CSL file holds
     exactly the entries of the notes written before the move, exported before
     it, and nothing read after it."""
     second = json.loads(json.dumps(ITEM))
@@ -735,7 +733,7 @@ def _re_key(fake, new):
 def test_capture_refuses_a_re_keyed_item_while_the_old_note_exists_and_propagate_proceeds(
     tmp_vault, monkeypatch, capsys
 ):
-    """Spec §3.1: the file renames only on a re-key, and propagation performs
+    """The file renames only on a re-key, and propagation performs
     it — capture does not. A refresh of a re-keyed item used to derive the path
     from the live key and write `new2020.md` beside `old2020.md`, after which
     `propagate.plan` refused over the existing file. Capture now
@@ -1919,7 +1917,7 @@ def test_a_412_before_any_note_is_written_writes_no_csl_file(tmp_vault, monkeypa
 def test_capturing_x_alone_moves_no_entry_for_y_and_ys_own_recapture_moves_both(
     tmp_vault, monkeypatch
 ):
-    """Designs test 2: as §5.3.7 amends it, an entry moves only with its note.
+    """An entry moves only with its note.
     Y's DOI moves in Zotero; `capture X` leaves Y's entry and note as they
     were, with no captured-set row for Y; `capture Y` moves both together, and
     the monitor reports the DOI."""
@@ -2095,7 +2093,7 @@ def test_an_entry_drops_only_when_its_note_file_is_gone(tmp_vault, monkeypatch):
 
 
 def test_an_entry_whose_note_path_is_a_directory_drops(tmp_vault, monkeypatch):
-    """Spec §5.3.1 amendment (d): an entry stays only while
+    """An entry stays only while
     `literature/<key>.md` is still a file; a directory there holds no note."""
     client = _two_captured(tmp_vault, monkeypatch)
     note = tmp_vault / "literature" / "second2023.md"
@@ -2106,7 +2104,7 @@ def test_an_entry_whose_note_path_is_a_directory_drops(tmp_vault, monkeypatch):
 
 
 def test_a_run_that_retags_two_notes_names_both_in_its_one_row(tmp_vault, monkeypatch):
-    """Spec §5.3.1(m): the run's one tags row names every retagged note."""
+    """The run's one tags row names every retagged note."""
     _two_captured(tmp_vault, monkeypatch)
     first, second = json.loads(json.dumps(ITEM)), _second_item()
     for item in (first, second):
@@ -2158,7 +2156,7 @@ def _component_rows(vault):
 def test_capture_files_each_failing_component_hashed_on_its_facts(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """§6.4: one finding per failing component under the probe's id; the hash
+    """One finding per failing component under the probe's id; the hash
     covers only the failing facts, so an auto-update re-fires nothing."""
     import hashlib
 
@@ -2206,7 +2204,7 @@ def test_capture_files_each_failing_component_hashed_on_its_facts(
 
 
 def test_a_standing_component_row_is_not_refiled_on_a_later_day(tmp_vault, monkeypatch):
-    """DP33, spec §6.4: one inbox predicate serves capture's skip. An open
+    """DP33: one inbox predicate serves capture's skip. An open
     row with the same check, target and hash is not filed again on a later
     day, and an acknowledged one is not reopened."""
     import research_vault.__main__ as cli
@@ -2442,7 +2440,7 @@ def test_capture_files_the_real_cold_rows_once(tmp_vault, tmp_path, monkeypatch)
 
 
 def test_capture_seals_once_per_run(tmp_vault, monkeypatch):
-    """Spec §5.4: capture, after compile, is a seal caller."""
+    """Capture, after compile, is a seal caller."""
     fake = _canned_run(canned_item(FakeZotero()))
     client = _client(monkeypatch, fake)
     calls = []
@@ -2565,7 +2563,7 @@ def test_a_refused_page_that_cannot_be_read_is_hashed_on_its_error_type(
 
 
 def test_capture_reports_a_seal_that_sealed_as_one_matched_row(tmp_vault, monkeypatch):
-    """Spec §5.4: a seal that sealed pages is one MATCHED row on the record,
+    """A seal that sealed pages is one MATCHED row on the record,
     carrying seal's own reason."""
     from research_vault import compiled
     from research_vault.outcome import Outcome
@@ -2904,7 +2902,7 @@ def test_a_standing_component_row_does_not_end_propagates_loop(tmp_vault, monkey
 def test_a_component_with_two_failing_facts_is_one_row_naming_both(
     tmp_vault, monkeypatch
 ):
-    """§6.4: the reason joins the facts with `; `, the hash covers them
+    """The reason joins the facts with `; `, the hash covers them
     joined by newlines."""
     import hashlib
 
@@ -2962,7 +2960,7 @@ def test_component_rows_keep_one_row_per_target_and_per_hash(tmp_vault):
 
 
 def test_an_aborted_run_runs_no_cold_rows(tmp_vault, monkeypatch):
-    """§6.4: the cold rows run only after a run that reached its end; an
+    """The cold rows run only after a run that reached its end; an
     aborted one returns its abort row and reads no component."""
     ran = []
     monkeypatch.setattr(

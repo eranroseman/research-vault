@@ -1,9 +1,9 @@
-"""check_report.py enforces the report rules the spec lists; the templates are
+"""check_report.py enforces the report rules; the templates are
 its single source of truth for structure.
 
 The passing fixture is BUILT FROM THE SHIPPED TEMPLATES through the checker's
 own heading parser, so a template edit that breaks agreement fails here rather
-than in a live run. Each spec rule then gets one failing mutation.
+than in a live run. Each rule then gets one failing mutation.
 """
 
 import contextlib

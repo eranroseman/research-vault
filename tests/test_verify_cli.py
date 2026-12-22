@@ -780,7 +780,7 @@ def test_stamp_type_exits_4_without_pyyaml(tmp_path, monkeypatch, capsys):
 
 
 def test_stamp_type_prints_every_line_the_hook_reads(tmp_path, monkeypatch, capsys):
-    """The output contract the commit hook parses (§5.1): `normalised` and
+    """The output contract the commit hook parses: `normalised` and
     `regenerated` mean changed; an unwritable file, a dead or ambiguous link
     (as written, either form) and an unterminated frontmatter block are
     reported, each on its own line."""
@@ -2356,7 +2356,7 @@ def test_live_drill_wakefield_and_fabricated(net_vault_real_mailto):
     assert outcome.result is Result.UNMATCHED
     # Crossref is authoritative and re-issues deposits within the month; the
     # retraction's month is the stable fact, the day is whatever precision
-    # the deposit carries (Task 19: partial dates keep their precision).
+    # the deposit carries (partial dates keep their precision).
     assert re.fullmatch(r"2010-02(-\d{2})?", outcome.extra["notice_date"])
     # The notice type is Crossref's `updated-by[].type`, normalised but never
     # mapped (`checks.py:256-261`), so re-depositing this notice as
@@ -2449,7 +2449,7 @@ def test_literature_note_add_is_collected_and_projected_as_evidence_finding(
     # `generated` is replaced with a human actor), so the write itself is the
     # drift this test collects and projects. A plain byte-for-byte copy would
     # no longer do: its machine-class `generated` is now accepted as attested
-    # by the write leg itself (evidence-layer's write legs, Part B Task 2b).
+    # by the write leg itself (evidence-layer's write legs).
     added.write_text(
         must_replace(
             must_replace(
@@ -3627,7 +3627,7 @@ def test_marker_walk_skips_an_undecodable_note_and_continues(net_vault):
     assert bad.read_bytes() == b"\xff\xfe- (quote) x [@missing] ^c-1\n"
 
 
-# --- the survivor triage: kills the spec located (pre-lane-2 §6.2) ------------
+# --- the survivor triage: kills for the located survivors ---
 
 
 def test_identifier_hash_of_a_bare_bibliography_entry_is_its_sorted_canonical_json(
@@ -3772,7 +3772,7 @@ def test_plan_state_reports_an_unparseable_bibliography_as_a_citation_key_row(
 ):
     """`bibliography.load`'s schema failure becomes one `citation-key` row
     targeting the bibliography file's own repo path, not a crash — the
-    `_plan_state` group's first prose test (pre-lane-2 §6.2)."""
+    `_plan_state` group's first prose test."""
     bib_path = net_vault / "system" / "bibliography.json"
     bib_path.write_text("not json")
     report = run_verify(net_vault, network=False)
@@ -3788,7 +3788,7 @@ def test_plan_state_forwards_a_discovered_doi_to_the_update_notice_check(
     """A bibliography entry with no DOI, under `network=True`: whatever
     `identify.discover` puts in `extra["identifiers"]` reaches
     `check_update_notice` on the very same entry, not the pre-discovery one
-    — the `_plan_state` group's second prose test (pre-lane-2 §6.2)."""
+    — the `_plan_state` group's second prose test."""
     bib_path = net_vault / "system" / "bibliography.json"
     entries = json.loads(bib_path.read_text())
     entries.append({"id": "undoid2020", "title": "No DOI yet"})
@@ -3821,7 +3821,7 @@ def test_plan_state_counts_match_a_hand_tallied_counter_of_effective_results(
     net_vault,
 ):
     """`counts` is exactly a tally of `effective`'s results, not `raw`'s —
-    the `_plan_state` group's third prose test (pre-lane-2 §6.2)."""
+    the `_plan_state` group's third prose test."""
     report, effective, _hashes, _warnings = verify_state(
         net_vault, network=False, detection_date="2026-09-07"
     )
@@ -3835,7 +3835,7 @@ def test_plan_state_forwards_repository_root_to_lint_append_only(
     not the temporary materialized planning directory `_plan_state` itself
     scans notes from — `lint_append_only` must see the caller's value
     verbatim, not the planning directory — the `_plan_state` group's fourth
-    prose test (pre-lane-2 §6.2)."""
+    prose test."""
     seen = []
 
     def record(repository, base_snapshot, candidate_snapshot):
@@ -3858,7 +3858,7 @@ def test_plan_state_forwards_repository_root_to_lint_append_only(
     assert seen == [marker_repo]
 
 
-# --- the survivor triage: the rest of the inventory, verify.py (§6.2 continued) --
+# --- the survivor triage: the rest of the inventory, verify.py ---
 
 
 def test_apply_state_transitions_stamps_the_verified_event_with_detection_date(
@@ -5401,7 +5401,7 @@ _NO_PYYAML = (
 
 
 def test_verify_exits_4_when_pyyaml_is_missing(tmp_vault, pyyaml_missing, capsys):
-    """§5.6: fail closed. The hook's `*)` branch refuses 4; exit 3 would let the
+    """Fail closed. The hook's `*)` branch refuses 4; exit 3 would let the
     commit through as an outage. End to end: the real verify, on a vault with
     one note, meets the refused import in the OKF reader, and nothing between
     it and the CLI turns the missing dependency into a finding or a pass."""
@@ -6032,7 +6032,7 @@ def test_a_list_row_with_no_tree_behind_the_base_has_no_hash(net_vault):
             )
 
 
-# --- the per-commit re-check (spec §5.3.1, Q2; rulings R17, R18) -------------
+# --- the per-commit re-check -------------
 
 
 def _ack_standing_citation_key(vault):
@@ -6261,7 +6261,7 @@ def test_a_clean_merge_raises_nothing_its_branches_did_not(net_vault):
 
 
 def test_a_propagation_record_attests_its_removal_per_commit(fixture_vault):
-    """Task 8's record counts where its diff adds it: committed with the
+    """The propagation record counts where its diff adds it: committed with the
     loser's removal, the replay of that commit raises nothing; committed apart
     from it, the removal's own commit is a deletion, as the hook would say."""
     from tests.test_lints import _merge_record, _write_merge_record
@@ -7366,7 +7366,7 @@ def test_a_non_utf8_name_under_fulltext_does_not_crash_verify(net_vault):
 
 
 def test_open_component_rows_close_publish_until_acknowledged(net_vault):
-    """§6.4: verify replays the open component rows with their stored hash;
+    """Verify replays the open component rows with their stored hash;
     `plugins`, `bbt-git` and `compile-tool` close publish, never commit, and
     `advisory` closes nothing (R40). An ack closes the row and the replay
     never re-files it."""
@@ -7558,7 +7558,7 @@ def test_the_recheck_finds_a_bypassed_hand_edit_under_wiki(net_vault):
             bypassed,
         ),
     ]
-    # ... and the edit files one record (Plan B §5.3.1 (f), (k)).
+    # ... and the edit files one record.
     assert len([f for f in inbox.load(net_vault) if f.check == "compiled-layer"]) == 1
 
 
@@ -7982,7 +7982,7 @@ def test_the_recheck_knows_an_old_record_in_any_spelling(
     ]
 
 
-# Plan C final-review fix wave.
+# Final-review fix wave.
 
 
 def _head(vault):

@@ -1,4 +1,4 @@
-"""Deterministic claim selection and hashing for factored verification (spec §6).
+"""Deterministic claim selection and hashing for factored verification.
 
 Factored verification is LLM judgment — it never blocks and never mints a
 `verified` event — but *which* claims a pass spends its budget on is decided
@@ -129,7 +129,7 @@ def contested_adjacent_links(vault_root, draft_path) -> set[str]:
 
     A claim carrying a `supports` link to standing counter-evidence is
     exactly what "contested-adjacent" names. The disputed-evidence *set* is
-    reused from ``lints.disputed_claim_links`` (spec §6's disputed-claim
+    reused from ``lints.disputed_claim_links`` (the disputed-claim
     lint) rather than re-derived here; only "which of *this draft's* claims
     point at it" is computed locally, since `lint_disputed_claim`'s own
     Outcome targets the disputed evidence being cited, not the citing claim
@@ -166,7 +166,7 @@ def select_claims(
 ) -> tuple[list[ClaimRef], list[ClaimRef]]:
     """Deterministically order and cap claims for one factored-verification pass.
 
-    Order (spec §6, binding — not the plan's illustrative "e.g."):
+    Order (binding):
     inference/paraphrase claims lacking any `verified` event first,
     contested-adjacent claims boosted, quote claims last (already
     deterministically covered by the quote checker). Ties within a bucket

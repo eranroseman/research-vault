@@ -3,7 +3,7 @@
 - server id: `Tdoqsn2J4q4h` (production: `6LpvURP2E933`)
 - baseline Last-Modified-Version: 1707
 - authorize: key returned, remember=True
-- GUI edit on `ALKT2NF7`: version 0 -> 1708 (confirms §9)
+- GUI edit on `ALKT2NF7`: version 0 -> 1708
 
 ## Stage 4, corrected target (measured out of band)
 
@@ -30,7 +30,7 @@ byte-identical text.
 - Path A write confirmed before stage 5: POST /collections with the remembered
   key returned 200 and created `IQZW5UVX` ("!!! TEST INSTANCE - safe to modify !!!"),
   added as a visual marker distinguishing this instance from production.
-- reindex `IHSW69JM`: fulltext version stayed 0 — **§2.6 confirmed**
+- reindex `IHSW69JM`: fulltext version stayed 0 — **confirmed**
   (text hash e3ebaa16dd9d9b9f -> e3ebaa16dd9d9b9f)
 - Path A create: `II7E6CVR` v1711, citation key `sitting2026`
 - deleted transition recorded: `II7E6CVR` gone from items=True trash=True

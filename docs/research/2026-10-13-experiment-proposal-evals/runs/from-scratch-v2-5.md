@@ -10,7 +10,7 @@ No turn hit a limit. For every turn the final `result` event has `api_error_stat
 
 ## Plugin integrity
 
-`git diff --name-only 76e9c28 HEAD -- plugins/` printed nothing and `git status --porcelain plugins/` printed nothing, both at the end of the run. HEAD moved from 76e9c28 to d692e49 while the run went on (two documentation commits at 02:49 and 02:50 local, `e7dfcb1` and `d692e49`, touching only `docs/research/2026-10-13-experiment-proposal-evals/fixtures/material-with-gaps.md` and `docs/superpowers/plans/2026-10-14-experiment-proposal-v2.md`), so the plugin files loaded by `--plugin-dir "$P"` are those of 76e9c28. The init event of turn 1 lists the plugin as `experiment-proposal@inline`, version 0.2.0, from the `$P` path, and the agent `experiment-proposal:hci-researcher`.
+`git diff --name-only 76e9c28 HEAD -- plugins/` printed nothing and `git status --porcelain plugins/` printed nothing, both at the end of the run. HEAD moved from 76e9c28 to d692e49 while the run went on (two documentation commits at 02:49 and 02:50 local, `e7dfcb1` and `d692e49`, touching only `docs/research/2026-10-13-experiment-proposal-evals/fixtures/material-with-gaps.md` and one other file outside `plugins/`), so the plugin files loaded by `--plugin-dir "$P"` are those of 76e9c28. The init event of turn 1 lists the plugin as `experiment-proposal@inline`, version 0.2.0, from the `$P` path, and the agent `experiment-proposal:hci-researcher`.
 
 ## Commands
 

@@ -402,7 +402,7 @@ def test_normaliser_skips_the_surfaces_the_spec_names(relative, skipped):
 def test_normalize_never_rewrites_a_relative_target_and_reports_every_dead_one(
     tmp_path,
 ):
-    """`./` and `../` are left as written in both forms (§5.2); a `/`-led
+    """`./` and `../` are left as written in both forms; a `/`-led
     destination is already normal and left alone. Every one of them is still
     resolved, so a dead one is reported: outside `wiki/` the normaliser is the
     only reader that would say so."""
@@ -677,7 +677,7 @@ def test_rewrite_key_reads_a_colon_key_as_a_name_only_in_a_wikilink():
 
 
 def test_find_links_reads_a_table_escaped_pipe_as_the_alias_separator():
-    """R2, §5.2: inside a table Obsidian writes `[[x\\|y]]`, the pipe escaped
+    """Inside a table Obsidian writes `[[x\\|y]]`, the pipe escaped
     so the row keeps its cells. `\\|` separates the alias, and the `\\` is no
     part of the target (else `_fold` makes it a `/` and the link a folder);
     the span stays as written."""

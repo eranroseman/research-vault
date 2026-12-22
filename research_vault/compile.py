@@ -1,4 +1,4 @@
-"""The compile wrapper: selection, locators, ledger records, invocation (spec §4.5).
+"""The compile wrapper: selection, locators, ledger records, invocation.
 
 Glue. It names ``fulltext/<attachment key>.md`` as each source's locator,
 fills the tool's source-ledger record from the captured metadata, and drives
@@ -155,7 +155,7 @@ def select(vault_root, keys, *, today=None) -> tuple[dict[str, dict], list[Outco
     registers nothing (four-state: a skipped selection must not read as clean).
 
     ``UNMATCHED … not-captured`` for a key outside the captured set — the
-    capture-to-compile seam's own code (spec §4.4) — and ``SKIPPED …
+    capture-to-compile seam's own code — and ``SKIPPED …
     no-fulltext`` for a captured note whose ``compile-input-sha256`` is
     absent or names no ``fulltext[]`` entry: the fourth state, as ``capture``
     reports an item with no attachment to read. Each requested key answers
@@ -286,8 +286,8 @@ def plan(vault_root, keys, *, today=None) -> tuple[Path, dict]:
         # the tool checks every file record's content_sha256 against the
         # file's current bytes on every bundle, so a stale record for the same
         # locator wedges every later compile, vault-wide. The new record names
-        # the retired id; pages[] is not carried — pages are the tool's (spec
-        # §4.5), filled once its pages exist, and a stale embed would
+        # the retired id; pages[] is not carried — pages are the tool's,
+        # filled once its pages exist, and a stale embed would
         # misrepresent the refreshed note. At most one record per locator
         # survives this rule, so `stale` holds several only for a ledger
         # written before it.
@@ -302,7 +302,7 @@ def plan(vault_root, keys, *, today=None) -> tuple[Path, dict]:
         if stale:
             record["supersedes"] = stale[-1]
         # An id already registered keeps its record: its review_status and
-        # pages[] are the tool's (spec §4.5, R19).
+        # pages[] are the tool's.
         sources.setdefault(source_id, record)
     merged = {
         **current,
@@ -344,7 +344,7 @@ def plan(vault_root, keys, *, today=None) -> tuple[Path, dict]:
 
 
 def _sealed(vault: Path, changed) -> str:
-    """Seal the reported `wiki/` paths (spec §5.4): `; sealed N` when it
+    """Seal the reported `wiki/` paths: `; sealed N` when it
     sealed some, `; seal refused: …` when it refused some, else nothing."""
     wiki = [p for p in changed if isinstance(p, str) and p.startswith("wiki/")]
     if not wiki:

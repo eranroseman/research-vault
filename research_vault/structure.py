@@ -3,8 +3,8 @@
 The vault rule: a note's ``type`` is determined by its folder. ``system/``
 and root-level concepts carry any non-empty type. ``inbox/`` captures other
 than the review queue are the recorded fleeting exemption — checked here only
-for the reserved ``type: fulltext`` (§5.5); the fixer converges them when they
-are staged (§5.1).
+for the reserved ``type: fulltext``; the fixer converges them when they
+are staged.
 
 ``projects/`` is narrower than the other folders: ``publish.project_note()``
 requires exactly one ``type: "project"`` note per project directory, found
@@ -30,14 +30,14 @@ from .pathcodec import RepoPath
 
 _FOLDER_TYPES = {
     "literature": "literature",
-    # §4.4: `log/` is the machines' activity record and `daily/` the person's
+    # `log/` is the machines' activity record and `daily/` the person's
     # diary. The type comes from the top folder at any depth, so a weekly note
     # under `daily/weekly/` is `daily` too.
     "log": "log",
     "daily": "daily",
     "inbox": "fleeting",
 }
-# The compile tool's own stores (ingest spec §4.3): `.raw/` would hold a
+# The compile tool's own stores: `.raw/` would hold a
 # duplicate of `fulltext/` if its capture were ever run, and `.vault-meta/` is
 # its runtime state. Both are gitignored and never walked: `is_excluded`'s
 # dot-component rule covers them, and `.git/` with them.
@@ -141,7 +141,7 @@ def _repo_path(relative: str) -> RepoPath:
 def check_note_frontmatter(vault_root, path) -> list[Outcome]:
     """Rules 1 and 2 plus the folder-type vault rule, for one non-reserved file.
 
-    `type: fulltext` is reserved for `fulltext/` (§5.5), tested before the
+    `type: fulltext` is reserved for `fulltext/`, tested before the
     fleeting exemption, so a text file moved into `inbox/` is refused too.
     """
     vault = Path(vault_root)
@@ -159,7 +159,7 @@ def check_note_frontmatter(vault_root, path) -> list[Outcome]:
                 f"schema-violation — frontmatter unparseable ({error})",
             )
         ]
-    # §5.5: `type: fulltext` belongs to fulltext/ alone, and the test comes
+    # `type: fulltext` belongs to fulltext/ alone, and the test comes
     # before inbox/'s exemption so a moved text file is refused anywhere (Q26).
     if data.get("type") == "fulltext" and not relative.startswith(f"{_FULLTEXT_DIR}/"):
         return [

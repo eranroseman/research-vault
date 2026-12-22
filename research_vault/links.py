@@ -1,4 +1,4 @@
-"""Links: parse, resolve, render and normalise Obsidian's two link forms (spec §5.2).
+"""Links: parse, resolve, render and normalise Obsidian's two link forms.
 
 Resolution follows Obsidian 1.13.7's ``getLinkpathDest`` and rendering its
 ``generateMarkdownLink`` (app.js, read 2026-10-04; paraphrased, the app is
@@ -20,10 +20,9 @@ The normaliser rewrites a note's body only; its frontmatter block is never
 normalised. Dataview's frontmatter reader takes only ``[[…]]`` as a link, so
 a rewritten property would lose its Link type (the reason Q19 masks
 Dataview's inline fields in the body), while Obsidian core reads both forms
-there (app.js ``cD``, per the plan author's ruling of 2026-10-25), so nothing
-core is lost; and ``read_okf`` at seal is the YAML gate. This deviates from spec
-§5.2, which has the normaliser refuse a rewrite that leaves frontmatter
-unparseable: with no rewrite there is nothing to refuse.
+there (app.js ``cD``), so nothing
+core is lost; and ``read_okf`` at seal is the YAML gate. This deviates from the rule that the normaliser refuse a rewrite that
+leaves frontmatter unparseable: with no rewrite there is nothing to refuse.
 """
 
 from __future__ import annotations
@@ -75,7 +74,7 @@ ATTACHMENT_EXTENSIONS = frozenset(
 _WIKI = re.compile(r"(?P<embed>!?)\[\[(?P<inner>[^\[\]\n]+?)\]\]")
 # Obsidian's table escape: in a table it writes `[[x\|y]]`, so the row keeps
 # its cells. `\|` separates the alias as `|` does, and its `\` is no part of
-# the target, which `_fold` would otherwise turn into a folder's `/` (§5.2).
+# the target, which `_fold` would otherwise turn into a folder's `/`.
 _ALIAS_SEPARATOR = re.compile(r"\\?\|")
 # A destination is one run without whitespace, with one level of balanced
 # parentheses (Obsidian writes `a%20(b)` unencoded); a `[x](dest "title")`
@@ -339,12 +338,12 @@ def render_markdown(link: Link, path: str) -> str:
     return f"[{text}]({destination})"
 
 
-# --- the normaliser (§5.2) -----------------------------------------------------
+# --- the normaliser -----------------------------------------------------
 
 # Never normalised: the machine surfaces capture, publish and the verifier own,
-# and the compiled layer (normalised at seal, §5.4) — §5.2's list — plus the
+# and the compiled layer (normalised at seal) — plus the
 # text layer `fulltext/`, whose files carry a `managed-sha256` a rewrite
-# would break (§5.5).
+# would break.
 # Everything else — projects/, inbox/, daily/, system/ outside the propagation
 # records, root files — is the person's and is kept in the markdown form.
 NORMALISER_SKIPS: tuple[str, ...] = (
@@ -497,7 +496,7 @@ def _unresolvable(link: Link) -> bool:
 
 
 def _kept_as_written(link: Link) -> bool:
-    """A relative target in either form (§5.2), or a markdown destination that
+    """A relative target in either form, or a markdown destination that
     is already `/`-led: resolved, and so reported if dead, but never rewritten."""
     target = _fold(link.target)
     return target.startswith(("./", "../")) or (
@@ -544,7 +543,7 @@ def normalize(text: str, index: Index, *, source: str) -> tuple[str, list[Proble
     The frontmatter block, opening `---` line through closing delimiter, is
     passed through byte for byte and nothing in it is reported: Dataview
     reads only `[[…]]` as a link in a property, and read_okf at seal is the
-    YAML gate (a deviation from §5.2's "refuses a rewrite that leaves
+    YAML gate (a deviation from the rule that "refuses a rewrite that leaves
     frontmatter unparseable"; see the module docstring). A note whose block
     has no closing `---` line is not normalised at all, and is reported once.
 
@@ -565,7 +564,7 @@ def normalize(text: str, index: Index, *, source: str) -> tuple[str, list[Proble
     return text[: closing.end()] + new_body, problems
 
 
-# --- re-key support for propagate (§5.2 callers, item 2) ------------------------
+# --- re-key support for propagate ------------------------
 
 
 def names_note(target: str, key: str, *, source: str) -> bool:

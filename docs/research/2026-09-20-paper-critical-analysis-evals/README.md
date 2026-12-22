@@ -185,8 +185,7 @@ Also standing: numbered stage 1 claims are admissible and cited 18 times, but th
 ## The merged skill (2026-10-04)
 
 `critical-analysis-report` and `paper-critical-analysis` were replaced by one
-skill under the latter's name; the design and the evidence behind it are in
-`docs/superpowers/specs/2026-10-04-paper-critical-analysis-merge-design.md`.
+skill under the latter's name.
 The comparison runs that drove the design, and the 20-item Bloom answer key,
 are local and git-ignored (`sources/bloom-skill-comparison/`,
 `sources/bloom-skill-comparison-run2/`; `comparison.md` there holds the full
@@ -262,9 +261,7 @@ user's call, recorded here when made.
 ### Cost-tuning A/B (CheckIfExist, 2026-10-24, skill at 062a4d6)
 
 One run, same prompt and pre-registered key as 2026-10-04, after the
-cost-tuning spec
-(`docs/superpowers/specs/2026-10-04-paper-critical-analysis-cost-tuning-design.md`):
-editor without its stylistic pass, verifier as three parallel checks, judge
+cost tuning: editor without its stylistic pass, verifier as three parallel checks, judge
 handed only cited page renders, excerpt rule for code and data. The runner
 and the judge ran on Opus, the editor and the three verifiers on Sonnet.
 Artifacts local and git-ignored in `sources/checkifexist-run2/` (prompt,
@@ -343,6 +340,6 @@ Two run-log decisions are worth a sentence each:
   appears in no run file.
 
 **Disposition:** the floor holds, so SKILL.md's cost sentence is re-set to
-the measured numbers and the spec is marked implemented.
+the measured numbers.
 
 Deferred review findings for these runs to walk: issues #218 (C and W prefix collisions), #219 (evidence-template and Key-line gaps), #220 (brief, test and attribution polish).

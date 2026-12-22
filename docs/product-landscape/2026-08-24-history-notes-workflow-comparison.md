@@ -11,7 +11,7 @@ master) and the live pages. All eight gaps and the reverse-strengths list are re
 starter-vault evidence checked byte-exact. Seven substantive citation errors and the
 precision drift were folded in `6809fa0` (author re-verified each against primary source first).
 Dispositions routed: the three cheap adoptions → issue #18 (post-slice, instrument freeze);
-entity layer and the §7 frontmatter trade-off → spec §10 deferrals with triggers; query surface,
+entity layer and the §7 frontmatter trade-off → recorded deferrals with triggers; query surface,
 manuscript assembly, and the task aggregator → the Obsidian ecosystem on the portable vault;
 archive notes → declined (YAGNI, revisit on real friction).
 
@@ -185,8 +185,8 @@ cross-vault task aggregator.
 
 research-vault's `__main__.py` command list (`inbox`, `search-log`, `verify`, `factcheck`,
 `trust-tier`, …) has no query verb — nothing answers "show me every claim tagged `paraphrase`
-from 2024, sorted by date" without hand-grepping the vault. Frontmatter is deliberately kept flat,
-"spec §5: flat, Bases-queryable" (`frontmatter.py:1`), so an external tool (Obsidian Bases) could
+from 2024, sorted by date" without hand-grepping the vault. Frontmatter is deliberately kept flat
+and Bases-queryable (`frontmatter.py:1`), so an external tool (Obsidian Bases) could
 query it, but research-vault itself ships zero canned retrieval.
 
 ## 5. No archive/repository description note
@@ -328,9 +328,9 @@ cost ranking Part III uses — cost to fix and cost to leave open aren't the sam
 ## Cheap, adopt post-slice
 
 The repo is currently under a pre-slice instrument freeze — "Phases 2+ wait for the pre-slice
-batch to merge — instrument freeze" (`docs/superpowers/plans/2026-08-22-plan-s-validation-slice.md:8`).
+batch to merge — instrument freeze."
 research-vault is the instrument under test; changing `research_vault/__main__.py` mid-freeze
-would be exactly the kind of change that plan is holding open. None of the below is blocked
+would be exactly the kind of change the freeze is holding open. None of the below is blocked
 forever — just not now, and not by this document. Routing any of it past the freeze is the
 controller's call, not this file's.
 
@@ -352,7 +352,7 @@ controller's call, not this file's.
 
 - **Query/retrieval surface (§4) and manuscript assembly (§3)**. The vault is portable markdown
   by design — "packaged to survive its tools" (`docs/adr/0001-vault-outlives-its-tools.md`) — and
-  literature-note frontmatter is already kept flat, "spec §5: flat, Bases-queryable"
+  literature-note frontmatter is already kept flat and Bases-queryable
   (`frontmatter.py:1`). Nothing stops a human opening the same vault directly in Obsidian and
   running Dataview, Bases, or Longform against it — that is precisely the portability the format
   promises. Building a bespoke CLI query verb or a research-vault-native scene-manifest format would

@@ -1,5 +1,5 @@
-"""Scenario 7's judge, routing_predicate.py, over synthetic stream-json lines
-(spec v3, section 5): a positive is a top-level Skill call of this plugin
+"""Scenario 7's judge, routing_predicate.py, over synthetic stream-json lines:
+a positive is a top-level Skill call of this plugin
 whose result is not an error; a negative is no Skill or Agent call of this
 plugin, top-level or inside a subagent."""
 

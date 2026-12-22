@@ -294,7 +294,7 @@ def test_create_items_refuses_before_sending_without_a_key_or_a_server_id(fake):
 
 
 def test_trash_and_delete_item_refuse_before_sending_without_a_key(fake):
-    """Neither write helper's precondition is server-id-gated (§2's key
+    """Neither write helper's precondition is server-id-gated (the key
     precedes it); both are UNMATCHED and neither request leaves the client.
     The message names the method that refused, not just the outcome."""
     with pytest.raises(

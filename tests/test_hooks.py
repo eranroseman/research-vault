@@ -893,7 +893,7 @@ def test_pretooluse_is_machine_surface_raises_on_the_degenerate_empty_relative_p
 
 
 def test_what_detection_covers_and_what_still_passes_is_pinned(fixture_vault):
-    """§5.7: detection is the boundary. An in-format append to `log/` (with its
+    """Detection is the boundary. An in-format append to `log/` (with its
     regenerated `log.md`) and to the review queue still pass; closing one of
     those gaps flips this test on purpose. The fixture vault carries standing
     findings of its own, so the pin compares the unmatched set with the
@@ -932,7 +932,7 @@ def test_what_detection_covers_and_what_still_passes_is_pinned(fixture_vault):
     page.write_text(page.read_text() + "shell edit\n")
     assert set(unmatched()) - set(baseline) == {
         ("compiled-layer", "path-bytes:wiki/concepts/mortality-trends.md")
-    }  # compiled-layer (Plan C Task 2)
+    }  # compiled-layer
 
 
 def test_stop_hooks_manifest_registers_posttooluse_and_stop_commands():
@@ -2303,7 +2303,7 @@ def test_real_hook_names_the_log_a_day_file_pathspec_commit_must_add(
 def test_stop_gate_rechecks_every_commit_since_the_last_publication(
     fixture_vault, monkeypatch
 ):
-    """The Stop gate holds on what publish holds on (spec §5.3.1, Q2)."""
+    """The Stop gate holds on what publish holds on."""
     from research_vault import verify
 
     hook = _load_stop_hook()

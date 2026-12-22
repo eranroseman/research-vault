@@ -1,5 +1,5 @@
 # research-vault
-# PDFs belong in Zotero (spec §2 preservation boundary); recovering a primary
+# PDFs belong in Zotero; recovering a primary
 # into sources/ is a deliberate act: git add -f + a README table row.
 sources/
 .worktrees/

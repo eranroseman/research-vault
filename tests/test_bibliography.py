@@ -108,7 +108,7 @@ def test_entry_sha256_is_the_canonical_json_hash():
 
 
 def test_entry_sha256_layout_is_pinned():
-    """Spec §5.3 amendment (b): sorted keys, no whitespace, non-ASCII as raw
+    """Sorted keys, no whitespace, non-ASCII as raw
     UTF-8. Every note records this digest as `csl-sha256`, so a deliberate
     layout change updates the digest and lapses existing acks: every recorded
     `csl-sha256` stops matching its entry."""

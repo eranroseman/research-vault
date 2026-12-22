@@ -1,4 +1,4 @@
-"""The vendored claim-selection module for factored verification (spec §6).
+"""The vendored claim-selection module for factored verification.
 
 Forked from K-Dense-AI/scientific-agent-skills @ 336c4f8 (MIT) — see the
 provenance header in ``research_vault/factcheck.py`` for exactly what was
@@ -106,7 +106,7 @@ def test_eligible_claims_preserves_document_order(tmp_vault):
     )
 
 
-# --- select_claims: the binding §6 order -----------------------------------
+# --- select_claims: the binding order -----------------------------------
 
 
 def test_selection_orders_unverified_first_contested_boosted_quote_last(tmp_vault):
@@ -316,7 +316,7 @@ def test_run_wires_contested_adjacency_into_the_ordering_end_to_end(tmp_vault):
 
 def test_factcheck_subcommand_prints_json_and_exits_zero(tmp_vault, capsys):
     """The CLI entry lives at ``research_vault.__main__.main(["factcheck",
-    …])`` — spec §7's one-binary/one-exit-code-contract CLI — not a separate
+    …])`` — the one-binary/one-exit-code-contract CLI — not a separate
     ``factcheck.main``; the module itself ships no standalone entry point."""
     draft_path = _write_vault(
         tmp_vault,

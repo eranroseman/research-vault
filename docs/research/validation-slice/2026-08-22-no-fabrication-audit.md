@@ -12,9 +12,9 @@ Cross-lane duplicates: checks.py:522 (date padding) found independently by two l
 
 1. **Retraction Watch screening is inert** — checks.py:924 drops every RW row whose RetractionDate is not ISO; the production CSV uses "M/D/YYYY 0:00". The entire RW leg silently dead while verify reports as if coverage ran.
 2. **UNMATCHED rounded to MATCHED** — checks.py:1024 discards a genuine non-blocking version-mismatch UNMATCHED when the RW leg is MATCHED-with-warns; mints a verified update-notice event and unblocks publish.
-3. **Vacuous machine-confirmed tier** — events.py:255: no DOI + no PMID means empty applicable-check set, subset test passes vacuously, top machine tier minted with zero MATCHED ever recorded. Spec §86 shares the gap (never states the zero-applicable-checks tier).
-4. **Tier-2 citability unenforced** — checks.py:151 validates whole-library bibliography membership only; a never-imported citation reports MATCHED and publishes where spec L45 requires the literature note to exist.
-5. **Free-region destruction** — literature_notes.py:151: an existing note without the exact %%/rv-managed%% marker line loses its whole body to the pristine seed on import/backfill, silently, printed as success. Violates §5 never-delete.
+3. **Vacuous machine-confirmed tier** — events.py:255: no DOI + no PMID means empty applicable-check set, subset test passes vacuously, top machine tier minted with zero MATCHED ever recorded. The design's machine-confirmed definition shares the gap (never states the zero-applicable-checks tier).
+4. **Tier-2 citability unenforced** — checks.py:151 validates whole-library bibliography membership only; a never-imported citation reports MATCHED and publishes where the design requires the literature note to exist.
+5. **Free-region destruction** — literature_notes.py:151: an existing note without the exact %%/rv-managed%% marker line loses its whole body to the pristine seed on import/backfill, silently, printed as success. Violates the never-delete rule.
 
 **Fabricated values on durable surfaces:**
 
@@ -28,30 +28,30 @@ Cross-lane duplicates: checks.py:522 (date padding) found independently by two l
 
 **Prose/template/config surfaces:**
 
-13. **evidence-conventions abstract row** — SKILL.md:94's "or mark (inference)" branch still permits abstract-derived content without disclosing the abstract-only basis — conflicts with the same-day full-text-only ruling (finding 16).
+13. **evidence-conventions abstract row** — SKILL.md:94's "or mark (inference)" branch still permits abstract-derived content without disclosing the abstract-only basis — conflicts with the same-day full-text-only ruling.
 14. **Placeholder mailto reaches registries** — machine.json.example's you@example.edu is copied by scaffold and, unedited, transmitted to Crossref/OpenAlex/Unpaywall as a real contact; doctor flags it but nothing gates the requests.
 15. **Template provenance stamps without a source** — project.md/synthesis.md seeds carry generated: {by: {{ACTOR}}, at: {{NOW}}} with no CLI verb owning the values: placeholders persist or the agent invents them.
 16. **pre-commit fails open on unimportable package** — templates/git/pre-commit:12 exits 0, inconsistent with its own missing-python3 exit-1 branch.
 
-**Spec under-specification (implementer may legally fabricate):**
+**Design under-specification (implementer may legally fabricate):**
 
-17. Spec rows never define: the metadata gate's absent-field outcome (line 98); the update-notice result for a missing local version field (line 99); the zero-applicable-checks trust tier (line 86, = defect 3's licence).
+17. The design's rows never define: the metadata gate's absent-field outcome; the update-notice result for a missing local version field; the zero-applicable-checks trust tier (= defect 3's licence).
 
 ## Confirmed findings — verifier evidence
 
-### docs/superpowers/specs/2026-08-16-foundation-spec.md:86 — HIGH, class B (spec lane)
+### Design: machine-confirmed definition — HIGH, class B (spec lane)
 
 **Claim:** The machine-confirmed definition ("requires all applicable note-level checks and quote claims to match") never states what tier an item with zero applicable checks receives, so vacuous satisfaction legally mints the top machine tier with no MATCHED result at all.
 
-**Verifier:** CONFIRMED empirically. events.py:255 `machine_confirmed = _applicable_note_checks(data) <= checks` — the applicable set is {} for any note lacking doi/pmid (events.py:234-239), and {} \<= checks is vacuously True, so trust_tier() returns "machine-confirmed" for a note with zero identifiers, zero quote claims, and ZERO verified events (verified by running it: even a frontmatter-less file derives "machine-confirmed"). The spec sentence at line 86 indeed has no empty-set floor, and no other spec section supplies one. The path is reachable (URL-only web sources / discovery-failed items are first-cl …[trimmed; full verdict in the workflow journal]
+**Verifier:** CONFIRMED empirically. events.py:255 `machine_confirmed = _applicable_note_checks(data) <= checks` — the applicable set is {} for any note lacking doi/pmid (events.py:234-239), and {} \<= checks is vacuously True, so trust_tier() returns "machine-confirmed" for a note with zero identifiers, zero quote claims, and ZERO verified events (verified by running it: even a frontmatter-less file derives "machine-confirmed"). The design's sentence indeed has no empty-set floor, and no other section supplies one. The path is reachable (URL-only web sources / discovery-failed items are first-cl …[trimmed; full verdict in the workflow journal]
 
-### docs/superpowers/specs/2026-08-16-foundation-spec.md:98 — HIGH, class B (spec lane)
+### Design: metadata gate row — HIGH, class B (spec lane)
 
 **Claim:** The metadata gate row names the compared fields (title/authors/year) but never specifies the outcome when a compared field is absent on either side, so an implementer can legally fold the missing comparison into MATCHED with no trace.
 
-**Verifier:** CONFIRMED. The spec row (foundation-spec.md:98) names title/authors/year as the compared fields but carries no absent-field clause, and the implementation took exactly the silent-vacuous option: checks.py:436 compares year only `if local_year is not None and remote_year is not None`, and checks.py:423-428 compares given-name initials only when `local_given and remote_given` — both fall through to `Outcome("metadata", target, Result.MATCHED, "matched", extra={doi, agency})` at checks.py:444. No surface records the partial coverage: the reason is "matched", extra carries only doi+agency, and the …[trimmed; full verdict in the workflow journal]
+**Verifier:** CONFIRMED. The design's row names title/authors/year as the compared fields but carries no absent-field clause, and the implementation took exactly the silent-vacuous option: checks.py:436 compares year only `if local_year is not None and remote_year is not None`, and checks.py:423-428 compares given-name initials only when `local_given and remote_given` — both fall through to `Outcome("metadata", target, Result.MATCHED, "matched", extra={doi, agency})` at checks.py:444. No surface records the partial coverage: the reason is "matched", extra carries only doi+agency, and the …[trimmed; full verdict in the workflow journal]
 
-### docs/superpowers/specs/2026-08-16-foundation-spec.md:99 — HIGH, class B (spec lane)
+### Design: update-notice row — HIGH, class B (spec lane)
 
 **Claim:** The update-notice row orders DataCite/arXiv items to check "OpenAlex is_retracted + version status instead of silently passing" but never defines the result when the local item lacks a `version` field, leaving the implementer to invent a state.
 
@@ -61,7 +61,7 @@ Cross-lane duplicates: checks.py:522 (date padding) found independently by two l
 
 **Claim:** An unresolvable attachment path appends the placeholder string "unresolved" into the literature note's `fixity-sha256` list — a durable frontmatter surface whose first element verify.py reuses as the acknowledgment-scope hash, so acks scope to a constant instead of content.
 
-**Verifier:** CONFIRMED, with the mechanism sharpened. The frontmatter write alone would be refutable (loud stderr warning at __main__.py:233, self-describing value, documented in plan-a-bridge-core L1264, pinned by test_cli_live.py:545) — but the reuse leg is real fabrication: verify.py \_citekey_hash (L206-211 candidate path, L218-222 live path) accepts ANY nonempty string as fixity-sha256[0], so "hash unavailable" routes into the "fixity present" branch and returns the constant "unresolved" as the ack-scope hash, bypassing the note-content-hash fallback (verify.py L211/L223) that governs when fixity is ho …[trimmed; full verdict in the workflow journal]
+**Verifier:** CONFIRMED, with the mechanism sharpened. The frontmatter write alone would be refutable (loud stderr warning at __main__.py:233, self-describing value, pinned by test_cli_live.py:545) — but the reuse leg is real fabrication: verify.py \_citekey_hash (L206-211 candidate path, L218-222 live path) accepts ANY nonempty string as fixity-sha256[0], so "hash unavailable" routes into the "fixity present" branch and returns the constant "unresolved" as the ack-scope hash, bypassing the note-content-hash fallback (verify.py L211/L223) that governs when fixity is ho …[trimmed; full verdict in the workflow journal]
 
 ### research_vault/archive.py:191 — HIGH, class B (writers lane)
 
@@ -73,7 +73,7 @@ Cross-lane duplicates: checks.py:522 (date padding) found independently by two l
 
 **Claim:** Tier-2 citability (spec L45: a citekey is citable only if its literature note exists) is enforced nowhere — the closing citekey check validates only tier-1 whole-library bibliography membership, so a never-imported cross-project citation reports MATCHED and publishes cleanly where the spec requires loud failure.
 
-**Verifier:** CONFIRMED. checks.py:150-153 is tier-1 only (`citekey in bibliography_universe`, universe = whole-library bibliography.load — verify.py:832/867), while foundation-spec L45 (ruled 2026-08-22, commit 590f535) makes the citekey check's contract tier-2: citable only if literature/<citekey>.md exists, with accidental cross-project citation required to "fail loudly". Every backstop is confirmed absent for paraphrase/inference claims: lints.py:479-481 \_note_status returns (None,None,True) for a missing note so lint_screening_state emits nothing; factcheck.py:104-106 silently drops the claim (deferri …[trimmed; full verdict in the workflow journal]
+**Verifier:** CONFIRMED. checks.py:150-153 is tier-1 only (`citekey in bibliography_universe`, universe = whole-library bibliography.load — verify.py:832/867), while the design (ruled 2026-08-22, commit 590f535) makes the citekey check's contract tier-2: citable only if literature/<citekey>.md exists, with accidental cross-project citation required to "fail loudly". Every backstop is confirmed absent for paraphrase/inference claims: lints.py:479-481 \_note_status returns (None,None,True) for a missing note so lint_screening_state emits nothing; factcheck.py:104-106 silently drops the claim (deferri …[trimmed; full verdict in the workflow journal]
 
 ### research_vault/checks.py:522 — HIGH, class A (verification lane)
 
@@ -85,7 +85,7 @@ Cross-lane duplicates: checks.py:522 (date padding) found independently by two l
 
 **Claim:** A year-only or year-month Crossref `updated` date is padded to January 1 and written as a full ISO `notice_date`, and that invented precision both feeds the reinstatement-clearing comparison and persists as the inbox's bi-temporal notice-date.
 
-**Verifier:** CONFIRMED. checks.py:522 `year, month, day = (parts + [1, 1])[:3]` pads year-only/year-month Crossref `updated` date-parts to a full ISO date with no precision marker (notice dict at :548 keeps only type+notice_date). The padded date feeds :572 `reinstatement >= notice["notice_date"]`, so a year-only retraction padded to Jan 1 is cleared by a mid-year reinstatement and check_update_notice returns MATCHED (trust minted per spec §86); it also persists verbatim as the bi-temporal `notice-date` inbox field (verify.py \_file_effects -> inbox.append_entry; inbox.py:357) and enters the acknowledgment …[trimmed; full verdict in the workflow journal]
+**Verifier:** CONFIRMED. checks.py:522 `year, month, day = (parts + [1, 1])[:3]` pads year-only/year-month Crossref `updated` date-parts to a full ISO date with no precision marker (notice dict at :548 keeps only type+notice_date). The padded date feeds :572 `reinstatement >= notice["notice_date"]`, so a year-only retraction padded to Jan 1 is cleared by a mid-year reinstatement and check_update_notice returns MATCHED (trust minted per the machine-confirmed definition); it also persists verbatim as the bi-temporal `notice-date` inbox field (verify.py \_file_effects -> inbox.append_entry; inbox.py:357) and enters the acknowledgment …[trimmed; full verdict in the workflow journal]
 
 ### research_vault/checks.py:924 — HIGH, class B (verification lane)
 
@@ -145,19 +145,19 @@ Cross-lane duplicates: checks.py:522 (date padding) found independently by two l
 
 **Claim:** The project note seed (and synthesis.md line 5 identically) ships a machine-provenance stamp `generated: {by: "{{ACTOR}}", at: "{{NOW}}"}` that the project skill directs the agent to author question.md from with no CLI verb or stated source for those values, so either literal placeholders persist in durable frontmatter or an agent-invented actor/timestamp lands there indistinguishable from the CLI-written stamps on literature notes.
 
-**Verifier:** CONFIRMED, and stronger than the finder stated. project.md:5 (and synthesis.md:5) ship `generated: {by: "{{ACTOR}}", at: "{{NOW}}"}`; skills/project/SKILL.md:48 directs hand-authoring question.md "starting from system/templates/project.md ... no CLI verb is involved" and names only type/status, so the agent must handle line 5 alone with no sourced value for actor or time. The honest omit path is foreclosed: docs/superpowers/specs/2026-08-16-foundation-spec.md §5 requires "generation metadata" on project and synthesis notes while defining `generated` as what "machine-written mutable concepts ca …[trimmed; full verdict in the workflow journal]
+**Verifier:** CONFIRMED, and stronger than the finder stated. project.md:5 (and synthesis.md:5) ship `generated: {by: "{{ACTOR}}", at: "{{NOW}}"}`; skills/project/SKILL.md:48 directs hand-authoring question.md "starting from system/templates/project.md ... no CLI verb is involved" and names only type/status, so the agent must handle line 5 alone with no sourced value for actor or time. The honest omit path is foreclosed: the foundation design requires "generation metadata" on project and synthesis notes while defining `generated` as what "machine-written mutable concepts ca …[trimmed; full verdict in the workflow journal]
 
 ### skills/evidence-conventions/SKILL.md:94 — MEDIUM, class D (skills lane)
 
 **Claim:** The abstract rationalization row's second branch — "or mark (inference) and accept the lower confidence" — permits retaining abstract-derived content as a durable inference claim without disclosing its abstract-only basis, counter to the ruling that an abstract-derived summary is fabricated facts; medium rather than high only because import-source §4 holds low/absent-confidence inference claims at integration with a review record.
 
-**Verifier:** CONFIRMED. skills/evidence-conventions/SKILL.md:94's own first sentence names the scenario "a memory of the abstract", then the second branch — "or mark `(inference)` and accept the lower confidence" — permits keeping that memory-derived content as a durable tagged claim: summarizing from memory, class D by definition, no ruling extension needed. The tag-is-the-disclosure defense is foreclosed by the author ruling in docs/superpowers/specs/2026-08-16-foundation-spec-validation-slice-results.md finding 16 ("a tag does not launder it"), which governs the same claim grammar — the ruled digest form is itself evidence-conventions tagged clai …[trimmed; full verdict in the workflow journal]
+**Verifier:** CONFIRMED. skills/evidence-conventions/SKILL.md:94's own first sentence names the scenario "a memory of the abstract", then the second branch — "or mark `(inference)` and accept the lower confidence" — permits keeping that memory-derived content as a durable tagged claim: summarizing from memory, class D by definition, no ruling extension needed. The tag-is-the-disclosure defense is foreclosed by the same-day author ruling ("a tag does not launder it"), which governs the same claim grammar — the ruled digest form is itself evidence-conventions tagged clai …[trimmed; full verdict in the workflow journal]
 
 ### research_vault/literature_notes.py:215 — LOW, class A (render lane)
 
 **Claim:** When a caller omits generated_at, render_note fabricates a midnight-UTC generation timestamp from the accessed date and writes it into the durable generated.at frontmatter field, indistinguishable from a real timestamp; the production CLI passes the real time, so this is a latent library-API path (exercised throughout the tests).
 
-**Verifier:** Confirmed but latent. research_vault/literature_notes.py:214-215 (`if generated_at is None: generated_at = f"{accessed}T00:00:00Z"`) synthesizes a midnight-UTC timestamp that lines 246-248 write into the durable `generated.at` frontmatter field, byte-indistinguishable from a clock reading; foundation-spec §5 defines `generated.at` as "the last meaningful content change" and Plan Q's author ruling requires machine timestamps to derive from an explicit timezone-aware UTC clock, so the default asserts a change time nobody measured. Nothing in the rendered note records that the value was defaulted. Howeve …[trimmed; full verdict in the workflow journal]
+**Verifier:** Confirmed but latent. research_vault/literature_notes.py:214-215 (`if generated_at is None: generated_at = f"{accessed}T00:00:00Z"`) synthesizes a midnight-UTC timestamp that lines 246-248 write into the durable `generated.at` frontmatter field, byte-indistinguishable from a clock reading; the foundation design defines `generated.at` as "the last meaningful content change" and an author ruling requires machine timestamps to derive from an explicit timezone-aware UTC clock, so the default asserts a change time nobody measured. Nothing in the rendered note records that the value was defaulted. Howeve …[trimmed; full verdict in the workflow journal]
 
 ### research_vault/publish.py:357 — LOW, class A (writers lane)
 

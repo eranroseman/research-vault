@@ -1,4 +1,4 @@
-"""The capture verb: the deterministic copy into the vault (ingest spec §3.3).
+"""The capture verb: the deterministic copy into the vault.
 
 One verb, per item or batch, keyed by citation key or item key. Reads are
 version-checked per item and restart when the item moves; each rendered item's
@@ -44,7 +44,7 @@ CHECK = "capture"
 MAX_READ_RESTARTS = 3
 KEY_WAIT_SECONDS = 10
 CSL_TARGET = bibliography.BIB_PATH
-# The linter transitions capture will not write over (spec §3.4 step 6): the
+# The linter transitions capture will not write over: the
 # item's identity has moved or gone, and a fresh render would paper over it.
 # ``database-changed`` joins the refused set: capturing a note the linter says
 # records another database would re-home it to this database's item of the
@@ -96,7 +96,7 @@ def _stored(child) -> bool:
 
 
 def read_item(client: ZoteroClient, item_key: str) -> ItemRead:
-    """Steps 1-3 of §3.3, restarted when the item's version moves (§3.3, re-read boundary).
+    """Capture's read steps, restarted when the item's version moves (re-read boundary).
 
     A ``client.fulltext`` failure propagates to the caller's per-item handler:
     only a 404 is ``None``, and feeding an outage to ``fulltext.verdict`` as
@@ -125,7 +125,7 @@ def read_item(client: ZoteroClient, item_key: str) -> ItemRead:
 
 
 def _wait_for_key(client: ZoteroClient, item_key: str, wait_seconds: float) -> dict:
-    """Better BibTeX fills the key after ``fillKeyAfter``; poll to a ceiling (§2)."""
+    """Better BibTeX fills the key after ``fillKeyAfter``; poll to a ceiling."""
     deadline = time.monotonic() + wait_seconds
     while True:
         item = client.item(item_key)
@@ -172,8 +172,8 @@ def _write_texts(
 
 
 def _tags_moved_and_nothing_held(existing: str, candidate: str) -> bool:
-    """Whether a re-render moved a tag field and nothing the monitor holds
-    (R29, spec §5.3.1): the tag move rides with any unheld change, a child
+    """Whether a re-render moved a tag field and nothing the monitor holds:
+    the tag move rides with any unheld change, a child
     note's body, an attachment's version or filename, a re-indexed text, a
     version bump or `csl-sha256`, and still reaches the summary row. A held
     change is the monitor's row instead, so the tag move is not summarised."""
@@ -278,7 +278,7 @@ def _capture_one(
             )
         )
     if not read.texts:
-        # Spec §0 (b555d77): a web page, a repository, a program — no stored
+        # A web page, a repository, a program — no stored
         # attachment, nothing to read. The fourth state, not a failure: the note
         # is written, the text checks do not apply, nothing is filed.
         outcomes.append(
@@ -333,7 +333,7 @@ def _capture_exported(
     base_fields: Mapping[str, Mapping[str, str]],
     rendered_entries: dict[str, dict],
 ) -> list[Outcome]:
-    """Export the item's entry, then render it (§3.3, #196). The entry joins
+    """Export the item's entry, then render it (#196). The entry joins
     `rendered_entries` only when the note now records its hash (written or
     NOOP), so an entry never moves without its note."""
     citation_key = read.item["data"]["citationKey"]
@@ -429,7 +429,7 @@ def _read_keyed(
 ) -> ItemRead | None:
     """One whole read pass, or None when the item has no citation key to name it.
 
-    Better BibTeX fills the key after ``fillKeyAfter`` (§2); an unkeyed item is
+    Better BibTeX fills the key after ``fillKeyAfter``; an unkeyed item is
     polled to the ceiling. The fill is a save that moves the item's version
     (sitting 2026-09-07: II7E6CVR 1710 -> 1711 once keyed), so the pass is
     re-read whole rather than the item swapped under a stale version.
@@ -447,12 +447,12 @@ def _refused(vault: Path, prior, requested_key: str, existing, new: str | None):
     """The linter's standing this item is not written over, or None to proceed.
 
     A ``_REFUSED`` transition is refused outright. ``re-keyed`` is refused by
-    identity (the Part A plan's decision 08): while any note recording the old
+    identity: while any note recording the old
     key — `existing`, the `(path, provenance)` pairs `capture()` already read
     — sits anywhere but ``note_path(vault, new)``, rendering under the live
     key would leave a second note beside it, and ``propagate.plan`` refuses to
-    rename over an existing file; the propagation task set performs the rename
-    (spec §3.1), and its own recapture finds the note already at ``<new>.md``.
+    rename over an existing file; the propagation task set performs the rename,
+    and its own recapture finds the note already at ``<new>.md``.
     No file is probed here: a directory the process cannot read surfaces in
     the per-item try, not as a vault-wide exit (residual 2).
     """
@@ -515,7 +515,7 @@ def capture(
     key_wait_seconds: float = KEY_WAIT_SECONDS,
     seal: bool = True,
 ) -> list[Outcome]:
-    """The capture verb (spec §3.3): the linter first, then one read, one CSL
+    """The capture verb: the linter first, then one read, one CSL
     export and one render per requested item, then the rendered entries into
     the CSL file.
 
@@ -551,7 +551,7 @@ def capture(
     client.server_id = existing[0][1].server_id if existing else info["server_id"]
     all_keys, unrequestable = _every_note(vault) if refresh_all else ([], [])
     requested = list(keys) + all_keys
-    # The linter runs first, through its one code path (§3.4). A vault-level
+    # The linter runs first, through its one code path. A vault-level
     # refusal or outage stops the run; its decision-26 SKIPPED — no note carries
     # a tuple yet — is the first capture into a fresh vault, not a reason to stop.
     linted = lifecycle.lint_lifecycle(vault, client)
@@ -663,7 +663,7 @@ def capture(
     outcomes.extend(_tags_summary(outcomes, now))
     outcomes.extend(tail())
     if aborted is not None:
-        # An entry moves only with its note (§5.3.7, both ways): the notes
+        # An entry moves only with its note: the notes
         # written before the move carry their entries' hashes, so those entries
         # are written, exported before the move; nothing read after it is.
         if rendered_entries:
@@ -676,7 +676,7 @@ def capture(
 
 
 def _component_findings(vault: Path) -> list[Outcome]:
-    """Doctor's cold rows after a run that reached its end (spec §6.4, Q13):
+    """Doctor's cold rows after a run that reached its end:
     one UNMATCHED row per failing component under the probe's id, hashed on
     the failing facts alone. A failing probe with no facts (a malformed
     `extensions.json` or declaration, a profile hold) is one row whose target
@@ -799,7 +799,7 @@ def _standing_violation(vault: Path, row: Outcome) -> Outcome:
 
 
 def _sealed(vault: Path) -> list[Outcome]:
-    """Spec §5.4: capture runs after compile, so it seals what the compile
+    """Capture runs after compile, so it seals what the compile
     tool wrote. A row only when the seal did something: `matched — sealed N`,
     or one row folding every drift refusal, beside each schema violation as
     seal reported it. ``seal=False`` is propagate's recapture,
@@ -868,7 +868,7 @@ def _validate_items(items) -> str | None:
 def add(
     vault_root, client: ZoteroClient, items, *, collection=None, now=None
 ) -> list[Outcome]:
-    """Path A: authorize once, create, poll for the citation key, capture (§2)."""
+    """Path A: authorize once, create, poll for the citation key, capture."""
     vault = Path(vault_root)
     problem = _validate_items(items)
     if problem:

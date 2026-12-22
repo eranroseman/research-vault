@@ -307,7 +307,7 @@ def test_lint_lifecycle_with_no_captured_notes_is_skipped_and_asks_nothing(
 def test_verify_online_runs_the_linter_against_the_configured_base(
     fixture_vault, monkeypatch
 ):
-    """The one code path (§3.4): verify's network run calls the linter with a
+    """The one code path: verify's network run calls the linter with a
     client built on the ``base`` it was given, and the fixture's captured
     notes come back classified."""
     from research_vault import verify
@@ -380,7 +380,7 @@ def _drift_reason(tmp_vault, monkeypatch, fake, cached=()):
 
 
 def test_drift_detail_names_a_changed_file_and_a_stale_cache(tmp_vault, monkeypatch):
-    """§3.4 step 5: the md5 moved with the version, and the cached text is gone."""
+    """The md5 moved with the version, and the cached text is gone."""
     fake = _drift_fake([{"key": "ATT00001", "data": {"md5": "bb22"}}])
     cached = ({"attachment-key": "ATT00001", "sha256": "0" * 64},)
     assert _drift_reason(tmp_vault, monkeypatch, fake, cached) == (
@@ -691,7 +691,7 @@ def test_drift_detail_names_a_trashed_child(tmp_vault, monkeypatch):
 
 
 def test_drift_detail_walks_every_attachment_the_detail_names(tmp_vault, monkeypatch):
-    """§3.4 step 5: one attachment the detail does not name, one trashed and
+    """One attachment the detail does not name, one trashed and
     one the children read lacks are each passed over; the moved one after
     them is still refined."""
     keys = ("ATTA0001", "ATTB0001", "ATTC0001", "ATTD0001")

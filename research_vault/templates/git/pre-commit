@@ -15,7 +15,7 @@
 # Under `git commit -- <paths>` the fixer sees the temporary index git names
 # in GIT_INDEX_FILE.
 # The lifecycle leg is held — verify --offline reports it UNREACHABLE and
-# never blocks; ingest spec invariant 5.
+# never blocks.
 vault="$(git rev-parse --show-toplevel)" || exit 1
 
 dependency_missing() {

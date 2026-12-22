@@ -1,4 +1,4 @@
-"""The `finding` verb: the review-record writer (spec §3, §6 factored-verification).
+"""The `finding` verb: the review-record writer.
 
 `finding` is a thin CLI wrapper over ``inbox.append_entry`` — the mechanism
 factcheck-draft's adjudicated findings write through, so prose never touches
@@ -165,7 +165,7 @@ def test_finding_rejects_matched_for_any_check_id(tmp_vault):
 
 
 def test_finding_refuses_skipped_for_a_deterministic_check_id(tmp_vault, capsys):
-    """SKIPPED is spec §6's automatic-only result for the deterministic
+    """SKIPPED is the automatic-only result for the deterministic
     checks — never agent- or prose-settable. Only `factcheck`'s own
     budget-cap bookkeeping may write it through this verb."""
     code = main(
@@ -187,7 +187,7 @@ def test_finding_refuses_skipped_for_a_deterministic_check_id(tmp_vault, capsys)
 
 def test_finding_still_allows_skipped_for_factcheck(tmp_vault):
     """The per-check-id guard must not be blanket — factcheck's skipped-set
-    record is spec-required and has no other mechanism that could write it."""
+    record is required and has no other mechanism that could write it."""
     code = main(
         [
             "finding",

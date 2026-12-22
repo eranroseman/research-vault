@@ -160,7 +160,7 @@ machine sessions are the review-request queue's own sessions, listed in the tabl
 
 ## Findings — decisional material recovered from the early stage
 
-The early era (08-16 → 08-20) is almost entirely banked: the wayfinder ledger, spec, ADRs,
+The early era (08-16 → 08-20) is almost entirely banked: the wayfinder ledger, ADRs,
 and terminology absorbed it. The un-banked margin concentrates in 08-21 → 08-25, and most of
 it is *method*: rulings about how rulings are made, sharpened live, never distilled. Findings
 are grouped by durable home below; every one carries provenance.
@@ -335,9 +335,9 @@ are grouped by durable home below; every one carries provenance.
 
 ### Leads filed this run
 
-33. **`L` Issue — superpowers plans lifecycle + backlog prune.** The temporary-files ruling
-    (finding 27) has no durable home; `docs/superpowers/plans/2026-08-22-post-q-batch.md`
-    still sits in the tree as a completed plan with no recorded disposition.
+33. **`L` Issue — completed-plans lifecycle + backlog prune.** The temporary-files ruling
+    (finding 27) has no durable home; a completed plan
+    still sits in the tree with no recorded disposition.
 34. **`L` Issue — nocoders correction block** (finding 28).
 
 ### Late additions (second mining pass, same run)
@@ -375,8 +375,7 @@ are grouped by durable home below; every one carries provenance.
     08-23 ADR sweep — "the claim — not the note, not the document — is the atomic unit of
     evidence", "claim anchors derive from content, never render order" (Wikidata/micropub
     precedents) — was scrapped ("per claim assertion is the most basic of academic writing…
-    which makes this ADR trivial") and deferred to "a fresh session". The spec marks the
-    ruling pending; no ADR (0001–0005) and no issue records the deferral's disposition.
+    which makes this ADR trivial") and deferred to "a fresh session". No ADR (0001–0005) and no issue records the deferral's disposition.
     Provenance: `b1fcd241` @ 2026-08-23T20:08:51Z, @ 20:19:23Z.
 
 39. **`L` gap-to-topic awaits its own decision.** "It needs a decision on its own merits

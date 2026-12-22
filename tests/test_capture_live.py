@@ -1,4 +1,4 @@
-"""Live legs against Zotero 10 (spec §7). Read legs need RV_LIVE=1 and read
+"""Live legs against Zotero 10. Read legs need RV_LIVE=1 and read
 ``RV_LIVE_WRITE_BASE`` when set, else production (they never write); the write
 legs need RV_LIVE_WRITE_BASE too and refuse the production instance.
 

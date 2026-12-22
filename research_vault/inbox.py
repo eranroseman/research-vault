@@ -1,4 +1,4 @@
-"""The shared review inbox: ``inbox/review-queue.md`` (spec §3)."""
+"""The shared review inbox: ``inbox/review-queue.md``."""
 
 import datetime
 import hashlib
@@ -40,21 +40,20 @@ REASON_CODES = frozenset(
         "matched",
         "manual",
         "budget-cap",
-        # The lifecycle linter's transitions (ingest spec §3.4, decision 05).
+        # The lifecycle linter's transitions.
         "re-keyed",
         "merged",
         "trashed",
         "deleted",
         "database-changed",
-        # The capture verb's own conditions (ingest spec §3.3, decision 05).
+        # The capture verb's own conditions.
         "no-fulltext",
         "unkeyed",
-        # The residue of a re-key an applied propagation plan mapped away
-        # (ingest spec §3.5, decision 05).
+        # The residue of a re-key an applied propagation plan mapped away.
         "stale-key",
-        # The captured-set lint's ledger verdict (ingest spec §4.4, decision 05).
+        # The captured-set lint's ledger verdict.
         "recompile-needed",
-        # An embed or a path link to a file that does not exist (#208, spec §5.4).
+        # An embed or a path link to a file that does not exist (#208).
         "dead-link",
     }
 )
@@ -80,31 +79,31 @@ CHECK_IDS = frozenset(
         "okf-frontmatter",
         "okf-structure",
         "tree",
-        # The lifecycle linter (ingest spec §3.4, decision 04).
+        # The lifecycle linter.
         "lifecycle",
-        # The capture verb (ingest spec §3.3, decision 04).
+        # The capture verb.
         "capture",
-        # Propagation's own holds and its residue lint (ingest spec §3.5, decision 04).
+        # Propagation's own holds and its residue lint.
         "propagation",
-        # The capture-to-compile seam lint (ingest spec §4.4, decision 04).
+        # The capture-to-compile seam lint.
         "captured-set",
-        # The compile wrapper's own holds (ingest spec §4.5, decision 04).
+        # The compile wrapper's own holds.
         "compile",
-        # Unresolved embeds and path links in the compiled layer (#208, spec §5.4).
+        # Unresolved embeds and path links in the compiled layer (#208).
         "dead-link",
-        # Every attested change to a literature note's snapshot (spec §5.3.1).
+        # Every attested change to a literature note's snapshot.
         "capture-monitor",
-        # Component findings capture files from doctor's cold rows (spec §6.4).
+        # Component findings capture files from doctor's cold rows.
         "plugins",
         "bbt-git",
         "advisory",
         "compile-tool",
         "obsidian",
-        # The compiled-page record (spec §5.4, #212).
+        # The compiled-page record (#212).
         "compiled-layer",
     }
 )
-# The cold-row probe ids capture files as component findings (spec §6.4). All
+# The cold-row probe ids capture files as component findings. All
 # five are filed; `advisory` is warn-only and closes no surface (R40).
 COMPONENT_CHECKS = frozenset(
     {"plugins", "bbt-git", "advisory", "compile-tool", "obsidian"}
@@ -783,7 +782,7 @@ def open_entries(vault) -> list[Finding]:
 
 def component_standing(vault, check, target, target_hash) -> bool:
     """Whether a component finding with this check, target and hash already
-    stands — open, or closed by an in-scope acknowledgment (spec §6.4: the
+    stands — open, or closed by an in-scope acknowledgment (the
     one predicate capture's skip and verify's replay share). The scope is
     `scope_id`'s, so a row from any earlier day counts and a changed hash
     does not. Only an UNMATCHED row stands: capture files nothing else, and a

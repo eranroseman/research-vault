@@ -1,4 +1,4 @@
-"""The Obsidian plugin declaration the seed and doctor read (spec §4.2, §6.3).
+"""The Obsidian plugin declaration the seed and doctor read.
 
 Shaped as `addons`: one packaged Markdown file, two tables, a strict reader;
 a third, the load demotions, is read by the vendoring script (R63).
@@ -273,7 +273,7 @@ def declared() -> Declaration:
 def read_key(path: Path, dotted: str) -> str:
     """The JSON literal at a dotted key in a JSON file, or `unset`; an unparseable
     file raises `ConfigUnreadableError` (doctor reports UNREACHABLE: Obsidian rewrites
-    these files non-atomically, screen B §7.37). The key splits on `.` only, so
+    these files non-atomically). The key splits on `.` only, so
     `homepages.Main Homepage.autoCreate` names three levels."""
     try:
         # bytes.decode's default is strict UTF-8, and json.loads is handed

@@ -143,7 +143,7 @@ max-complexity = 28
 #   ANN   — mypy owns typing: it checks annotations are TRUE, ANN only that they exist;
 #           in `ignore` with the other skip families so no default expansion re-enables it
 #   D     — docstrings unenforced by decision: presence/format checks can't verify truth,
-#           and the meaning layer lives in CONTEXT.md/spec; docstrings stay by convention
+#           and the meaning layer lives in CONTEXT.md; docstrings stay by convention
 # C90 IS selected: below the CRAP ceiling a CC cap catches complexity laundered by
 # high coverage. Backstop, not the risk gate.
 # Upgrade protocol (ruff pinned; upgrades are deliberate acts): newer ruff versions

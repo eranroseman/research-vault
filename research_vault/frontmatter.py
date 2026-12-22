@@ -1,4 +1,4 @@
-"""Flat YAML subset for note frontmatter (spec §5: flat, Bases-queryable)."""
+"""Flat YAML subset for note frontmatter (Bases-queryable)."""
 
 import re
 
@@ -165,7 +165,7 @@ def parse(text: str) -> tuple[dict, str]:
             current_list.append(_parse_item(line[4:].strip()))
         elif line.startswith("  "):
             raise FrontmatterError(
-                f"nested maps unsupported (flat schema, spec §5): {line!r}"
+                f"nested maps unsupported (frontmatter is flat): {line!r}"
             )
         else:
             parts = _split_unquoted(line, ":", 1)

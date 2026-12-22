@@ -1,9 +1,6 @@
 """The checker is the single source of truth for the brief's, the review's and
 the draft's shapes. These tests build valid documents from the checklist and
-mutate them into each defect the checker must name.
-
-Spec: ``docs/superpowers/specs/2026-10-23-experiment-proposal-v3-design.md``,
-section 5 (Tests and evaluation), and the specs it supersedes."""
+mutate them into each defect the checker must name."""
 
 import ast
 import importlib.util

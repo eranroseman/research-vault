@@ -216,7 +216,7 @@ def test_selected_notes_skips_a_note_with_no_provenance_without_raising(tmp_vaul
 
 def test_selected_notes_skips_a_non_utf8_note_without_crashing(tmp_vault):
     """A corrupted note anywhere in ``literature/`` must not crash the whole
-    ``compile`` operation (Task 2 review, R24) -- ``broken.md`` sorts before
+    ``compile`` operation (R24) -- ``broken.md`` sorts before
     ``jakesch.etal2023a.md`` so this also kills a ``continue`` -> ``break``
     mutant: the wanted note, read later in the same walk, must still yield."""
     (tmp_vault / "literature" / "broken.md").write_bytes(b"\xff\xfe")
@@ -348,7 +348,7 @@ def _calls(root):
 def _fake_tool_raw(tmp_path, monkeypatch, *, inspect=None, apply=None):
     """A fake tool whose ``inspect``/``apply`` leg prints fixed raw
     ``(stdout, stderr, exit_code)`` text, for a shape ``_fake_tool``'s
-    always-valid-JSON script cannot produce — including Task 1's own tracer
+    always-valid-JSON script cannot produce — including the tracer
     measurement of an invalid bundle (exit 2, stderr, no JSON at all). A leg
     not given refuses to run (KeyError): no test should reach a leg it did
     not configure.
@@ -472,8 +472,8 @@ def test_plan_retires_the_stale_record_for_a_refreshed_text(
     the same locator must go — the tool validates every file record's
     ``content_sha256`` against the file's current bytes on every bundle, so a
     stale record wedges every later ``compile``, vault-wide. The new record
-    names the dropped id in ``supersedes``; ``pages[]`` is not carried (spec
-    §4.5: pages are the tool's, filled once its pages exist). A record for
+    names the dropped id in ``supersedes``; ``pages[]`` is not carried (pages
+    are the tool's, filled once its pages exist). A record for
     another locator is untouched."""
     _note(tmp_vault)  # sha A
     _fake_tool(tmp_path, monkeypatch)
@@ -806,7 +806,7 @@ def test_plan_records_the_tools_exit_and_stderr(tmp_vault, tmp_path, monkeypatch
 def test_plan_reflects_an_invalid_bundle_exit_without_json(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """Task 1's own tracer measurement: ``transaction inspect`` on an invalid
+    """The tracer measurement: ``transaction inspect`` on an invalid
     bundle RAISES (exit 2, stderr, no JSON at all). ``plan()`` must not crash
     reading that, and reports the tool's exit code and stderr verbatim."""
     _note(tmp_vault)
@@ -903,7 +903,7 @@ def test_apply_reports_a_root_without_the_script_as_unreachable(tmp_vault, tmp_p
 
 
 def test_apply_maps_the_expected_hash_conflict_exit(tmp_vault, tmp_path, monkeypatch):
-    """Task 1's tracer measurement: ``transaction apply`` exits 75 on an
+    """The tracer measurement: ``transaction apply`` exits 75 on an
     expected-hash conflict. The three-line stderr (not one) is what tells
     apart the exact ``[-1:]`` slice and the ``stderr or stdout`` precedence
     from a same-shaped neighbour mutant."""
@@ -1487,7 +1487,7 @@ def test_apply_seals_the_reported_wiki_paths_a_complete_journal_names(
 
 
 def test_apply_seals_only_the_paths_the_tool_reported(tmp_vault, tmp_path, monkeypatch):
-    """Spec §5.4: compile seals what it wrote, not the whole vault; an
+    """Compile seals what it wrote, not the whole vault; an
     unsealed hand page it did not report is left for the next full seal."""
     from tests.test_compiled import _journal
 

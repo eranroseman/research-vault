@@ -1011,7 +1011,7 @@ research_vault/frontmatter.py::func/_yaml_fault::-    context = getattr(error, "
 # reason: equivalent on the grammar: an error with a problem is a MarkedYAMLError, whose __init__ always sets context and problem_mark (a ReaderError has no problem and returns above), so the default is never read
 research_vault/frontmatter.py::func/_yaml_fault::-    mark = getattr(error, "problem_mark", None)\n+    mark = getattr(error, "problem_mark", )
 research_vault/frontmatter.py::func/parse::-                current_list = None\n+                current_list = ""
-research_vault/frontmatter.py::func/parse::-                f"nested maps unsupported (flat schema, spec §5): {line!r}"\n+                None
+research_vault/frontmatter.py::func/parse::-                f"nested maps unsupported (frontmatter is flat): {line!r}"\n+                None
 research_vault/frontmatter.py::func/parse::-                raise FrontmatterError(f"list item outside list: {line!r}")\n+                raise FrontmatterError(None)
 research_vault/frontmatter.py::func/parse::-    closing = _FRONTMATTER_CLOSE.search(text, opening.end())\n+    closing = _FRONTMATTER_CLOSE.search(text, )
 research_vault/frontmatter.py::func/parse::-    current_list: list[object] | None = None\n+    current_list: list[object] | None = ""
@@ -1786,7 +1786,7 @@ research_vault/obsidian_plugins.py::func/parse::-    table = None\n+    table = 
 research_vault/okf.py::func/_day_lines::-        _data, body = frontmatter.parse(day_file.read_text(encoding="utf-8"))\n+        _data, body = frontmatter.parse(day_file.read_text(encoding="UTF-8"))
 research_vault/okf.py::func/_day_lines::-        _data, body = frontmatter.parse(day_file.read_text(encoding="utf-8"))\n+        _data, body = frontmatter.parse(day_file.read_text(encoding=None))
 research_vault/okf.py::func/regenerate_log::-def regenerate_log(vault_root, tail_entries: int = 20) -> str:\n+def regenerate_log(vault_root, tail_entries: int = 21) -> str:
-# reason: equivalent on the grammar: at remaining == 0, lines[:0] is [], the else arm's value (predates Plan A: the same unreasoned survivor of regenerate_log, moved into render_log by Task 6)
+# reason: equivalent on the grammar: at remaining == 0, lines[:0] is [], the else arm's value (the same unreasoned survivor of regenerate_log, moved into render_log)
 research_vault/okf.py::func/render_log::-        take = lines[:remaining] if remaining > 0 else []\n+        take = lines[:remaining] if remaining >= 0 else []
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
 research_vault/okf.py::func/write_log::-        "w", encoding="utf-8", newline=""\n+        "w", encoding="UTF-8", newline=""
@@ -2362,9 +2362,9 @@ research_vault/structure.py::func/check_reserved::-                problems.appe
 research_vault/structure.py::func/check_reserved::-                problems.append((relative, "nested index.md must be frontmatter-free"))\n+                problems.append((relative, "XXnested index.md must be frontmatter-freeXX"))
 research_vault/structure.py::func/check_reserved::-                problems.append((relative, f"unreadable ({error})"))\n+                problems.append(None)
 research_vault/structure.py::func/check_reserved::-            continue\n+            break
-# reason: equivalent on the grammar: every item sorted is already str(key), so key=str (spec §5.6's own fix, kept for the reader) orders them as the default does
+# reason: equivalent on the grammar: every item sorted is already str(key), so key=str (kept for the reader) orders them as the default does
 research_vault/structure.py::func/check_reserved::-            extra = sorted((str(key) for key in set(data) - {"okf_version"}), key=str)\n+            extra = sorted((str(key) for key in set(data) - {"okf_version"}), )
-# reason: equivalent on the grammar: every item sorted is already str(key), so key=str (spec §5.6's own fix, kept for the reader) orders them as the default does
+# reason: equivalent on the grammar: every item sorted is already str(key), so key=str (kept for the reader) orders them as the default does
 research_vault/structure.py::func/check_reserved::-            extra = sorted((str(key) for key in set(data) - {"okf_version"}), key=str)\n+            extra = sorted((str(key) for key in set(data) - {"okf_version"}), key=None)
 # reason: encoding alias: codec-name lookup is case/punctuation-insensitive, so "UTF-8" and "utf-8" read the identical bytes
 research_vault/structure.py::func/check_reserved::-            if raw != okf.render_log(vault).encode("utf-8"):\n+            if raw != okf.render_log(vault).encode("UTF-8"):

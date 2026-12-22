@@ -354,7 +354,7 @@ def test_stamp_keeps_a_quoted_null_type_the_check_reads_as_present(tmp_path):
 
 
 def test_stamp_lets_a_missing_pyyaml_propagate(tmp_path, pyyaml_missing):
-    """§5.6 fails closed: no PyYAML is not an `unparseable` note."""
+    """Fails closed: no PyYAML is not an `unparseable` note."""
     (tmp_path / "literature").mkdir()
     (tmp_path / "literature" / "x.md").write_text("---\ntitle: x\n---\nbody\n")
     with pytest.raises(frontmatter.DependencyMissingError, match="PyYAML"):

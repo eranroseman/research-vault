@@ -70,7 +70,7 @@ def test_each_seeded_plugin_carries_its_assets_record_and_licence(plugin):
 def test_a_recommended_plugin_ships_no_asset(plugin):
     folder = SEED / plugin.plugin_id
     if folder.exists():
-        # data.json (Task 2) and, for a plugin the script demoted, the
+        # data.json and, for a plugin the script demoted, the
         # SOURCE.json that says why; neither loads anything in Obsidian.
         assert {p.name for p in folder.iterdir()} <= {"data.json", "SOURCE.json"}
 

@@ -1,4 +1,4 @@
-"""Re-key propagation: the one vault-wide mutation over human content (spec §3.5).
+"""Re-key propagation: the one vault-wide mutation over human content.
 
 Detection belongs to the lifecycle linter. This module computes a plan — the
 mapping, the item keys behind it, every surface it will rewrite with that
@@ -51,7 +51,7 @@ class Plan(NamedTuple):
     date: str
     mapping: dict[str, str]
     item_keys: dict[str, str]
-    # A merged loser's citation key -> the survivor's item key (#183, §5.3.6);
+    # A merged loser's citation key -> the survivor's item key (#183);
     # empty for a re-key. The note is verified against, and recaptured as, the
     # survivor, and apply removes it when the survivor already has a note.
     merges: dict[str, str]
@@ -326,9 +326,9 @@ def plan(
     merges: dict[str, str] | None = None,
     now=None,
 ) -> tuple[Plan | None, list[Outcome]]:
-    """Compute one re-key pass without touching anything (spec §3.5, decision 01).
+    """Compute one re-key pass without touching anything.
 
-    ``merges`` names the entries that are Zotero merges (§5.3.6): each is
+    ``merges`` names the entries that are Zotero merges: each is
     verified against the survivor's item, not the note's, and may land on the
     survivor's existing note, which the plan then ``removes`` the loser's
     note for. Without ``mapping``, the lifecycle linter supplies both.
@@ -556,7 +556,7 @@ def _apply_entry(
     rename is recorded under ``moved``: the note changes identity with it, so
     the evidence-layer lint cannot pair the two paths and reads the record.
 
-    A planned removal (§5.3.6) waits for the survivor's recapture: the scope
+    A planned removal waits for the survivor's recapture: the scope
     note's condition is that the survivor's note is re-rendered in the same
     act, so the loser's note goes only once capture's row for the survivor's
     note is MATCHED (written, or already current), and stays — reported —
@@ -740,7 +740,7 @@ def _preseal(vault: Path) -> list[Outcome]:
 
 
 def _reseal(vault: Path, rewritten: list[str]) -> list[Outcome]:
-    """Spec §5.4: reseal the sealed `wiki/` pages apply rewrote. The record
+    """Reseal the sealed `wiki/` pages apply rewrote. The record
     just written names the rewrite, which is seal's evidence (R35); a page the
     record never held was not sealed before and is the lint's to report, and
     a refusal (a page hand-edited before apply) is a row."""

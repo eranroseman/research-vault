@@ -261,7 +261,7 @@ def test_skill_disable_model_invocation_is_a_yaml_boolean_literal(skill_md):
     """Asserted against the RAW line, deliberately, not the parsed value.
 
     ``frontmatter.parse`` is the VAULT-dialect tokenizer: a flat quoted-string
-    schema (spec §5) that yields ``'true'`` for ``true`` and for ``"true"``
+    schema that yields ``'true'`` for ``true`` and for ``"true"``
     alike, and never a bool. The plugin loader, by contrast, reads this file as
     real YAML — so ``"true"``, ``yes``, ``1`` and ``True`` are all silent
     mis-reads that the tokenizer physically cannot distinguish. Checking the raw
@@ -634,7 +634,7 @@ def test_markdown_table_rows_have_no_truncated_code_spans(path):
     """A `|` inside an inline code span truncates its table cell, silently.
 
     Measured, not theoretical: the 2026-08-22 canonical-form churn ran mdformat
-    over this set, and three rows of a since-retired spec's frontmatter table
+    over this set, and three rows of a since-retired document's frontmatter table
     carried `status: unscreened | included | excluded | superseded`. GFM ends the
     cell at the first unescaped `|` REGARDLESS of the code span, so mdformat
     reformatted the truncated parse back out and the enum values plus an entire

@@ -1,4 +1,4 @@
-"""The vault-local store of Zotero local-API keys (Path A's grant, ingest spec §2).
+"""The vault-local store of Zotero local-API keys (Path A's grant).
 
 One JSON object per vault, `{<server id>: <key>}`, created 0600 before any
 byte lands (row 47). `capture.add` is its one caller.

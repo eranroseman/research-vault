@@ -173,7 +173,7 @@ def test_claim_immutability_allows_complete_deprecation_transition(fixture_vault
 def test_claim_immutability_allows_complete_deprecation_transition_with_a_successor(
     fixture_vault,
 ):
-    """§5: `superseded-by` is optional but load-bearing when present — a
+    """`superseded-by` is optional but load-bearing when present — a
     deprecation transition that names a successor claim link must pass
     exactly like one that doesn't (the "both ways" pair)."""
     note = fixture_vault / "literature" / "smith2020.md"
@@ -693,7 +693,7 @@ def test_an_attested_write_to_the_evidence_layer_is_not_drift(fixture_vault, wri
     """Capture, the compile refresh and propagate bump `generated` under the
     machine actor on every content change (`literature_notes.render_note`); the commit
     surface must let those writes through, or every capture blocks the next
-    commit (ingest spec §6 amendment of 2026-09-16, Part B Task 1 T4)."""
+    commit."""
     base = _base_tree(fixture_vault)
     source = fixture_vault / "literature" / "smith2020.md"
     if write == "add":
@@ -1981,7 +1981,7 @@ def test_a_version_that_is_not_an_integer_on_one_side_is_no_restore(
 
 
 def test_monitor_values_are_json_with_non_ascii_escaped(fixture_vault):
-    """Spec §5.3.1: values are shown as `json.dumps(ensure_ascii=True)`, so a
+    """Values are shown as `json.dumps(ensure_ascii=True)`, so a
     reason stays ASCII whatever the field holds."""
     base = _base_tree(fixture_vault)
     _recapture(
@@ -2033,7 +2033,7 @@ def test_a_value_is_shown_whole_up_to_the_cap_and_cut_to_it_beyond(fixture_vault
 
 
 def test_monitor_reports_a_removed_field_with_its_old_value(fixture_vault):
-    """Spec §5.3.1: every snapshot field a recapture removed is a row, built
+    """Every snapshot field a recapture removed is a row, built
     from the value it held."""
     base = _base_tree(fixture_vault)
     _recapture(
@@ -2045,7 +2045,7 @@ def test_monitor_reports_a_removed_field_with_its_old_value(fixture_vault):
 
 
 def test_monitor_reports_a_changed_server_id_at_the_same_path(fixture_vault):
-    """Spec §5.3.1: either half of the identity changing at one path is a row."""
+    """Either half of the identity changing at one path is a row."""
     base = _base_tree(fixture_vault)
     _recapture(
         fixture_vault / "literature" / "smith2020.md",

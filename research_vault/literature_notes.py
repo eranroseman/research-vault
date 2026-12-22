@@ -1,4 +1,4 @@
-"""The literature note record: snapshot, provenance tuple, body (ingest spec §3.2)."""
+"""The literature note record: snapshot, provenance tuple, body."""
 
 import dataclasses
 import datetime
@@ -131,7 +131,7 @@ CAPTURE_FIELDS: frozenset[str] = (
     | frozenset(TUPLE_FIELDS)
     | frozenset({"type", "aliases", "accessed", "managed-sha256"})
 )
-# The shape of one ``attachments`` entry (spec §3.2).
+# The shape of one ``attachments`` entry.
 _ATTACHMENT_KEYS = ("key", "version", "md5", "contentType", "filename")
 # The compile tool's ledger; captured.py and compile.py import this name.
 LEDGER_PATH = "wiki/meta/ledgers/source-ledger.json"
@@ -228,7 +228,7 @@ def note_path(vault_root, citation_key) -> Path:
 def rename_frontmatter_key(text: str, old: str, new: str) -> str:
     """Rename one top-level frontmatter key without touching anything else.
 
-    The one migration §1.1 prices as carrying real risk: byte-surgical on the
+    The one migration priced as carrying real risk: byte-surgical on the
     key's own line, inside the frontmatter block only, idempotent.
     """
     opening = frontmatter._FRONTMATTER_OPEN.match(text)
@@ -371,7 +371,7 @@ def _owned_list_index(lines: list[str], field: str) -> int | None:
     return index
 
 
-# --- the record: snapshot, tuple, body (ingest spec §3.2, §3.3 step 5) ---------
+# --- the record: snapshot, tuple, body ---------
 
 
 def frontmatter_value(value):
@@ -493,7 +493,7 @@ def _attachment_line(child) -> str:
 
 
 def compiled_pages(vault_root, provenance: Provenance) -> list[str]:
-    """The ledger's pages[] for this note's text files, matched by locator (§3.3 step 5).
+    """The ledger's pages[] for this note's text files, matched by locator.
 
     Empty before the first compile: a missing ledger is a true empty. An
     unreadable one raises ``LedgerUnreadableError`` rather than reading as
@@ -501,7 +501,7 @@ def compiled_pages(vault_root, provenance: Provenance) -> list[str]:
     failure would otherwise strip ``## Compiled``, bump ``generated``, and break
     decision 27's third-run NOOP, silently, since the next readable run re-adds
     it. Only records the wrapper wrote match (their locator is
-    fulltext/<key>.md, spec §4.5); a record from any other route embeds nothing
+    fulltext/<key>.md); a record from any other route embeds nothing
     and the captured-set lint reports it not-captured.
     """
     ledger = Path(vault_root) / LEDGER_PATH
@@ -533,7 +533,7 @@ def compiled_pages(vault_root, provenance: Provenance) -> list[str]:
 def render_body(provenance: Provenance, children, child_notes, pages=()) -> str:
     """The three mechanical pointers and the child notes (decision 27), in order.
 
-    Its vault links take the markdown form with a ``/``-led path (§5.2):
+    Its vault links take the markdown form with a ``/``-led path:
     the normaliser skips ``literature/``, so the note is rendered in that
     form, never rewritten into it."""
     # Imported here: links imports structure, which imports this module.
@@ -606,7 +606,7 @@ def render_note(
     pages=(),
     base_fields=None,
 ) -> str:
-    """Frontmatter, then only what frontmatter cannot carry, plus the three pointers (§3.3 step 5)."""
+    """Frontmatter, then only what frontmatter cannot carry, plus the three pointers."""
     prior = frontmatter.parse(existing)[0] if existing else {}
     prior_items = list(frontmatter._mapping_items(prior))
     # The raw value, not snapshot's: frontmatter_value would split a title with a

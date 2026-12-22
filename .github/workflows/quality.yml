@@ -193,7 +193,7 @@ jobs:
       # (one module ≈40 min); an oversize one is run locally.
       # The time budget is computed here, never read by the gate: the job's
       # timeout in minutes (the repository variable) minus the seconds since the
-      # job's first step; a workflow_dispatch input replaces it (§3.9 done-when).
+      # job's first step; a workflow_dispatch input replaces it.
       - name: Mutation gate (no new survivors)
         env:
           TIMEOUT_MINUTES: ${{ vars.MUTATION_GATE_TIMEOUT_MINUTES }}

@@ -208,7 +208,7 @@ def test_scaffold_installs_an_executable_hook_and_keeps_empty_roots_in_clones(tm
 
 
 def test_scaffold_seeds_daily_through_the_empty_roots_not_vault_dirs(tmp_path):
-    """§4.4: deleting an unused diary folder must never block a commit, so
+    """Deleting an unused diary folder must never block a commit, so
     `daily/` is a sentinel, not a required directory."""
     created = scaffold.scaffold_vault(tmp_path)
     assert "daily/.gitkeep" in created
@@ -850,7 +850,7 @@ def test_doctor_repair_never_seeds_obsidian(tmp_vault):
 
 
 def test_the_seed_is_staged_beside_obsidian_under_its_own_prefix(tmp_path, monkeypatch):
-    """§4.6: the staging directory is a sibling of `.obsidian/` (a rename
+    """The staging directory is a sibling of `.obsidian/` (a rename
     within the vault, never across filesystems) named for the seed."""
     staged = []
     copytree = shutil.copytree

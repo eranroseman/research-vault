@@ -2016,7 +2016,7 @@ def test_max_mutants_is_a_positive_gate_mode_budget(tmp_path, monkeypatch, capsy
         assert expected in err
 
 
-# --- the time budget (gate mode; §3.9) ----------------------------------------
+# --- the time budget (gate mode) ----------------------------------------
 
 
 def _stats_file(root: Path, module: str, seconds_by_function: dict[str, float]):

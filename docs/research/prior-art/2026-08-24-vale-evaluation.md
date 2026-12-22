@@ -135,7 +135,7 @@ Spaced em dashes, semicolons, parentheticals, formal non-contracted phrasing, an
 **The durable finding is an authority conflict, and it holds at any corpus size.** `docs/terminology.md` §2 sets a ruled eight-tier precedence order for naming. A third-party style package arrives as an unranked ninth authority that outranks nothing and objects loudest:
 
 - `Google.WordList` demands "command-line tool" instead of **CLI** — T7 names CLI vocabulary as an anchor source.
-- `Microsoft.Terms` prefers "specification" over **spec** — the repo ships `docs/superpowers/specs/`.
+- `Microsoft.Terms` prefers "specification" over **spec** — the repo calls its design documents specs.
 - `Microsoft.Passive` flags `is admitted` — **admission** is a defined glossary term and that is its precise conjugation.
 - `Microsoft.Vocab` and `Google.WordListCase` fire *on glossary definition lines*, telling the naming authority to rename itself.
 

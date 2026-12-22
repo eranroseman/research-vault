@@ -1,9 +1,9 @@
-"""Clients for the Zotero local API and Better BibTeX JSON-RPC (ingest spec §3.7); the client's record is that section's head paragraph.
+"""Clients for the Zotero local API and Better BibTeX JSON-RPC; the client's record is that section's head paragraph.
 
 Reads go to the local API. The server id a note recorded rides every request
 as ``Zotero-Server-ID``; Zotero answers 412 when a different database is
 listening, and that is the only database-changed test this package makes.
-Writes take the documented local write path (§2): ``authorize`` once, then an
+Writes take the documented local write path: ``authorize`` once, then an
 API key on each write. Better BibTeX JSON-RPC is kept for ``api.ready``, the
 annotation fallback ``item.attachments`` and the CSL fallback ``item.export``.
 """
@@ -56,21 +56,21 @@ class ZoteroError(Exception):
 
 
 class DatabaseChangedError(ZoteroError):
-    """412: the instance answering is not the one the tuple recorded (§3.4)."""
+    """412: the instance answering is not the one the tuple recorded."""
 
     def __init__(self, message="Zotero-Server-ID does not match this server"):
         super().__init__(message, Result.UNMATCHED)
 
 
 class LocalApiDisabledError(ZoteroError):
-    """403: Zotero runs but its local API preference is off (§5)."""
+    """403: Zotero runs but its local API preference is off."""
 
     def __init__(self, message="local API preference is disabled"):
         super().__init__(message, Result.UNMATCHED)
 
 
 class ApiKeyRejectedError(ZoteroError):
-    """401: the API key ``authorize`` granted is no longer valid (§2).
+    """401: the API key ``authorize`` granted is no longer valid.
 
     Its own type, not a string match: ``_local``'s 400 branch echoes up to
     200 bytes of the server's own body, and a 400 and a 401 both carry
@@ -95,7 +95,7 @@ class Response(NamedTuple):
 
 
 def base_for(vault_root, override: str | None = None, *, strict: bool = True) -> str:
-    """--base, then machine.json's zotero_base, then the default (§6).
+    """--base, then machine.json's zotero_base, then the default.
 
     The default is the production instance, so an unreadable or malformed
     ``machine.json`` — a typo in the file that meant to say "use 23129" — is
@@ -202,7 +202,7 @@ class ZoteroClient:
         if response.status == 404:
             raise NotFoundError(f"local API 404 for {path}")
         if response.status == 400:
-            # Spec §9 measured a malformed POST /items answering 400: a
+            # A malformed POST /items answers 400: a
             # definite refusal of the payload, not an outage to retry.
             raise ZoteroError(
                 f"local API 400 for {path}: {response.body[:200]!r}",
@@ -245,7 +245,7 @@ class ZoteroClient:
         raw = header(headers, "Last-Modified-Version")
         return int(raw) if isinstance(raw, str) and raw.isdigit() else None
 
-    # -- local API reads (§3.3, §3.4) -----------------------------------------
+    # -- local API reads -----------------------------------------
 
     def schema(self) -> dict:
         """Zotero's own field schema (#188): type-specific names and their base
@@ -258,7 +258,7 @@ class ZoteroClient:
         return dict(payload)
 
     def server_info(self) -> dict:
-        """One GET /api/: four facts from one response's headers (§5)."""
+        """One GET /api/: four facts from one response's headers."""
         response = self._local("/api/")
         headers = response.headers
         info = {
@@ -284,7 +284,7 @@ class ZoteroClient:
         return self._validate_object_list(payload, "children")
 
     def annotations(self, key) -> list[dict]:
-        """§3.3 step 2's route; measured but unwired this iteration (decision 28)."""
+        """The annotation route; measured but unwired this iteration (decision 28)."""
         payload, _ = self._local_json(
             f"{_USER}/items/{key}/children?itemType=annotation"
         )
@@ -345,7 +345,7 @@ class ZoteroClient:
             self._version_header(headers),
         )
 
-    # -- local API writes (§2) ------------------------------------------------
+    # -- local API writes ------------------------------------------------
 
     def authorize(self, app_name: str = APP_NAME) -> dict:
         """POST /api/local/authorize: Zotero shows Allow / Always Allow / Deny."""
@@ -490,7 +490,7 @@ class ZoteroClient:
         return result
 
     def attachments(self, citation_key: str) -> list[dict]:
-        """BBT ``item.attachments``: the annotation fallback §3.3 step 2 names (unwired)."""
+        """BBT ``item.attachments``: the annotation fallback (unwired)."""
         result = self._rpc("item.attachments", [citation_key])
         return self._validate_object_list(result, "item.attachments result")
 

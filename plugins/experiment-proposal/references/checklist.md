@@ -1,6 +1,6 @@
 # Checklist: the items of an experiment proposal
 
-Derived from the Done-when lists of *How to Write an Experiment Project Proposal* (the guide), Backchat commit `98b978fb74b7480c9967ceb2a1100e4560081af5`, file `docs/guides/How to Write an Experiment Project Proposal.md`; the research-vault copy of the guide is [the master copy](https://github.com/eranroseman/research-vault/blob/main/docs/guides/experiment-proposal-guide.md). Judged by the lens, the course assignment the proposal is written for ([the v2 design spec](https://github.com/eranroseman/research-vault/blob/main/docs/superpowers/specs/2026-10-14-experiment-proposal-v2-design.md), Goal): what the lens does not ask for is not checked. The deviations below are built in. The skills read this file and never the guide.
+Derived from the Done-when lists of *How to Write an Experiment Project Proposal* (the guide), Backchat commit `98b978fb74b7480c9967ceb2a1100e4560081af5`, file `docs/guides/How to Write an Experiment Project Proposal.md`; the research-vault copy of the guide is [the master copy](https://github.com/eranroseman/research-vault/blob/main/docs/guides/experiment-proposal-guide.md). Judged by the lens, the course assignment the proposal is written for (2,000 to 4,000 words in the CHI 2025 format; Introduction, Literature review, Research questions or Hypotheses, Participants, Materials, Procedure, Design, and an Appendix, in that order): what the lens does not ask for is not checked. The deviations below are built in. The skills read this file and never the guide.
 
 ## How to read an item
 

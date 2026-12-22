@@ -46,7 +46,7 @@ writing-plans → subagent-driven-development / executing-plans → requesting/r
 finishing-a-development-branch, plus TDD, systematic-debugging, using-git-worktrees,
 verification-before-completion. Machinery: exactly one SessionStart hook injecting the
 mandatory-invocation rules (the 1%-rule, Iron Laws) — no commands, agents, MCP, or enforcing
-hooks; all gating is prompt-level. Hard-coded paths: `docs/superpowers/specs|plans`,
+hooks; all gating is prompt-level. Hard-coded paths: its specs and plans directories,
 `.superpowers/sdd/`, `.worktrees/`.
 
 **mattpocock/skills (37 skills; MIT)** is a skill pack that explicitly refuses to own the process
@@ -92,7 +92,7 @@ Two findings settle the layer question:
   layers, both true.
 - **Concerns durability**: SDD's report contract is where Concerns come from; `implement` has no
   report contract, so its machine loses fewer concerns partly by never birthing them (the post-q
-  evidence: 17b's concerns 1–4 — now #19/#20/#21 + spec §10.2 — exist only because the contract
+  evidence: 17b's concerns 1–4 — now #19/#20/#21 + a stated-boundary entry — exist only because the contract
   demanded they be written). Tickets fix durability; removing the concern-generator is not a fix.
   The synthesis already built here is correct: SDD generation + write-time tracker destinations.
 
@@ -170,7 +170,7 @@ unmitigated collision here today is the field-reported one: **a fully-specified 
 meeting mandatory brainstorming.** The audit checked `skillOverrides`' schema (static enum, no
 conditional form — a settings mechanism cannot express "skip brainstorming when the ticket is the
 spec"), so the fix is honestly a rule, in `docs/agents/issue-tracker.md`: *a `ready-for-agent`
-issue IS the spec; execution enters at plan/SDD, brainstorming is not re-invoked.* Plan W's
+issue IS the spec; execution enters at plan/SDD, brainstorming is not re-invoked.* A
 tracker-mediation pilot exercises this path.
 
 ### Standing recommendations register (2026-08-25; author-directed: recorded only, nothing
@@ -227,9 +227,8 @@ dissolution live in the map's tickets, which are the program's source of truth f
 10. **writing-for-agents as the reference for this repo's skill edits** — standing adoption;
     the writing-suite snapshot-vendoring caveat applies if fragments/beats/shape are adopted at
     workload 3's map.
-11. **The Plan W tracker-mediation pilot** — one controller ruling routed through an issue
-    comment, round-trip measured; registered in Plan W's dispatch notes; exercises the bridge
-    rule's path.
+11. **The tracker-mediation pilot** — one controller ruling routed through an issue
+    comment, round-trip measured; exercises the bridge rule's path.
 
 **From the process-reconstruction arc:**
 
@@ -278,7 +277,7 @@ ratification conditions, ask-vs-assume were improvised live and worked, but thei
 only in the batch retrospective and message history; SDD describes a controller inside one plan,
 not the orchestration layer above it. (b) **Ruling latency under tracker mediation is untested**
 — the session's mid-flight catches depended on a direct dialog channel; a one-ruling pilot is
-registered in Plan W.
+registered as recommendation 11.
 
 ## Further insights
 

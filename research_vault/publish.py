@@ -1,12 +1,12 @@
-"""Publish-boundary dispositions: gate flag, statuses, events, and tags (spec §6).
+"""Publish-boundary dispositions: gate flag, statuses, events, and tags.
 
 "Publish" is the ``publish`` skill action, not a branch merge. Every
 mechanical act is a verb the human chooses: the skill composes and explains,
 the human consents, this module writes. No status, event, tag, or
 acknowledgment in the publish flow is ever prose-written.
 
-The gate run is always network-capable. Spec §6 rules that synthetic
-``--offline`` outcomes "never mutate trust, markers, events, or inbox state",
+The gate run is always network-capable. Synthetic
+``--offline`` outcomes never mutate trust, markers, events, or inbox state,
 so no offline switch reaches a disposition — the same reason the Stop hook
 declines to clear its flag on a run that produced them.
 """
@@ -277,7 +277,7 @@ def published_tags(vault, project) -> list[str]:
 
 def last_publication(vault) -> str | None:
     """The newest `published/*` tag of any project, by the date-time its name
-    carries: the publish re-check's base (spec §5.3.1, Q2). The name's tail
+    carries: the publish re-check's base. The name's tail
     is a fixed-width ``YYYY-MM-DD-HHMMSS``; the whole name would sort by
     project first."""
     listed = _git(vault, "tag", "--list", "published/*")
@@ -393,9 +393,9 @@ def _require_taggable(vault, project, date, time) -> str:
 
 
 def _require_unpublished(vault, project) -> None:
-    """§6's day-one menu is the pre-publication menu.
+    """The day-one menu is the pre-publication menu.
 
-    After publication the spec gives exactly two dispositions. Re-publishing
+    After publication there are exactly two dispositions. Re-publishing
     would mint a second tag and event that permanently record a correction as a
     first publication, and parking would flip `status` off `published`, which
     silences `lint_published_drift` for the tag that survives.
@@ -457,7 +457,7 @@ def _publish(vault, project, status, *, base, date, message) -> Disposition:
         root, network=True, base=base, recheck_commits=since
     )
     # `_effective` already drops every finding a standing acknowledgment
-    # closes, so a green decision here *is* spec §6's "green, or every
+    # closes, so a green decision here *is* "green, or every
     # blocking entry carries a standing ack" — never re-check acks by hand.
     decision, blockers = surface_decision("publish", effective, warning_effective)
     if decision:
@@ -522,7 +522,7 @@ def mark_published(vault, project, *, base=DEFAULT_BASE, date=None) -> Dispositi
     """Publish: gate run, ``status: published``, `verified` event, commit, tag, disarm.
 
     Pre-publication only; an already-published project goes through
-    `mark_corrected` or `mark_withdrawn` (§6's correction lifecycle).
+    `mark_corrected` or `mark_withdrawn` (the correction lifecycle).
     """
     _require_unpublished(vault, project)
     return _publish(
@@ -538,7 +538,7 @@ def mark_published(vault, project, *, base=DEFAULT_BASE, date=None) -> Dispositi
 def mark_corrected(vault, project, *, base=DEFAULT_BASE, date=None) -> Disposition:
     """Re-publish a published project as ``corrected``: new gate run, event, tag.
 
-    Post-publish only (§6's IFCN corrections principle). The original tag is
+    Post-publish only (the IFCN corrections principle). The original tag is
     never deleted (ADR 0003).
     """
     _require_published(vault, project)
@@ -571,7 +571,7 @@ def mark_withdrawn(vault, project, *, date=None) -> Disposition:
 
 
 def mark_parked(vault, project) -> Disposition:
-    """Park a project: sets ``status: parked``, nothing else (§6's day-one menu).
+    """Park a project: sets ``status: parked``, nothing else (the day-one menu).
 
     Pre-publication only, for the same reason the menu it belongs to is.
     """

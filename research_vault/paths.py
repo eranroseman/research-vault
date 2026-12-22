@@ -1,4 +1,4 @@
-"""Windows→WSL path resolution at use time; nothing machine-specific in-repo (spec §4)."""
+"""Windows→WSL path resolution at use time; nothing machine-specific in-repo."""
 
 import json
 import os

@@ -1,4 +1,4 @@
-"""The compiled-page record and the `seal` verb (spec §5.4, #212).
+"""The compiled-page record and the `seal` verb (#212).
 
 `system/compiled-pages.json` holds the sha256 of every file under `wiki/`.
 The custody rule: an entry may change only when the file's current bytes
@@ -19,7 +19,7 @@ The sealed bytes are looked up by hash (C7): seal and the worktree read the
 copy seal keeps under `.vault-meta/` first; the hook's index and CI's HEAD
 read only what git reaches, HEAD and the path's recent history (W3); the
 re-check reads the pair's base and the path's history. Seal normalises a
-page's links (spec §5.2), records the hash of the normalised bytes, and
+page's links, records the hash of the normalised bytes, and
 writes the record, atomically, before the pages it rewrote (W8).
 
 The `compiled-layer` check compares every file with its entry, reports each
@@ -692,7 +692,7 @@ def _row(result: Result, relative: str, reason: str) -> Outcome:
 # Every drift reason names its remedy (R41): the acts that clear the row
 # without an acknowledgement, then the acknowledgement. One reason serves the
 # worktree, the hook and the per-commit re-check alike, so one edit files one
-# record (Plan B §5.3.1 (f), (k); C13); its tail says that a row the re-check
+# record; its tail says that a row the re-check
 # stamped with a past commit, where no act now reaches, clears only by
 # acknowledgement (W4).
 _STAMPED = " (a row stamped with a commit clears only by acknowledgement)"

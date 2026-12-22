@@ -1,4 +1,4 @@
-"""The captured set, and the one lint at the capture-to-compile seam (spec §4.4).
+"""The captured set, and the one lint at the capture-to-compile seam.
 
 "Captured" is a fact about this vault's evidence layer that nothing external
 knows. The set is the citation keys recorded in parseable literature notes
@@ -193,7 +193,7 @@ def _textual(vault: Path, entries: list[_Entry]) -> list[Outcome]:
         reported = _reportable(relative)
         target_path = RepoPath(os.fsencode(relative))
         try:
-            # frontmatter scanned with the body (§4.4). surrogateescape, as the sibling
+            # frontmatter scanned with the body. surrogateescape, as the sibling
             # residue lint reads its surfaces (propagate.py): a stray byte in one page
             # must not end verify with a UnicodeDecodeError the CLI does not catch.
             text = path.read_text(encoding="utf-8", errors="surrogateescape")
@@ -361,7 +361,7 @@ def _ledger_rows(vault: Path, entries: list[_Entry], as_of=None) -> list[Outcome
             )
         if record.get("review_status") == "active":
             # The tool's own predicate (ledgers.py source_is_stale), so the two never disagree about "stale";
-            # its lint never calls it, so this is the only reporter (spec §7 at b555d77).
+            # its lint never calls it, so this is the only reporter.
             due = record.get("refresh_due")
             observed = record.get("retrieved_at") or record.get("ingested_at")
             instant = clock.today(as_of)

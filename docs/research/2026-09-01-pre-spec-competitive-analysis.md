@@ -2,7 +2,7 @@
 
 Disposition: historical (2026-09-06) [should-be-scoping-review]
 
-Research note, 2026-09-01. Calibrates the requirements for `writing-reqs` — see `docs/superpowers/reqs/2026-09-01-writing-reqs.md`.
+Research note, 2026-09-01. Calibrates the requirements for `writing-reqs`.
 
 **Question asked:** how does our requirement set compare to what others require? Not *which product is best* — every verdict is about **our** set: ADD, RECALIBRATE, DROP or CONFIRM.
 

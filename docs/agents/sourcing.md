@@ -12,7 +12,7 @@ This file carries two rules.
 
 **What it requires:** the verdict names the numbered *must* that no candidate met, and points at the screen that recorded the candidates. In the component register those are the `floor_failed` and `decided_in` columns, and the register's linter rejects a `build` or `adapt` row at the high bar whose `floor_failed` is empty or does not resolve to a numbered must inside its `decided_in`.
 
-**Which tier a component is in, the screen decides and records.** The register does not carry it: a register row holds facts and pointers, and the tier is part of the reasoning (assembly spec, decisions 14 and 18). So a screen concluding `build` or `adapt` names the tier it judged the component to be in, and the linter reads it through the row's `decided_in`.
+**Which tier a component is in, the screen decides and records.** The register does not carry it: a register row holds facts and pointers, and the tier is part of the reasoning. So a screen concluding `build` or `adapt` names the tier it judged the component to be in, and the linter reads it through the row's `decided_in`.
 
 **Where the bar is high:**
 
@@ -36,9 +36,9 @@ The adopt→build gap is not uniform, and adopt-first is not dogma. Writing and 
 
 The rule exists because a prior belief of this repository — that writing our own Zotero connector is simpler and better than adopting one — may well be correct and cannot be evaluated, because no screening record was kept.
 
-*Recorded 2026-09-17:* the client's screen is the paragraph at the head of the ingest spec's §3.7 (`docs/superpowers/specs/2026-09-06-import-redesign-design.md`).
+*Recorded 2026-09-17:* the client's screen chose `research_vault/zotero.py`, speaking Zotero's local API and Better BibTeX's JSON-RPC directly, over a client library, because the contract mismatches can be named.
 
-*Recorded 2026-11-27:* the first `build` verdict at the high bar is the lanes 2–3 spec's §3.4 — a research-vault library module for identifier completion and registry checks (#140), mature-tool tier. Assembly decision 19 deferred the component register and its linter, so the `floor_failed` must (screen A's A3 part 1, `docs/superpowers/specs/2026-10-03-substrate-components-design-zotero-screen-evidence.md`) was checked by hand against every candidate named there; the register row is owed when lane 5 opens it.
+*Recorded 2026-11-27:* the first `build` verdict at the high bar is a research-vault library module for identifier completion and registry checks (#140), mature-tool tier. The component register and its linter were deferred, so the `floor_failed` must — the candidate does not destroy or rewrite another writer's data in Extra, tags, fields or child notes — was checked by hand against every candidate the Zotero screen named; the register row is owed when lane 5 opens it.
 
 **It does not forbid building. It makes a build verdict falsifiable.**
 

@@ -249,7 +249,7 @@ def test_bases_and_machine_example_match_canonical_shapes():
 # derived text layer, hash-tracked by the literature note it belongs to),
 # system/propagations/ (the write-once applied plans), wiki/ (the compile
 # tool's pages, sealed by hash), root log.md (the fixer's render) and
-# system/compiled-pages.json (the compiled-page record) (spec §4.5).
+# system/compiled-pages.json (the compiled-page record).
 # Anchoring matters: an unanchored "log/" also matches a nested
 # projects/<name>/log/, silently widening what a formatter skips.
 _MACHINE_SURFACES = (
@@ -634,7 +634,7 @@ def _roster_rules(dir_names, prefixes, files):
 
 
 def test_seeded_deny_rules_equal_the_guards_roster():
-    """§5.7: the ten Edit(...) deny rules are the roster, spelled the way
+    """The ten Edit(...) deny rules are the roster, spelled the way
     Claude Code resolves a /-led project path. One source: the guard."""
     import json
 
@@ -761,7 +761,7 @@ CORE_OFF = {"properties", "canvas", "sync", "publish", "markdown-importer"}
 
 
 def test_core_plugins_json_names_every_registered_id_in_object_form():
-    """Screen B §7.4: a missing id makes Obsidian rewrite the file on first open."""
+    """A missing id makes Obsidian rewrite the file on first open."""
     core = json.loads((SEED / "core-plugins.json").read_text())
     assert set(core) == CORE_IDS
     assert {k for k, v in core.items() if v is False} == CORE_OFF
@@ -778,7 +778,7 @@ def test_app_json_keeps_new_notes_links_and_attachments_where_detection_reaches(
         "newLinkFormat": "absolute",
         "useMarkdownLinks": True,
     }
-    assert "userIgnoreFilters" not in app  # literature/ stays visible (§4.5)
+    assert "userIgnoreFilters" not in app  # literature/ stays visible
 
 
 def test_core_settings_files_route_new_notes_off_the_machine_folders():
@@ -809,7 +809,7 @@ def test_community_plugins_json_lists_exactly_the_vendored_ids():
     for plugin in declaration.plugins:
         folder = SEED / "plugins" / plugin.plugin_id
         if plugin.need == "seeded":
-            # Task 3 vendors them
+            # vendored by scripts/vendor_obsidian_plugin.py
             assert (folder / "manifest.json").is_file(), plugin.plugin_id
         elif plugin.need == "recommended":
             # data.json only loads nothing (Q10)
@@ -835,7 +835,7 @@ def test_seeded_settings_satisfy_the_declaration():
 
 
 # Obsidian 1.15.1's Bases File properties, `FILE_PROPERTIES` in `app.js`
-# (read from obsidian-1.15.1.asar, 2026-11-27, Plan E Task 6 Step 5). None
+# (read from obsidian-1.15.1.asar, 2026-11-27). None
 # reads a note body (#202): `file.content` is absent.
 BASES_FILE_PROPERTIES = frozenset(
     {

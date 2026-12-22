@@ -63,7 +63,7 @@ Draining the queue is part of every orientation, and the oldest entry's age gets
 
 ## Trust tiers
 
-A cumulative tier is derived per literature note — `unverified`, `machine-confirmed`, `human-reviewed` — by the `trust-tier` verb reading `verified` events; nothing is stored on the note. `unverified` is the normal starting state, not a verdict of failure; it means the checks have not yet run or not yet matched. (`human-reviewed` is today a named open deferral — no shipped surface mints its event yet; spec §10.2.)
+A cumulative tier is derived per literature note — `unverified`, `machine-confirmed`, `human-reviewed` — by the `trust-tier` verb reading `verified` events; nothing is stored on the note. `unverified` is the normal starting state, not a verdict of failure; it means the checks have not yet run or not yet matched. (`human-reviewed` is today a named open deferral — no shipped surface mints its event yet.)
 
 ## The layers
 
@@ -122,7 +122,7 @@ Guards attract excuses, so the skills answer the common ones in-line rather than
 
 ## Zotero add-ons
 
-Installing a Zotero add-on is a human step in the setup wizard. Doctor reads these two tables (packaged as `research_vault/templates/zotero-addons.md`): the first names every add-on the vault declares — required, recommended, optional, or excluded on harm grounds (the lanes 2–3 spec §3) — the second the preference values each must hold, as `prefs.js` spells them. Doctor's `plugins` row fails when a required add-on is not active, an active add-on is below its minimum version, or an active add-on's effective value (its `prefs.js` line, else the default shipped in its `.xpi`) is not an accepted literal (`unset` accepts an absent key, `set` any value but an absent or empty one); its `advisory` row warns when a recommended add-on is `appDisabled` or an excluded one is active. `DOI Manager`'s two values must be in `prefs.js` before the add-on is installed.
+Installing a Zotero add-on is a human step in the setup wizard. Doctor reads these two tables (packaged as `research_vault/templates/zotero-addons.md`): the first names every add-on the vault declares — required, recommended, optional, or excluded on harm grounds — the second the preference values each must hold, as `prefs.js` spells them. Doctor's `plugins` row fails when a required add-on is not active, an active add-on is below its minimum version, or an active add-on's effective value (its `prefs.js` line, else the default shipped in its `.xpi`) is not an accepted literal (`unset` accepts an absent key, `set` any value but an absent or empty one); its `advisory` row warns when a recommended add-on is `appDisabled` or an excluded one is active. `DOI Manager`'s two values must be in `prefs.js` before the add-on is installed.
 
 ### Add-ons
 

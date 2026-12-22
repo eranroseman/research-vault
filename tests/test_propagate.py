@@ -1236,7 +1236,7 @@ def test_apply_renames_the_loser_when_the_survivor_has_no_note(tmp_vault, monkey
 def test_apply_deletes_the_loser_when_the_survivor_already_has_a_note(
     tmp_vault, monkeypatch
 ):
-    """§5.3.6: the loser's note is wholly machine-written and the merge moved
+    """The loser's note is wholly machine-written and the merge moved
     its Zotero child notes onto the survivor; nothing person-written is lost.
     ADR 0003's scope note of 2026-11-07 covers this one deletion."""
     _seed(tmp_vault)
@@ -1836,7 +1836,7 @@ def _surfaces_naming(vault, key):
 def test_a_merge_runs_end_to_end_through_the_residue_and_evidence_checks(
     tmp_vault, monkeypatch, survivor_has_note
 ):
-    """Designs test 8: as §5.3.6 amends it, plan from the linter, apply, then
+    """Plan from the linter, apply, then
     the residue check and the evidence layer over apply's own record. With a
     survivor note the loser's note goes after the survivor's MATCHED
     recapture, and its bibliography entry with it (P36); without one it is
@@ -2455,7 +2455,7 @@ def test_the_preseal_leaves_a_page_already_sealed_at_its_journal_bytes(
 
 
 def test_the_reseal_over_an_unreadable_record_reseals_nothing(tmp_vault):
-    """§5.4: the lint reports an unreadable record; the reseal holds no page."""
+    """The lint reports an unreadable record; the reseal holds no page."""
     (tmp_vault / compiled.RECORD_PATH).write_text("{")
     assert propagate._reseal(tmp_vault, ["wiki/concepts/x.md"]) == []
 

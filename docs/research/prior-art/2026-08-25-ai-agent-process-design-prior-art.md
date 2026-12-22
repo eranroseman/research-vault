@@ -533,8 +533,8 @@ https://research.google.com/pubs/archive/46584.pdf). Google's system generates m
 reviewer during code review, so "does this new test actually discriminate this new code" is answered at
 review time, per change, rather than as a separate offline mutation-score report. This is the same locus of
 enforcement as the process's own discrimination proof: evaluated per targeted change, not as an aggregate
-suite-wide score. This repo's own `docs/superpowers/specs/2026-08-16-foundation-spec-mutate4py-defects-evidence.md` and the mutation gate
-described in `docs/testing.md` are the in-repo continuation of this same lineage — the process is already
+suite-wide score. This repo's own mutation gate
+described in `docs/testing.md` is the in-repo continuation of this same lineage — the process is already
 running a version of this practice, and this section supplies its published ancestry.
 
 **Fit.** Mutation testing is the one item in this audit where the published literature was never built

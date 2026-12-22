@@ -32,7 +32,7 @@ PUBLISHED_TAG = re.compile(r"^published/(.+)-\d{4}-\d{2}-\d{2}-\d{6}$")
 TRANSITION_FIELD = re.compile(
     r"\[(status|deprecated-at|deprecated-by|reason|superseded-by):: ([^\]]*)\]"
 )
-# §5: deprecation is a transition record carrying these four fields; a
+# Deprecation is a transition record carrying these four fields; a
 # successor pointer is optional (present only "where a successor exists").
 _DEPRECATION_REQUIRED_FIELDS = {"status", "deprecated-at", "deprecated-by", "reason"}
 _DEPRECATION_OPTIONAL_FIELDS = {"superseded-by"}
@@ -882,7 +882,7 @@ def _verifier_list_outcomes(raw_path, base_data, candidate_data) -> list[Outcome
 
 def _capture_monitor_outcomes(raw_path, base_data, candidate_data) -> list[Outcome]:
     """Every attested change to a literature note's snapshot, attachments and
-    identity (spec §5.3.1). Attested pairs only: an unattested change is
+    identity. Attested pairs only: an unattested change is
     already evidence-layer's row, and a second row would cost a second ack.
     An unparseable side attests nothing (`_write_attested`), so it files none."""
     if not _write_attested(base_data, candidate_data):
@@ -1025,7 +1025,7 @@ def lint_evidence_layer(
     """Validate witnesses; report a deleted note and any write without attestation.
 
     Capture, the compile refresh and propagate are the only writers of
-    `literature/` (ingest spec §3; §6 amended 2026-09-16), and each of their
+    `literature/`, and each of their
     writes bumps `generated` under the machine actor (`literature_notes.render_note`).
     So an added note, a changed body and a renamed note are findings only
     when that attestation is absent — `_write_attested`, the rule the
@@ -1065,7 +1065,7 @@ def lint_evidence_layer(
     removed = set(base_files) - set(candidate_files)
     added = set(candidate_files) - set(base_files)
     # The base side of the same reading (#20). No schema-violation row rides
-    # along: those are the candidate's (spec §5.2) and the base is committed
+    # along: those are the candidate's and the base is committed
     # history. A base note with a duplicated key simply stops being pairable
     # by identity, so its deletion is reported instead of being swallowed.
     base_duplicated = {

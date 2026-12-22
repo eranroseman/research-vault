@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Factcheck a draft
 
-This is **factored verification** (§6): an LLM decompose-and-check pass at draft→review. It is deliberately not deterministic and it **never blocks** — not a commit, not a publish attempt, nothing. Every result becomes an adjudicated finding, written through the `finding` verb, warn-tier, for a person to triage later. Never write a review-inbox entry, a `[failed-verification::]` marker, or a `verified` event yourself — this skill's job is judgment; the CLI's job is every write.
+This is **factored verification**: an LLM decompose-and-check pass at draft→review. It is deliberately not deterministic and it **never blocks** — not a commit, not a publish attempt, nothing. Every result becomes an adjudicated finding, written through the `finding` verb, warn-tier, for a person to triage later. Never write a review-inbox entry, a `[failed-verification::]` marker, or a `verified` event yourself — this skill's job is judgment; the CLI's job is every write.
 
 ## Select claims mechanically, never by reading the draft yourself
 
@@ -30,7 +30,7 @@ python3 -m research_vault factcheck --vault PATH --draft projects/NAME/DRAFT.md 
 }
 ```
 
-Its selection order (spec §6, binding — not a suggestion): **inference/paraphrase claims lacking any `verified` event first, contested-adjacent claims boosted, quote claims last** (quote claims are already deterministically covered by `verify-citations`'s quote checker, so they carry the least urgency for an LLM pass). Ties keep document order. `selected` holds at most `--cap` claims; anything past the cap lands in `skipped` — this is the budget working as designed, not an error.
+Its selection order (binding — not a suggestion): **inference/paraphrase claims lacking any `verified` event first, contested-adjacent claims boosted, quote claims last** (quote claims are already deterministically covered by `verify-citations`'s quote checker, so they carry the least urgency for an LLM pass). Ties keep document order. `selected` holds at most `--cap` claims; anything past the cap lands in `skipped` — this is the budget working as designed, not an error.
 
 ## Check every selected claim, one pass each
 
@@ -46,7 +46,7 @@ Read fully, or say you did not. When the cited source's text layer was truncated
 
 ## Record the result — never silently
 
-**MATCHED** writes nothing. Factored verification is LLM judgment, and per §5/§6, LLM judgment never mints a `verified` event — only a genuine deterministic check does — so a clean adjudication has no durable record to write. Report MATCHED counts to the person directly in your summary; that summary, not the inbox, is where a clean pass lives.
+**MATCHED** writes nothing. Factored verification is LLM judgment, and LLM judgment never mints a `verified` event — only a genuine deterministic check does — so a clean adjudication has no durable record to write. Report MATCHED counts to the person directly in your summary; that summary, not the inbox, is where a clean pass lives.
 
 Every other outcome is a finding, filed by check id `factcheck`, targeting the claim link, carrying that claim's `text_hash` as `--target-hash` (so a later edit to the claim reopens the finding, and an unchanged retry does not duplicate it):
 

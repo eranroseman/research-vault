@@ -365,7 +365,7 @@ def test_generated_at_now_truncates_microseconds_and_formats_utc_offset_as_z():
     assert literature_notes.generated_at_now(moment) == "2026-08-24T15:04:05Z"
 
 
-# --- the citekey -> citationKey migration (ingest spec §1.1) ----------------
+# --- the citekey -> citationKey migration ----------------
 
 
 def test_rename_frontmatter_key_is_byte_surgical():
@@ -396,7 +396,7 @@ def test_invalid_citation_key_error_is_the_spelling():
         literature_notes.note_path("/tmp", "a/b")  # noqa: S108
 
 
-# --- the literature note record: snapshot, provenance tuple, body (ingest spec §3.2) ---
+# --- the literature note record: snapshot, provenance tuple, body ---
 
 PROVENANCE = literature_notes.Provenance(
     server_id="6LpvURP2E933",
@@ -477,7 +477,7 @@ def test_body_renders_only_what_frontmatter_cannot_carry():
         "Read for the method.\n\nSecond paragraph.\n"
     )
     assert "Co-writing" not in body  # title lives in frontmatter only
-    assert "## Compiled" not in body  # absent until the first compile (§3.3 step 5)
+    assert "## Compiled" not in body  # absent until the first compile
 
 
 def test_body_embeds_the_compiled_page_by_ledger_path_when_one_exists():
@@ -1040,7 +1040,7 @@ def test_slug_tag_keeps_a_code_point_obsidian_accepts(ch):
 def test_a_c0_control_obsidian_accepts_passes_slugging_but_frontmatter_refuses_it(
     ch,
 ):
-    # Pins today's behaviour (Task 11b (c)): Obsidian's class lacks these, so
+    # Pins today's behaviour: Obsidian's class lacks these, so
     # slug_tag and slug_tags keep them; the serializer then refuses the value,
     # so the whole item is a schema-violation. A defect, filed, not fixed here.
     tag = f"a{ch}b"

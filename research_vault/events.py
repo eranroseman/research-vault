@@ -1,4 +1,4 @@
-"""Verified events and trust-tier derivation (spec §5)."""
+"""Verified events and trust-tier derivation."""
 
 import datetime
 import re

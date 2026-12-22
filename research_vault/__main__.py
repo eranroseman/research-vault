@@ -111,7 +111,7 @@ def _print_and_hold(vault, outcomes, check: str) -> int:
     The verb's check, not each row's: ``capture()`` returns the lifecycle
     linter's vault-level refusal rows as they are (check ``lifecycle``), and
     the queue attributes them to the run that met them. The one exception is
-    a component finding (``inbox.COMPONENT_CHECKS``, spec §6.4): it is held
+    a component finding (``inbox.COMPONENT_CHECKS``): it is held
     under its own check with its facts' hash, and one that already stands —
     open or acknowledged, on any day — files nothing and sets no exit
     (``_standing_component``, R39). Only ``UNMATCHED``
@@ -139,7 +139,7 @@ def _print_and_hold(vault, outcomes, check: str) -> int:
 
 def _standing_component(vault, outcome, held: str) -> bool:
     """Whether ``outcome`` is a component finding the queue already holds in
-    scope (``inbox.component_standing``, spec §6.4): re-filed on a later day
+    scope (``inbox.component_standing``): re-filed on a later day
     it would be a second open row for one standing fault. A row marked
     ``standing`` in its extra (capture's folded seal refusal, R42) is
     judged the same way under the check it is ``held`` under, so a page left
@@ -165,7 +165,7 @@ def _standing_component(vault, outcome, held: str) -> bool:
 
 
 def cmd_seal(args):
-    """Seal compiled pages (spec §5.4): journal → record, links normalised.
+    """Seal compiled pages: journal → record, links normalised.
 
     Exit 0 when everything named is sealed, 1 when seal refused something
     (each refusal held under `compiled-layer`), 2 when it could not run."""
@@ -178,7 +178,7 @@ def cmd_seal(args):
 
 
 def cmd_capture(args):
-    """The capture verb (ingest spec §3.3): one line per outcome, holds filed.
+    """The capture verb: one line per outcome, holds filed.
 
     A named failure outside the verb's per-item handling (a disk fault in
     the CSL write) is exit 2 — "could not run" — never exit 1, which is
@@ -194,7 +194,7 @@ def cmd_capture(args):
 
 
 def cmd_add(args):
-    """The add verb (ingest spec §2): create in Zotero, then capture; same
+    """The add verb: create in Zotero, then capture; same
     print-and-hold shape as ``cmd_capture``.
 
     ``--item`` names one JSON file holding either a single item object or a
@@ -266,7 +266,7 @@ def _hold(
 
 
 def cmd_propagate(args):
-    """The re-key pass, plan-and-apply (ingest spec §3.5, decision 01).
+    """The re-key pass, plan-and-apply.
 
     Without ``--plan``, computes a plan from ``--map OLD=NEW`` pairs or from the
     lifecycle linter, writes it under ``.research-vault/propagate/`` and prints
@@ -418,7 +418,7 @@ def cmd_factcheck(args):
     """Deterministically select claims for one factored-verification pass.
 
     Read-only report over ``factcheck.run`` — the CLI's single exit-code
-    contract, one binary (§7), same shape as every other report verb: it
+    contract, one binary, same shape as every other report verb: it
     prints a JSON selection and writes nothing durable. The actual writes
     (adjudicated findings, the skipped-set record) go through `finding`,
     called by the `factcheck-draft` skill after reading this report.
@@ -436,7 +436,7 @@ def cmd_factcheck(args):
 
 
 def cmd_compile(args):
-    """The compile wrapper's CLI face (ingest spec §4.5): plan, then apply.
+    """The compile wrapper's CLI face: plan, then apply.
 
     Without ``--approved-plan-sha256``, selects from ``keys`` or (with
     ``--all``) the whole captured set. One line per requested key that
@@ -489,13 +489,13 @@ def cmd_compile(args):
 
 
 def cmd_trust_tier(args):
-    """Report one literature note's derived trust tier (spec §5) — read-only.
+    """Report one literature note's derived trust tier — read-only.
 
     ``events.trust_tier`` had no production consumer at HEAD — only tests
     exercised it. `project-flow`'s resume-orientation step needs to display each
     cited note's tier, and a prompt skill cannot call a Python function
     directly, so this is the invocable surface: a read-only mechanical part
-    joining the one binary as a bare report noun (§7's
+    joining the one binary as a bare report noun (the
     one-binary/one-exit-code-contract CLI), the same shape as `factcheck`
     and `verify`. It writes nothing — no event, status, tag, hold, or ack.
 
@@ -577,7 +577,7 @@ def _run_disposition(action):
     return 0
 
 
-# §6's fixed disposition menu: one entry per verb, and the only thing that
+# The fixed disposition menu: one entry per verb, and the only thing that
 # differs between them. `--date` reaches the three that stamp a dated artifact
 # (a tag, a project-level `verified` event, a log line) — it is what makes a
 # same-day correction expressible at all — and never rides as a tag suffix,
@@ -598,7 +598,7 @@ _DISPOSITIONS = {
 
 
 def cmd_disposition(args):
-    """Carry out one of §6's four dispositions; the subcommand names which."""
+    """Carry out one of the four dispositions; the subcommand names which."""
     return _run_disposition(lambda: _DISPOSITIONS[args.cmd](args))
 
 
@@ -646,7 +646,7 @@ def record_finding(
             "MATCHED never files a finding — only a deterministic check may "
             "record a pass, and it mints a `verified` event instead"
         )
-    # SKIPPED is spec §6's "automatic-only" result everywhere except factored
+    # SKIPPED is the "automatic-only" result everywhere except factored
     # verification's budget-cap bookkeeping, which nothing else could record.
     if result is Result.SKIPPED and check != "factcheck":
         return 2, (
@@ -734,7 +734,7 @@ def cmd_finding(args):
 
 
 def cmd_search_log(args):
-    """Append one PRISMA-S search-log record (spec §7 `find-sources` row).
+    """Append one PRISMA-S search-log record.
 
     Two record kinds through one verb, mutually exclusive per call: a search
     run (``--query``, with ``--source`` and ``--hits``) or a not-admitted
@@ -846,11 +846,11 @@ def cmd_scaffold(args):
 
 
 def cmd_stamp_type(args):
-    """The one fixer (spec §5.1), not a gate: stamp what is fully determined,
+    """The one fixer, not a gate: stamp what is fully determined,
     normalise links and regenerate root log.md — under `--staged`, only on
     the fully staged files, and log.md only when `fixer.staged_log` allows;
     report the rest; exit 0 — or 4, from `main`, when the OKF reader's PyYAML
-    is missing (§5.6), or 2 when its path list cannot be read (no git
+    is missing, or 2 when its path list cannot be read (no git
     repository for `--staged`).
 
     Each line names a path: `stamped`, `normalised` and `regenerated log.md`

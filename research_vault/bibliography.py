@@ -1,4 +1,4 @@
-"""The CSL JSON file: one entry per captured item (ingest spec §3.2).
+"""The CSL JSON file: one entry per captured item.
 
 Capture exports each rendered item's entry before rendering it and rewrites
 only those entries at the end of the run (#196): an entry moves only with its

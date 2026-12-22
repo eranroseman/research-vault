@@ -1,4 +1,4 @@
-"""Vendor one Obsidian community plugin at a pinned release (lanes 2-3 spec §4.2, §4.6).
+"""Vendor one Obsidian community plugin at a pinned release.
 
 Run by hand, with network: it resolves the plugin's repository from the
 community registry, fetches the release assets at the tag byte for byte, reads

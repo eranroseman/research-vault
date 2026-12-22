@@ -2,7 +2,7 @@
 
 Markers live where a check's origin is — a claim line's terminal anchor, or
 the numbered line — and never under `wiki/` (the compiled layer is the tool's
-write scope, ingest spec §4.4). One rewriter serves the stamp (first matching
+write scope). One rewriter serves the stamp (first matching
 line, then stop) and the clear (every matching line). `verify` imports from
 here; this module imports nothing from `verify`.
 """
@@ -71,7 +71,7 @@ def _root(vault_root) -> Path:
 
 
 def _under_wiki(root: Path, path: Path) -> bool:
-    # The compiled layer is the tool's write scope (ingest spec §4.4): verify
+    # The compiled layer is the tool's write scope: verify
     # reads it and never writes into it, so there is no marker to stamp or clear.
     return path.relative_to(root).parts[0] == "wiki"
 
@@ -200,7 +200,7 @@ def clear_marker_for(vault_root, check: str, target: str) -> bool:
     both for claim lines, and a capture-rendered literature note matches
     nothing only because it carries none — a hand-authored one does receive
     markers. Anything under ``wiki/`` is skipped, mirroring the writer's own
-    guard (ingest spec §4.4). Returns whether a marker was removed.
+    guard. Returns whether a marker was removed.
     """
     vault = _root(vault_root)
     claim_id: str | None = None

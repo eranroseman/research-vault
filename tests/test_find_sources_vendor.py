@@ -3,7 +3,7 @@
 Upstream: https://github.com/K-Dense-AI/scientific-agent-skills @
 336c4f838a6c21b54e1e1f58cbbeae143d151fe2, ``skills/paper-lookup/scripts/``,
 license MIT (© 2025 K-Dense Inc.). Renamed into the plugin namespace at
-``skills/find-sources/scripts/`` (spec §7's vendoring doctrine: behavior
+``skills/find-sources/scripts/`` (vendored behavior
 stays frozen). Upstream's own ``tests/paper-lookup/`` is not vendored — only
 what the skill uses is vendored — and these are our own tests proving the
 vendored copies still work, offline, after the provenance-header edit. No
@@ -111,7 +111,7 @@ def test_jats_to_text_extracts_sections_when_a_body_is_present():
 
 def test_jats_to_text_exits_2_and_surfaces_the_comment_when_no_body():
     """The upstream hazard this script exists for: HTTP 200 with metadata
-    only. Presenting that as full text is exactly what §6's four-state rule
+    only. Presenting that as full text is exactly what the four-state rule
     forbids — this must read as UNREACHABLE-full-text, never a quiet pass."""
     result = _run("jats_to_text.py", stdin=JATS_NO_BODY)
 

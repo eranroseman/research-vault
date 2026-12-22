@@ -28,7 +28,7 @@ def test_declared_parses_both_tables_strictly():
     assert needs.count("recommended") == 7
     assert needs.count("optional") == 19
     assert needs.count("excluded") >= 20
-    # ruling 9: never declared; spec 6.1 omits load-failure-only rows (DP7)
+    # ruling 9: never declared; load-failure-only rows are omitted (DP7)
     for absent in (
         "zotero-mcp-plugin@autoagent.my",
         "getcitation@example.com",
@@ -47,7 +47,7 @@ def test_declared_parses_both_tables_strictly():
         )
         in declaration.settings
     )
-    # DP9: onAdded is true once Task 4's live leg verified the key set
+    # DP9: onAdded is true once the live leg verified the key set
     # (2026-11-27: 29 keys in the 3.3.2 xpi; only lossless writes on add)
     assert (
         addons.Setting(
@@ -434,7 +434,7 @@ def test_xpi_defaults_name_an_unreadable_archive_or_line(tmp_path):
 def test_xpi_defaults_raises_on_an_unreadable_line_only_when_it_names_a_wanted_key(
     tmp_path,
 ):
-    """DP22 / spec 6.1: a line naming the key the grammar cannot read is
+    """DP22: a line naming the key the grammar cannot read is
     UNREACHABLE, never unset; a broken line about another key is not."""
     _xpi(
         tmp_path,
@@ -587,7 +587,7 @@ def test_observe_keeps_only_a_string_version(tmp_path):
 
 def test_xpi_defaults_keep_a_double_quoted_token_json_refuses_as_written(tmp_path):
     """An undecoded default never reads as a decoded string: a double-quoted
-    token JSON refuses stays as written, so `set` does not pass it (spec §6.1),
+    token JSON refuses stays as written, so `set` does not pass it,
     and every other token keeps its spelling."""
     _xpi(
         tmp_path,
@@ -740,7 +740,7 @@ def test_a_single_quoted_string_reads_as_its_text_unless_it_escapes_or_nests(
 def test_a_prefs_js_token_the_reader_cannot_decode_never_reads_as_a_string(
     tmp_path, token
 ):
-    """Spec §6.1: an unread value is never a pass. A bare word must not equal
+    """An unread value is never a pass. A bare word must not equal
     the declared string literal it spells, and no undecoded token passes `set`;
     one such line costs only its own key, never the whole file."""
     key = "extensions.zotero.mdbc.removetags"

@@ -1,9 +1,9 @@
-"""The lifecycle linter: one check, one code path (ingest spec §3.4).
+"""The lifecycle linter: one check, one code path.
 
 Three reads answer every transition: the whole versions map (children and
 annotations included), the trash map, and the top-level items, which alone
 carry ``citationKey`` and ``relations.dc:replaces``. Every key in a note's
-tuple is compared, because Zotero versions objects independently (§9).
+tuple is compared, because Zotero versions objects independently.
 
 ``trashed`` is the item's state only: a trashed attachment is drift on its
 note (#189), named in the drift detail and reported by the capture monitor
@@ -117,7 +117,7 @@ def _drift_detail(
     detail: str,
     live: Live,
 ) -> str:
-    """Name whether a moved attachment is trashed, its file changed, or only its metadata did (§3.4 step 5, #189)."""
+    """Name whether a moved attachment is trashed, its file changed, or only its metadata did (#189)."""
     if "attachment" not in detail:
         return detail
     live_md5: dict[str, object] = {}

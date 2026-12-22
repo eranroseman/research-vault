@@ -1,4 +1,4 @@
-"""The one fixer behind ``stamp-type`` (spec §5.1): type stamp, link normalisation, root ``log.md``.
+"""The one fixer behind ``stamp-type``: type stamp, link normalisation, root ``log.md``.
 
 Writers call it on the paths they wrote; the commit hook calls it with
 ``--staged`` on the fully staged files and refuses the commit when it changed

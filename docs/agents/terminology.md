@@ -61,12 +61,12 @@ below, naming the declined anchor and §1 cost class. Put architectural rational
 in an ADR and term meanings in [CONTEXT.md](../../CONTEXT.md), then link to them
 instead of restating them here. Two registers, and the declined anchor decides which a row enters: an OKF rule, section or field shape the vault does not meet registers in [okf-conformance.md](okf-conformance.md); a term's spelling or sense declined against an anchor registers in the table below. Both cite §1's cost classes.
 
-| Governed spelling                                                                                   | Declined anchor                 | Cost                                                                                                                                                                                                                                            |
-| --------------------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pandoc `[@citation-key, locator]`                                                                   | OKF §5.1 footnote attribution   | 1 — permanent toolchain mismatch: the pinpoint locator has no home in OKF v0.2 and `sources[].id` stays the join key OKF expects                                                                                                                |
-| `citation key` as the source's name; the Zotero item key qualified by the server id is its identity | OKF `sources`/`resource`        | Superseded 2026-09-07 by the ingest redesign spec §3.1, which mints the second identity the earlier row said was avoided. The `sources`/`resource` adoption stays deferred; the open cost is ongoing double-bookkeeping, not a lost distinction |
-| Project `draft` / `parked` / `published` / `corrected` / `withdrawn`                                | OKF document lifecycle          | 2 — publication states would be lost                                                                                                                                                                                                            |
-| `source` for the cited document; `venue` for its outlet                                             | OpenAlex `source` for an outlet | 4 — the senses collide; see [CONTEXT.md](../../CONTEXT.md#evidence-and-claims)                                                                                                                                                                  |
+| Governed spelling                                                                                   | Declined anchor                 | Cost                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pandoc `[@citation-key, locator]`                                                                   | OKF §5.1 footnote attribution   | 1 — permanent toolchain mismatch: the pinpoint locator has no home in OKF v0.2 and `sources[].id` stays the join key OKF expects                                                                                                            |
+| `citation key` as the source's name; the Zotero item key qualified by the server id is its identity | OKF `sources`/`resource`        | Superseded 2026-09-07 by the identity rule in §4.2, which mints the second identity the earlier row said was avoided. The `sources`/`resource` adoption stays deferred; the open cost is ongoing double-bookkeeping, not a lost distinction |
+| Project `draft` / `parked` / `published` / `corrected` / `withdrawn`                                | OKF document lifecycle          | 2 — publication states would be lost                                                                                                                                                                                                        |
+| `source` for the cited document; `venue` for its outlet                                             | OpenAlex `source` for an outlet | 4 — the senses collide; see [CONTEXT.md](../../CONTEXT.md#evidence-and-claims)                                                                                                                                                              |
 
 ## 4. Governed spellings
 
@@ -88,11 +88,11 @@ and frontmatter. This section adds only spellings not named there.
 Use the claim and verification terms in [CONTEXT.md](../../CONTEXT.md), the
 verification record defined by
 [ADR 0002](../adr/0002-verification-records-tell-the-truth.md), the transition
-language in [ADR 0003](../adr/0003-deprecate-never-delete.md), the identity rule and the
-bibliography authority in
-[the ingest redesign spec](../superpowers/specs/2026-09-06-import-redesign-design.md)
-(§3.1 and §3.2), which supersede the two suspended decision records that
-previously held them.
+language in [ADR 0003](../adr/0003-deprecate-never-delete.md), the identity rule (a
+source's identity is its Zotero item key qualified by the Zotero server id; the
+citation key is its name) and the bibliography authority (the capture verb is
+the sole writer of both the literature note's frontmatter and the CSL file),
+which supersede the two suspended decision records that previously held them.
 
 | Spelling                                 | Source or rule                                                                                                                                                                     |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -117,7 +117,7 @@ A new CLI command takes the first matching branch:
 | Ledger append                  | Record noun, or ledger name when no record noun exists | `finding`, `ack`, `search-log`                                                                                          |
 | Persistent switch              | `arm-<gate>` / `disarm-<gate>`                         | `arm-publish`, `disarm-publish`                                                                                         |
 | Lifecycle transition           | `mark-<status>`                                        | `mark-published`, `mark-corrected`, `mark-withdrawn`, `mark-parked`                                                     |
-| Mechanical ingest step         | Bare imperative verb                                   | `capture`, `add`, `propagate`, `seal`; `compile` is Part B's                                                            |
+| Mechanical ingest step         | Bare imperative verb                                   | `capture`, `add`, `propagate`, `seal`, `compile`                                                                        |
 | Other projection or derivation | Imperative verb-noun kebab                             | `stamp-type`; `scaffold` is the established single-verb exception                                                       |
 
 Use kebab-case and exact [CONTEXT.md](../../CONTEXT.md) nouns. Do not invent

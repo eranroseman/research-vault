@@ -1,4 +1,4 @@
-"""PRISMA-S search provenance: ``projects/<name>/search-log.md`` (spec §7 `find-sources` row).
+"""PRISMA-S search provenance: ``projects/<name>/search-log.md``.
 
 The durable record of the literature search itself — the trail a methods
 reviewer reconstructs. Two record kinds share one append-only file:

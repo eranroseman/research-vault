@@ -113,7 +113,7 @@ def _seed_root():
 
 
 def _copy_obsidian_seed(vault: Path, created: list[str]) -> None:
-    """Copy the seed as one unit (spec §4.6): into a unique sibling temporary
+    """Copy the seed as one unit: into a unique sibling temporary
     directory, then claim `.obsidian/` with an exclusive mkdir and rename onto
     that empty claim. A `.obsidian/` created concurrently makes the mkdir fail,
     and anything written into the claim since makes the rename fail, so half a

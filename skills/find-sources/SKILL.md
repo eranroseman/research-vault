@@ -93,7 +93,7 @@ python3 -m research_vault search-log --vault PATH --project NAME \
 
 ### Report what actually happened
 
-`MATCHED`/`UNMATCHED`/`UNREACHABLE`/`SKIPPED` are spec §6's vocabulary for a *check* — something with a `Result`. A search has none, so this skill never applies those words to one; it reports in plain language instead, and only a call that actually completed gets logged — an incomplete one is reported in prose, never fabricated into a log line with an invented hit count:
+`MATCHED`/`UNMATCHED`/`UNREACHABLE`/`SKIPPED` are the vault's vocabulary for a *check* — something with a `Result`. A search has none, so this skill never applies those words to one; it reports in plain language instead, and only a call that actually completed gets logged — an incomplete one is reported in prose, never fabricated into a log line with an invented hit count:
 
 | What happened                                                                                     | How to describe it                                                        | Log it?                                                                                          |
 | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

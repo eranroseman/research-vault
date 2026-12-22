@@ -1,4 +1,4 @@
-"""The one clock a check reads (ingest spec §7, `verify --as-of`; decision 28).
+"""The one clock a check reads (`verify --as-of`).
 
 A stamp records when something happened and may read the wall clock through a
 `now=` parameter. A check decides whether something is stale and must take the

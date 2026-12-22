@@ -539,12 +539,12 @@ def test_doctor_classifies_machine_remote_and_backup_conditions(tmp_vault, monke
     assert by_check["remote"] == doctor.Probe(
         "remote",
         Result.UNMATCHED,
-        "no remote — vault endures only on this disk (§2)",
+        "no remote — vault endures only on this disk",
     )
     assert by_check["backup"] == doctor.Probe(
         "backup",
         Result.UNMATCHED,
-        "no stated Zotero storage backup (§2 boundary)",
+        "no stated Zotero storage backup",
     )
 
 
@@ -875,8 +875,7 @@ def test_doctor_path_shim_fails_when_the_resolved_file_is_absent(
 
 
 def test_doctor_path_shim_skips_a_posix_file_url(tmp_vault, tmp_path, monkeypatch):
-    """Row 45: the shim resolves Windows file URLs only (the Part A plan's
-    decision 10). A URL whose path carries no drive letter is SKIPPED with the
+    """Row 45: the shim resolves Windows file URLs only. A URL whose path carries no drive letter is SKIPPED with the
     raw URL, never fed to `wslpath` (which answers a relative path with exit
     0 and mangles the reason)."""
     vault = _profiled_vault(tmp_vault, tmp_path, _profile(tmp_path))
@@ -1449,7 +1448,7 @@ def test_plugins_is_unreachable_when_a_needed_default_cannot_be_read(
 def test_plugins_is_unreachable_when_a_prefs_js_line_naming_a_key_is_unreadable(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """DP22 / spec 6.1: never `unset` for a key on a line the grammar refuses."""
+    """DP22: never `unset` for a key on a line the grammar refuses."""
     profile = _profile_with(
         tmp_path,
         [_addon(BBT, "9.0.68"), _addon("zoteroshortdoi@wiernik.org", "2.2.0")],
@@ -1808,7 +1807,7 @@ def test_a_wrong_shaped_path_map_makes_an_auto_export_unresolvable(
 
 
 def test_cold_rows_run_no_network_and_no_repair(tmp_vault, tmp_path, monkeypatch):
-    """§6.4: the subset capture runs. No ZoteroClient is built, scaffold never runs."""
+    """The subset capture runs. No ZoteroClient is built, scaffold never runs."""
     profile = _profile(tmp_path)
     vault = _profiled_vault(tmp_vault, tmp_path, profile)
     # doctor binds scaffold_vault by name at import (DP36): patch that binding.
@@ -2122,7 +2121,7 @@ def test_obsidian_probe_judges_a_data_json_key_only_on_an_enabled_plugin(tmp_pat
 
 
 def test_obsidian_probe_is_unreachable_on_a_truncated_config_file(tmp_path):
-    """Screen B §7.37: Obsidian rewrites these files non-atomically; a 0-byte or
+    """Obsidian rewrites these files non-atomically; a 0-byte or
     half-written file is an outage to read again, never a verdict."""
     vault = _seeded_vault(tmp_path)
     data = vault / ".obsidian" / "plugins" / "dataview" / "data.json"
@@ -2197,7 +2196,7 @@ def test_obsidian_probe_reports_recommended_and_excluded_plugins_present(tmp_pat
 
 
 def test_advisory_warns_on_an_enabled_excluded_obsidian_plugin(tmp_path):
-    """Plan E deviation 5, R38: an excluded plugin in community-plugins.json is
+    """R38: an excluded plugin in community-plugins.json is
     an advisory fact, whatever the Zotero profile's state; advisory is
     warn-only and holds nothing (R40)."""
     vault = _seeded_vault(tmp_path)
@@ -2474,7 +2473,7 @@ def test_a_declined_seed_still_judges_an_installed_plugin(tmp_path):
 
 
 def test_cold_rows_carry_the_obsidian_row_capture_files(tmp_path):
-    """§6.4: `obsidian` is a cold component row, read from machine.json's folder."""
+    """`obsidian` is a cold component row, read from machine.json's folder."""
     from research_vault import inbox
 
     vault = _seeded_vault(tmp_path)
@@ -2486,7 +2485,7 @@ def test_cold_rows_carry_the_obsidian_row_capture_files(tmp_path):
     assert "obsidian" in inbox.COMPONENT_CHECKS
 
 
-# Plan D Task 5: the probes' outage rows, ids and joins, read directly.
+# The probes' outage rows, ids and joins, read directly.
 
 
 def _facts(profile):
@@ -2918,7 +2917,7 @@ def test_every_push_spelling_better_bibtexs_ini_reads_as_true_opts_in(line):
 def test_an_auto_export_into_any_roster_surface_fails(
     tmp_vault, tmp_path, monkeypatch, target
 ):
-    """Ruling 1's roster is the guard's: Plan C's compiled-page record (R44) and
+    """Ruling 1's roster is the guard's: the compiled-page record (R44) and
     R45's seal store are machine surfaces an export must not target."""
     probe = _exports_probe(tmp_vault, tmp_path, monkeypatch, target)
     assert probe.result is Result.UNMATCHED, probe

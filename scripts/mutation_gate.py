@@ -401,7 +401,7 @@ REASON_PREFIX = "# reason: "
 
 class BaselineFormatError(GateAbortError):
     """A `# reason:` line with no key beneath it: the file's format is the
-    contract Task 26's triage and the writer share, and a reason that pairs
+    contract the triage and the writer share, and a reason that pairs
     with nothing would be dropped silently."""
 
 

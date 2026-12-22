@@ -1,5 +1,5 @@
-"""The lit-search wrapper, litsearch.py, over stubbed vendored functions (spec
-v3, section 3). The nine vendored modules are imported in-process from the
+"""The lit-search wrapper, litsearch.py, over stubbed vendored functions.
+The nine vendored modules are imported in-process from the
 plugin's scripts directory; every network entry point is replaced, so no test
 here reaches a socket (the suite's socket block would raise if one did)."""
 

@@ -1,4 +1,4 @@
-"""The text layer: one OKF-conformant file per indexed attachment (spec §3.6).
+"""The text layer: one OKF-conformant file per indexed attachment.
 
 Derived, gitignored, regenerable from Zotero's index; Obsidian indexes it;
 the literature note records each file's sha256. The hash is machine-local.
@@ -13,7 +13,7 @@ from . import Result, frontmatter
 from .zotero import ITEM_KEY
 
 FULLTEXT_DIR = "fulltext"
-# Four times the largest masthead §9 measured on a scanned PDF (126 chars)
+# Four times the largest masthead measured on a scanned PDF (126 chars)
 # and an order of magnitude below one page of body text.
 FULLTEXT_MIN_CHARS = 500
 
@@ -24,7 +24,7 @@ class TextVerdict(NamedTuple):
 
 
 def verdict(response) -> TextVerdict:
-    """The two tests §3.3 step 3 requires: page/char completeness, then a content floor."""
+    """The two tests capture requires: page/char completeness, then a content floor."""
     if response is None:
         return TextVerdict(False, "no-index")
     if "indexedPages" in response or "totalPages" in response:

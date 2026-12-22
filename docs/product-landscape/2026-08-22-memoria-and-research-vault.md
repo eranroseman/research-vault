@@ -17,7 +17,7 @@ market sense; it is the alternative the positioning question was actually about.
 ## Method and read depth
 
 Memoria was read on 2026-08-22 at `~/memoria-vault`, at commit `5395a87d`. **Read:** `README.md`,
-`docs/overview.md`, the guarantees table in `docs/README.md`, `docs/superpowers/specs/ 2026-07-12-beta.1-consolidation.md`, and these implementation files —
+`docs/overview.md`, the guarantees table in `docs/README.md`, its beta.1 consolidation spec, and these implementation files —
 `runtime/evidence.py`, `runtime/span_refs.py`, `runtime/decision_rules.py`,
 `runtime/sweeps/retraction/retraction.py`, `runtime/sweeps/linter/detectors.py` (declaration list),
 and the `verify_project_draft` path in `runtime/knowledge.py`. **Not read:** the other ~90 modules,
@@ -56,8 +56,8 @@ notes, linked arguments, and drafts whose every citation must resolve against a 
 export"*, under the banner *"The AI does the bookkeeping. You keep the judgment."* Its control rule:
 *"Operations propose; the PI disposes."*
 
-Ours: *"every claim traceable to a real source, zero fabricated citations"*, and the foundation
-spec's *"admission is a human act."*
+Ours: *"every claim traceable to a real source, zero fabricated citations"*, and
+*"admission is a human act."*
 
 The agreement runs past the pitch and into doctrine:
 
@@ -80,8 +80,8 @@ our ADR 0001 states.
 
 **The bibliography as a regenerated projection.** Memoria classes `bibliography.bib` as a *data
 projection* — "regenerated always, never PI-edited" — against *view preferences* which are seeded
-once and then owned by the human. Our spec §4 rules the BibLaTeX file into exactly that class, and
-calls it "the `log.md` artifact class".
+once and then owned by the human. We rule the BibLaTeX file into exactly that class, and
+call it "the `log.md` artifact class".
 
 **A generated vault `AGENTS.md`.** Memoria: "a thin, engine-generated `AGENTS.md` at the vault root
 (read-contract projection… never PI-edited)". Ours ships one from `setup-vault`.

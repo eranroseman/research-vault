@@ -41,7 +41,7 @@ Report every doctor probe, not only failures — every row doctor prints — plu
 
 ## Obsidian's trust prompt
 
-Obsidian (measured on 1.13.7 and 1.15.1) shows **Do you trust the author of this vault?** on every open of a vault whose `.obsidian/plugins/` holds a loadable manifest, until the person clicks **Trust author and enable plugins**; that click enables exactly the ids in `community-plugins.json` and is the consent step (lanes 2–3 spec §4.7). Tell the person to expect it on the first open and that the choice is kept per vault registration, outside the vault, so a second machine prompts again. Never run `plugins:restrict on` or `eval app.plugins.setEnable(false)`: either silences the prompt for that vault permanently with the plugins off and no message.
+Obsidian (measured on 1.13.7 and 1.15.1) shows **Do you trust the author of this vault?** on every open of a vault whose `.obsidian/plugins/` holds a loadable manifest, until the person clicks **Trust author and enable plugins**; that click enables exactly the ids in `community-plugins.json` and is the consent step. Tell the person to expect it on the first open and that the choice is kept per vault registration, outside the vault, so a second machine prompts again. Never run `plugins:restrict on` or `eval app.plugins.setEnable(false)`: either silences the prompt for that vault permanently with the plugins off and no message.
 
 After the person has clicked, check that every seeded plugin loaded; two failures look different and one command cannot see both:
 

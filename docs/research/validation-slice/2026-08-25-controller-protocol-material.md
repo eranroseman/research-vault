@@ -53,8 +53,7 @@ assumed lost.
 
 ## Correction-vs-decision (full test wording)
 
-The spec's status note (docs/superpowers/specs/2026-08-16-foundation-spec.md:3) carries the rule
-("a correction of a mistake is not a decision"); the
+The rule is "a correction of a mistake is not a decision"; the
 operating test the session used, stated fully: **would this text read differently had it been
 written after the fact it collides with? Then it is corrected, not obeyed, and the correction
 does not harvest as a decision.** Applied to: a brief's stale four-path list (log.md ruling), a

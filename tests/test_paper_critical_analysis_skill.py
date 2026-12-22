@@ -135,7 +135,7 @@ def test_the_skill_dispatches_every_brief_it_ships(brief_name):
 
 
 def test_no_retired_brief_survives():
-    """Fan-out is a spec non-goal; the extractor brief went with it."""
+    """Fan-out is a non-goal; the extractor brief went with it."""
     assert not (SKILL_DIR / "prompts" / "extract.md").exists()
 
 
@@ -229,8 +229,8 @@ def test_every_section_the_judge_returns_has_a_destination():
     )
 
 
-def test_the_paper_type_bar_covers_the_spec_types():
-    """The spec names seven paper types; a type with no row is judged against
+def test_the_paper_type_bar_covers_the_seven_paper_types():
+    """There are seven paper types; a type with no row is judged against
     somebody else's bar."""
     brief = _brief("judge.md")
     bar = brief[brief.index("## The bar") : brief.index("## The nine dimensions")]

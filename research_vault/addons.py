@@ -1,4 +1,4 @@
-"""The Zotero add-on declaration doctor reads (decomposition decision 17, §6.1)."""
+"""The Zotero add-on declaration doctor reads (decomposition decision 17)."""
 
 import json
 import re
@@ -120,7 +120,7 @@ def _setting_row(line: str) -> Setting | None:
 
 
 def declared() -> Declaration:
-    """The packaged declaration (decomposition decision 17, spec §6.1): two tables.
+    """The packaged declaration: two tables.
 
     Every `|` line under either header must parse, or this raises
     ``ValueError``: a typo must never delete a check silently. A settings row
@@ -192,7 +192,7 @@ class Undecoded(str):
     """A prefs.js value token the reader could not decode (`null`, a bare
     word, a float, a string JSON refuses), kept exactly as written. `literal`
     returns it unchanged, so it never reads as a decoded string: it matches
-    no declared string literal and never passes `set` (spec §6.1)."""
+    no declared string literal and never passes `set`."""
 
 
 def read_prefs(profile_dir: Path) -> dict[str, str | bool | int]:
@@ -239,7 +239,7 @@ def _string_pref(raw: str) -> str:
 
 def unreadable_pref_lines(profile_dir: Path) -> tuple[str, ...]:
     """The prefs.js lines that are neither blank, a comment, nor a line `_PREF`
-    reads. A declared key named on one is UNREACHABLE, never unset (spec §6.1)."""
+    reads. A declared key named on one is UNREACHABLE, never unset."""
     lines = []
     for line in (
         (Path(profile_dir) / "prefs.js").read_text(encoding="utf-8").splitlines()
@@ -345,7 +345,7 @@ def _literal_token(raw: str) -> str:
     reader decodes, double- or single-quoted, is re-spelled; any other token
     (true, false, an integer, an expression) or a string the reader cannot
     decode stays as written, so an undecoded default never reads as a decoded
-    string and never passes `set` (spec §6.1)."""
+    string and never passes `set`."""
     decoded = _string_pref(raw)
     return raw if decoded == raw else literal(decoded)
 
@@ -355,7 +355,7 @@ def accepts(accepted: tuple[str, ...], value: str) -> bool:
     any value but an absent or empty one, the mirror of `unset` (R37), for a
     setting whose value is the person's own, such as a folder. Only a string
     the reader decoded counts as set: a token kept as written was never read,
-    and an unread value is never a pass (spec §6.1)."""
+    and an unread value is never a pass."""
     if value in accepted:
         return True
     if "set" not in accepted or not value.startswith('"'):

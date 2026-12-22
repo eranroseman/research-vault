@@ -1,4 +1,4 @@
-"""The doctor: repair the scoped vault substrate, then the ordered probes (assembly spec §9).
+"""The doctor: repair the scoped vault substrate, then the ordered probes.
 
 Scaffolding (`scaffold.py`) creates and commits; this module observes. It
 calls only `scaffold_vault`, `VAULT_DIRS` and `_git` from the other side.
@@ -67,7 +67,7 @@ def _remote_probe(vault: Path) -> Probe:
     return Probe(
         "remote",
         Result.UNMATCHED,
-        "no remote — vault endures only on this disk (§2)",
+        "no remote — vault endures only on this disk",
     )
 
 
@@ -78,7 +78,7 @@ def _backup_probe(config: dict) -> Probe:
     return Probe(
         "backup",
         Result.UNMATCHED,
-        "no stated Zotero storage backup (§2 boundary)",
+        "no stated Zotero storage backup",
     )
 
 
@@ -106,7 +106,7 @@ class _ProfileFacts(NamedTuple):
     """A readable zotero_profile directory and its prefs.js.
 
     `unreadable` holds the prefs.js lines the grammar refused: a declared key
-    named on one is UNREACHABLE, never unset (spec §6.1).
+    named on one is UNREACHABLE, never unset.
     """
 
     path: Path
@@ -305,7 +305,7 @@ def _names_key(lines: tuple[str, ...], key: str, key_prefix: str | None) -> bool
 
 
 def _bbt_git_probe(profile: _ProfileFacts | _ProfileHold, vault: Path) -> Probe:
-    """`git` resolved through the key prefix (spec §6.1): `off` passes, `config`
+    """`git` resolved through the key prefix: `off` passes, `config`
     passes only when the vault's .git/config holds no Better BibTeX opt-in."""
     if isinstance(profile, _ProfileHold):
         return Probe("bbt-git", profile.result, profile.reason)
@@ -360,7 +360,7 @@ def _bbt_git_probe(profile: _ProfileFacts | _ProfileHold, vault: Path) -> Probe:
 
 def _export_targets_vault(export: dict, vault: Path) -> str | None:
     """The vault-relative machine path a Better BibTeX auto-export writes, if any
-    (spec §6.2; Windows paths through `paths.to_local`).
+    (Windows paths through `paths.to_local`).
 
     Only a path outside the vault, or a relative POSIX path (never resolved
     against the cwd), is no hit. A path that cannot be resolved raises
@@ -458,8 +458,8 @@ def _grouped(
 
 def _plugins_probe(profile: _ProfileFacts | _ProfileHold, vault: Path) -> Probe:
     """Required add-ons active, the minimum versions, every active add-on's
-    effective value accepted, no Better BibTeX auto-export into the vault
-    (spec §6.1, §6.2). A failure outranks an outage."""
+    effective value accepted, no Better BibTeX auto-export into the vault.
+    A failure outranks an outage."""
     if isinstance(profile, _ProfileHold):
         return Probe("plugins", profile.result, profile.reason)
     try:
@@ -541,7 +541,7 @@ def _plugins_probe(profile: _ProfileFacts | _ProfileHold, vault: Path) -> Probe:
 def _excluded_obsidian_plugins(
     vault: Path, config: dict
 ) -> list[tuple[str, str, str]] | None:
-    """Enabled Obsidian plugins the declaration excludes (Plan E deviation 5),
+    """Enabled Obsidian plugins the declaration excludes,
     or None when `community-plugins.json` or the declaration will not read:
     the `obsidian` row names that, and advisory claims nothing about it (R58)."""
     _name, folder = _obsidian_folder(vault, config)
@@ -705,7 +705,7 @@ def _path_shim_probe(client, skip: str | None, vault: Path) -> Probe:
             "path-shim", Result.SKIPPED, f"stored attachment {key} has no file URL"
         )
     if _WINDOWS_FILE_URL.match(url) is None:
-        # The Part A plan's decision 10: the shim resolves Windows file URLs
+        # The shim resolves Windows file URLs
         # only. A POSIX URL is reported, not unwound through wslpath.
         return Probe(
             "path-shim",
@@ -775,7 +775,7 @@ def _compile_mode(vault: Path) -> tuple[str, str | None]:
 
 def _compile_tool_probe(vault: Path) -> Probe:
     """The compile tool at its pin, and the vault's mode (#161): both findings
-    share the one cell (assembly §9's accepted defect). An UNMATCHED row's
+    share the one cell (an accepted defect). An UNMATCHED row's
     facts name the pin and generic, never the installed sha or the mode
     found (DP34): a move between two wrong values re-fires nothing."""
     records = _installed_plugins().get(_COMPILE_PLUGIN)
@@ -892,13 +892,13 @@ SEED_DECLINED = "seed declined, Core settings not judged"
 
 
 def _obsidian_probe(vault: Path, config: dict) -> Probe:
-    """Spec §6.3: cold reads of the configured Obsidian folder against the
+    """Cold reads of the configured Obsidian folder against the
     packaged declaration. UNMATCHED only for a declared key off its values on
     an enabled plugin (or Core); an unparseable file is UNREACHABLE (Obsidian
     rewrites them non-atomically), one of the wrong JSON type UNMATCHED (no
     re-read clears it); drift from the seed is a note; an absent
     folder is SKIPPED. An enabled excluded plugin is a note here and an
-    `advisory` fact (Plan E deviation 5). A seeded plugin that is off is not
+    `advisory` fact. A seeded plugin that is off is not
     read, manifest included (R57), nor is a core plugin's settings file while
     that core plugin is off (R54). Core rows and core drift are judged only
     when scaffold recorded copying the seed (`OBSIDIAN_SEED_RECORD`, R70): in
@@ -1019,7 +1019,7 @@ _OBSIDIAN_SEED = resources.files("research_vault").joinpath("templates", "obsidi
 
 
 def _bbt_probe(client, zotero_probe: Probe) -> Probe:
-    """Asked whatever the local-API preference: `/better-bibtex/json-rpc` ignores it (§9)."""
+    """Asked whatever the local-API preference: `/better-bibtex/json-rpc` ignores it."""
     try:
         versions = client.ready()
     except (ZoteroError, OSError, UnicodeError, ValueError) as error:
@@ -1068,7 +1068,7 @@ _ROSTER_FILES = (
 
 
 def expected_deny_rules() -> list[str]:
-    """The guard's roster as Claude Code deny rules (spec §5.7): one source, the
+    """The guard's roster as Claude Code deny rules: one source, the
     guard file when it is beside the package, the pinned copy otherwise."""
     import importlib.util
 
@@ -1091,7 +1091,7 @@ def expected_deny_rules() -> list[str]:
 
 
 def _deny_rules_probe(vault: Path) -> Probe:
-    """The seeded `.claude/settings.json` deny list against the roster (§5.7)."""
+    """The seeded `.claude/settings.json` deny list against the roster."""
     settings = vault / ".claude" / "settings.json"
     if not settings.is_file():
         return Probe(
@@ -1138,8 +1138,8 @@ def _deny_rules_probe(vault: Path) -> Probe:
     return Probe("deny-rules", Result.UNMATCHED, "; ".join(parts))
 
 
-# The network-free, repair-free probes capture runs after every successful run
-# (spec §6.4, Q13): the component rows. `tree` repairs, the Zotero rows need
+# The network-free, repair-free probes capture runs after every successful run:
+# the component rows. `tree` repairs, the Zotero rows need
 # the app; `pyyaml`, `deny-rules`, `machine-config`, `remote` and `backup`
 # are setup facts, not components (DP40).
 COMPONENT_PROBES = (
@@ -1186,7 +1186,7 @@ def _guarded(check: str, probe) -> Probe:
 
 
 def doctor(vault_root, client=None) -> list[Probe]:
-    """Repair the scoped vault substrate and return its ordered probes (§5)."""
+    """Repair the scoped vault substrate and return its ordered probes."""
     vault = Path(vault_root)
     tree = _tree_probe(vault)
     config, machine = _machine_config(vault)

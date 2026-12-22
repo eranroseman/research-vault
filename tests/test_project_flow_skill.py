@@ -1,4 +1,4 @@
-"""Content acceptance checks for the `project-flow` entry skill (spec §7).
+"""Content acceptance checks for the `project-flow` entry skill.
 
 Unlike ``test_skill_contracts.py`` (the generic frontmatter/control-model
 contract every skill satisfies), this module asserts what makes `project-flow`
@@ -31,7 +31,7 @@ def test_project_frontmatter_is_entry_only_and_undiscoverable():
 
 def test_project_elicitation_states_all_four_fields_verbatim():
     """Dropping or paraphrasing any of the four required elicitation elements
-    must fail — spec §7's project row names these exactly."""
+    must fail — these four are named exactly."""
     text = _skill_text()
 
     for phrase in (
@@ -62,7 +62,7 @@ def test_project_documents_the_resume_orientation_triple_in_order():
 
 def test_project_documents_inbox_drain_with_count_and_age_oldest_first():
     """Losing the count-and-age, oldest-first framing, or the escalating
-    display for an aging queue, must fail (spec §3's Whittaker guard)."""
+    display for an aging queue, must fail."""
     text = _skill_text()
 
     assert "python3 -m research_vault inbox --vault PATH" in text

@@ -921,7 +921,7 @@ def test_a_stray_with_a_non_utf8_name_is_a_row_not_a_crash(tmp_path):
     "relative", ["wiki/x.md", "inbox/moved.md", "projects/p/text.md", "D7EJ9FTG.md"]
 )
 def test_type_fulltext_is_reserved_for_the_text_layer(tmp_path, relative):
-    """§5.5: a text file an Obsidian rename or Auto Note Mover carried out of
+    """A text file an Obsidian rename or Auto Note Mover carried out of
     fulltext/ is refused, before inbox/'s fleeting exemption (Q26)."""
     path = _write(
         tmp_path,

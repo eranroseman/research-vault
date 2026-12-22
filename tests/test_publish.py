@@ -1,10 +1,10 @@
-"""The publish surface: gate-flag verbs, dispositions, and the ack verb (spec §6).
+"""The publish surface: gate-flag verbs, dispositions, and the ack verb.
 
 Every vault built here is deliberately bibliography-free, so the publish gate
 runs its real network-capable transaction without ever leaving the machine:
 absent `system/bibliography.json` means no bibliography entries to route
 through Crossref. The disposition verbs therefore need no ``--offline``
-escape hatch — spec §6 forbids synthetic offline outcomes from minting
+escape hatch — synthetic offline outcomes never mint
 trust, and one does not exist to be misused.
 """
 
@@ -120,7 +120,7 @@ def _build_vault(
     (root / "index.md").write_text('---\nokf_version: "0.2"\n---\n# Knowledge bundle\n')
     okf.regenerate_log(root)
     (root / "wiki" / "index.md").write_text("# Wiki index\n")
-    # Sealed as it stands, so `green_vault` stays green (spec §5.4).
+    # Sealed as it stands, so `green_vault` stays green.
     compiled.write_record(
         root,
         {"wiki/index.md": hashlib.sha256(b"# Wiki index\n").hexdigest()},
@@ -1030,7 +1030,7 @@ def test_inbox_prints_the_finding_id_the_ack_verb_needs(blocked_vault, capsys):
 def test_the_day_one_menu_refuses_an_already_published_project(
     green_vault, capsys, monkeypatch, verb
 ):
-    """§6's day-one menu is the pre-publication menu: after publication the only
+    """The day-one menu is the pre-publication menu: after publication the only
     dispositions are corrected and withdrawn. Re-publishing would mint a second
     tag and event that permanently record a correction as a first publication;
     parking would flip `status` off `published` and silence the drift lint for
@@ -1141,7 +1141,7 @@ def test_a_disposition_on_an_undecodable_project_note_is_a_publish_error(
     assert len(reads) == 2
 
 
-# --- the per-commit re-check (spec §5.3.1, Q2) -----------------------------
+# --- the per-commit re-check -----------------------------
 
 
 def test_publish_recheck_blocks_on_a_bypassed_hand_edit_since_the_last_publication(
@@ -1429,7 +1429,7 @@ def test_a_publication_prints_its_project_status_commit_and_tag(green_vault, cap
 
 
 def test_the_publish_gate_reads_the_network(tmp_path, monkeypatch):
-    """Spec §6: no synthetic offline outcome mints trust, so the gate runs the
+    """No synthetic offline outcome mints trust, so the gate runs the
     network leg: a live update-notice answer is what lets it pass."""
     from research_vault import checks
 

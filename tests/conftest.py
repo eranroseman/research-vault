@@ -331,7 +331,7 @@ generated: {by: "research_vault/0.1.0", at: "2026-08-16T09:00:00Z"}
     (tmp_vault / "inbox" / "review-queue.md").write_text(
         '---\ntype: "review-queue"\n---\n'
     )
-    # The compiled layer is sealed as it stands (spec §5.4): a test that edits
+    # The compiled layer is sealed as it stands: a test that edits
     # the page by hand meets the `compiled-layer` row, as a vault would.
     compiled.write_record(
         tmp_vault,

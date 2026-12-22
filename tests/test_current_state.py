@@ -3,10 +3,9 @@
 Four mechanisms. Three are the residue of a hand sweep (2026-09-16) that found
 the same defect class over and over: a path a reader cannot open, a name for a
 mechanism that no longer exists, and a status marker for a workflow that is
-gone. Records under ``docs/research/``, ``docs/product-landscape/`` and the
-executed plans are dated accounts and are out of scope for those three; the
-active specs, the agent references, the ADRs, the skills, the vault template
-and the plugin manifests are what an agent reads as current, and they are in
+gone. Records under ``docs/research/`` and ``docs/product-landscape/`` are
+dated accounts and are out of scope for those three; the agent references,
+the ADRs, the skills, the vault template and the plugin manifests are what an agent reads as current, and they are in
 scope. The fourth, the home-literal scan (#164), is not scoped to current
 state at all: it alone runs over every tracked text file, dated accounts
 included, because a leaked home-directory path is exposure wherever it sits.
@@ -42,19 +41,6 @@ def _tracked(*globs: str, root: Path = ROOT) -> list[Path]:
 _DISPOSITION = re.compile(r"^Disposition: (\S+)", re.MULTILINE)
 
 
-def _active_design_specs() -> list[str]:
-    """Every tracked design spec whose header carries no `Disposition:` line:
-    the active specs enter this scan by construction, the historical one and
-    the `*-evidence.md` siblings stay out."""
-    return [
-        str(path.relative_to(ROOT))
-        for path in _tracked("docs/superpowers/specs/*-design.md")
-        if not _DISPOSITION.search(
-            "\n".join(path.read_text(encoding="utf-8").splitlines()[:10])
-        )
-    ]
-
-
 CURRENT_STATE_SURFACES = _tracked(
     "README.md",
     "CONTEXT.md",
@@ -62,7 +48,6 @@ CURRENT_STATE_SURFACES = _tracked(
     "ATTRIBUTION.md",
     "docs/agents/*.md",
     "docs/adr/*.md",
-    *_active_design_specs(),
     "skills/*/SKILL.md",
     "research_vault/templates/vault/**/*.md",
     ".claude-plugin/*.json",
@@ -73,12 +58,6 @@ CURRENT_STATE_SURFACES = _tracked(
 
 _ids = lambda p: str(p.relative_to(ROOT))  # noqa: E731
 
-# The specs narrate what they retired, by name; the scan for retired names
-# covers the surfaces that state the present without that history.
-PROSE_SURFACES = [
-    p for p in CURRENT_STATE_SURFACES if "superpowers/specs" not in str(p)
-]
-
 # A repository path a reader could try to open. Vault-relative paths
 # (`system/…`, `inbox/…`) are not repository paths and are not matched.
 _REPO_PATH = re.compile(
@@ -86,7 +65,7 @@ _REPO_PATH = re.compile(
 )
 _PLACEHOLDER = re.compile(r"[<>*{}…]|\bN\b|\.\.\.")
 # A line that says a path is gone, or names a file in another repository, or
-# a file this spec schedules but has not created, is not a dangling pointer.
+# a file scheduled but not yet created, is not a dangling pointer.
 _NOT_A_POINTER = re.compile(
     r"deleted|removed|retired|retires|\bgoes\b|gone|went with|no longer|claude-obsidian|the tool's|K-Dense|upstream|not yet|to be created|planned"
 )
@@ -120,20 +99,6 @@ def test_a_path_that_ends_its_line_is_checked():
         "docs/agents/nowhere.md"
     ]
     assert list(_path_literals("glob docs/agents/*")) == []
-
-
-def test_the_active_specs_are_derived_not_listed():
-    """This spec's successor enters the scan without an edit; the historical
-    spec and the evidence siblings stay out."""
-    if not _tracked("docs/superpowers/specs/*-design.md"):
-        pytest.skip(
-            "no tracked spec: not the repository checkout (mutmut's mutants/ tree)"
-        )
-    specs = _active_design_specs()
-    assert "docs/superpowers/specs/2026-09-17-pre-lane-2-design.md" in specs
-    assert "docs/superpowers/specs/2026-09-05-assembly-design.md" in specs
-    assert not any("evidence" in spec for spec in specs)
-    assert not any("2026-09-01-canonical" in spec for spec in specs)
 
 
 @pytest.mark.parametrize("path", CURRENT_STATE_SURFACES, ids=_ids)
@@ -191,7 +156,7 @@ def test_the_retired_table_is_the_deny_list():
     assert all(isinstance(pattern, re.Pattern) for pattern in _RETIRED)
 
 
-@pytest.mark.parametrize("path", PROSE_SURFACES, ids=_ids)
+@pytest.mark.parametrize("path", CURRENT_STATE_SURFACES, ids=_ids)
 def test_no_retired_vocabulary(path):
     hits = []
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -245,7 +210,7 @@ _WINDOWS_HOME_LITERAL = re.compile(
 
 
 def test_no_home_directory_literal():
-    """#164 (assembly spec §12, precondition 3): no tracked text file names a
+    """#164: no tracked text file names a
     directory under `/home/<user>` or a Windows/WSL `Users/<user>`; POSIX and
     Windows spell the same machine-local fact, so both are scanned — the
     Windows one in any case, the POSIX one exactly, each as its own filesystem
