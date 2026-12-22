@@ -1173,6 +1173,63 @@ def test_step_4_is_done_when_each_recommendation_names_a_source_with_or_without_
     )
 
 
+def _design_step(n: int) -> str:
+    """One numbered step of `design`, without the paragraph that closes the skill."""
+    steps = _skill_text("design").split("## Steps", 1)[1]
+    step = re.split(r"\n(?=\d+\. \*\*)", steps)[n]
+    assert step.startswith(f"{n}. **")
+    return step.split("\n\n", 1)[0]
+
+
+def test_the_delegated_prompt_carries_what_the_user_settled_and_confirmed():
+    """Issue #350, ruled 2026-12-22: all seven reaches at dd01e0e7 came from the subagent's answer."""
+    step4 = _design_step(4)
+    assert (
+        "a separate fixed list of settled decisions and of the confirmed parts of "
+        "partial answers, each confirmed part in the user's quoted words." in step4
+    )
+    assert (
+        "Ask for the answer in three labelled parts, with the quoted words for each "
+        "item in the second and third: `Adds:`, what is new beside the list; "
+        "`Specifies:`, how something listed is carried out beyond the user's words; "
+        "`Would change:`, what alters or replaces something listed." in step4
+    )
+
+
+def test_each_part_of_the_answer_has_one_place_in_the_question():
+    """Issue #350: a bare yes accepts what is added or marked as refined, never a change."""
+    step4 = _design_step(4)
+    sentences = (
+        "Quote each part of its answer in one place.",
+        (
+            "`Adds:` is the recommendation, and each `Specifies:` item joins the "
+            'recommendation with its `Refines what you wrote: "<their words>"` line '
+            "and the detail a yes adds: "
+            "`Recommended (hci-researcher): <the Adds part and each Specifies item>`."
+        ),
+        "`Would change:` goes in the basis only, outside anything a yes accepts.",
+        "If nothing compatible remains, ask for the missing input alone.",
+    )
+    assert " ".join(sentences) in step4
+    assert "Quote its answer as the recommendation's basis" not in step4
+
+
+def test_the_refines_line_never_marks_a_replacement():
+    """Issue #350: a run at dd01e0e7 put the line under a reversed H2."""
+    assert (
+        "The line marks a recommendation that keeps the user's words; a replacement "
+        "never takes it and goes in the basis." in _design_step(3)
+    )
+
+
+def test_the_three_parts_hold_for_designs_own_recommendations():
+    """Issue #350: the rule also holds on Codex, where the subagent is unavailable."""
+    assert (
+        "Sort a recommendation of your own the same way, also where the subagent is "
+        "unavailable." in _design_step(4)
+    )
+
+
 def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     text = _skill_text("design")
     for pointer in (
