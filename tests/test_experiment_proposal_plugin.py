@@ -1745,3 +1745,52 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
         "`lit-search` keeps every judged record, kept or rejected, and every `library` record",
     ):
         assert sentence in readme, sentence
+
+
+def test_the_brief_shape_shows_an_amendment_that_names_several_items():
+    """Issue #413. The checker reads the headings the reference shows."""
+    text = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    section = text.split("## Amendments", 1)[1]
+    for sentence in (
+        (
+            "An amendment that changes several items names each in its heading: "
+            "`### 2026-11-02, items 7.1 and 8.3, <title>`, or `items 7.1, 8.3 and "
+            "8.5` for three."
+        ),
+        "New decision states the item's whole decision, not only the part that changed.",
+        (
+            "Its New decision applies to all of them, so it states the whole decision "
+            "of each item its heading names; items that change separately take an "
+            "amendment each."
+        ),
+        (
+            "Each amendment is committed with the user's OK (`Amend the design brief: "
+            "item 7.1`, or `items 7.1 and 8.3`)."
+        ),
+    ):
+        assert sentence in section, sentence
+    assert _checker.amendment_items("2026-11-02, items 7.1 and 8.3, <title>")
+    assert _checker.amendment_items("2026-11-02, items 7.1, 8.3 and 8.5, <title>")
+
+
+def test_the_readme_names_the_report_of_current_decisions():
+    """Issue #413."""
+    text = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for sentence in (
+        (
+            "The `[--json] brief <path> --current` report prints each item's current "
+            "decision in checklist order with where it was set: the entry, or the "
+            "date, title and line of the last amendment that names it, then any "
+            "earlier ones."
+        ),
+        (
+            "It lists an amendment it cannot place separately with its line, reads a "
+            "brief frozen under any checklist version, judges nothing and writes no "
+            "file."
+        ),
+        (
+            "An amendment heading may name several items, "
+            "`### YYYY-MM-DD, items 7.1 and 8.3, <title>`."
+        ),
+    ):
+        assert sentence in text, sentence

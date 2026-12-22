@@ -4,6 +4,7 @@
 Usage:
     check_proposal.py [--json] frontier proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md
+    check_proposal.py [--json] brief proposal/design-brief.md --current
     check_proposal.py [--json] review proposal/review.md [--draft proposal/draft.md]
     check_proposal.py [--json] draft proposal/draft.md [--sections "A, B, ..."]
         [--words 2000-4000] [--references 15-20] [--review-section "<heading>"]
@@ -20,6 +21,13 @@ Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 were malformed, or the interpreter is older than 3.11.
 
 The frontier report lists open questions, their gaps and unchanged items.
+
+brief --current prints each item's current decision, in checklist order, with
+where it was set: the entry, or the last amendment in the file that names the
+item, then the earlier ones. An amendment it cannot place is listed with its
+line. It reads a brief under any checklist version, skips the brief check and
+exits 0. With --json it gives {"current": [...], "unplaced": [...]}.
+
 The draft reports judge nothing, skip the mechanics and exit 0. The number
 report groups repeated numbers and every stated count and duration. The
 placeholder report lists open tokens and can compare them with the draft's own
@@ -132,7 +140,17 @@ HEADER_DRAFT = re.compile(r"^Draft: \S")
 HEADER_STATUS = re.compile(r"^Status: (open|frozen (\d{4}-\d{2}-\d{2}))$")
 HEADER_VERSION = re.compile(r"^Checklist: experiment-proposal \d+\.\d+\.\d+$")
 ENTRY = re.compile(r"^### (\d{1,2}\.\d{1,2}) (.+)$")
-AMENDMENT = re.compile(r"^### (\d{4}-\d{2}-\d{2}), item (\d{1,2}\.\d{1,2}), .+$")
+ITEM_ID = r"\d{1,2}\.\d{1,2}"
+# In the older list form an ID counts only when it stands alone between commas:
+# `item 7.1, 8.3, <title>` names two items, `item 7.1, 8.3 GHz band` one.
+AMENDMENT = re.compile(
+    rf"^(\d{{4}}-\d{{2}}-\d{{2}}), item ({ITEM_ID}(?:, {ITEM_ID}(?=, .))*), (.+)$"
+)
+# A title that goes on with the list is refused, or its items would be lost.
+AMENDMENT_SEVERAL = re.compile(
+    rf"^(\d{{4}}-\d{{2}}-\d{{2}}), items ({ITEM_ID}(?:, {ITEM_ID})* and {ITEM_ID}), "
+    rf"(?!{ITEM_ID}(?:, | and {ITEM_ID}))(.+)$"
+)
 OPEN_LINE = re.compile(r"^\d+\. (.+)$")
 OPEN_PARTIAL = re.compile(
     r'^Item (\d{1,2}\.\d{1,2}) partial: confirmed (".+") \(([^()]+)\); needs: (\S.*)$'
@@ -789,18 +807,29 @@ def looked_up_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -
             )
 
 
+def amendment_items(heading: str) -> tuple[str, tuple[str, ...], str] | None:
+    """(date, the items named, title) of an amendment heading, or None when it
+    has neither accepted form."""
+    match = AMENDMENT.match(heading) or AMENDMENT_SEVERAL.match(heading)
+    if match is None:
+        return None
+    day, named, title = match.groups()
+    return day, tuple(dict.fromkeys(re.findall(ITEM_ID, named))), title
+
+
 def amendment_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -> None:
     """`## Amendments`: each block a dated heading and the three labelled lines."""
     start, end = span
     for number, heading, body in blocks_of(add, lines, start, end):
-        match = AMENDMENT.match("### " + heading)
-        if match is None:
+        named = amendment_items(heading)
+        if named is None:
             add(
                 number,
-                f"amendment heading must be `### YYYY-MM-DD, item <ID>, <title>`: {heading[:60]}",
+                "amendment heading must be `### YYYY-MM-DD, item <ID>, <title>` or "
+                f"`### YYYY-MM-DD, items <ID>, <ID> and <ID>, <title>`: {heading[:60]}",
                 "amendment-heading",
             )
-        elif not is_day(day := match.group(1)):
+        elif not is_day(day := named[0]):
             add(
                 number,
                 f"amendment date {day} is not a calendar day",
@@ -2842,10 +2871,11 @@ def add_draft_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--supervisor")
 
 
-def frontier_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
-    def discard(line: int, message: str, rule: str, item: str | None = None) -> None:
-        pass
+def discard(line: int, message: str, rule: str, item: str | None = None) -> None:
+    """An Adder for the reports, which judge nothing."""
 
+
+def frontier_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
     sections = sections_of(lines)
     spans = {name: (start, end) for name, start, end in sections}
     tree = {item_id for item_id, item in items.items() if item.scope == "design-tree"}
@@ -2952,6 +2982,101 @@ def render_frontier(report: dict) -> list[str]:
     return out
 
 
+def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
+    """Each item's decision as it stands, and the amendments no item takes."""
+    tree = {item_id for item_id, item in items.items() if item.scope == "design-tree"}
+    sections = sections_of(lines)
+    rows: dict[str, dict] = {}
+    unplaced = []
+    for name, start, end in sections:
+        if name != "Decisions":
+            continue
+        for number, heading, body in blocks_of(discard, lines, start, end):
+            match = ENTRY.match("### " + heading)
+            if match is None:
+                continue
+            values = labelled_lines(
+                discard,
+                body,
+                ENTRY_LINES,
+                heading,
+                ("entry-extra-line", "entry-lines"),
+                match[1],
+            )
+            rows[match[1]] = {
+                "item": match[1],
+                "decision": values.get("Decision", (0, ""))[1],
+                "status": values.get("Status", (0, ""))[1],
+                "set_by": {
+                    "kind": "entry",
+                    "line": number,
+                    "date": None,
+                    "title": None,
+                },
+                "earlier": [],
+                "data": None,
+            }
+    placeable = tree | rows.keys()
+    for name, start, end in sections:
+        if name != "Amendments":
+            continue
+        for number, heading, body in blocks_of(discard, lines, start, end):
+            day, named, title = amendment_items(heading) or ("", (), "")
+            if not named or not placeable.issuperset(named):
+                unplaced.append({"line": number, "heading": heading})
+            values = labelled_lines(
+                discard,
+                body,
+                AMENDMENT_LINES,
+                heading,
+                ("amendment-extra-line", "amendment-lines"),
+                None,
+            )
+            for item_id in placeable.intersection(named):
+                earlier = []
+                if item_id in rows and rows[item_id]["set_by"]["kind"] == "amendment":
+                    last = rows[item_id]["set_by"]
+                    earlier = [
+                        *rows[item_id]["earlier"],
+                        {"date": last["date"], "line": last["line"]},
+                    ]
+                rows[item_id] = {
+                    "item": item_id,
+                    "decision": values.get("New decision", (0, ""))[1],
+                    "status": "amended",
+                    "set_by": {
+                        "kind": "amendment",
+                        "line": number,
+                        "date": day,
+                        "title": title,
+                    },
+                    "earlier": earlier,
+                    "data": None,
+                }
+    return {
+        "current": [rows[item_id] for item_id in sorted(rows, key=item_key)],
+        "unplaced": unplaced,
+    }
+
+
+def render_current(report: dict) -> list[str]:
+    out = []
+    for row in report["current"]:
+        out.append(f"{row['item']}: {row['decision'] or '(none stated)'}")
+        by = row["set_by"]
+        source = "the entry"
+        if by["kind"] == "amendment":
+            source = f"the amendment of {by['date']}, {by['title']}"
+        out.append(f"  set by {source} (line {by['line']})")
+        if row["earlier"]:
+            earlier = (f"{e['date']} (line {e['line']})" for e in row["earlier"])
+            out.append("  earlier: " + "; ".join(earlier))
+    if report["unplaced"]:
+        out.append("Unplaced amendments:")
+        out += [f"  line {u['line']}: {u['heading']}" for u in report["unplaced"]]
+    return out
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # The script runs standalone on whatever python3 the user has, below the repo floor.
     if sys.version_info < (3, 11):  # noqa: UP036
@@ -2965,7 +3090,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("frontier").add_argument("path")
-    commands.add_parser("brief").add_argument("path")
+    brief = commands.add_parser("brief")
+    brief.add_argument("path")
+    brief.add_argument(
+        "--current",
+        action="store_true",
+        help="report each item's current decision and where it was set; judges nothing",
+    )
     review = commands.add_parser("review")
     review.add_argument("path")
     review.add_argument(
@@ -3063,6 +3194,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             if args.json
             else "\n".join(render_frontier(frontier))
         )
+        return 0
+    if args.command == "brief" and args.current:
+        current = current_report(content.splitlines(), items)
+        text = (
+            json.dumps(current, indent=2, ensure_ascii=False)
+            if args.json
+            else "\n".join(render_current(current))
+        )
+        if text:
+            print(text)
         return 0
     if args.command == "brief":
         defects = check_brief(path, items)

@@ -71,4 +71,8 @@ An amendment appends, never edits:
 - Replaces: the 7.1 entry under Decisions
 ```
 
-The three lines, in that order. Each amendment is committed with the user's OK (`Amend the design brief: item 7.1`).
+The three lines, in that order. New decision states the item's whole decision, not only the part that changed.
+
+An amendment that changes several items names each in its heading: `### 2026-11-02, items 7.1 and 8.3, <title>`, or `items 7.1, 8.3 and 8.5` for three. Its New decision applies to all of them, so it states the whole decision of each item its heading names; items that change separately take an amendment each.
+
+Each amendment is committed with the user's OK (`Amend the design brief: item 7.1`, or `items 7.1 and 8.3`).

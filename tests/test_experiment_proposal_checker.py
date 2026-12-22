@@ -54,7 +54,7 @@ def mutate(text: str, old: str, new: str) -> str:
     return text.replace(old, new, 1)
 
 
-def valid_brief(status: str = "frozen 2026-10-20") -> str:
+def valid_brief(status: str = "frozen 2026-10-20", version: str = "0.2.0") -> str:
     entries = [
         f"### {item_id} A title\n"
         "- Decision: a decision.\n"
@@ -68,7 +68,7 @@ def valid_brief(status: str = "frozen 2026-10-20") -> str:
         "# Design brief: a test\n\n"
         "Draft: proposal/draft.md\n"
         f"Status: {status}\n"
-        "Checklist: experiment-proposal 0.2.0\n\n"
+        f"Checklist: experiment-proposal {version}\n\n"
         "## Decisions\n\n" + "\n".join(entries) + "\n"
         "## Looked up\n\n- a fact: a value (a source, 2026-10-20)\n\n"
         "## Open items\n\n1. Run `/experiment-proposal:lit-search` for the gap\n"
@@ -371,6 +371,325 @@ def test_amendments_have_the_pinned_shape(tmp_path):
     assert (
         "lines must be exactly - New decision:, - Reason:, - Replaces:"
         in run("brief", str(path)).stdout
+    )
+
+
+@pytest.mark.parametrize(
+    ("heading", "ids", "title"),
+    [
+        (
+            "2026-11-02, item 7.1, device between subjects",
+            ("7.1",),
+            "device between subjects",
+        ),
+        (
+            "2026-11-02, items 7.1 and 8.3, device and screening",
+            ("7.1", "8.3"),
+            "device and screening",
+        ),
+        (
+            "2026-11-02, items 7.1, 8.3 and 9.4, three at once",
+            ("7.1", "8.3", "9.4"),
+            "three at once",
+        ),
+        ("2026-11-02, item 7.1, 8.3, legacy list", ("7.1", "8.3"), "legacy list"),
+        (
+            "2026-11-02, item 7.1, 8.3, 9.4, legacy list",
+            ("7.1", "8.3", "9.4"),
+            "legacy list",
+        ),
+        ("2026-11-02, item 7.1, 8.3 GHz band", ("7.1",), "8.3 GHz band"),
+        ("2026-11-02, items 7.1 and 8.3, 9.4 GHz", ("7.1", "8.3"), "9.4 GHz"),
+        # headings that passed before the second form keep passing
+        ("2026-11-02, item 7.1, 8.3", ("7.1",), "8.3"),
+        ("2026-11-02, item 7.1, 8.3,", ("7.1",), "8.3,"),
+        ("2026-11-02, item 7.1, 8.3 and 9.4, x", ("7.1",), "8.3 and 9.4, x"),
+        # an item named twice is one item
+        ("2026-11-02, items 7.1 and 7.1, x", ("7.1",), "x"),
+    ],
+)
+def test_amendment_headings_name_one_or_several_items(heading, ids, title):
+    """Issue #413."""
+    assert checker.amendment_items(heading) == ("2026-11-02", ids, title)
+
+
+def _amendment(heading: str, decision: str = "a new decision.") -> str:
+    return (
+        f"\n### {heading}\n- New decision: {decision}\n- Reason: why.\n"
+        "- Replaces: the entry under Decisions\n"
+    )
+
+
+def _amended(*amendments: str, brief: str | None = None) -> str:
+    text = valid_brief() if brief is None else brief
+    return text + "\n## Amendments\n" + "".join(amendments)
+
+
+def _line_of(text: str, line: str) -> int:
+    assert text.splitlines().count(line) == 1, line
+    return text.splitlines().index(line) + 1
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "2026-11-02, a change",
+        "2026-11-02, item 7.1 and 8.3, x",
+        "2026-11-02, items 7.1; 8.3, x",
+        "2026-11-02, items 7.1, x",
+        "2026-11-02, items 7.1, 8.3, x",
+        "2026-11-02, items 7.1 and 8.3",
+        # read as a title, the rest of the list would be lost without a word
+        "2026-11-02, items 7.1 and 8.3, 9.4, x",
+        "2026-11-02, items 7.1 and 8.3, 9.4 and 10.1, x",
+    ],
+)
+def test_a_heading_outside_the_forms_is_amendment_heading_showing_both(
+    tmp_path, heading
+):
+    """Issue #413."""
+    assert checker.amendment_items(heading) is None
+    path = tmp_path / "brief.md"
+    path.write_text(_amended(_amendment(heading)), encoding="utf-8")
+    result = run("brief", str(path))
+    assert result.returncode == 1
+    assert rules_of(result) == ["amendment-heading"]
+    assert message_of(result.stdout.rstrip()) == (
+        "amendment heading must be `### YYYY-MM-DD, item <ID>, <title>` or "
+        f"`### YYYY-MM-DD, items <ID>, <ID> and <ID>, <title>`: {heading}"
+    )
+
+
+@pytest.mark.parametrize("version", ["0.1.0", "0.2.0", "0.4.2"])
+def test_both_forms_pass_on_briefs_frozen_under_any_version(tmp_path, version):
+    """Issue #413: one more accepted form needs no version gate."""
+    path = tmp_path / "brief.md"
+    path.write_text(
+        _amended(
+            _amendment("2026-11-02, item 7.1, one"),
+            _amendment("2026-11-03, items 7.1 and 8.3, two"),
+            _amendment("2026-11-04, items 7.1, 8.3 and 9.4, three"),
+            _amendment("2026-11-05, item 7.1, 8.3, the older list"),
+            brief=valid_brief(version=version),
+        ),
+        encoding="utf-8",
+    )
+    result = run("brief", str(path))
+    assert result.returncode == 0, result.stdout
+
+
+def _current(text: str) -> dict:
+    return checker.current_report(text.splitlines(), ITEMS)
+
+
+def _by_item(report: dict) -> dict[str, dict]:
+    return {row["item"]: row for row in report["current"]}
+
+
+def test_current_prints_each_item_in_checklist_order_with_where_it_was_set():
+    """Issue #413."""
+    heading = "2026-11-02, item 7.1, device between subjects"
+    text = _amended(_amendment(heading, "device between subjects."))
+    report = _current(text)
+    # 10.x sorts after 9.x: checklist order, not text order
+    assert [row["item"] for row in report["current"]] == DESIGN_TREE
+    assert report["unplaced"] == []
+    rows = _by_item(report)
+    assert rows["1.1"] == {
+        "item": "1.1",
+        "decision": "a decision.",
+        "status": "settled",
+        "set_by": {
+            "kind": "entry",
+            "line": _line_of(text, "### 1.1 A title"),
+            "date": None,
+            "title": None,
+        },
+        "earlier": [],
+        "data": None,
+    }
+    assert rows["7.1"] == {
+        "item": "7.1",
+        "decision": "device between subjects.",
+        "status": "amended",
+        "set_by": {
+            "kind": "amendment",
+            "line": _line_of(text, f"### {heading}"),
+            "date": "2026-11-02",
+            "title": "device between subjects",
+        },
+        "earlier": [],
+        "data": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("heading", "ids"),
+    [
+        ("2026-11-02, items 7.1 and 8.3, two", ("7.1", "8.3")),
+        ("2026-11-02, items 7.1, 8.3 and 8.5, three", ("7.1", "8.3", "8.5")),
+        ("2026-11-02, item 7.1, 8.3, the older list", ("7.1", "8.3")),
+    ],
+)
+def test_a_multi_item_amendment_appears_under_each_item(heading, ids):
+    """Issue #413."""
+    text = _amended(_amendment(heading, "both change."))
+    rows = _by_item(_current(text))
+    amended = [item for item, row in rows.items() if row["status"] == "amended"]
+    assert tuple(amended) == ids
+    for item in ids:
+        assert rows[item]["decision"] == "both change."
+        assert rows[item]["set_by"]["line"] == _line_of(text, f"### {heading}")
+
+
+def test_earlier_amendments_to_one_item_are_listed_by_date_and_line():
+    """Issue #413: the last in the file sets the item, whatever its date."""
+    headings = (
+        "2026-11-02, item 7.1, first",
+        "2026-11-09, items 7.1 and 8.3, second",
+        "2026-11-05, item 7.1, third",
+    )
+    text = _amended(*(_amendment(h, f"decision {h[-5:]}.") for h in headings))
+    lines = [_line_of(text, f"### {h}") for h in headings]
+    rows = _by_item(_current(text))
+    assert rows["7.1"]["set_by"]["line"] == lines[2]
+    assert rows["7.1"]["decision"] == "decision third."
+    assert rows["7.1"]["earlier"] == [
+        {"date": "2026-11-02", "line": lines[0]},
+        {"date": "2026-11-09", "line": lines[1]},
+    ]
+    assert rows["8.3"]["set_by"]["line"] == lines[1]
+    assert rows["8.3"]["earlier"] == []
+    printed = checker.render_current(_current(text))
+    at = printed.index("7.1: decision third.")
+    assert printed[at + 1 : at + 3] == [
+        f"  set by the amendment of 2026-11-05, third (line {lines[2]})",
+        f"  earlier: 2026-11-02 (line {lines[0]}); 2026-11-09 (line {lines[1]})",
+    ]
+
+
+@pytest.mark.parametrize("status", ["pilot settles", "provisional"])
+def test_an_amended_pilot_settles_or_provisional_item_reads_amended(status):
+    """Issue #413."""
+    before, entry = valid_brief().split("### 7.1 ", 1)
+    brief = before + "### 7.1 " + mutate(entry, "Status: settled", f"Status: {status}")
+    assert _by_item(_current(brief))["7.1"]["status"] == status
+    text = _amended(_amendment("2026-11-02, item 7.1, x"), brief=brief)
+    assert _by_item(_current(text))["7.1"]["status"] == "amended"
+
+
+def test_an_unplaceable_amendment_is_listed_separately_with_its_line():
+    """Issue #413: an unreadable heading, an unknown ID and a review-only item
+    are unplaced; an item without an entry, or an entry a later checklist
+    retired, is placed."""
+    review_only = next(i for i, item in ITEMS.items() if item.scope == "review-only")
+    assert "8.6" not in ITEMS
+    brief = mutate(_without_entry(valid_brief(), "7.1"), "### 8.5 A", "### 8.6 A")
+    unplaced = [
+        "2026-11-02, a change",
+        "2026-11-03, item 99.9, x",
+        f"2026-11-04, item {review_only}, x",
+        "2026-11-05, items 8.3 and 99.9, half placed",
+    ]
+    text = _amended(
+        *(_amendment(heading) for heading in unplaced),
+        _amendment("2026-11-06, items 7.1 and 8.6, placed"),
+        brief=brief,
+    )
+    report = _current(text)
+    assert report["unplaced"] == [
+        {"line": _line_of(text, f"### {heading}"), "heading": heading}
+        for heading in unplaced
+    ]
+    rows = _by_item(report)
+    assert {item for item, row in rows.items() if row["status"] == "amended"} == {
+        "7.1",
+        "8.3",
+        "8.6",
+    }
+    assert "99.9" not in rows
+    assert review_only not in rows
+    printed = checker.render_current(report)
+    assert printed[-5:] == [
+        "Unplaced amendments:",
+        *(f"  line {row['line']}: {row['heading']}" for row in report["unplaced"]),
+    ]
+
+
+@pytest.mark.parametrize("version", ["0.1.0", "0.2.0", "0.4.2"])
+def test_current_json_and_text_agree_and_no_file_is_written(tmp_path, version):
+    """Issue #413: under any checklist version, with no line of the brief check."""
+    path = tmp_path / "brief.md"
+    text = _amended(
+        _amendment("2026-11-02, items 7.1 and 8.3, r\u00e9sum\u00e9"),
+        _amendment("2026-11-03, a change"),
+        brief=valid_brief(version=version),
+    )
+    path.write_text(text, encoding="utf-8")
+    as_json = run("--json", "brief", str(path), "--current")
+    as_text = run("brief", str(path), "--current")
+    assert (as_json.returncode, as_text.returncode) == (0, 0)
+    assert (as_json.stderr, as_text.stderr) == ("", "")
+    report = json.loads(as_json.stdout)
+    assert report == _current(text)
+    assert as_text.stdout.splitlines() == checker.render_current(report)
+    lines = as_text.stdout.splitlines()
+    assert lines[:2] == [
+        "1.1: a decision.",
+        f"  set by the entry (line {_line_of(text, '### 1.1 A title')})",
+    ]
+    assert lines[-2] == "Unplaced amendments:"
+    assert [p.name for p in tmp_path.iterdir()] == ["brief.md"]
+    assert path.read_text(encoding="utf-8") == text
+
+
+def test_current_exits_0_on_a_readable_brief_and_2_on_an_unreadable_one(tmp_path):
+    """Issue #413: a defect of the brief is `brief`'s to report."""
+    path = tmp_path / "brief.md"
+    path.write_text(
+        "## Decisions\n### 1.1 A title\nstray\n## Amendments\n"
+        "### 2026-11-02, item 7.1, x\n",
+        encoding="utf-8",
+    )
+    assert run("brief", str(path)).returncode == 1
+    result = run("brief", str(path), "--current")
+    assert result.returncode == 0
+    assert result.stdout.splitlines() == [
+        "1.1: (none stated)",
+        "  set by the entry (line 2)",
+        "7.1: (none stated)",
+        "  set by the amendment of 2026-11-02, x (line 5)",
+    ]
+    path.write_text("", encoding="utf-8")
+    empty = run("brief", str(path), "--current")
+    assert (empty.returncode, empty.stdout) == (0, "")
+    path.write_bytes(b"\xff\xfe\x00")
+    for unreadable in (path, tmp_path / "absent.md"):
+        result = run("brief", str(unreadable), "--current")
+        assert result.returncode == 2
+        assert result.stdout == ""
+        assert "cannot read" in result.stderr
+
+
+def test_brief_without_current_behaves_as_before():
+    """Issue #413."""
+    fixture = str(FIXTURES / "proposal-with-defects.brief.md")
+    plain = run("brief", fixture)
+    assert (plain.returncode, plain.stdout) == (0, "")
+    as_json = run("--json", "brief", fixture)
+    assert (as_json.returncode, json.loads(as_json.stdout)) == (0, [])
+
+
+def test_the_usage_text_describes_the_current_report():
+    """Issue #413."""
+    usage = " ".join((checker.__doc__ or "").split())
+    assert "check_proposal.py [--json] brief proposal/design-brief.md --current" in (
+        usage
+    )
+    assert (
+        "brief --current prints each item's current decision, in checklist order, "
+        "with where it was set: the entry, or the last amendment in the file that "
+        "names the item, then the earlier ones." in usage
     )
 
 
