@@ -49,8 +49,11 @@ def _write_note_text(path, text):
         note.write(text)
 
 
-def _safe_relative(vault_root, target, target_kind="identifier"):
-    """Return an exact vault path only for explicit canonical repo-path metadata."""
+def _safe_relative(vault_root, target, target_kind="identifier", *, unseen=False):
+    """Return an exact vault path only for explicit canonical repo-path metadata.
+
+    A path in a folder that may not be entered is None too; with ``unseen`` it
+    is returned, for a caller whose own look reports the error."""
     if target_kind != "repo-path" or not isinstance(target, str):
         return None
     try:
@@ -61,6 +64,8 @@ def _safe_relative(vault_root, target, target_kind="identifier"):
         mode = os.lstat(absolute).st_mode
     except FileNotFoundError:
         return Path(os.fsdecode(absolute))
+    except PermissionError:
+        return _root(vault_root) / os.fsdecode(raw) if unseen else None
     except (PathCodecError, gitstate.GitStateError, OSError):
         return None
     if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
@@ -266,7 +271,7 @@ def clear_marker_for(
         claim_id = target.split("#^", 1)[1]
         candidates = _claim_notes(vault, unread)
     elif target.startswith("path-bytes:"):
-        candidates = [_safe_relative(vault, target, "repo-path")]
+        candidates = [_safe_relative(vault, target, "repo-path", unseen=True)]
     elif check == "citation-key":
         citation_key = target
         candidates = _claim_notes(vault, unread)

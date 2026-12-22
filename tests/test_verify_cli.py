@@ -8895,14 +8895,20 @@ def test_an_ack_names_a_literature_directory_it_cannot_list(net_vault, capsys):
 
 @_needs_permissions
 @pytest.mark.parametrize(
-    ("check", "target"), [("quote", "smith2020#^c-1"), ("citation-key", "smith2020")]
+    ("check", "target"),
+    [
+        ("quote", "smith2020#^c-1"),
+        ("citation-key", "smith2020"),
+        ("citation-key", "path-bytes:literature/smith2020.md"),
+    ],
 )
 def test_an_ack_names_a_note_in_a_folder_it_may_not_enter(
     net_vault, capsys, check, target
 ):
     """#177: `literature/` lists but does not open, and asking whether the
     note is a file raised past the ack that was already filed."""
-    finding = _open_finding(net_vault, target, check=check)
+    kind = "repo-path" if target.startswith("path-bytes:") else "identifier"
+    finding = _open_finding(net_vault, target, check=check, kind=kind)
     folder = net_vault / "literature"
     mode = folder.stat().st_mode
     folder.chmod(0o600)
