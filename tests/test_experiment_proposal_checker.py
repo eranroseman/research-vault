@@ -4319,3 +4319,261 @@ def test_settled_agent_dependency_is_excluded_from_unchanged(tmp_path):
     report = json.loads(run("--json", "frontier", str(path)).stdout)
     assert [q["item"] for q in report["frontier"]] == ["6.1", "6.2"]
     assert report["frontier"][1]["unchanged"] == []
+
+
+# --------------------------------------------------------------------------
+# The scope and the coverage line of `--numbers` (#417)
+# --------------------------------------------------------------------------
+
+SCOPE_DRAFT = """\
+## Introduction
+
+We recruit 24 participants in room 20.
+
+## Design
+
+The 24 participants each take 35 minutes at desk 47.
+
+## References
+
+[1] Author, A. (2004). 88 participants.
+
+## Appendix A
+
+This takes about 20 minutes.
+
+## Notes
+
+The spare desk is 47.
+"""
+SCOPE_GROUPS = [
+    "24: 2 occurrences",
+    "  Introduction (line 3): We recruit 24 participants in room 20.",
+    "  Design (line 7): The 24 participants each take 35 minutes at",
+    "20: 2 occurrences",
+    "  Introduction (line 3): We recruit 24 participants in room 20.",
+    "  Appendix A (line 15): This takes about 20 minutes.",
+    "35: 1 occurrence",
+    "  Design (line 7): The 24 participants each take 35 minutes at desk 47.",
+    "47: 2 occurrences",
+    "  Design (line 7): each take 35 minutes at desk 47.",
+    "  Notes (line 19): The spare desk is 47.",
+]
+
+
+def _numbers_lines(tmp_path: Path, *options: str, text: str = SCOPE_DRAFT) -> list[str]:
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path), "--numbers", *options)
+    assert result.returncode == 0, result.stderr
+    return result.stdout.splitlines()
+
+
+def _coverage(text: str, scope: str = "all") -> tuple[list[tuple[str, int]], list[str]]:
+    _, coverage = checker.numbers_report(text.splitlines(), scope)
+    assert set(coverage) == {"covered", "left_out"}
+    covered = [(entry["section"], entry["count"]) for entry in coverage["covered"]]
+    return covered, coverage["left_out"]
+
+
+def test_an_unscoped_numbers_report_lists_the_same_groups_as_before(tmp_path):
+    out = _numbers_lines(tmp_path)
+    assert out[1:] == SCOPE_GROUPS
+    assert _numbers_lines(tmp_path, "--scope", "all") == out
+
+
+def test_the_first_line_names_what_was_covered_and_left_out(tmp_path):
+    assert _numbers_lines(tmp_path)[0] == (
+        "Covered: Introduction (2), Design (3), Appendix A (1), Notes (1); "
+        "left out: none"
+    )
+
+
+def test_scope_body_groups_and_counts_only_the_body(tmp_path):
+    out = _numbers_lines(tmp_path, "--scope", "body")
+    assert out[0] == (
+        "Covered: Introduction (1), Design (2); left out: Appendix A, Notes"
+    )
+    # 20 and 47 stand once in the body and once outside it: no repeated group
+    assert [line for line in out[1:] if not line.startswith(" ")] == [
+        "24: 2 occurrences",
+        "35: 1 occurrence",
+    ]
+    assert not any("Appendix A" in line or "Notes" in line for line in out[1:])
+
+
+def test_scope_appendices_and_named_sections(tmp_path):
+    assert _numbers_lines(tmp_path, "--scope", "appendices") == [
+        "Covered: Appendix A (1); left out: Introduction, Design, Notes",
+        "20: 1 occurrence",
+        "  Appendix A (line 15): This takes about 20 minutes.",
+    ]
+    named = _numbers_lines(tmp_path, "--scope", "Notes, design")
+    assert named[0] == (
+        "Covered: Design (3), Notes (1); left out: Introduction, Appendix A"
+    )
+    assert "47: 2 occurrences" in named
+
+
+def test_a_covered_section_without_a_number_is_listed_with_zero(tmp_path):
+    text = mutate(SCOPE_DRAFT, "The spare desk is 47.", "Nothing to add.")
+    assert (
+        "Appendix A (1), Notes (0); left out" in _numbers_lines(tmp_path, text=text)[0]
+    )
+    assert ("Notes", 0) in _coverage(text)[0]
+
+
+@pytest.mark.parametrize(
+    ("scope", "missing"),
+    [
+        ("Absent", "Absent"),
+        ("Introduction, Absent", "Absent"),
+        ("References", "References"),
+        (" , ", " , "),
+    ],
+)
+def test_a_scope_that_matches_no_section_is_an_argument_error(tmp_path, scope, missing):
+    path = tmp_path / "draft.md"
+    path.write_text(SCOPE_DRAFT, encoding="utf-8")
+    result = run("draft", str(path), "--numbers", "--scope", scope)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert (
+        f"--scope: no section matches `{missing}`; "
+        "the report reads: Introduction, Design, Appendix A, Notes" in result.stderr
+    )
+
+
+@pytest.mark.parametrize(
+    ("scope", "text"),
+    [
+        ("appendices", "## Design\n\nIt takes 35 minutes.\n"),
+        ("body", "## Appendix A\n\nIt takes 35 minutes.\n"),
+        ("body", ""),
+    ],
+)
+def test_a_keyword_scope_that_selects_nothing_is_an_argument_error(
+    tmp_path, scope, text
+):
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8")
+    result = run("--json", "draft", str(path), "--numbers", "--scope", scope)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert f"no section matches `{scope}`" in result.stderr
+
+
+def test_scope_without_numbers_is_an_argument_error_and_either_order_works(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(SCOPE_DRAFT, encoding="utf-8")
+    for options in ((), ("--placeholders",), ("--word-count",)):
+        result = run("draft", str(path), *options, "--scope", "all")
+        assert result.returncode == 2
+        assert "--scope needs --numbers" in result.stderr
+    expected = _numbers_lines(tmp_path, "--scope", "body")
+    for arguments in (
+        (str(path), "--scope", "body", "--numbers"),
+        ("--numbers", "--scope", "body", str(path)),
+        ("--scope", "body", "--numbers", str(path)),
+    ):
+        assert run("draft", *arguments).stdout.splitlines() == expected
+    # a mechanics run's options only: the scope never rides a `Checker:` line
+    assert checker.checker_line_defect("Checker: draft --scope body") is not None
+
+
+def test_json_keeps_the_numbers_key_and_adds_coverage(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(SCOPE_DRAFT, encoding="utf-8")
+    payload = json.loads(run("--json", "draft", str(path), "--numbers").stdout)
+    assert set(payload) == {"numbers", "coverage"}
+    assert [
+        (group["value"], [(loc["heading"], loc["line"]) for loc in group["locations"]])
+        for group in payload["numbers"]
+    ] == [
+        ("24", [("Introduction", 3), ("Design", 7)]),
+        ("20", [("Introduction", 3), ("Appendix A", 15)]),
+        ("35", [("Design", 7)]),
+        ("47", [("Design", 7), ("Notes", 19)]),
+    ]
+    assert all(
+        set(location) == {"heading", "line", "text"}
+        for group in payload["numbers"]
+        for location in group["locations"]
+    )
+    scoped = json.loads(
+        run("--json", "draft", str(path), "--numbers", "--scope", "body").stdout
+    )
+    assert scoped["coverage"] == {
+        "covered": [
+            {"section": "Introduction", "count": 1},
+            {"section": "Design", "count": 2},
+        ],
+        "left_out": ["Appendix A", "Notes"],
+    }
+
+
+def test_an_unscoped_report_that_finds_nothing_prints_nothing(tmp_path):
+    path = tmp_path / "draft.md"
+    for text in ("", "Nothing to report.\n", "## Design\n\nNothing to report.\n"):
+        path.write_text(text, encoding="utf-8")
+        result = run("draft", str(path), "--numbers")
+        assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_the_planted_defects_fixture_still_lists_the_consent_forms_20_minutes():
+    path = str(FIXTURES / "proposal-with-defects.md")
+    out = run("draft", path, "--numbers").stdout.splitlines()
+    assert out[0].endswith("; left out: none")
+    group = out.index(next(line for line in out if line.startswith("20: ")))
+    assert any(
+        line.startswith("  Appendix B: consent form (line ") and "20 minutes" in line
+        for line in out[group + 1 :]
+    )
+    body = run("draft", path, "--numbers", "--scope", "body").stdout
+    assert "20 minutes" not in body
+
+
+def test_the_numbers_sections_are_the_headings_at_the_references_level():
+    text = (
+        "# A title about 12 participants\n\n## Design\n\n### Task\n\n"
+        "It takes 35 minutes.\n\n## References\n\n[1] A.\n\n"
+        "## Appendices\n\n### Appendix A\n\nIt takes 20 minutes.\n"
+    )
+    assert _coverage(text) == (
+        [("(before the first heading)", 1), ("Design", 1), ("Appendices", 1)],
+        [],
+    )
+    assert _coverage(text, "body")[1] == ["Appendices"]
+    # without References, the shallowest level in the draft
+    assert _coverage("## Design\n\n### Task\n\nIt takes 35 minutes.\n") == (
+        [("Design", 1)],
+        [],
+    )
+
+
+def test_an_appendix_at_another_level_is_still_scoped_as_an_appendix():
+    """The word count's appendix blocks can start at any level; the report
+    names such a block, and the text after it goes back to its own section."""
+    deeper = (
+        "## Design\n\nIt takes 35 minutes.\n\n### Appendix A\n\n"
+        "It takes 20 minutes.\n\n### Coda\n\nIt takes 45 minutes.\n\n"
+        "## References\n\n[1] A.\n"
+    )
+    assert _coverage(deeper, "body") == ([("Design", 2)], ["Appendix A"])
+    assert _coverage(deeper, "appendices") == ([("Appendix A", 1)], ["Design"])
+    shallower = (
+        "# Proposal\n\n## Design\n\nIt takes 35 minutes.\n\n## References\n\n[1] A.\n\n"
+        "# Appendices\n\nThey take 20 minutes.\n\n## Consent form\n\n45 minutes.\n"
+    )
+    assert _coverage(shallower, "appendices") == (
+        [("Appendices", 1), ("Consent form", 1)],
+        ["(before the first heading)", "Design"],
+    )
+
+
+def test_an_appendix_before_references_is_outside_the_body_scope():
+    text = (
+        "## Design\n\n35 minutes.\n\n## Appendix A\n\n20 minutes.\n\n"
+        "## References\n\n[1] A.\n"
+    )
+    assert _coverage(text, "body") == ([("Design", 1)], ["Appendix A"])

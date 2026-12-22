@@ -1510,3 +1510,22 @@ def test_items_8_5_and_9_4_read_as_their_approved_designs_say():
         "its permission status, a pending request included",
     ):
         assert anchor in items["9.4"]["text"], anchor
+
+
+def test_the_readme_describes_the_numbers_scope_and_its_coverage_line():
+    """#417: a scope option, the whole-draft default and a first line that says
+    what the report covered."""
+    text = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for sentence in (
+        (
+            "The report reads the whole draft except References; `--scope body`, "
+            '`--scope appendices` or `--scope "<Section>, <Section>"` limits it, '
+            "and a scope that matches no section is an argument error."
+        ),
+        (
+            "Its first line names the sections covered, each with its number of "
+            "listed occurrences, and those left out; `--json` gives the same under "
+            "`coverage`."
+        ),
+    ):
+        assert sentence in text, sentence

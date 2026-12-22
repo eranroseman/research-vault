@@ -9,6 +9,7 @@ Usage:
         [--words 2000-4000] [--references 15-20] [--review-section "<heading>"]
         [--supervisor "<name>"]
     check_proposal.py [--json] draft proposal/draft.md --numbers
+        [--scope all|body|appendices|"<Section>, <Section>"]
     check_proposal.py [--json] draft proposal/draft.md --word-count
     check_proposal.py [--json] draft proposal/draft.md --placeholders [--placeholder-list "<heading>"]
     check_proposal.py [--json] handoff {idea,defend} [proposal/draft.md] [--host {claude,codex}]
@@ -22,8 +23,15 @@ The draft reports judge nothing, skip the mechanics and exit 0. The number
 report groups repeated numbers and every stated count and duration. The
 placeholder report lists open tokens and can compare them with the draft's own
 list. With --json,
---numbers gives {"numbers": [...]}, --word-count gives {"word_count": N}, and
---placeholders gives {"placeholders": [...], "unlisted": [...], "unused": [...]}.
+--numbers gives {"numbers": [...], "coverage": {...}}, --word-count gives
+{"word_count": N}, and --placeholders gives {"placeholders": [...],
+"unlisted": [...], "unused": [...]}.
+
+--scope limits the number report to the body as the word count reads it, the
+appendices or the named sections (default all: the whole draft except
+References); a scope that matches no section is an argument error. The first
+line of a non-empty number report names the sections covered, each with its
+number of listed occurrences, and those left out.
 
 A review with --draft verifies current-pass evidence against the supplied draft,
 retaining the shape-only check for earlier reviews when no draft is supplied.
@@ -72,6 +80,7 @@ import re
 import shlex
 import stat
 import sys
+from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import date
 from functools import cmp_to_key
@@ -2089,13 +2098,16 @@ def _draft_body(
     return body_lines, appendix_ranges
 
 
-def draft_word_count(lines: Sequence[str]) -> int:
-    heads = _headings(lines)
-    references = next(
+def _references_index(heads: Sequence[tuple[str, int, int]]) -> int | None:
+    return next(
         (i for i, (text, _, _) in enumerate(heads) if _matches(text, "References")),
         None,
     )
-    body_lines, _ = _draft_body(lines, heads, references)
+
+
+def draft_word_count(lines: Sequence[str]) -> int:
+    heads = _headings(lines)
+    body_lines, _ = _draft_body(lines, heads, _references_index(heads))
     return len(" ".join(body_lines).split())
 
 
@@ -2335,17 +2347,87 @@ def _window(text: str, start: int, end: int) -> str:
     return " ".join(text[left:right].split())
 
 
-def numbers_report(lines: Sequence[str]) -> list[dict]:
+class ScopeError(ValueError):
+    """A `--numbers` scope that selects no section of the draft."""
+
+
+def _number_sections(
+    lines: Sequence[str], heads: Sequence[tuple[str, int, int]]
+) -> tuple[list[tuple[str, str]], dict[int, int]]:
+    """The sections the number report can read, as (name, part), and the
+    section index of each line. The part is `body` or `appendices` as the word
+    count splits them, or empty for other text after References.
+
+    A section is a heading at the level of References, or at the shallowest
+    level without one. A shallower heading after the first section and an
+    Appendix at another level start one too, so every line has an owner; the
+    innermost wins. References itself has none."""
+    references = _references_index(heads)
+    _, appendices = _draft_body(lines, heads, references)
+    skip = (0, -1)
+    level = min((depth for _, _, depth in heads), default=0)
+    if references is not None:
+        skip = _block_of(heads, references, len(lines))
+        level = heads[references][2]
+    spans = [("(before the first heading)", 1, len(lines))]
+    begun = False
+    for index, (text, number, depth) in enumerate(heads):
+        begun = begun or depth == level
+        nested = any(start < number <= end for start, end in appendices)
+        if (begun and depth <= level) or (_matches(text, "Appendix") and not nested):
+            spans.append((text, *_block_of(heads, index, len(lines))))
+    owners = {
+        number: index
+        for index, (_, start, end) in enumerate(spans)
+        for number in range(start, end + 1)
+        if not skip[0] <= number <= skip[1]
+    }
+    sections: list[tuple[str, str]] = []
+    renumbered: dict[int, int] = {}
+    for number in sorted(owners):
+        if owners[number] in renumbered or not lines[number - 1].strip():
+            continue
+        renumbered[owners[number]] = len(sections)
+        part = "body" if references is None or number < skip[0] else ""
+        if any(start <= number <= end for start, end in appendices):
+            part = "appendices"
+        sections.append((spans[owners[number]][0], part))
+    return sections, {
+        number: renumbered[index]
+        for number, index in owners.items()
+        if index in renumbered
+    }
+
+
+def _covered_sections(sections: Sequence[tuple[str, str]], scope: str) -> set[int]:
+    if scope == "all":
+        return set(range(len(sections)))
+    keyword = scope in ("body", "appendices")
+    names = [scope] if keyword else [n.strip() for n in scope.split(",") if n.strip()]
+    covered: set[int] = set()
+    for name in names or [scope]:
+        matched = {
+            index
+            for index, (heading, part) in enumerate(sections)
+            if (part == name if keyword else _matches(heading, name))
+        }
+        if not matched:
+            known = ", ".join(heading for heading, _ in sections) or "nothing"
+            raise ScopeError(f"no section matches `{name}`; the report reads: {known}")
+        covered |= matched
+    return covered
+
+
+def numbers_report(lines: Sequence[str], scope: str = "all") -> tuple[list[dict], dict]:
     """Money, percentages, counts, durations and repeated non-year integers.
     Group by first occurrence outside References. Show the heading, line and
     six words either side. Mask citations, inline code, dates, list markers
-    and heading numbers before scanning."""
+    and heading numbers before scanning. The second value is the coverage: the
+    sections inside the scope with the occurrences reported in each, and the
+    sections left out."""
     heads = _headings(lines)
-    skip: tuple[int, int] = (0, -1)
-    for index, (text, _, _) in enumerate(heads):
-        if _matches(text, "references"):
-            skip = _block_of(heads, index, len(lines))
-            break
+    sections, section_of = _number_sections(lines, heads)
+    covered = _covered_sections(sections, scope)
     groups: dict[str, list[dict]] = {}
     always: set[str] = set()
 
@@ -2359,7 +2441,7 @@ def numbers_report(lines: Sequence[str]) -> list[dict]:
         )
 
     for number, raw in enumerate(lines, 1):
-        if skip[0] <= number <= skip[1]:
+        if section_of.get(number) not in covered:
             continue
         line = clean(raw)
         masked = line
@@ -2406,15 +2488,36 @@ def numbers_report(lines: Sequence[str]) -> list[dict]:
             hits.append((m.start(), m.end(), digits))
         for start, end, value in sorted(hits):
             record(value, number, line, start, end)
-    return [
+    report: list[dict] = [
         {"value": value, "locations": locations}
         for value, locations in groups.items()
         if value in always or (len(value) >= 2 and len(locations) >= 2)
     ]
+    counts = Counter(
+        section_of[location["line"]]
+        for group in report
+        for location in group["locations"]
+    )
+    return report, {
+        "covered": [
+            {"section": heading, "count": counts[index]}
+            for index, (heading, _) in enumerate(sections)
+            if index in covered
+        ],
+        "left_out": [
+            heading
+            for index, (heading, _) in enumerate(sections)
+            if index not in covered
+        ],
+    }
 
 
-def render_numbers(report: Sequence[dict]) -> list[str]:
-    out: list[str] = []
+def render_numbers(report: Sequence[dict], coverage: dict) -> list[str]:
+    if not report:
+        return []
+    covered = ", ".join(f"{s['section']} ({s['count']})" for s in coverage["covered"])
+    left_out = ", ".join(coverage["left_out"]) or "none"
+    out = [f"Covered: {covered}; left out: {left_out}"]
     for group in report:
         count = len(group["locations"])
         noun = "occurrence" if count == 1 else "occurrences"
@@ -2653,6 +2756,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     draft.add_argument(
         "--placeholder-list", help="the heading of the draft's own placeholder list"
     )
+    # not in add_draft_options: it never rides a review's `Checker:` line
+    draft.add_argument(
+        "--scope",
+        help='what --numbers reads: all (default), body, appendices or "<Section>, <Section>"',
+    )
     hand_off = commands.add_parser("handoff")
     hand_off.add_argument("stage", choices=STAGES)
     hand_off.add_argument("target", nargs="?", help="the draft's path, for defend")
@@ -2666,6 +2774,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         and not args.placeholders
     ):
         parser.error("--placeholder-list needs --placeholders")
+    if args.command == "draft" and args.scope is not None and not args.numbers:
+        parser.error("--scope needs --numbers")
     if args.command == "handoff":
         in_codex = os.environ.get("CODEX_THREAD_ID") and not os.environ.get(
             "CLAUDECODE"
@@ -2716,11 +2826,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.numbers or args.placeholders or args.word_count:
         lines = path.read_text(encoding="utf-8").splitlines()
         if args.numbers:
-            numbers = numbers_report(lines)
+            try:
+                numbers, coverage = numbers_report(
+                    lines, "all" if args.scope is None else args.scope
+                )
+            except ScopeError as error:
+                parser.error(f"--scope: {error}")
             text = (
-                json.dumps({"numbers": numbers}, indent=2, ensure_ascii=False)
+                json.dumps(
+                    {"numbers": numbers, "coverage": coverage},
+                    indent=2,
+                    ensure_ascii=False,
+                )
                 if args.json
-                else "\n".join(render_numbers(numbers))
+                else "\n".join(render_numbers(numbers, coverage))
             )
         elif args.word_count:
             count = draft_word_count(lines)
