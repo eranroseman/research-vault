@@ -589,3 +589,46 @@ def test_a_bare_note_in_a_typed_folder_is_stamped_even_before_a_rule():
         '---\ntype: "daily"\n---\n' + text,
         None,
     )
+
+
+# --- a fleeting mark carried into a person's folder (#266) -----------------------
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize("value", ["fleeting", '"fleeting"', "'fleeting'"])
+@pytest.mark.parametrize(
+    ("relative", "derived"),
+    [("daily/x.md", "daily"), ("projects/p/draft.md", "project")],
+)
+def test_a_fleeting_mark_gives_way_to_a_persons_folder(
+    relative, derived, value, newline
+):
+    """`fleeting` is the stamp's own mark: the value is replaced where it
+    stands, and no other byte changes."""
+    text = f"---\ntags: [a]\ntype: {value} # mine\n---\nbody\n"
+    assert stamp.stamp_text(relative, text.replace("\n", newline)) == (
+        text.replace(value, f'"{derived}"').replace("\n", newline),
+        None,
+    )
+
+
+@pytest.mark.parametrize(
+    ("relative", "value"),
+    [
+        # Machine folders: the mismatch is the signal, never restamped.
+        ("literature/smith2020.md", "fleeting"),
+        ("log/2026-01-01.md", "fleeting"),
+        # No derivation: the mark stays.
+        ("inbox/x.md", "fleeting"),
+        ("a.md", "fleeting"),
+        ("system/x.md", "fleeting"),
+        ("projects/p/idea.md", "fleeting"),
+        # A type a person or tool chose.
+        ("daily/x.md", "literature"),
+        ("literature/x.md", "daily"),
+        ("daily/x.md", "[fleeting]"),
+    ],
+)
+def test_every_other_type_and_folder_is_left_for_a_person(relative, value):
+    text = f"---\ntype: {value}\n---\nbody\n"
+    assert stamp.stamp_text(relative, text) == (None, None)

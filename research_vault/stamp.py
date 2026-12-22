@@ -2,9 +2,10 @@
 
 `structure.check_note_frontmatter` only reports a missing/mismatched `type`;
 this module repairs the mechanical half of that finding. It is purely
-additive and fully determined only — it never overrides an existing `type`,
-never guesses at ambiguous folders, and never touches a frontmatter block
-the OKF reader cannot read. Two shapes are stamped:
+additive and fully determined only — it never overrides a `type` a person or
+tool chose (`fleeting` is the stamp's own mark, and a person's folder
+outranks it), never guesses at ambiguous folders, and never touches a
+frontmatter block the OKF reader cannot read. Three shapes are stamped:
 
 - No frontmatter delimiter at all (a bare capture): folder derivation
   (`structure.expected_type`), falling back to the recorded `inbox/`
@@ -21,6 +22,11 @@ the OKF reader cannot read. Two shapes are stamped:
   `type` as the first key. Either way the edit is textual, placed by the
   composed YAML node (`frontmatter.write_okf_type`): every other byte of the
   note is kept, line endings included.
+- A block whose `type` reads as `fleeting` where `structure.expected_type`
+  derives `daily` or `project` (#266): the note left `inbox/` for a person's
+  folder, a decision the folder carries. The value is replaced the same way.
+  Never in `literature/` or `log/`: a fleeting note in a machine folder is
+  the mistake the type mismatch reports.
 
 Everything else is reported, never edited: a human decides those. Each
 reported path carries a reason — `"symlink"` (the path itself is a symlink;
@@ -45,6 +51,9 @@ from pathlib import Path
 from . import events, frontmatter, structure
 
 _SKIP_DIRS = frozenset({"fulltext"})
+# The types of the folders a person files into; their folder outranks the
+# stamp's own `fleeting` mark (#266).
+_PERSONS_TYPES = frozenset({"daily", "project"})
 
 
 def _has_delimiter(text: str) -> bool:
@@ -140,7 +149,7 @@ def stamp_text(relative: str, text: str) -> tuple[str | None, str | None]:
     """The stamp decision for one note's text, nothing read or written:
     ``(stamped text, None)``; ``(None, reason)`` for a note reported,
     ``"unparseable"`` or ``"no-type"``; ``(None, None)`` for one whose type
-    is already set. ``stamp_types`` writes what it returns, and the fixer
+    stands. ``stamp_types`` writes what it returns, and the fixer
     asks it of a staged blob (``fixer.unfixed_staged``)."""
     universal = _universal(text)
     try:
@@ -151,10 +160,11 @@ def stamp_text(relative: str, text: str) -> tuple[str | None, str | None]:
         okf_data, _ = frontmatter.read_okf(universal)
     except frontmatter.FrontmatterError:
         return None, "unparseable"
-    if frontmatter.okf_type(okf_data):
+    derived = structure.expected_type(relative)
+    left_the_inbox = okf_data.get("type") == "fleeting" and derived in _PERSONS_TYPES
+    if frontmatter.okf_type(okf_data) and not left_the_inbox:
         return None, None
 
-    derived = structure.expected_type(relative)
     if not _has_delimiter(text):
         return _stamp_bare(relative, text, derived, hidden=_near_block(universal))
     if derived is None:

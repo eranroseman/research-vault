@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from research_vault import fixer, gitstate, okf
+from research_vault import Result, fixer, gitstate, okf, structure
 
 
 def _git(vault, *args, env=None):
@@ -208,6 +208,41 @@ def test_a_staged_move_out_of_the_inbox_is_stamped(tmp_vault):
     assert (tmp_vault / "daily" / "x.md").read_text() == (
         '---\ntype: "daily"\n---\na thought worth keeping\n'
     )
+
+
+@pytest.mark.parametrize(
+    ("destination", "derived"),
+    [
+        ("daily/x.md", "daily"),
+        ("literature/x2020.md", None),
+        ("log/2026-01-01.md", None),
+    ],
+)
+def test_a_stamped_capture_moved_on_is_restamped_only_in_a_persons_folder(
+    tmp_vault, destination, derived
+):
+    """#266: stamp in `inbox/`, commit, `git mv` is the seed's normal path. A
+    person's folder outranks the mark; in a machine folder it stays a finding."""
+    note = _page(tmp_vault, "inbox/x.md", "a thought\n")
+    fixer.fix(tmp_vault, ["inbox/x.md"], log=False)
+    before = note.read_text()
+    assert before == '---\ntype: "fleeting"\n---\na thought\n'
+    _git(tmp_vault, "add", "inbox/x.md")
+    _git(tmp_vault, "commit", "-qm", "capture")
+    moved = tmp_vault / destination
+    moved.parent.mkdir(exist_ok=True)
+    _git(tmp_vault, "mv", "inbox/x.md", destination)
+    staged, _partial = fixer.staged_paths(tmp_vault)
+    report = fixer.fix(tmp_vault, staged, log=False)
+    (finding,) = structure.check_note_frontmatter(tmp_vault, moved)
+    if derived is None:
+        assert (report.stamped, moved.read_text()) == ([], before)
+        assert finding.result is Result.UNMATCHED
+        assert "type 'fleeting' but folder derives" in finding.reason
+    else:
+        assert report.stamped == [destination]
+        assert moved.read_text() == before.replace("fleeting", derived)
+        assert finding.result is Result.MATCHED
 
 
 def test_a_staged_file_moved_in_the_worktree_is_partially_staged(tmp_vault):
