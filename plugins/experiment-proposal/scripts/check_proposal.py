@@ -24,9 +24,10 @@ The frontier report lists open questions, their gaps and unchanged items.
 
 brief --current prints each item's current decision, in checklist order, with
 where it was set: the entry, or the last amendment in the file that names the
-item, then the earlier ones. An amendment it cannot place is listed with its
-line. The value of an amendment's Data line is printed beside it. The report
-reads a brief under any checklist version, skips the brief check and exits 0.
+item, then the earlier ones. An entry or amendment it cannot place in full is
+listed with its line. The value of an amendment's Data line is printed beside
+it, and an entry's Status unless it is settled. The report reads a brief under
+any checklist version, skips the brief check and exits 0.
 With --json it gives {"current": [...], "unplaced": [...]}.
 
 The draft reports judge nothing, skip the mechanics and exit 0. The number
@@ -137,6 +138,7 @@ RECALLED = re.compile(r"^- \S.*?: \S.* \(recalled, unverified\)$")
 STATUSES = ("settled", "pilot settles", "provisional")
 ENTRY_LINES = ("Decision", "Rationale", "Would change if", "Status", "Source")
 AMENDMENT_LINES = ("New decision", "Reason", "Replaces")
+DATA_LABEL = re.compile(r"- data\s*:", re.IGNORECASE)
 # What data had been seen when an amendment was made, in order: the latest applies.
 DATA_VALUES = (
     "none collected",
@@ -156,11 +158,18 @@ ITEM_ID = r"\d{1,2}\.\d{1,2}"
 AMENDMENT = re.compile(
     rf"^(\d{{4}}-\d{{2}}-\d{{2}}), item ({ITEM_ID}(?:, {ITEM_ID}(?=, .))*), (.+)$"
 )
-# A title that goes on with the list is refused, or its items would be lost.
+# A title that goes on with the item list, to a comma, a colon or its end:
+# `8.3 and 8.5, <title>`, but not `1.5 and 2.0 m distances`.
+LIST_GOES_ON = re.compile(
+    rf"(?:and )?{ITEM_ID}(?:(?:, and |, | and | & ){ITEM_ID})*(?:[,:;]|$)"
+)
+# Such a title is refused here, or its items would be lost.
 AMENDMENT_SEVERAL = re.compile(
     rf"^(\d{{4}}-\d{{2}}-\d{{2}}), items ({ITEM_ID}(?:, {ITEM_ID})* and {ITEM_ID}), "
-    rf"(?!{ITEM_ID}(?:, | and {ITEM_ID}))(.+)$"
+    rf"(?!{LIST_GOES_ON.pattern})(.+)$"
 )
+# How an entry's or an amendment's heading opens.
+BLOCK_HEADING = re.compile(rf"(?:\d{{4}}-\d{{2}}-\d{{2}}|{ITEM_ID})\b")
 OPEN_LINE = re.compile(r"^\d+\. (.+)$")
 OPEN_PARTIAL = re.compile(
     r'^Item (\d{1,2}\.\d{1,2}) partial: confirmed (".+") \(([^()]+)\); needs: (\S.*)$'
@@ -848,16 +857,21 @@ def amendment_defects(
                 f"amendment date {day} is not a calendar day",
                 "amendment-heading",
             )
-        has_data = any(line.startswith("- Data:") for _, line in body)
+        # A misspelled label is a Data line all the same: the message shows the four.
+        has_data = any(DATA_LABEL.match(line) for _, line in body)
+        dashes = [line[2:].partition(":")[0] for _, line in body if line[:2] == "- "]
+        only_data_missing = dashes == list(AMENDMENT_LINES)
         values = labelled_lines(
             add,
             body,
-            (*AMENDMENT_LINES, "Data") if has_data else AMENDMENT_LINES,
+            (*AMENDMENT_LINES, "Data")
+            if has_data or (require_data and not only_data_missing)
+            else AMENDMENT_LINES,
             f"amendment at line {number}",
             ("amendment-extra-line", "amendment-lines"),
             None,
         )
-        if has_data:
+        if "Data" in values:
             data_line, value = values["Data"]
             if value not in DATA_VALUES:
                 add(
@@ -866,7 +880,7 @@ def amendment_defects(
                     f"{'; '.join(DATA_VALUES)}; found {value!r}",
                     "amendment-data",
                 )
-        elif require_data:
+        elif require_data and not has_data:
             add(
                 number,
                 f"amendment at line {number}: no `- Data:` line saying what data had "
@@ -3017,22 +3031,56 @@ def render_frontier(report: dict) -> list[str]:
     return out
 
 
+def unwrapped(body: Iterable[tuple[int, str]]) -> list[tuple[int, str]]:
+    """A block's dash lines, each with the undashed lines it wraps onto."""
+    out: list[tuple[int, str]] = []
+    for number, line in body:
+        if line.startswith("- "):
+            out.append((number, line))
+        elif out and line.strip():
+            out[-1] = (out[-1][0], f"{out[-1][1]} {line.strip()}")
+    return out
+
+
+def data_value(body: Iterable[tuple[int, str]]) -> str | None:
+    """The value of a block's Data line, or None without one."""
+    label = "- Data:"
+    values = [
+        line[len(label) :].strip()
+        for _, line in unwrapped(body)
+        if line.startswith(label)
+    ]
+    return values[-1] or None if values else None
+
+
 def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
-    """Each item's decision as it stands, and the amendments no item takes."""
+    """Each item's decision as it stands, and the entries and amendments that no
+    item takes, or that may name an item they are not read for."""
     tree = {item_id for item_id, item in items.items() if item.scope == "design-tree"}
     sections = sections_of(lines)
     rows: dict[str, dict] = {}
     unplaced = []
+    first = sections[0][1] - 1 if sections else len(lines)
+    for name, start, end in [("", 0, first), *sections]:
+        if name in ("Decisions", "Amendments"):
+            continue
+        unplaced += [
+            {"line": number, "heading": heading, "data": data_value(body)}
+            for number, heading, body in blocks_of(discard, lines, start, end)
+            if BLOCK_HEADING.match(heading)
+        ]
     for name, start, end in sections:
         if name != "Decisions":
             continue
         for number, heading, body in blocks_of(discard, lines, start, end):
             match = ENTRY.match("### " + heading)
             if match is None:
+                data = data_value(body)
+                unplaced.append({"line": number, "heading": heading, "data": data})
                 continue
             values = labelled_lines(
                 discard,
-                body,
+                unwrapped(body),
                 ENTRY_LINES,
                 heading,
                 ("entry-extra-line", "entry-lines"),
@@ -3059,14 +3107,18 @@ def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
             day, named, title = amendment_items(heading) or ("", (), "")
             values = labelled_lines(
                 discard,
-                body,
+                unwrapped(body),
                 AMENDMENT_LINES,
                 heading,
                 ("amendment-extra-line", "amendment-lines"),
                 None,
             )
-            data = values.get("Data", (0, ""))[1] or None
-            if not named or not placeable.issuperset(named):
+            data = data_value(body)
+            if (
+                not named
+                or not placeable.issuperset(named)
+                or LIST_GOES_ON.match(title)
+            ):
                 unplaced.append({"line": number, "heading": heading, "data": data})
             for item_id in placeable.intersection(named):
                 earlier = []
@@ -3095,7 +3147,7 @@ def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
                 }
     return {
         "current": [rows[item_id] for item_id in sorted(rows, key=item_key)],
-        "unplaced": unplaced,
+        "unplaced": sorted(unplaced, key=lambda block: block["line"]),
     }
 
 
@@ -3107,21 +3159,32 @@ def render_current(report: dict) -> list[str]:
     for row in report["current"]:
         out.append(f"{row['item']}: {row['decision'] or '(none stated)'}")
         by = row["set_by"]
-        source = "the entry"
+        source, status = "the entry", ""
         if by["kind"] == "amendment":
             source = f"the amendment of {by['date']}, {by['title']}"
-        out.append(f"  set by {source} (line {by['line']}){data(row)}")
+        elif row["status"] not in ("", "settled"):
+            status = f"; {row['status']}"
+        out.append(f"  set by {source} (line {by['line']}){status}{data(row)}")
         if row["earlier"]:
             earlier = (
                 f"{e['date']} (line {e['line']}{data(e)})" for e in row["earlier"]
             )
             out.append("  earlier: " + "; ".join(earlier))
     if report["unplaced"]:
-        out.append("Unplaced amendments:")
+        out.append("Unplaced entries and amendments:")
         out += [
             f"  line {u['line']}: {u['heading']}{data(u)}" for u in report["unplaced"]
         ]
     return out
+
+
+def utf8_output() -> None:
+    """Print UTF-8 whatever the platform chose: a Windows pipe is cp1252, which
+    cannot encode every character a brief or a draft holds."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(encoding="utf-8", errors=stream.errors)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -3129,6 +3192,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if sys.version_info < (3, 11):  # noqa: UP036
         print("check_proposal.py needs Python 3.11 or later", file=sys.stderr)
         return 2
+    utf8_output()
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )

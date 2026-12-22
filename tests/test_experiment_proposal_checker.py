@@ -400,6 +400,11 @@ def test_amendments_have_the_pinned_shape(tmp_path):
         ),
         ("2026-11-02, item 7.1, 8.3 GHz band", ("7.1",), "8.3 GHz band"),
         ("2026-11-02, items 7.1 and 8.3, 9.4 GHz", ("7.1", "8.3"), "9.4 GHz"),
+        (
+            "2026-11-02, items 7.1 and 8.3, 1.5 and 2.0 m distances",
+            ("7.1", "8.3"),
+            "1.5 and 2.0 m distances",
+        ),
         # headings that passed before the second form keep passing
         ("2026-11-02, item 7.1, 8.3", ("7.1",), "8.3"),
         ("2026-11-02, item 7.1, 8.3,", ("7.1",), "8.3,"),
@@ -445,6 +450,8 @@ def _line_of(text: str, line: str) -> int:
         # read as a title, the rest of the list would be lost without a word
         "2026-11-02, items 7.1 and 8.3, 9.4, x",
         "2026-11-02, items 7.1 and 8.3, 9.4 and 10.1, x",
+        "2026-11-02, items 7.1 and 8.3, and 9.4, x",
+        "2026-11-02, items 7.1 and 8.3, 9.4",
     ],
 )
 def test_a_heading_outside_the_forms_is_amendment_heading_showing_both(
@@ -614,7 +621,7 @@ def test_an_unplaceable_amendment_is_listed_separately_with_its_line():
     assert review_only not in rows
     printed = checker.render_current(report)
     assert printed[-5:] == [
-        "Unplaced amendments:",
+        "Unplaced entries and amendments:",
         *(f"  line {row['line']}: {row['heading']}" for row in report["unplaced"]),
     ]
 
@@ -641,9 +648,87 @@ def test_current_json_and_text_agree_and_no_file_is_written(tmp_path, version):
         "1.1: a decision.",
         f"  set by the entry (line {_line_of(text, '### 1.1 A title')})",
     ]
-    assert lines[-2] == "Unplaced amendments:"
+    assert lines[-2] == "Unplaced entries and amendments:"
     assert [p.name for p in tmp_path.iterdir()] == ["brief.md"]
     assert path.read_text(encoding="utf-8") == text
+
+
+@pytest.mark.parametrize(
+    "title",
+    ["8.3 and 8.5, y", "8.3, and 8.5, y", "8.3 & 8.5: y", "and 8.3, y", "8.3"],
+)
+def test_current_lists_a_singular_heading_whose_title_goes_on_with_the_list(
+    tmp_path, title
+):
+    """Issue #413: `brief` passes it, and the report shows that items may be lost."""
+    heading = f"2026-11-02, item 7.1, {title}"
+    text = _amended(_amendment(heading), _amendment("2026-11-03, item 7.1, 8.3 GHz"))
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    assert run("brief", str(path)).returncode == 0
+    report = _current(text)
+    assert report["unplaced"] == [
+        {"line": _line_of(text, f"### {heading}"), "heading": heading, "data": None}
+    ]
+    assert _by_item(report)["7.1"]["status"] == "amended"
+
+
+def test_current_lists_the_blocks_it_does_not_read(tmp_path):
+    """Issue #413: an entry without a title, and an entry or amendment outside the
+    two sections, which the older brief's check does not look at either."""
+    amendment = "2026-11-02, item 7.1, y"
+    text = mutate(valid_brief(version="0.1.0"), "### 7.1 A title", "### 7.1")
+    text = mutate(text, "## Decisions\n", "### 1.1 Early\n\n## Decisions\n")
+    text += "\n## Notes\n\n### A heading\n\n## Amendments after the pilot\n"
+    text += _amendment(amendment, data="pilot data seen")
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    assert run("brief", str(path)).returncode == 0
+    report = _current(text)
+    assert report["unplaced"] == [
+        {"line": _line_of(text, f"### {heading}"), "heading": heading, "data": data}
+        for heading, data in (
+            ("1.1 Early", None),
+            ("7.1", None),
+            (amendment, "pilot data seen"),
+        )
+    ]
+    assert "7.1" not in _by_item(report)
+
+
+def test_current_prints_a_wrapped_decision_whole():
+    """Issue #413."""
+    text = mutate(valid_brief(), "a decision.", "first line\n  second line.")
+    text = _amended(_amendment("2026-11-02, item 7.1, x", "one\n\ntwo."), brief=text)
+    rows = _by_item(_current(text))
+    assert rows["1.1"]["decision"] == "first line second line."
+    assert rows["7.1"]["decision"] == "one two."
+
+
+@pytest.mark.parametrize("status", ["pilot settles", "provisional"])
+def test_the_text_report_shows_an_unsettled_entry_s_status(status):
+    """Issue #413: a provisional entry is no decision of the user's."""
+    text = mutate(valid_brief(), "Status: settled", f"Status: {status}")
+    printed = checker.render_current(_current(text))
+    line = _line_of(text, "### 1.1 A title")
+    assert printed[1] == f"  set by the entry (line {line}); {status}"
+    assert sum(status in row for row in printed) == 1
+
+
+@pytest.mark.parametrize("options", [(), ("--json",)])
+def test_the_reports_print_utf_8_whatever_the_platform_encoding(tmp_path, options):
+    """Issue #413: exit 0 on a readable brief, on a Windows cp1252 pipe too."""
+    decision = "n\u00b2 \u2265 \u00e9"
+    path = tmp_path / "brief.md"
+    path.write_text(mutate(valid_brief(), "a decision.", decision), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), *options, "brief", str(path), "--current"],
+        capture_output=True,
+        check=False,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert decision in result.stdout.decode("utf-8")
 
 
 # Issue #405, on both sides of the version that introduces the line
@@ -735,6 +820,35 @@ def test_the_data_line_comes_last_and_once(tmp_path, version):
         )
 
 
+@pytest.mark.parametrize("version", ["0.4.2", "0.5.0"])
+@pytest.mark.parametrize("label", ["data:", "Data :", "DATA:"])
+def test_a_misspelled_data_label_is_one_defect_that_shows_the_four_lines(
+    tmp_path, version, label
+):
+    """Issue #405: the message neither calls the line missing nor forbids it."""
+    text = _amended(
+        _amendment("2026-11-02, item 7.1, x", data="none collected"),
+        brief=valid_brief(version=version),
+    )
+    path = tmp_path / "brief.md"
+    path.write_text(mutate(text, "- Data:", f"- {label}"), encoding="utf-8")
+    result = run("brief", str(path))
+    assert rules_of(result) == ["amendment-lines"]
+    assert "- Replaces:, - Data: in that order" in result.stdout
+
+
+def test_where_data_is_required_the_lines_message_names_it(tmp_path):
+    """Issue #405: beside `amendment-data-missing` it may not say three lines."""
+    text = _amended(
+        _amendment("2026-11-02, item 7.1, x"), brief=valid_brief(version="0.5.0")
+    )
+    path = tmp_path / "brief.md"
+    path.write_text(mutate(text, "- Reason: why.\n", ""), encoding="utf-8")
+    result = run("brief", str(path))
+    assert rules_of(result) == ["amendment-lines", "amendment-data-missing"]
+    assert "- Replaces:, - Data: in that order" in result.stdout
+
+
 def test_the_shape_version_is_not_raised():
     """Issue #405: the line has a version gate of its own."""
     assert checker.SHAPE_VERSION == (0, 2)
@@ -781,7 +895,7 @@ def test_current_shows_the_data_value_beside_its_amendment():
         f"  set by the amendment of 2026-11-05, no line (line {lines[3]})"
     )
     assert printed[-3:] == [
-        "Unplaced amendments:",
+        "Unplaced entries and amendments:",
         f"  line {lines[4]}: 2026-11-06, a change; data: pilot data seen",
         f"  line {lines[5]}: 2026-11-07, another change",
     ]
@@ -815,13 +929,23 @@ def test_current_exits_0_on_a_readable_brief_and_2_on_an_unreadable_one(tmp_path
         assert "cannot read" in result.stderr
 
 
-def test_brief_without_current_behaves_as_before():
+def test_brief_without_current_behaves_as_before(tmp_path):
     """Issue #413."""
     fixture = str(FIXTURES / "proposal-with-defects.brief.md")
     plain = run("brief", fixture)
     assert (plain.returncode, plain.stdout) == (0, "")
+    assert plain.stderr == ""
     as_json = run("--json", "brief", fixture)
     assert (as_json.returncode, json.loads(as_json.stdout)) == (0, [])
+    path = tmp_path / "brief.md"
+    path.write_text(
+        mutate(valid_brief(), "Draft: proposal/draft.md\n", ""), encoding="utf-8"
+    )
+    defect = run("brief", str(path))
+    assert (defect.returncode, defect.stderr) == (1, "")
+    assert defect.stdout == (
+        f"{path}:1: header: no `Draft: <path>` line [header-draft; item none]\n"
+    )
 
 
 def test_the_usage_text_describes_the_current_report():
@@ -836,7 +960,11 @@ def test_the_usage_text_describes_the_current_report():
         "names the item, then the earlier ones." in usage
     )
     # Issue #405
-    assert "The value of an amendment's Data line is printed beside it." in usage
+    assert (
+        "An entry or amendment it cannot place in full is listed with its line. The "
+        "value of an amendment's Data line is printed beside it, and an entry's "
+        "Status unless it is settled." in usage
+    )
 
 
 @pytest.mark.parametrize(
