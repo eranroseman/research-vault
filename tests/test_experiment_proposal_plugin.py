@@ -1273,27 +1273,39 @@ def test_the_three_parts_hold_for_designs_own_recommendations():
 def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
     """Issue #350: in the runs at 1ac95d4e nine of the eleven unmarked details sat in
     item 7.9's question, each a detail of item 7.2, 7.6 or 7.7."""
-    prompt, places = _design_step(4).split("Quote each part of its answer", 1)
+    prompt = _design_step(4).split("Quote each part of its answer", 1)[0]
     assert (
-        'For item 7.9, give the ID of each listed decision and the ID and subject of each open item, and ask for each threat with its prevention; where the prevention is another item\'s subject, the answer names that item under `Adds:` ("covered by item 7.2") and adds no detail about how it is carried out.'
+        'For item 7.9, give the ID of everything listed and the ID and subject of each open item, and ask for each threat with its prevention; where something listed already holds the prevention, or an open item is still to settle it, the answer names that item under `Adds:` ("covered by item 7.2") and adds no detail about how it is carried out.'
     ) in prompt
-    assert "Write item 7.9's question" in places
 
 
-def test_the_confounds_recommendation_names_each_threat_and_what_prevents_it():
-    """Issue #350, the runs at 1ac95d4e: citing the item that holds a prevention counts,
-    and a prevention no other item holds is still written out."""
+def test_the_confounds_recommendation_names_each_threat_and_what_covers_it():
+    """Issue #350, the runs at 1ac95d4e: citing the item that covers a threat counts."""
+    places = _design_step(4).split("Quote each part of its answer", 1)[1]
     assert (
-        "Write item 7.9's question and recommendation as that prompt asks: the recommendation names history, maturation and instrumentation, each with its prevention or the item that covers it, and gives in full a prevention no other item holds."
-    ) in _design_step(4)
+        "Write item 7.9's question and recommendation the same way: name history, maturation and instrumentation, each with the item that covers it or, where none does, its prevention in full."
+    ) in places
+
+
+def test_an_answered_item_without_the_prevention_does_not_cover_it():
+    """Issue #350, ruled in review: an item is cited for a prevention it holds, or is
+    still to settle while open, never for its subject alone. When an answered item lacks
+    the prevention no item covers it, so item 7.9 gives it in full."""
+    step4 = _design_step(4)
+    assert (
+        "where something listed already holds the prevention, or an open item is "
+        "still to settle it, the answer names that item" in step4
+    )
+    assert "or, where none does, its prevention in full." in step4
+    assert "another item's subject" not in step4
 
 
 def test_a_detail_of_another_item_stays_out_of_the_confounds_recommendation():
     """Issue #350, the runs at 1ac95d4e: the detail has one place, whether the item that
-    holds it is asked in the same round, still waits, or is already answered. A yes to
-    item 7.9 neither accepts nor records it."""
+    covers the prevention is open or answered. A yes to item 7.9 neither accepts nor
+    records it."""
     step4 = _design_step(4)
-    rule = "A detail that belongs to another item, labelled `Specifies:` or not, stays out of item 7.9's recommendation: if that item is still to be asked, in this round or a later one, the detail goes to its own question, sorted the same way and with any `Refines what you wrote:` line there; otherwise it goes only in the basis you print for item 7.9, never in the one you record."
+    rule = "A detail of a prevention another item covers, however labelled, stays out of that recommendation: while that item is open it goes to that item's own question, sorted the same way, with its `Refines what you wrote:` line when it specifies the user's words; once that item is answered it goes only in the basis you print for item 7.9, never in the one you record (an agent run leaves it out)."
     assert rule in step4
     # It narrows the general places, so it comes after them.
     assert step4.index("each `Specifies:` item joins the") < step4.index(rule)
