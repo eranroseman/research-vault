@@ -385,6 +385,96 @@ def test_cli_add_reports_a_named_failure_as_exit_2(tmp_vault, monkeypatch, capsy
     assert capsys.readouterr().err.startswith("add unavailable: [Errno 28]")
 
 
+def _add_records(vault):
+    from research_vault import inbox
+
+    return [f for f in inbox.load(vault) if f.check == "capture" and f.target == "add"]
+
+
+def test_two_different_refusals_on_one_day_are_two_records_each_acknowledged_alone(
+    tmp_vault, monkeypatch, capsys
+):
+    """#296: the row's target is the fixed word `add`, so its finding id told
+    no refusal of a day from another, and the second was refused, not queued."""
+    import research_vault.__main__ as cli
+    from research_vault import inbox
+
+    for field in ("foo", "bar"):
+        item = _cli_item(tmp_vault, [{"itemType": "book", field: "x"}])
+        assert cli.main(["add", "--vault", str(tmp_vault), "--item", item]) == 1
+        out, err = capsys.readouterr()
+        assert out == (
+            f"UNMATCHED add — schema-violation — item 0: unknown field {field}\n"
+        )
+        assert "review record refused" not in err
+    first, second = _add_records(tmp_vault)
+    assert first.id != second.id
+    assert [f.reason for f in (first, second)] == [
+        "schema-violation — item 0: unknown field foo",
+        "schema-violation — item 0: unknown field bar",
+    ]
+    ack = ["--vault", str(tmp_vault), "--reason", "manual — seen"]
+    assert cli.main(["ack", first.id, *ack, "--actor", "human:person"]) == 0
+    assert [f.id for f in inbox.open_entries(tmp_vault) if f.check == "capture"] == [
+        second.id
+    ]
+    assert cli.main(["ack", second.id, *ack, "--actor", "human:person"]) == 0
+    assert not [f for f in inbox.open_entries(tmp_vault) if f.check == "capture"]
+
+
+def test_the_same_refusal_twice_on_one_day_is_one_record(
+    tmp_vault, monkeypatch, capsys
+):
+    import research_vault.__main__ as cli
+
+    item = _cli_item(tmp_vault, [{"itemType": "book", "foo": "x"}])
+    for _run in range(2):
+        assert cli.main(["add", "--vault", str(tmp_vault), "--item", item]) == 1
+    assert "review record refused" not in capsys.readouterr().err
+    assert len(_add_records(tmp_vault)) == 1
+
+
+@pytest.mark.parametrize(
+    "refusal", ["invalid", "server", "database", "denied", "refused", "failed"]
+)
+def test_every_add_refusal_carries_the_hash_of_its_reason(
+    tmp_vault, monkeypatch, refusal
+):
+    """#296: each return that refuses, the ones through `lifecycle.blocked`
+    among them; the created row carries none."""
+    import hashlib
+
+    fake, client = _fake_for_add(monkeypatch)
+    items = [{"itemType": "book", "title": "T"}]
+    if refusal == "invalid":
+        items = []
+    elif refusal == "server":
+        fake.get("/api/", status=500, body=b"")
+    elif refusal == "database":
+        (tmp_vault / "literature" / "x.md").write_text(
+            '---\ntype: "literature"\nzotero-server-id: "Tdoqsn2J4q4h"\n'
+            'zotero-item-key: "AAAA0000"\nzotero-item-version: 1\n'
+            'citationKey: "x"\nattachments:\nfulltext:\n---\n'
+        )
+    elif refusal == "denied":
+        fake.post("/api/local/authorize", status=403, body={"denied": True})
+    elif refusal == "refused":
+        fake.post("/api/users/0/items", status=400, body=b"bad")
+    else:
+        fake.post("/api/users/0/items", body={"successful": {}, "failed": {}})
+    (row,) = capture.add(tmp_vault, client, items)
+    assert row.result is not Result.MATCHED
+    assert row.extra == {
+        "target_hash": hashlib.sha256(row.reason.encode("utf-8")).hexdigest()[:16]
+    }
+
+
+def test_the_created_row_carries_no_hash(tmp_vault, monkeypatch):
+    _fake, client = _fake_for_add(monkeypatch)
+    outcomes = capture.add(tmp_vault, client, [{"itemType": "book", "title": "T"}])
+    assert (outcomes[0].result, outcomes[0].extra) == (Result.MATCHED, {})
+
+
 # --- rows pinned against mutation survivors -----------------------------------
 
 

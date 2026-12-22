@@ -7,6 +7,7 @@ CSL file is rewritten for those entries alone at the end of the run (#196);
 NOOP is a result.
 """
 
+import dataclasses
 import datetime
 import hashlib
 import os
@@ -934,36 +935,31 @@ def _validate_items(items) -> str | None:
     return None
 
 
-def add(
-    vault_root, client: ZoteroClient, items, *, collection=None, now=None
-) -> list[Outcome]:
-    """Path A: authorize once, create, poll for the citation key, capture."""
-    vault = Path(vault_root)
+def _create(
+    vault: Path, client: ZoteroClient, items, collection
+) -> list[str] | Outcome:
+    """Authorize once and create: the created item keys, or the `add` row that
+    says why there are none."""
     problem = _validate_items(items)
     if problem:
-        return [
-            Outcome(CHECK, "add", Result.UNMATCHED, f"schema-violation — {problem}")
-        ]
+        return Outcome(CHECK, "add", Result.UNMATCHED, f"schema-violation — {problem}")
     try:
         info = client.server_info()
     except ZoteroError as error:
-        return [
-            lifecycle.blocked(CHECK, "add", error)
-        ]  # 412 database-changed, 403 not-admitted, else outage
+        # 412 database-changed, 403 not-admitted, else outage
+        return lifecycle.blocked(CHECK, "add", error)
     try:
         existing = lifecycle._provenances(vault)
     except OSError as error:
-        return [lifecycle.unlisted(CHECK, "add", error)]
+        return lifecycle.unlisted(CHECK, "add", error)
     client.server_id = existing[0][1].server_id if existing else info["server_id"]
     if client.server_id != info["server_id"]:
-        return [
-            Outcome(
-                CHECK,
-                "add",
-                Result.UNMATCHED,
-                f"database-changed — notes record {client.server_id}, Zotero answers {info['server_id']}",
-            )
-        ]
+        return Outcome(
+            CHECK,
+            "add",
+            Result.UNMATCHED,
+            f"database-changed — notes record {client.server_id}, Zotero answers {info['server_id']}",
+        )
     payload = [
         dict(item, **({"collections": [collection]} if collection else {}))
         for item in items
@@ -978,7 +974,7 @@ def add(
             except ZoteroError as error:
                 # 412 database-changed, 403 not-admitted, a denial not-admitted,
                 # a rate limit or a transport failure outage: one split.
-                return [lifecycle.blocked(CHECK, "add", error)]
+                return lifecycle.blocked(CHECK, "add", error)
             key = granted["key"]
             if granted["remember"]:
                 keystore.store_key(vault, client.server_id, key)
@@ -992,7 +988,7 @@ def add(
                 client.api_key = None
                 keystore.forget_key(vault, client.server_id)
                 continue
-            return [lifecycle.blocked(CHECK, "add", error)]
+            return lifecycle.blocked(CHECK, "add", error)
     successful = envelope.get("successful")
     created = [
         entry["key"]
@@ -1000,15 +996,29 @@ def add(
         if isinstance(entry, dict) and entry.get("key")
     ]
     if envelope.get("failed") or not created:
-        return [
-            Outcome(
-                CHECK,
-                "add",
-                Result.UNMATCHED,
-                f"mismatch — create failed: {envelope.get('failed')}",
-            )
-        ]
-    outcomes = [
-        Outcome(CHECK, "add", Result.MATCHED, "matched — created " + ", ".join(created))
-    ]
-    return outcomes + capture(vault, client, created, now=now)
+        return Outcome(
+            CHECK,
+            "add",
+            Result.UNMATCHED,
+            f"mismatch — create failed: {envelope.get('failed')}",
+        )
+    return created
+
+
+def add(
+    vault_root, client: ZoteroClient, items, *, collection=None, now=None
+) -> list[Outcome]:
+    """Path A: authorize once, create, poll for the citation key, capture.
+
+    A refusal's target is the fixed word `add`, so its reason's hash is its
+    target hash, stamped here for every way `_create` refuses: two refusals on
+    one day are two records, and the same one twice is one (#296)."""
+    vault = Path(vault_root)
+    created = _create(vault, client, items, collection)
+    if isinstance(created, Outcome):
+        digest = hashlib.sha256(created.reason.encode()).hexdigest()[:16]
+        return [dataclasses.replace(created, extra={"target_hash": digest})]
+    row = Outcome(
+        CHECK, "add", Result.MATCHED, "matched — created " + ", ".join(created)
+    )
+    return [row, *capture(vault, client, created, now=now)]
