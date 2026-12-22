@@ -611,8 +611,9 @@ def render_note(
     prior_items = list(frontmatter._mapping_items(prior))
     # The raw value, not snapshot's: frontmatter_value would split a title with a
     # line break into a list, and display_text would then print the list.
-    title = display_text(
-        _folded_values(item_data, base_fields).get("title") or provenance.citation_key
+    title = (
+        display_text(_folded_values(item_data, base_fields).get("title"))
+        or provenance.citation_key
     )
     fields: list[tuple[str, object]] = [
         ("type", "literature"),

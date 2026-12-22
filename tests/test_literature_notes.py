@@ -960,6 +960,14 @@ def test_render_note_title_and_alias_collapse_a_line_break():
     assert data["aliases"] == ["Line one line two"]
 
 
+@pytest.mark.parametrize("title", [" \t ", None])
+def test_render_note_title_empty_once_written_falls_back_to_the_citation_key(title):
+    """#280: the fallback reads the title as it is written, not the raw value."""
+    data = _render_data({"itemType": "journalArticle", "title": title})
+    assert data["title"] == "jakesch.etal2023a"
+    assert data["aliases"] == ["jakesch.etal2023a"]
+
+
 def test_render_note_title_folds_a_title_shaped_field():
     data = _render_data(
         {"itemType": "case", "caseName": "Roe v. Wade"}, {"caseName": "title"}
