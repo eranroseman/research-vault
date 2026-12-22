@@ -635,6 +635,46 @@ def test_an_unread_note_may_record_any_key_title_or_alias(tmp_vault):
     )
 
 
+def test_a_link_an_unread_note_may_answer_is_not_reported(tmp_vault):
+    """#175: the unread note's own path, in every form a link spells it, and
+    a name two other files match, which its title would win. A path that names
+    no file stays dead, and one two other files match stays ambiguous."""
+    (tmp_vault / "literature" / "locked.md").mkdir(parents=True)  # unreadable
+    for folder in ("a", "b"):
+        (tmp_vault / "projects" / folder / "sub").mkdir(parents=True)
+        for name in ("A title.md", "sub/Two.md"):
+            (tmp_vault / "projects" / folder / name).write_text("x\n")
+    (tmp_vault / "wiki").mkdir(exist_ok=True)
+    page = tmp_vault / "wiki" / "c.md"
+
+    def reasons(*written):
+        page.write_text("---\ntype: source\n---\n" + "\n".join(written) + "\n")
+        return [
+            o.reason
+            for o in captured.lint_captured_set(tmp_vault)
+            if o.result is Result.UNMATCHED
+        ]
+
+    may_answer = (
+        "[s](/literature/locked.md)",
+        "[s](/literature/locked)",
+        "[s](../literature/Locked.md#a)",
+        "[[literature/locked]]",
+        "[[literature/locked.md|x]]",
+        "[[A title]]",
+        "[t](A%20title.md)",
+    )
+    assert reasons(*may_answer) == []
+    assert reasons("[s](/literature/ghost.md)", "[[literature/ghost]]") == [
+        "dead-link — wiki/c.md links [s](/literature/ghost.md), which no file matches",
+        "dead-link — wiki/c.md links [[literature/ghost]], which no file matches",
+    ]
+    (ambiguous,) = reasons("[[sub/Two]]")
+    assert "which 2 files match" in ambiguous
+    (tmp_vault / "literature" / "locked.md").rmdir()
+    assert len(reasons(*may_answer)) == len(may_answer)
+
+
 def test_literature_paths_collects_titles_and_aliases_and_tolerates_their_absence(
     tmp_vault,
 ):
