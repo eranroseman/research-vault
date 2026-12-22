@@ -573,6 +573,53 @@ def test_published_drift_reads_no_dot_directory_or_os_litter(fixture_vault):
     assert lints.lint_published_drift(fixture_vault) == []
 
 
+@pytest.mark.parametrize("mode", ["snapshot", "tag", "walk"])
+def test_project_status_reads_only_the_notes_in_every_mode(fixture_vault, mode):
+    """#242: the snapshot branch, which verify always takes, and the tag branch
+    read a dot-directory's and an AppleDouble's `status:`."""
+    project = fixture_vault / "projects" / "brief"
+    (project / "draft.md").write_text('---\ntype: "project"\nstatus: "draft"\n---\n')
+    (project / ".hot").mkdir()
+    (project / ".hot" / "n.md").write_text('---\nstatus: "published"\n---\n')
+    (project / "._draft.md").write_text('---\nstatus: "parked"\n---\n')
+    subprocess.run(["git", "add", "-Af"], cwd=fixture_vault, check=True)
+    subprocess.run(["git", "commit", "-qm", "litter"], cwd=fixture_vault, check=True)
+    subprocess.run(["git", "tag", "t"], cwd=fixture_vault, check=True)
+    source = {
+        "snapshot": {"snapshot": gitstate.snapshot_worktree(fixture_vault)},
+        "tag": {"tag": "t"},
+        "walk": {},
+    }[mode]
+    assert lints._project_status(fixture_vault, "projects/brief", **source) == (
+        {"draft"},
+        [],
+    )
+
+
+def test_append_only_and_immutability_ignore_dot_paths_and_litter(fixture_vault):
+    """#242: a committed AppleDouble or dot-directory copy is no note and no
+    log, so removing it rewrites no history and drops no claim."""
+    claim = "- (inference) a claim ^c-1\n"
+    litter = [
+        fixture_vault / relative
+        for relative in (
+            "log/._2026-08-16.md",
+            "log/.sync/2026-08-16.md",
+            "literature/._x.md",
+            "projects/brief/.hot/n.md",
+        )
+    ]
+    for path in litter:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(claim)
+    subprocess.run(["git", "add", "-Af"], cwd=fixture_vault, check=True)
+    subprocess.run(["git", "commit", "-qm", "litter"], cwd=fixture_vault, check=True)
+    for path in litter:
+        path.unlink()
+    assert lints.lint_append_only(fixture_vault) == []
+    assert lints.lint_claim_immutability(fixture_vault) == []
+
+
 def test_published_drift_keeps_drift_finding_with_malformed_sibling(fixture_vault):
     draft = fixture_vault / "projects" / "brief" / "draft.md"
     draft.write_text(

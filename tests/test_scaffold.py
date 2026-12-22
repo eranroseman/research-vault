@@ -216,6 +216,18 @@ def test_scaffold_seeds_daily_through_the_empty_roots_not_vault_dirs(tmp_path):
     assert "daily" in scaffold._EMPTY_ROOTS
 
 
+def test_scaffold_seeds_a_root_that_holds_only_os_litter(tmp_path):
+    """#242: an ignored `.DS_Store` made the root look filled, so it got no
+    sentinel and went missing from a clone. A second run asks the same question
+    of a root that now holds the sentinel, and finds nothing to do."""
+    vault = tmp_path / "vault"
+    (vault / "projects").mkdir(parents=True)
+    (vault / "projects" / ".DS_Store").write_bytes(b"x")
+    assert "projects/.gitkeep" in scaffold.scaffold_vault(vault)
+    assert git(vault, "ls-files", "--", "projects") == "projects/.gitkeep\n"
+    assert scaffold.scaffold_vault(vault) == []
+
+
 def test_scaffold_ci_flags_are_independent(tmp_path):
     """Making either CI workflow imply the other fails."""
     read_only = tmp_path / "read-only"

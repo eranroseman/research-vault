@@ -8,7 +8,7 @@ import tempfile
 from importlib import resources
 from pathlib import Path
 
-from . import __version__, clock, okf, roster
+from . import __version__, clock, okf, roster, structure
 
 VAULT_DIRS = [
     "inbox",
@@ -169,11 +169,23 @@ def _record_obsidian_seed(vault: Path, created: list[str]) -> None:
     created.append(OBSIDIAN_SEED_RECORD)
 
 
+def _needs_sentinel(vault: Path, root: str) -> bool:
+    """Whether an empty root gets `<root>/.gitkeep`: it has none, and holds
+    nothing a clone would keep it for. Dot-entries and OS litter are no content
+    (#242): git ignores a `.DS_Store`, so a root holding only that is lost."""
+    directory = vault / root
+    if not directory.exists():
+        return True
+    return not (directory / ".gitkeep").exists() and all(
+        structure.is_excluded(child, vault) for child in directory.iterdir()
+    )
+
+
 def _add_empty_root_sentinels(vault: Path, created: list[str]) -> None:
     for root in _EMPTY_ROOTS:
         directory = vault / root
         directory.mkdir(parents=True, exist_ok=True)
-        if not any(directory.iterdir()):
+        if _needs_sentinel(vault, root):
             sentinel = directory / ".gitkeep"
             sentinel.touch(exist_ok=False)
             created.append(sentinel.relative_to(vault).as_posix())
@@ -264,10 +276,9 @@ def _preflight_conflicts(
             candidates.append(relative)
     if not (vault / GLOSSARY_PATH).exists():
         candidates.append(GLOSSARY_PATH)
-    for root in _EMPTY_ROOTS:
-        directory = vault / root
-        if not directory.exists() or not any(directory.iterdir()):
-            candidates.append(f"{root}/.gitkeep")
+    candidates.extend(
+        f"{root}/.gitkeep" for root in _EMPTY_ROOTS if _needs_sentinel(vault, root)
+    )
     if not (vault / ".research-vault" / "machine.json").exists():
         candidates.append(".research-vault/machine.json")
     if with_ci and not (vault / ".github" / "workflows" / "verify.yml").exists():

@@ -230,11 +230,9 @@ def _snapshot_nodes(snapshot) -> dict[str, str]:
             "special",
         }:
             continue
-        relative = os.fsdecode(raw_path)
-        anchor = Path("/vault")
-        if structure.is_excluded(anchor / relative, anchor):
+        if structure.is_excluded_path(raw_path):
             continue
-        nodes[relative] = image.kind
+        nodes[os.fsdecode(raw_path)] = image.kind
     return nodes
 
 
@@ -446,8 +444,7 @@ def is_record_file(raw_path: bytes) -> bool:
     name = raw_path[len(prefix) :]
     if b"/" in name or not name.endswith(b".json"):
         return False
-    anchor = Path("/vault")
-    return not structure.is_excluded(anchor / os.fsdecode(raw_path), anchor)
+    return not structure.is_excluded_path(raw_path)
 
 
 class _Local(Base):

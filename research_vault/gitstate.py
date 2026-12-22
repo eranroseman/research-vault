@@ -69,7 +69,7 @@ def images_differ(before: FileImage | None, after: FileImage | None) -> bool:
     Git tracks no directory of its own, so a directory entry present on one
     side and absent on the other carries nothing and is not a difference.
     `publish._require_clean_project` and `lints._project_differs` both ask this
-    question about the same ``projects/<name>`` prefix, moments apart: a
+    question, through `lints.project_differences`, about the same ``projects/<name>`` prefix, moments apart: a
     publication refused for a bare empty directory, or a tag reported as
     drifted the instant it was minted, is the disagreement between two answers.
     """

@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import AGENT_ACTOR, Result, fixer, frontmatter, gitstate, structure
 from .events import record_pass
-from .lints import PUBLISHED_TAG
+from .lints import PUBLISHED_TAG, project_differences
 from .markers import _read_note_text, _write_note_text
 from .pathcodec import encode_repo_path
 from .verify import (
@@ -103,7 +103,9 @@ def _name(project) -> str:
     ):
         raise PublishError(f"invalid project name: {project!r}")
     components = project.split("/")
-    if any(component in {"", ".", ".."} for component in components):
+    # A dot-led component covers `.` and `..`; `project_note` and every other
+    # walk skip a dot-directory, so no project can live in one (#242).
+    if any(not component or component.startswith(".") for component in components):
         raise PublishError(f"invalid project name: {project!r}")
     if components[0] == PROJECTS:
         raise PublishError(
@@ -423,19 +425,12 @@ def _require_clean_project(snapshots, project, raw_note: bytes) -> None:
     ``lints.lint_published_drift`` compares the whole ``projects/<name>``
     prefix against the tag, so any other uncommitted file there would leave
     the tag drifting the moment it is minted. Both sides ask
-    ``gitstate.images_differ`` — one definition of "differs", so a project
-    this refuses to publish and a project the lint reports as drifted are the
-    same set.
+    ``lints.project_differences``.
     """
-    prefix = f"{PROJECTS}/{project}".encode()
-    for raw_path in sorted(set(snapshots.head.images) | set(snapshots.live.images)):
-        if raw_path == raw_note or (
-            raw_path != prefix and not raw_path.startswith(prefix + b"/")
-        ):
-            continue
-        if not gitstate.images_differ(
-            snapshots.head.image(raw_path), snapshots.live.image(raw_path)
-        ):
+    for raw_path in project_differences(
+        snapshots.head, snapshots.live, f"{PROJECTS}/{project}"
+    ):
+        if raw_path == raw_note:
             continue
         raise PublishError(
             f"uncommitted change under {PROJECTS}/{project}: "

@@ -398,6 +398,31 @@ def test_an_empty_directory_is_clean_to_both_the_publisher_and_the_drift_lint(
     assert lints.lint_published_drift(green_vault) == []
 
 
+def test_os_litter_is_clean_to_both_the_publisher_and_the_drift_lint(
+    green_vault, monkeypatch
+):
+    """#242: Finder's files in a project neither refuse its publication nor
+    read as drift from the tag just minted, and later ones do not either."""
+    _tag_clock(monkeypatch, "120000")
+    project = green_vault / "projects" / "brief"
+    for name in (".DS_Store", "._x"):
+        (project / name).write_bytes(b"\x00\x05")
+
+    outcome = publish.mark_published(green_vault, "brief", date="2026-08-01")
+
+    assert outcome.tag == "published/brief-2026-08-01-120000"
+    (project / "desktop.ini").write_bytes(b"x")
+    assert lints.lint_published_drift(green_vault) == []
+
+
+@pytest.mark.parametrize("name", [".hidden", "brief/.x"])
+def test_a_dot_led_project_name_is_refused_as_a_name(name):
+    """#242: `project_note` skips every file there, so the refusal used to say
+    the project had no `type: project` note."""
+    with pytest.raises(publish.PublishError, match="invalid project name"):
+        publish._name(name)
+
+
 # --- mark-parked, correction, withdrawal -----------------------------------
 
 

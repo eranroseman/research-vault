@@ -144,6 +144,8 @@ def _snapshot_directory_bytes(snapshot, raw_path):
             continue
         image = snapshot.images[child_path]
         relative = child_path[len(prefix) :]
+        if structure.is_excluded_path(relative):
+            continue
         if image.kind == "symlink":
             chunks.extend((relative, b"symlink", image.data or b""))
         elif image.kind == "file":

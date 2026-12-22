@@ -86,10 +86,15 @@ def is_excluded(path: Path, vault: Path) -> bool:
     sentinel and OS litter by name, call this only to skip a dot-directory,
     and report a dot-named file as a stray, never exclude it (#204, #211).
     """
-    parts = path.relative_to(vault).parts
-    return any(part.startswith(".") for part in parts) or (
-        bool(parts) and is_os_litter(parts[-1])
-    )
+    return is_excluded_path("/".join(path.relative_to(vault).parts))
+
+
+def is_excluded_path(relative: str | bytes) -> bool:
+    """`is_excluded` for a reader that takes its paths from git, not from a walk
+    (#242): ``relative`` is a repo path, as the bytes a snapshot is keyed by or
+    as text. A test pins that every reader of a snapshot's path set calls it."""
+    parts = os.fsdecode(relative).split("/")
+    return any(part.startswith(".") for part in parts) or is_os_litter(parts[-1])
 
 
 def is_real_folder(vault: Path, relative: str) -> bool:

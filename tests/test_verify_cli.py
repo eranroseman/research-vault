@@ -3367,6 +3367,23 @@ def _image(raw, kind, data=None, mode=0o100644):
     return gitstate.FileImage(raw, kind, mode if kind == "file" else 0o40000, data)
 
 
+def test_snapshot_directory_bytes_hold_still_when_litter_appears():
+    """#242: a `.DS_Store` in the directory lapsed its acknowledgement."""
+    from research_vault import verify
+
+    notes = {
+        raw: _image(raw, "file", b"x\n")
+        for raw in (b"projects/brief/draft.md", b"projects/brief/notes.txt")
+    }
+    litter = {
+        raw: _image(raw, "file", b"y")
+        for raw in (b"projects/brief/.DS_Store", b"projects/brief/.hot/n.md")
+    }
+    assert verify._snapshot_directory_bytes(
+        gitstate.Snapshot({**notes, **litter}), b"projects/brief"
+    ) == verify._snapshot_directory_bytes(gitstate.Snapshot(notes), b"projects/brief")
+
+
 def test_snapshot_directory_bytes_takes_only_the_prefix_children_that_carry_bytes():
     from research_vault import verify
 

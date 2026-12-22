@@ -388,12 +388,9 @@ def _walkers():
         "markers": markers._claim_notes,
         # `extra` included: a second run on one day appends no `verified:`
         # event (#269), so claim line numbers hold still between reads.
-        # `evidence-layer` is left out: it judges the git snapshot's path set
-        # (`lints._literature_files`), not a walk.
         "verify": lambda v: [
             (o.check, o.target, o.result, o.reason, o.extra)
             for o in verify.verify_state(v, network=False, git_candidate="worktree")[1]
-            if o.check != "evidence-layer"
         ],
         "okf-log": okf.regenerate_log,
         "stamp": lambda v: list(stamp._candidate_paths(v, None)),
@@ -428,8 +425,6 @@ def test_a_littered_vault_reads_the_same_to_every_walker(fixture_vault, walker):
 # file as a stray rather than exclude it (#204, #211).
 _NOT_NOTE_WALKS = {
     "scaffold.py::_template_files": "the package's own template tree, not a vault",
-    "scaffold.py::_add_empty_root_sentinels": "asks only whether a root is empty, to seed .gitkeep",
-    "scaffold.py::_preflight_conflicts": "the same emptiness question, asked before any write",
     "compiled.py::journal_hashes": "the compile tool's own journals under .vault-meta/transactions/, a dot-directory by design",
     "structure.py::_committed_texts": "every tracked path under fulltext/ is licensed text, a dot-named one too",
 }
@@ -486,6 +481,84 @@ def test_every_walker_in_the_package_uses_the_one_predicate():
                 offenders.append(f"{module.name}:{call.lineno}")
     assert offenders == [], offenders
     assert allowed == set(_NOT_NOTE_WALKS), set(_NOT_NOTE_WALKS) - allowed
+
+
+# Functions that read a snapshot's or a revision's whole path set and keep the
+# dot-paths and litter in it, keyed as `_NOT_NOTE_WALKS` is; each says why.
+_UNFILTERED_SNAPSHOT_READS = {
+    "compiled.py::_names_operation": "filters through `is_record_file`, which calls the predicate",
+    "verify.py::_compiled_layer": "asks only whether the tree is worth materialising for the lint",
+    "verify.py::_tracked_texts": "every tracked path under fulltext/ is licensed text, a dot-named one too",
+}
+
+
+def _reads_a_whole_path_set(function: ast.AST) -> bool:
+    """A `revision_paths` call, or a snapshot's `.images` other than to look one
+    path up (`images[path]`, `path in images`)."""
+    lookups = {
+        id(part)
+        for node in ast.walk(function)
+        for part in (
+            [node.value]
+            if isinstance(node, ast.Subscript)
+            else node.comparators
+            if isinstance(node, ast.Compare)
+            else []
+        )
+    }
+    return any(
+        isinstance(node, ast.Attribute)
+        and (
+            (node.attr == "images" and id(node) not in lookups)
+            or node.attr == "revision_paths"
+        )
+        for node in ast.walk(function)
+    )
+
+
+def test_every_snapshot_reader_uses_the_one_predicate():
+    """#242: the walker scan cannot see a reader that takes its path set from
+    git. Each function that reads a whole one calls `is_excluded_path`, or is
+    listed with its reason. `gitstate` is not scanned: a content-identity
+    snapshot holds every node."""
+    root = Path(__file__).resolve().parents[1] / "research_vault"
+    offenders, allowed = [], set()
+    for module in sorted(root.glob("*.py")):
+        if module.name == "gitstate.py":
+            continue
+        for function in ast.walk(package_ast(module)):
+            if not isinstance(
+                function, (ast.FunctionDef, ast.AsyncFunctionDef)
+            ) or not _reads_a_whole_path_set(function):
+                continue
+            key = f"{module.name}::{function.name}"
+            if key in _UNFILTERED_SNAPSHOT_READS:
+                allowed.add(key)
+            elif not any(
+                isinstance(node, ast.Call)
+                and "is_excluded_path"
+                in (getattr(node.func, "id", ""), getattr(node.func, "attr", ""))
+                for node in ast.walk(function)
+            ):
+                offenders.append(key)
+    assert offenders == [], offenders
+    assert allowed == set(_UNFILTERED_SNAPSHOT_READS)
+
+
+@pytest.mark.parametrize(
+    ("relative", "excluded"),
+    [
+        (b"projects/brief/.hot/n.md", True),
+        (b"literature/._x.md", True),
+        (b"projects/desktop.ini", True),
+        (b"projects/desktop.ini/n.md", False),
+        (b"projects/caf\xe9.md", False),
+        (b"wiki/a.b.md", False),
+    ],
+)
+def test_the_relative_predicate_reads_bytes_and_text_alike(relative, excluded):
+    assert structure.is_excluded_path(relative) is excluded
+    assert structure.is_excluded_path(os.fsdecode(relative)) is excluded
 
 
 def _folder_walks():
@@ -570,8 +643,7 @@ def test_no_walk_reads_behind_a_symlinked_folder(tmp_path, walk):
 # keyed as `_NOT_NOTE_WALKS` is; each says what stands in for the guard.
 _UNGUARDED_FOLDER_WALKS = {
     "scaffold.py::_template_files": "the package's own template tree, not a vault",
-    "scaffold.py::_add_empty_root_sentinels": "`_reject_owned_symlinks` has refused a symlinked root",
-    "scaffold.py::_preflight_conflicts": "the same refusal, before any write",
+    "scaffold.py::_needs_sentinel": "`_reject_owned_symlinks` has refused a symlinked root",
     "compiled.py::_walk": "reports a symlinked `wiki` as a node of its own",
     "compiled.py::journal_hashes": "the compile tool's journals under .vault-meta/, no vault folder",
     "publish.py::project_note": "`project_dir` has refused a symlink at every component",

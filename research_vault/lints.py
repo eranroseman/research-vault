@@ -138,7 +138,7 @@ def lint_append_only(
     outcomes = []
     paths = set(base_snapshot.images) | set(candidate_snapshot.images)
     for rel in sorted(paths):
-        if not _is_append_only_path(rel):
+        if not _is_append_only_path(rel) or structure.is_excluded_path(rel):
             continue
         old = base_snapshot.image(rel)
         new = candidate_snapshot.image(rel)
@@ -292,7 +292,9 @@ def lint_claim_immutability(
     markdown_paths = {
         rel
         for rel in set(base_snapshot.images) | set(candidate_snapshot.images)
-        if rel.endswith(b".md") and any(rel.startswith(root) for root in roots)
+        if rel.endswith(b".md")
+        and any(rel.startswith(root) for root in roots)
+        and not structure.is_excluded_path(rel)
     }
     for rel in sorted(markdown_paths):
         base_image = base_snapshot.image(rel)
@@ -364,7 +366,11 @@ def _project_status(
         )
     )
     statuses, malformed = set(), []
-    for rel in sorted(path for path in paths if path.endswith(b".md")):
+    for rel in sorted(
+        path
+        for path in paths
+        if path.endswith(b".md") and not structure.is_excluded_path(path)
+    ):
         if tag:
             raw = gitstate.blob_bytes(vault_root, tag, rel)
             text = raw.decode(errors="surrogateescape") if raw is not None else ""
@@ -382,6 +388,25 @@ def _project_status(
     return statuses, malformed
 
 
+def project_differences(
+    before: gitstate.Snapshot, after: gitstate.Snapshot, prefix: str
+) -> list[bytes]:
+    """The paths at and under one project directory whose content differs.
+
+    The one definition of "differs" (`gitstate.images_differ` on each path,
+    dot-paths and OS litter left out of both sides, tracked or not), which
+    `publish._require_clean_project` and `_project_differs` share: a project
+    publish refuses and one the lint reports as drifted are the same set."""
+    raw_prefix = os.fsencode(prefix)
+    return [
+        path
+        for path in sorted(set(before.images) | set(after.images))
+        if (path == raw_prefix or path.startswith(raw_prefix + b"/"))
+        and not structure.is_excluded_path(path)
+        and gitstate.images_differ(before.image(path), after.image(path))
+    ]
+
+
 def _project_differs(
     vault_root: Path,
     tag: str,
@@ -392,15 +417,7 @@ def _project_differs(
     current = (
         snapshot if snapshot is not None else gitstate.snapshot_worktree(vault_root)
     )
-    raw_prefix = prefix.encode() + b"/"
-    paths = {
-        path
-        for path in set(prior.images) | set(current.images)
-        if path == prefix.encode() or path.startswith(raw_prefix)
-    }
-    return any(
-        gitstate.images_differ(prior.image(path), current.image(path)) for path in paths
-    )
+    return bool(project_differences(prior, current, prefix))
 
 
 # The statuses whose project this lint watches. `corrected` is watched because
@@ -600,6 +617,7 @@ def _literature_files(snapshot: gitstate.Snapshot) -> dict[bytes, gitstate.FileI
         and b"/" not in raw_path[len(b"literature/") :]
         and raw_path.endswith(b".md")
         and image.kind == "file"
+        and not structure.is_excluded_path(raw_path)
     }
 
 
@@ -960,6 +978,7 @@ def _merge_removals(
             not raw_path.startswith(_RECORD_PREFIX)
             or b"/" in name
             or not name.endswith(b".json")
+            or structure.is_excluded_path(raw_path)
             or image.kind != "file"
             or raw_path in base_snapshot.images
         ):
