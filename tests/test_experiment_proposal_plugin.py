@@ -921,6 +921,9 @@ def test_readme_states_the_lens_the_mechanics_the_prerequisites_and_the_vendored
         assert mechanic in text, f"README lacks the mechanic {mechanic}"
     for prerequisite in ("git", "3.11", "research-wayfinder", "handoff defend"):
         assert prerequisite in text, f"README lacks the prerequisite {prerequisite}"
+    # The README writes research-wayfinder's install commands by hand; the checker prints them.
+    for command in _checker.INSTALL:
+        assert command in text, f"README's install command drifted from the checker: {command}"
     # Observed 2026-10-14: the-ethics-board wrote proposal/ethics-review.md in the author's
     # own project during the 0.1.0 real-material session (method: the file's listing and date).
     assert "proposal/ethics-review.md" in text
