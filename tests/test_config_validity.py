@@ -52,7 +52,6 @@ JSON_MANIFESTS = [
     ".claude-plugin/marketplace.json",
     ".github/okf-pin.json",
     "research_vault/templates/research-vault/machine.json.example",
-    "research_vault/templates/vault/claude/settings.json",
     # The .obsidian/ seed's own JSON, each plugin's data.json and the
     # SOURCE.json the vendoring script writes; a vendored manifest.json is
     # upstream's bytes, pinned by its SOURCE.json digest instead.

@@ -8,7 +8,7 @@ import tempfile
 from importlib import resources
 from pathlib import Path
 
-from . import __version__, clock, okf
+from . import __version__, clock, okf, roster
 
 VAULT_DIRS = [
     "inbox",
@@ -75,7 +75,6 @@ _DOTLESS_TEMPLATE_RENAMES = {
     "prettierignore": ".prettierignore",
     "markdownlintignore": ".markdownlintignore",
     "editorconfig": ".editorconfig",
-    "claude": ".claude",
 }
 
 
@@ -90,6 +89,22 @@ def _vault_template_paths(templates):
 def _copy_vault_templates(vault: Path, templates, created: list[str]) -> None:
     for relative, source in _vault_template_paths(templates):
         _copy_if_absent(source, vault / relative, relative, created)
+
+
+CLAUDE_SETTINGS = ".claude/settings.json"
+
+
+def _write_claude_settings_if_absent(vault: Path, created: list[str]) -> None:
+    """Seed Claude Code's deny rules for the machine surfaces, rendered from the
+    one roster (research_vault/roster.py) rather than kept as a second copy."""
+    target = vault / CLAUDE_SETTINGS
+    if target.exists():
+        return
+    target.parent.mkdir(parents=True, exist_ok=True)
+    document = {"permissions": {"deny": roster.deny_rules()}}
+    with target.open("x", encoding="utf-8") as output_file:
+        output_file.write(json.dumps(document, indent=2) + "\n")
+    created.append(CLAUDE_SETTINGS)
 
 
 def _render_glossary_if_absent(vault: Path, templates, created: list[str]) -> None:
@@ -318,6 +333,7 @@ def scaffold_vault(
         (vault / directory).mkdir(parents=True, exist_ok=True)
 
     _copy_vault_templates(vault, templates, created)
+    _write_claude_settings_if_absent(vault, created)
     _render_glossary_if_absent(vault, templates, created)
     if with_obsidian:
         _copy_obsidian_seed(vault, created)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from research_vault import frontmatter, structure
+from research_vault import frontmatter, roster, structure
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +28,6 @@ EXPECTED_PATHS = {
     "vault/prettierignore",
     "vault/markdownlintignore",
     "vault/editorconfig",
-    "vault/claude/settings.json",
     "research-vault/machine.json.example",
     "zotero-addons.md",
     "obsidian-plugins.md",
@@ -252,17 +251,20 @@ def test_bases_and_machine_example_match_canonical_shapes():
 # system/compiled-pages.json (the compiled-page record).
 # Anchoring matters: an unanchored "log/" also matches a nested
 # projects/<name>/log/, silently widening what a formatter skips.
+# Derived from the roster, less the seal store: the ignore files have never
+# listed `.vault-meta/research-vault/` (a gitignored dot-directory), and this
+# change keeps what they ship.
+_UNFORMATTED_EXEMPT = {".vault-meta/research-vault"}
 _MACHINE_SURFACES = (
-    "/literature/",
-    "/log/",
-    "/inbox/review-queue.md",
-    "/system/bibliography.json",
+    *(
+        f"/{name}/"
+        for name in sorted(
+            (roster.DIR_NAMES | set(roster.PREFIXES)) - _UNFORMATTED_EXEMPT
+        )
+    ),
+    *(f"/{path}" for path in sorted(roster.FILES)),
+    # Append-only but no guard surface: searchlog.py appends it.
     "/projects/*/search-log.md",
-    "/fulltext/",
-    "/system/propagations/",
-    "/wiki/",
-    "/log.md",
-    "/system/compiled-pages.json",
 )
 
 
@@ -585,30 +587,16 @@ def test_readme_embeds_the_obsidian_plugin_declaration_verbatim():
     assert table.strip() in (REPO / "README.md").read_text()
 
 
-def _guard_constants():
-    """`hooks/pretooluse_guard.py`'s three deny surfaces, imported from the file
-    (the hooks directory is no package)."""
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location(
-        "pretooluse_guard", ROOT / "hooks" / "pretooluse_guard.py"
-    )
-    guard = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(guard)
-    return guard
-
-
 def test_agents_template_preamble_names_every_guarded_surface_but_wiki():
-    """Line 7's roster is derived from the guard's constants — the directory
-    names, the nested prefixes and the exact files the PreToolUse guard
-    denies — minus `wiki/`, which has its own sentence (line 29). A surface
-    the guard denies and the preamble omits (`system/bibliography.json`, #25)
-    is one an agent is never told about."""
-    guard = _guard_constants()
+    """Line 7's roster is derived from research_vault/roster.py — the
+    directory names, the nested prefixes and the exact files the PreToolUse
+    guard denies — minus `wiki/`, which has its own sentence (line 29). A
+    surface the guard denies and the preamble omits (`system/bibliography.json`,
+    #25) is one an agent is never told about."""
     guarded = (
-        {f"{name}/" for name in guard.MACHINE_SURFACE_DIR_NAMES if name != "wiki"}
-        | {f"{prefix.as_posix()}/" for prefix in guard.MACHINE_SURFACE_PREFIXES}
-        | {path.as_posix() for path in guard.MACHINE_SURFACE_FILES}
+        {f"{name}/" for name in roster.DIR_NAMES if name != "wiki"}
+        | {f"{prefix}/" for prefix in roster.PREFIXES}
+        | set(roster.FILES)
     )
     preamble = asset("vault/AGENTS.md").read_text().splitlines()[6]
     assert preamble.startswith("This is a research-vault vault. ")
@@ -624,74 +612,28 @@ def test_agents_template_names_capture_as_the_csl_files_writer():
     assert "Better BibTeX is the sole writer" not in text
 
 
-def _roster_rules(dir_names, prefixes, files):
-    return sorted(
-        [f"Edit(/{name}/**)" for name in dir_names]
-        + [f"Edit(/{prefix}/**)" for prefix in prefixes]
-        + [f"Edit(/{path})" for path in files]
-    )
-
-
-def test_seeded_deny_rules_equal_the_guards_roster():
-    """The ten Edit(...) deny rules are the roster, spelled the way
-    Claude Code resolves a /-led project path. One source: the guard."""
+def test_scaffold_seeds_the_rosters_deny_rules(tmp_path):
+    """The seeded `.claude/settings.json` is rendered from the roster, never
+    kept as a second copy: ten Edit(...) rules, spelled the way Claude Code
+    resolves a /-led project path, and doctor expects the same list."""
     import json
 
-    guard = _guard_constants()
-    expected = _roster_rules(
-        guard.MACHINE_SURFACE_DIR_NAMES,
-        [prefix.as_posix() for prefix in guard.MACHINE_SURFACE_PREFIXES],
-        [path.as_posix() for path in guard.MACHINE_SURFACE_FILES],
-    )
-    assert len(expected) == 10
-    settings = json.loads(asset("vault/claude/settings.json").read_text())
-    assert settings == {"permissions": {"deny": expected}}
-    assert asset("vault/claude/settings.json").read_text() == (
-        json.dumps(settings, indent=2) + "\n"
-    )
+    from research_vault import doctor, scaffold
 
-
-def test_doctors_roster_copy_equals_the_guards_constants():
-    """A pip install has no hooks/ beside the package, so doctor repeats the
-    roster; this pins the copy against the guard so the two cannot drift."""
-    from research_vault import doctor
-
-    guard = _guard_constants()
-    assert set(doctor._ROSTER_DIR_NAMES) == set(guard.MACHINE_SURFACE_DIR_NAMES)
-    assert set(doctor._ROSTER_PREFIXES) == {
-        prefix.as_posix() for prefix in guard.MACHINE_SURFACE_PREFIXES
+    created = []
+    scaffold._write_claude_settings_if_absent(tmp_path, created)
+    settings = tmp_path / ".claude" / "settings.json"
+    assert created == [".claude/settings.json"]
+    assert json.loads(settings.read_text()) == {
+        "permissions": {"deny": roster.deny_rules()}
     }
-    assert set(doctor._ROSTER_FILES) == {
-        path.as_posix() for path in guard.MACHINE_SURFACE_FILES
-    }
+    assert len(roster.deny_rules()) == 10
+    assert doctor.expected_deny_rules() == roster.deny_rules()
 
-
-def test_expected_deny_rules_falls_back_to_the_copy_when_hooks_is_absent(monkeypatch):
-    from research_vault import doctor
-
-    with_guard = doctor.expected_deny_rules()
-    monkeypatch.setattr(Path, "is_file", lambda self: False)
-    assert doctor.expected_deny_rules() == with_guard
-    assert doctor.expected_deny_rules() == _roster_rules(
-        doctor._ROSTER_DIR_NAMES, doctor._ROSTER_PREFIXES, doctor._ROSTER_FILES
-    )
-
-
-def test_expected_deny_rules_reads_the_guard_beside_the_package(monkeypatch, tmp_path):
-    """One source: `hooks/pretooluse_guard.py` one level above the package
-    directory, when present, outranks the pinned copy. A stand-in guard with a
-    one-entry roster tells the two apart."""
-    from research_vault import doctor
-
-    guard = tmp_path / "hooks" / "pretooluse_guard.py"
-    guard.parent.mkdir()
-    guard.write_text(
-        "MACHINE_SURFACE_DIR_NAMES = frozenset({'only'})\n"
-        "MACHINE_SURFACE_PREFIXES = ()\n"
-        "MACHINE_SURFACE_FILES = frozenset()\n"
-    )
-    monkeypatch.setattr(doctor, "__file__", str(tmp_path / "pkg" / "doctor.py"))
-    assert doctor.expected_deny_rules() == ["Edit(/only/**)"]
+    settings.write_text("{}\n")  # a vault's own settings are never replaced
+    scaffold._write_claude_settings_if_absent(tmp_path, created)
+    assert settings.read_text() == "{}\n"
+    assert created == [".claude/settings.json"]
 
 
 def test_package_data_glob_reaches_every_template_file():

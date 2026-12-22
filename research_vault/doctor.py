@@ -9,10 +9,10 @@ import re
 import subprocess
 import urllib.parse
 from importlib import resources
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
-from . import Result, addons, obsidian_plugins, paths, structure
+from . import Result, addons, obsidian_plugins, paths, roster, structure
 from .scaffold import OBSIDIAN_SEED_RECORD, VAULT_DIRS, _git, scaffold_vault
 from .zotero import LocalApiDisabledError, ZoteroClient, ZoteroError, header
 
@@ -386,12 +386,9 @@ def _export_targets_vault(export: dict, vault: Path) -> str | None:
         relative = target.relative_to(root).as_posix()
     except ValueError:
         return None
-    # The guard's roster of machine surfaces, from doctor's guard-pinned copy
-    # (test_templates pins it).
-    folders = (*_ROSTER_DIR_NAMES, *_ROSTER_PREFIXES)
-    if relative in _ROSTER_FILES or any(
-        relative.startswith(f"{folder}/") for folder in folders
-    ):
+    # The guard's roster of machine surfaces (research_vault/roster.py); the
+    # vault root itself is no surface.
+    if relative != "." and roster.is_machine_surface(PurePosixPath(relative)):
         return relative
     return None
 
@@ -1055,40 +1052,9 @@ def _pyyaml_probe() -> Probe:
     )
 
 
-# The guard's roster, repeated here only for a pip install that has no hooks/
-# beside the package; `tests/test_templates.py` pins this copy against the
-# guard's constants so the two cannot drift.
-_ROSTER_DIR_NAMES = ("literature", "log", "wiki", "fulltext")
-_ROSTER_PREFIXES = ("system/propagations", ".vault-meta/research-vault")
-_ROSTER_FILES = (
-    "log.md",
-    "inbox/review-queue.md",
-    "system/bibliography.json",
-    "system/compiled-pages.json",
-)
-
-
 def expected_deny_rules() -> list[str]:
-    """The guard's roster as Claude Code deny rules: one source, the
-    guard file when it is beside the package, the pinned copy otherwise."""
-    import importlib.util
-
-    guard_path = Path(__file__).resolve().parents[1] / "hooks" / "pretooluse_guard.py"
-    dir_names, prefixes, files = _ROSTER_DIR_NAMES, _ROSTER_PREFIXES, _ROSTER_FILES
-    if guard_path.is_file():
-        spec = importlib.util.spec_from_file_location("pretooluse_guard", guard_path)
-        if spec is None or spec.loader is None:
-            raise ImportError(f"cannot load {guard_path}")
-        guard = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(guard)
-        dir_names = tuple(guard.MACHINE_SURFACE_DIR_NAMES)
-        prefixes = tuple(p.as_posix() for p in guard.MACHINE_SURFACE_PREFIXES)
-        files = tuple(p.as_posix() for p in guard.MACHINE_SURFACE_FILES)
-    return sorted(
-        [f"Edit(/{name}/**)" for name in dir_names]
-        + [f"Edit(/{prefix}/**)" for prefix in prefixes]
-        + [f"Edit(/{path})" for path in files]
-    )
+    """The roster as Claude Code deny rules (research_vault/roster.py)."""
+    return roster.deny_rules()
 
 
 def _deny_rules_probe(vault: Path) -> Probe:

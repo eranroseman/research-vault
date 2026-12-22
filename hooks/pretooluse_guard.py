@@ -2,35 +2,35 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import stat
 import sys
 from pathlib import Path
 
-MACHINE_SURFACE_DIR_NAMES = frozenset({"literature", "log", "wiki", "fulltext"})
-# Nested machine directories, matched as a path prefix: `system/` itself holds
-# hand-edited templates, so only its propagation records (here) and its two
-# CLI-written files (below) are guarded. `.vault-meta/research-vault/` holds the
-# seal store, the evidence the commit hook accepts for a seal (R45); the rest of
-# `.vault-meta/` is the compile tool's.
-MACHINE_SURFACE_PREFIXES = (
-    Path("system/propagations"),
-    Path(".vault-meta/research-vault"),
-)
-# Root-only exact match: a deeper `log.md` (e.g. inside a project) or
-# `search-log.md` (searchlog.py writes `projects/<name>/search-log.md`) is
-# a different file and is not on this list.
-MACHINE_SURFACE_FILES = frozenset(
-    {
-        Path("log.md"),
-        Path("inbox/review-queue.md"),
-        Path("system/bibliography.json"),
-        # The compiled-page record: only `seal` and the verbs that seal write it
-        # (R44).
-        Path("system/compiled-pages.json"),
-    }
-)
+# The roster lives in research_vault/roster.py, beside this hook in the plugin
+# root. It is loaded by path, never through the package: the package needs
+# Python 3.11, and an import that fails must deny (inside `main()`'s fail-closed
+# handler), not take the guard down for every write.
+ROSTER_PATH = Path(__file__).resolve().parents[1] / "research_vault" / "roster.py"
+_roster = None
+
+
+def _load_roster():
+    global _roster  # noqa: PLW0603 -- one load per hook process
+    if _roster is None:
+        spec = importlib.util.spec_from_file_location(
+            "_research_vault_roster", ROSTER_PATH
+        )
+        if spec is None or spec.loader is None:
+            raise ImportError(f"cannot load {ROSTER_PATH}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _roster = module
+    return _roster
+
+
 TOOL_PATH_KEYS = ("file_path", "notebook_path")
 
 DENY_REASON = (
@@ -82,18 +82,7 @@ def _vault_from_target(target: Path) -> Path | None:
 
 
 def _is_machine_surface(relative: Path) -> bool:
-    if relative in MACHINE_SURFACE_FILES:
-        return True
-    # `relative.parts` is empty only in the degenerate case where the
-    # resolved target IS the vault root (`target.parent == target`, true
-    # only for the filesystem root, `/`, with a real `.research-vault` there too).
-    # No `bool(...)` guard here: that guard's only reachable-in-principle
-    # act would be to ALLOW the one write this hook exists to refuse.
-    # `relative.parts[0]` raising `IndexError` instead routes the same
-    # case into `main()`'s fail-closed deny, which is the correct outcome.
-    return relative.parts[0] in MACHINE_SURFACE_DIR_NAMES or any(
-        relative.is_relative_to(prefix) for prefix in MACHINE_SURFACE_PREFIXES
-    )
+    return _load_roster().is_machine_surface(relative)
 
 
 def _deny(reason: str) -> None:
