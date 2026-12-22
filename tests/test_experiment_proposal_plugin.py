@@ -1270,6 +1270,35 @@ def test_the_three_parts_hold_for_designs_own_recommendations():
     )
 
 
+def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
+    """Issue #350: in the runs at 1ac95d4e nine of the eleven unmarked details sat in
+    item 7.9's question, each a detail of item 7.2, 7.6 or 7.7."""
+    prompt, places = _design_step(4).split("Quote each part of its answer", 1)
+    assert (
+        'For item 7.9, give the ID of each listed decision and the ID and subject of each open item, and ask for each threat with its prevention; where the prevention is another item\'s subject, the answer names that item under `Adds:` ("covered by item 7.2") and adds no detail about how it is carried out.'
+    ) in prompt
+    assert "Write item 7.9's question" in places
+
+
+def test_the_confounds_recommendation_names_each_threat_and_what_prevents_it():
+    """Issue #350, the runs at 1ac95d4e: citing the item that holds a prevention counts,
+    and a prevention no other item holds is still written out."""
+    assert (
+        "Write item 7.9's question and recommendation as that prompt asks: the recommendation names history, maturation and instrumentation, each with its prevention or the item that covers it, and gives in full a prevention no other item holds."
+    ) in _design_step(4)
+
+
+def test_a_detail_of_another_item_stays_out_of_the_confounds_recommendation():
+    """Issue #350, the runs at 1ac95d4e: the detail has one place, whether the item that
+    holds it is asked in the same round, still waits, or is already answered. A yes to
+    item 7.9 neither accepts nor records it."""
+    step4 = _design_step(4)
+    rule = "A detail that belongs to another item, labelled `Specifies:` or not, stays out of item 7.9's recommendation: if that item is still to be asked, in this round or a later one, the detail goes to its own question, sorted the same way and with any `Refines what you wrote:` line there; otherwise it goes only in the basis you print for item 7.9, never in the one you record."
+    assert rule in step4
+    # It narrows the general places, so it comes after them.
+    assert step4.index("each `Specifies:` item joins the") < step4.index(rule)
+
+
 def test_designs_unpinned_rules_are_pinned():
     """Issue #403: the deletion measure of 2026-12-22 at 54f45f61. Each sentence or
     `;`-separated fragment of the skill was deleted in a scratch copy, and 57 of 178
