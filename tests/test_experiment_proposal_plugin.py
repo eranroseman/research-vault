@@ -1189,8 +1189,12 @@ def test_the_delegated_prompt_carries_what_the_user_settled_and_confirmed():
         "partial answers, each confirmed part in the user's quoted words." in step4
     )
     assert (
-        "Ask for the answer in three labelled parts, with the quoted words for each "
-        "item in the second and third: `Adds:`, what is new beside the list; "
+        "Ask for options within those decisions, and for anything outside them only "
+        "under `Would change:`." in step4
+    )
+    assert (
+        "Ask for the answer in three labelled parts, with a reason for each item and "
+        "with the quoted words for each item in the second and third: `Adds:`, what is new beside the list; "
         "`Specifies:`, how something listed is carried out beyond the user's words; "
         "`Would change:`, what alters or replaces something listed." in step4
     )
@@ -1208,6 +1212,7 @@ def test_each_part_of_the_answer_has_one_place_in_the_question():
             "`Recommended (hci-researcher): <the Adds part and each Specifies item>`."
         ),
         "`Would change:` goes in the basis only, outside anything a yes accepts.",
+        "Put each item's reason in the basis.",
         "If nothing compatible remains, ask for the missing input alone.",
     )
     assert " ".join(sentences) in step4
@@ -1223,10 +1228,11 @@ def test_the_refines_line_never_marks_a_replacement():
 
 
 def test_the_three_parts_hold_for_designs_own_recommendations():
-    """Issue #350: the rule also holds on Codex, where the subagent is unavailable."""
+    """Issue #350: also on Codex, and for an item the subagent did not label correctly."""
     assert (
         "Sort a recommendation of your own the same way, also where the subagent is "
-        "unavailable." in _design_step(4)
+        "unavailable, and any item the subagent leaves unlabelled or mislabels."
+        in _design_step(4)
     )
 
 
