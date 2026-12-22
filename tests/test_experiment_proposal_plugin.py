@@ -1275,7 +1275,7 @@ def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
     item 7.9's question, each a detail of item 7.2, 7.6 or 7.7."""
     prompt = _design_step(4).split("Quote each part of its answer", 1)[0]
     assert (
-        'For item 7.9, give the ID of everything listed and the ID and subject of each open item, and ask for each threat with its prevention; where something listed already holds the prevention, or an open item is still to settle it, the answer names that item under `Adds:` ("covered by item 7.2") and adds no detail about how it is carried out.'
+        'For item 7.9, give the ID of everything listed, every other entry with its ID, and the ID and subject of each item still to be asked, and ask for each threat with its prevention; where one of these already holds the prevention, or is still to settle it, the answer names that item under `Adds:` ("covered by item 7.2") and adds no detail about how it is carried out.'
     ) in prompt
 
 
@@ -1289,12 +1289,12 @@ def test_the_confounds_recommendation_names_each_threat_and_what_covers_it():
 
 def test_an_answered_item_without_the_prevention_does_not_cover_it():
     """Issue #350, ruled in review: an item is cited for a prevention it holds, or is
-    still to settle while open, never for its subject alone. When an answered item lacks
+    still to be asked and to settle, never for its subject alone. When an answered item lacks
     the prevention no item covers it, so item 7.9 gives it in full."""
     step4 = _design_step(4)
     assert (
-        "where something listed already holds the prevention, or an open item is "
-        "still to settle it, the answer names that item" in step4
+        "where one of these already holds the prevention, or is still to settle it, "
+        "the answer names that item" in step4
     )
     assert "or, where none does, its prevention in full." in step4
     assert "another item's subject" not in step4
@@ -1302,10 +1302,10 @@ def test_an_answered_item_without_the_prevention_does_not_cover_it():
 
 def test_a_detail_of_another_item_stays_out_of_the_confounds_recommendation():
     """Issue #350, the runs at 1ac95d4e: the detail has one place, whether the item that
-    covers the prevention is open or answered. A yes to item 7.9 neither accepts nor
+    covers it is still to be asked or not (a provisional entry is not). A yes to item 7.9 neither accepts nor
     records it."""
     step4 = _design_step(4)
-    rule = "A detail of a prevention another item covers, however labelled, stays out of that recommendation: while that item is open it goes to that item's own question, sorted the same way, with its `Refines what you wrote:` line when it specifies the user's words; once that item is answered it goes only in the basis you print for item 7.9, never in the one you record (an agent run leaves it out)."
+    rule = "A detail of a prevention another item covers, however labelled, stays out of that recommendation: while that item is still to be asked it goes to that item's own question, sorted the same way, with its `Refines what you wrote:` line when it specifies the user's words; otherwise it goes only in the basis you print for item 7.9, never in the one you record (an agent run leaves it out)."
     assert rule in step4
     # It narrows the general places, so it comes after them.
     assert step4.index("each `Specifies:` item joins the") < step4.index(rule)
