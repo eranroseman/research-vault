@@ -1,6 +1,6 @@
 # Design: retro fixes — use upstream as designed
 
-Date: 2026-12-22. Status: draft, awaiting builder check and review. Size: a project, one spec in five ordered phases, Phase 0 to Phase 4 (the maintainer's choice). Evidence: the 2026-12-22 retro over every Claude session in this repository (37 items) and four recon reports judged against `origin/main` at 598a578d. The reports quote session transcripts and are not committed; each drop's reason is summarised under Dropped items. Item numbers below are the retro's.
+Date: 2026-12-22. Status: approved 2026-12-22, builder-checked. Size: a project, one spec in five ordered phases, Phase 0 to Phase 4 (the maintainer's choice). Evidence: the 2026-12-22 retro over every Claude session in this repository (37 items) and four recon reports judged against `origin/main` at 598a578d. The reports quote session transcripts and are not committed; each drop's reason is summarised under Dropped items. Item numbers below are the retro's.
 
 ## Intent
 
