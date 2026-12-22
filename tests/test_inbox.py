@@ -1736,3 +1736,42 @@ def test_a_notices_record_round_trips_and_separates_ids_and_acks(fixture_vault):
         inbox.append_entry(
             fixture_vault, "quote", "x", Result.UNMATCHED, "manual", notice_record="r"
         )
+
+
+@pytest.mark.parametrize(
+    "doi",
+    [
+        "10.1145/a" + tail
+        for tail in (
+            "\\",
+            "\\\\",
+            "]",
+            "\\]",
+            "]\\",
+            "[b]\\",
+            "] [x:: y\\",
+            "%5C",
+            "(b)",
+        )
+    ],
+)
+def test_a_notices_record_may_end_in_any_character(fixture_vault, doi):
+    """#187: the record ends with the entry's DOI as written, and a backslash
+    there must not swallow the field after it on the line."""
+    record = f"venue record {doi}"
+    finding = inbox.append_entry(
+        fixture_vault,
+        "update-notice",
+        "smith2020",
+        Result.UNMATCHED,
+        "retracted — retraction",
+        date="2026-08-16",
+        notice_class="blocking",
+        notice_type="retraction",
+        notice_date="2024-01-02",
+        detection_date="2026-08-16",
+        notice_record=record,
+    )
+    ack = inbox.append_ack(fixture_vault, finding.id, "manual — ok", "human:eran")
+    assert inbox.load(fixture_vault) == [finding, ack]
+    assert finding.notice_record == ack.notice_record == record

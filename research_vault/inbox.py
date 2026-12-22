@@ -471,8 +471,10 @@ def append_entry(
         ("notice-class", entry.notice_class),
         ("notice-type", entry.notice_type),
         ("notice-date", entry.notice_date),
-        ("notice-record", entry.notice_record),
         ("detection-date", entry.detection_date),
+        # Last: it ends in a DOI as the entry wrote it, and one ending in `\`
+        # would escape its own `]` and swallow the field after it.
+        ("notice-record", entry.notice_record),
     ]
     queue_path, created = _prepare_append(vault)
     with queue_path.open("a", encoding="utf-8", newline="") as queue:
@@ -547,7 +549,7 @@ def append_ack(
         ("notice-class", entry.notice_class),
         ("notice-type", entry.notice_type),
         ("notice-date", entry.notice_date),
-        ("notice-record", entry.notice_record),
+        ("notice-record", entry.notice_record),  # last, as in append_entry
     ]
     queue_path, _created = _prepare_append(vault)
     with queue_path.open("a", encoding="utf-8", newline="") as queue:
