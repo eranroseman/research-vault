@@ -230,8 +230,9 @@ def registry_agency(vault_root, doi: str) -> str | None:
 
 
 def _unregistered_doi(vault_root, doi: str) -> bool:
-    """Whether doi.org itself answers that this DOI does not exist. An outage
-    is not that answer, and `registry_agency` returns None for both (#187)."""
+    """Whether doi.org itself answers that this DOI does not exist or is not
+    a valid DOI. An outage is neither answer, and `registry_agency` returns None
+    for all three (#187)."""
     try:
         status, data = webapi.get_json(
             f"https://doi.org/doiRA/{_doi_path(doi)}", vault_root
@@ -244,7 +245,7 @@ def _unregistered_doi(vault_root, doi: str) -> bool:
         and len(data) == 1
         and isinstance(data[0], dict)
         and _normalize_doi(data[0].get("DOI")) == doi
-        and data[0].get("status") == "DOI does not exist"
+        and data[0].get("status") in ("DOI does not exist", "Invalid DOI")
     )
 
 
@@ -856,7 +857,8 @@ def _check_both_records(
     vault_root, records: list[tuple[str, dict]], detection_date: str
 ) -> Outcome:
     """`check_update_notice` over each record. A carried DOI that doi.org does
-    not know has no record to read, and `preprint-doi` already reports it."""
+    not know, or calls invalid, has no record to read, and `preprint-doi`
+    already reports it."""
     legs = []
     carried = records[-1][1]
     for label, record in records:

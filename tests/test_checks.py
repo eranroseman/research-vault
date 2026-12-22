@@ -2108,7 +2108,7 @@ def test_update_notice_a_retraction_on_either_record_blocks_and_names_it(
             f"outage — update-notice service unavailable (venue record {_VENUE_DOI})",
         ),
         # doi.org itself down is an outage; only its own answer that the DOI
-        # does not exist drops the venue record.
+        # does not exist, or is no DOI, drops the venue record.
         (
             {"venue_route": webapi.ApiError("down")},
             f"outage — registry routing unavailable (venue record {_VENUE_DOI})",
@@ -2138,19 +2138,22 @@ def test_update_notice_names_the_arxiv_record_of_a_stale_version(
     )
 
 
-def _unregistered(doi):
-    return (200, [{"DOI": doi, "status": "DOI does not exist"}])
+def _unregistered(doi, status="DOI does not exist"):
+    return (200, [{"DOI": doi, "status": status}])
 
 
+# doi.org's second answer is its own for a malformed DOI: `/doiRA/foo`, read
+# live 2026-12-22.
+@pytest.mark.parametrize("status", ["DOI does not exist", "Invalid DOI"])
 @pytest.mark.parametrize(
     ("version", "result"), [("2", Result.MATCHED), (None, Result.SKIPPED)]
 )
 def test_update_notice_an_unregistered_venue_doi_adds_no_routing_outage(
-    net_vault, monkeypatch, version, result
+    net_vault, monkeypatch, version, result, status
 ):
     """#187: `preprint-doi` is that entry's finding; the arXiv record alone is
     checked."""
-    _both(monkeypatch, venue_route=_unregistered(_VENUE_DOI.upper()))
+    _both(monkeypatch, venue_route=_unregistered(_VENUE_DOI.upper(), status))
     entry = _swapped(version=version)
     assert checks.check_preprint_doi(entry).result is Result.UNMATCHED
     outcome = checks.check_update_notice(net_vault, entry, "2026-08-16")
