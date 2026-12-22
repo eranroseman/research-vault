@@ -25,8 +25,9 @@ The frontier report lists open questions, their gaps and unchanged items.
 brief --current prints each item's current decision, in checklist order, with
 where it was set: the entry, or the last amendment in the file that names the
 item, then the earlier ones. An amendment it cannot place is listed with its
-line. It reads a brief under any checklist version, skips the brief check and
-exits 0. With --json it gives {"current": [...], "unplaced": [...]}.
+line. The value of an amendment's Data line is printed beside it. The report
+reads a brief under any checklist version, skips the brief check and exits 0.
+With --json it gives {"current": [...], "unplaced": [...]}.
 
 The draft reports judge nothing, skip the mechanics and exit 0. The number
 report groups repeated numbers and every stated count and duration. The
@@ -127,6 +128,8 @@ LOOKED_UP_VERSION = (0, 3)
 ACCEPTED_VERSION = (0, 4)
 # The first version that checks a `pilot settles` entry's Source in frozen briefs.
 PILOT_SOURCE_VERSION = (0, 4, 2)
+# The first version whose amendments must say what data had been seen.
+DATA_LINE_VERSION = (0, 5)
 LOOKED_UP = re.compile(
     r"^- \S.*?: \S.* \((?!recalled,)\S.*, (\d{4}-\d{2}-\d{2})\)$", re.IGNORECASE
 )
@@ -134,6 +137,13 @@ RECALLED = re.compile(r"^- \S.*?: \S.* \(recalled, unverified\)$")
 STATUSES = ("settled", "pilot settles", "provisional")
 ENTRY_LINES = ("Decision", "Rationale", "Would change if", "Status", "Source")
 AMENDMENT_LINES = ("New decision", "Reason", "Replaces")
+# What data had been seen when an amendment was made, in order: the latest applies.
+DATA_VALUES = (
+    "none collected",
+    "pilot data seen",
+    "study data collected, not seen",
+    "study data seen",
+)
 DECISION_MAX = 400
 BRIEF_SECTIONS = ("Decisions", "Looked up", "Open items")
 HEADER_DRAFT = re.compile(r"^Draft: \S")
@@ -817,8 +827,11 @@ def amendment_items(heading: str) -> tuple[str, tuple[str, ...], str] | None:
     return day, tuple(dict.fromkeys(re.findall(ITEM_ID, named))), title
 
 
-def amendment_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -> None:
-    """`## Amendments`: each block a dated heading and the three labelled lines."""
+def amendment_defects(
+    add: Adder, lines: Sequence[str], span: tuple[int, int], *, require_data: bool
+) -> None:
+    """`## Amendments`: each block a dated heading, the three labelled lines and
+    the Data line, which only `require_data` makes compulsory."""
     start, end = span
     for number, heading, body in blocks_of(add, lines, start, end):
         named = amendment_items(heading)
@@ -835,14 +848,31 @@ def amendment_defects(add: Adder, lines: Sequence[str], span: tuple[int, int]) -
                 f"amendment date {day} is not a calendar day",
                 "amendment-heading",
             )
-        labelled_lines(
+        has_data = any(line.startswith("- Data:") for _, line in body)
+        values = labelled_lines(
             add,
             body,
-            AMENDMENT_LINES,
+            (*AMENDMENT_LINES, "Data") if has_data else AMENDMENT_LINES,
             f"amendment at line {number}",
             ("amendment-extra-line", "amendment-lines"),
             None,
         )
+        if has_data:
+            data_line, value = values["Data"]
+            if value not in DATA_VALUES:
+                add(
+                    data_line,
+                    f"amendment at line {number}: Data must be one of "
+                    f"{'; '.join(DATA_VALUES)}; found {value!r}",
+                    "amendment-data",
+                )
+        elif require_data:
+            add(
+                number,
+                f"amendment at line {number}: no `- Data:` line saying what data had "
+                "been collected or seen",
+                "amendment-data-missing",
+            )
 
 
 def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
@@ -860,6 +890,9 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
     status = header_defects(add, header)
     version = _checklist_version(header)
     frozen = status is not None and status.group(1).startswith("frozen")
+    require_data = version is not None and not _older_than_shape(
+        version, DATA_LINE_VERSION
+    )
     if frozen and version is not None and _older_than_shape(version):
         print(
             f"{path}: brief frozen under checklist {version}; "
@@ -867,7 +900,9 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
             file=sys.stderr,
         )
         if "Amendments" in by_name:
-            amendment_defects(add, lines, by_name["Amendments"])
+            amendment_defects(
+                add, lines, by_name["Amendments"], require_data=require_data
+            )
         return defects
     for name, start, _ in sections:
         if name not in BRIEF_SECTIONS and name != "Amendments":
@@ -924,7 +959,7 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
                 item_id,
             )
     if "Amendments" in by_name:
-        amendment_defects(add, lines, by_name["Amendments"])
+        amendment_defects(add, lines, by_name["Amendments"], require_data=require_data)
     return defects
 
 
@@ -3022,8 +3057,6 @@ def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
             continue
         for number, heading, body in blocks_of(discard, lines, start, end):
             day, named, title = amendment_items(heading) or ("", (), "")
-            if not named or not placeable.issuperset(named):
-                unplaced.append({"line": number, "heading": heading})
             values = labelled_lines(
                 discard,
                 body,
@@ -3032,13 +3065,20 @@ def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
                 ("amendment-extra-line", "amendment-lines"),
                 None,
             )
+            data = values.get("Data", (0, ""))[1] or None
+            if not named or not placeable.issuperset(named):
+                unplaced.append({"line": number, "heading": heading, "data": data})
             for item_id in placeable.intersection(named):
                 earlier = []
                 if item_id in rows and rows[item_id]["set_by"]["kind"] == "amendment":
                     last = rows[item_id]["set_by"]
                     earlier = [
                         *rows[item_id]["earlier"],
-                        {"date": last["date"], "line": last["line"]},
+                        {
+                            "date": last["date"],
+                            "line": last["line"],
+                            "data": rows[item_id]["data"],
+                        },
                     ]
                 rows[item_id] = {
                     "item": item_id,
@@ -3051,7 +3091,7 @@ def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
                         "title": title,
                     },
                     "earlier": earlier,
-                    "data": None,
+                    "data": data,
                 }
     return {
         "current": [rows[item_id] for item_id in sorted(rows, key=item_key)],
@@ -3060,6 +3100,9 @@ def current_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
 
 
 def render_current(report: dict) -> list[str]:
+    def data(row: dict) -> str:
+        return f"; data: {row['data']}" if row["data"] else ""
+
     out = []
     for row in report["current"]:
         out.append(f"{row['item']}: {row['decision'] or '(none stated)'}")
@@ -3067,13 +3110,17 @@ def render_current(report: dict) -> list[str]:
         source = "the entry"
         if by["kind"] == "amendment":
             source = f"the amendment of {by['date']}, {by['title']}"
-        out.append(f"  set by {source} (line {by['line']})")
+        out.append(f"  set by {source} (line {by['line']}){data(row)}")
         if row["earlier"]:
-            earlier = (f"{e['date']} (line {e['line']})" for e in row["earlier"])
+            earlier = (
+                f"{e['date']} (line {e['line']}{data(e)})" for e in row["earlier"]
+            )
             out.append("  earlier: " + "; ".join(earlier))
     if report["unplaced"]:
         out.append("Unplaced amendments:")
-        out += [f"  line {u['line']}: {u['heading']}" for u in report["unplaced"]]
+        out += [
+            f"  line {u['line']}: {u['heading']}{data(u)}" for u in report["unplaced"]
+        ]
     return out
 
 

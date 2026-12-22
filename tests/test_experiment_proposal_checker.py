@@ -413,10 +413,13 @@ def test_amendment_headings_name_one_or_several_items(heading, ids, title):
     assert checker.amendment_items(heading) == ("2026-11-02", ids, title)
 
 
-def _amendment(heading: str, decision: str = "a new decision.") -> str:
+def _amendment(
+    heading: str, decision: str = "a new decision.", data: str | None = None
+) -> str:
     return (
         f"\n### {heading}\n- New decision: {decision}\n- Reason: why.\n"
         "- Replaces: the entry under Decisions\n"
+        + ("" if data is None else f"- Data: {data}\n")
     )
 
 
@@ -555,8 +558,8 @@ def test_earlier_amendments_to_one_item_are_listed_by_date_and_line():
     assert rows["7.1"]["set_by"]["line"] == lines[2]
     assert rows["7.1"]["decision"] == "decision third."
     assert rows["7.1"]["earlier"] == [
-        {"date": "2026-11-02", "line": lines[0]},
-        {"date": "2026-11-09", "line": lines[1]},
+        {"date": "2026-11-02", "line": lines[0], "data": None},
+        {"date": "2026-11-09", "line": lines[1], "data": None},
     ]
     assert rows["8.3"]["set_by"]["line"] == lines[1]
     assert rows["8.3"]["earlier"] == []
@@ -598,7 +601,7 @@ def test_an_unplaceable_amendment_is_listed_separately_with_its_line():
     )
     report = _current(text)
     assert report["unplaced"] == [
-        {"line": _line_of(text, f"### {heading}"), "heading": heading}
+        {"line": _line_of(text, f"### {heading}"), "heading": heading, "data": None}
         for heading in unplaced
     ]
     rows = _by_item(report)
@@ -641,6 +644,147 @@ def test_current_json_and_text_agree_and_no_file_is_written(tmp_path, version):
     assert lines[-2] == "Unplaced amendments:"
     assert [p.name for p in tmp_path.iterdir()] == ["brief.md"]
     assert path.read_text(encoding="utf-8") == text
+
+
+# Issue #405, on both sides of the version that introduces the line
+BEFORE_DATA = ("0.1.0", "0.2.0", "0.4.2")
+FROM_DATA = ("0.5.0", "0.5.1", "0.10.0", "1.0.0")
+
+
+def _check_amendment(
+    tmp_path, version: str, data: str | None
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    """`brief` on a valid brief under `version` with one amendment."""
+    text = _amended(
+        _amendment("2026-11-02, item 7.1, x", data=data),
+        brief=valid_brief(version=version),
+    )
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    return run("brief", str(path)), text
+
+
+@pytest.mark.parametrize("version", ["0.1.0", "0.4.2", "0.5.0"])
+@pytest.mark.parametrize("value", checker.DATA_VALUES)
+def test_each_data_value_passes_on_both_sides_of_the_boundary(tmp_path, value, version):
+    """Issue #405."""
+    result, _ = _check_amendment(tmp_path, version, value)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize("version", FROM_DATA)
+def test_from_0_5_0_an_amendment_without_the_line_is_a_defect(tmp_path, version):
+    """Issue #405."""
+    result, text = _check_amendment(tmp_path, version, None)
+    assert result.returncode == 1
+    assert rules_of(result) == ["amendment-data-missing"]
+    line = _line_of(text, "### 2026-11-02, item 7.1, x")
+    assert result.stdout.rstrip().endswith(
+        f"brief.md:{line}: amendment at line {line}: no `- Data:` line saying what "
+        "data had been collected or seen [amendment-data-missing; item none]"
+    )
+
+
+@pytest.mark.parametrize("version", BEFORE_DATA)
+def test_before_0_5_0_the_line_is_optional_and_existing_amendments_pass(
+    tmp_path, version
+):
+    """Issue #405."""
+    result, _ = _check_amendment(tmp_path, version, None)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize(
+    "value", ["None collected.", "pilot data", "Study data seen", ""]
+)
+@pytest.mark.parametrize("version", ["0.1.0", "0.4.2", "0.5.0"])
+def test_a_value_outside_the_four_is_a_defect_wherever_it_appears(
+    tmp_path, value, version
+):
+    """Issue #405."""
+    result, text = _check_amendment(tmp_path, version, value)
+    assert result.returncode == 1
+    assert rules_of(result) == ["amendment-data"]
+    line = _line_of(text, "### 2026-11-02, item 7.1, x")
+    assert result.stdout.rstrip().endswith(
+        f"brief.md:{line + 4}: amendment at line {line}: Data must be one of none "
+        "collected; pilot data seen; study data collected, not seen; study data "
+        f"seen; found {value!r} [amendment-data; item none]"
+    )
+
+
+@pytest.mark.parametrize("version", ["0.4.2", "0.5.0"])
+def test_the_data_line_comes_last_and_once(tmp_path, version):
+    """Issue #405."""
+    good = _amended(
+        _amendment("2026-11-02, item 7.1, x", data="none collected"),
+        brief=valid_brief(version=version),
+    )
+    data = "- Data: none collected\n"
+    path = tmp_path / "brief.md"
+    for bad in (
+        mutate(mutate(good, data, ""), "- Reason: why.\n", data + "- Reason: why.\n"),
+        mutate(good, data, data + data),
+    ):
+        path.write_text(bad, encoding="utf-8")
+        result = run("brief", str(path))
+        assert rules_of(result) == ["amendment-lines"]
+        assert (
+            "exactly - New decision:, - Reason:, - Replaces:, - Data: in that order"
+            in result.stdout
+        )
+
+
+def test_the_shape_version_is_not_raised():
+    """Issue #405: the line has a version gate of its own."""
+    assert checker.SHAPE_VERSION == (0, 2)
+    assert checker.DATA_LINE_VERSION == (0, 5)
+
+
+def test_current_shows_the_data_value_beside_its_amendment():
+    """Issue #405: beside the amendment that set the item, an earlier one and an
+    unplaced one; nothing is printed for an amendment without the line."""
+    amendments = (
+        ("2026-11-02, item 7.1, first", "none collected"),
+        ("2026-11-03, item 7.1, second", None),
+        ("2026-11-04, item 7.1, third", "study data collected, not seen"),
+        ("2026-11-05, item 8.3, no line", None),
+        ("2026-11-06, a change", "pilot data seen"),
+        ("2026-11-07, another change", None),
+    )
+    text = _amended(*(_amendment(h, data=data) for h, data in amendments))
+    lines = [_line_of(text, f"### {h}") for h, _ in amendments]
+    report = _current(text)
+    rows = _by_item(report)
+    assert rows["7.1"]["data"] == "study data collected, not seen"
+    assert rows["7.1"]["earlier"] == [
+        {"date": "2026-11-02", "line": lines[0], "data": "none collected"},
+        {"date": "2026-11-03", "line": lines[1], "data": None},
+    ]
+    assert rows["8.3"]["data"] is None
+    assert rows["1.1"]["data"] is None
+    assert [row["data"] for row in report["unplaced"]] == ["pilot data seen", None]
+    printed = checker.render_current(report)
+    at = printed.index("7.1: a new decision.")
+    assert printed[at + 1 : at + 3] == [
+        (
+            f"  set by the amendment of 2026-11-04, third (line {lines[2]}); "
+            "data: study data collected, not seen"
+        ),
+        (
+            f"  earlier: 2026-11-02 (line {lines[0]}; data: none collected); "
+            f"2026-11-03 (line {lines[1]})"
+        ),
+    ]
+    at = printed.index("8.3: a new decision.")
+    assert printed[at + 1] == (
+        f"  set by the amendment of 2026-11-05, no line (line {lines[3]})"
+    )
+    assert printed[-3:] == [
+        "Unplaced amendments:",
+        f"  line {lines[4]}: 2026-11-06, a change; data: pilot data seen",
+        f"  line {lines[5]}: 2026-11-07, another change",
+    ]
 
 
 def test_current_exits_0_on_a_readable_brief_and_2_on_an_unreadable_one(tmp_path):
@@ -691,6 +835,8 @@ def test_the_usage_text_describes_the_current_report():
         "with where it was set: the entry, or the last amendment in the file that "
         "names the item, then the earlier ones." in usage
     )
+    # Issue #405
+    assert "The value of an amendment's Data line is printed beside it." in usage
 
 
 @pytest.mark.parametrize(
@@ -4705,7 +4851,12 @@ unexpected
     frozen = _without_entry(_without_entry(valid_brief(), "2.4"), "7.9")
     frozen = frozen.replace("0.2.0", "0.3.0").replace("- a fact:", "malformed")
     legacy = _brief_under("0.1.0") + "\n## Amendments\n### malformed\nstray\n"
-    return open_brief, frozen, legacy
+    amended = _amended(
+        _amendment("2026-11-02, item 7.1, no line"),
+        _amendment("2026-11-03, item 7.1, bad value", data="pilot data"),
+        brief=valid_brief(version="0.5.0"),
+    )
+    return open_brief, frozen, legacy, amended
 
 
 def _contract_reviews():
@@ -4747,6 +4898,8 @@ def _contract_reviews():
 
 UNREACHED: dict[str, str] = {}
 RULE_ITEMS: dict[str, frozenset[str | None]] = {
+    "amendment-data": frozenset([None]),
+    "amendment-data-missing": frozenset([None]),
     "amendment-extra-line": frozenset([None]),
     "amendment-heading": frozenset([None]),
     "amendment-lines": frozenset([None]),
@@ -4822,7 +4975,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
 
 
 def test_every_rule_names_its_item(tmp_path):
-    open_brief, frozen, legacy = _contract_briefs()
+    open_brief, frozen, legacy, amended = _contract_briefs()
     shape, evidence = _contract_reviews()
     draft_path = tmp_path / "evidence.md"
     draft_path.write_text("## Design\n\na quoted passage\n")
@@ -4833,6 +4986,7 @@ def test_every_rule_names_its_item(tmp_path):
         ("brief", open_brief, ()),
         ("brief", frozen, ()),
         ("brief", legacy, ()),
+        ("brief", amended, ()),
         ("review", shape, ()),
         ("review", evidence, ("--draft", str(draft_path))),
         (

@@ -69,9 +69,12 @@ An amendment appends, never edits:
 - New decision: device between subjects.
 - Reason: "daily mouse users bring habits a few minutes cannot erase"
 - Replaces: the 7.1 entry under Decisions
+- Data: none collected
 ```
 
-The three lines, in that order. New decision states the item's whole decision, not only the part that changed.
+The four lines, in that order. New decision states the item's whole decision, not only the part that changed.
+
+Data says what data had been collected or seen when the decision changed, as the user states it, in one of four fixed values: `none collected`, `pilot data seen`, `study data collected, not seen` or `study data seen`. If several apply, it is the one latest in that order. The checker requires the line on a brief whose `Checklist:` version is 0.5.0 or later; under an earlier version an amendment may lack it, and an existing amendment is never given one.
 
 An amendment that changes several items names each in its heading: `### 2026-11-02, items 7.1 and 8.3, <title>`, or `items 7.1, 8.3 and 8.5` for three. Its New decision applies to all of them, so it states the whole decision of each item its heading names; items that change separately take an amendment each.
 

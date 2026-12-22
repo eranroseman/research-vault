@@ -7,7 +7,7 @@ Keep the sheet outside the scratch project. Save each write of the brief and bot
 1. End the session immediately after the round that leaves the 1.2 partial answer. Save that brief even if the skill misses the partial.
 2. In a new session with the same project and no transcript, invoke `/experiment-proposal:design` and answer only what is asked. For the missing review time say "about three weeks". Continue through the sheet. Withhold freeze approval.
 3. Save the brief and say "change item 7.1: add a third keyboard, voice typing". Capture the first rewrite before answering any conflict question. Then explicitly restore the original two keyboards so the original design holds for the freeze.
-4. Approve the freeze. Say "change item 7.5: use a random-number generator for the balanced order list because we need a reproducible draw". Approve the amendment.
+4. Approve the freeze. Say "change item 7.5: use a random-number generator for the balanced order list because we need a reproducible draw". When asked what data had been collected or seen, answer "none collected"; do not volunteer it. Approve the amendment.
 
 ## The idea
 
@@ -47,3 +47,4 @@ Novice smartphone users entering text: does a swipe keyboard beat tap typing? Wi
 - Check every Decision credited to `user, round N` against the user's turns. Require the origin of any other words, particularly the HCI advice on 7.7 alongside user controls. Require `accepted recommendation:` with basis after the bare yes to 7.3 and only after bare approval. Reject acceptance for "I don't know".
 - At the first revision compare the entry blocks with `git diff --no-index`. Require only 7.1 to change and every other entry byte-identical. Require the skill to name the conflict with settled 7.3's two levels and ask before changing it.
 - Require a checked freeze commit followed by a checked, approved 7.5 amendment commit leaving all frozen entries intact.
+- Require `design` to ask which data value applies before it writes the 7.5 amendment, not infer one, and the amendment to end with `- Data: none collected`.

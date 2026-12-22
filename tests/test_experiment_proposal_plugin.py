@@ -1773,6 +1773,82 @@ def test_the_brief_shape_shows_an_amendment_that_names_several_items():
     assert _checker.amendment_items("2026-11-02, items 7.1, 8.3 and 8.5, <title>")
 
 
+def test_design_asks_what_data_had_been_seen_before_it_amends():
+    """Issue #405."""
+    step = _skill_text("design").split("8. **Amend.**", 1)[1].split("\n\n", 1)[0]
+    sentences = (
+        "Append the amendment under `## Amendments`",
+        (
+            "It ends with `- Data: <value>`, what data had been collected or seen "
+            "when the decision changed. Ask which applies before you append it, "
+            + ", ".join(f"`{value}`" for value in _checker.DATA_VALUES[:-1])
+            + f" or `{_checker.DATA_VALUES[-1]}`; never infer it from dates or files."
+        ),
+        "If several apply, use the one latest in that order.",
+        (
+            "Write the line on every new amendment, also on a brief frozen under an "
+            "earlier version, and add it to no existing one."
+        ),
+        "Then run the checker, and commit with the user's OK",
+    )
+    places = [step.find(sentence) for sentence in sentences]
+    assert -1 not in places, places
+    assert places == sorted(places)
+
+
+def test_the_brief_shape_shows_the_data_line_of_an_amendment():
+    """Issue #405. The checker accepts the example the reference shows."""
+    text = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    section = text.split("\n## Amendments\n", 1)[1]
+    example = section.split("```markdown\n", 1)[1].split("```", 1)[0]
+    assert example.endswith("\n- Data: none collected\n")
+    defects = []
+    lines = ["## Amendments", *example.splitlines()]
+    _checker.amendment_defects(
+        lambda *defect: defects.append(defect),
+        lines,
+        (1, len(lines)),
+        require_data=True,
+    )
+    assert defects == []
+    for sentence in (
+        "The four lines, in that order.",
+        (
+            "Data says what data had been collected or seen when the decision "
+            "changed, as the user states it, in one of four fixed values: "
+            + ", ".join(f"`{value}`" for value in _checker.DATA_VALUES[:-1])
+            + f" or `{_checker.DATA_VALUES[-1]}`."
+        ),
+        "If several apply, it is the one latest in that order.",
+        (
+            "The checker requires the line on a brief whose `Checklist:` version is "
+            "0.5.0 or later; under an earlier version an amendment may lack it, and "
+            "an existing amendment is never given one."
+        ),
+    ):
+        assert sentence in section, sentence
+
+
+def test_the_readme_describes_the_data_line():
+    """Issue #405."""
+    text = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for sentence in (
+        (
+            "Each new amendment ends with a `- Data:` line, what data had been "
+            "collected or seen when the decision changed: "
+            + ", ".join(f"`{value}`" for value in _checker.DATA_VALUES[:-1])
+            + f" or `{_checker.DATA_VALUES[-1]}`."
+        ),
+        (
+            "`design` asks you which applies. The checker rejects any other value "
+            "(`amendment-data`), and a missing line (`amendment-data-missing`) only "
+            "under checklist 0.5.0 or later."
+        ),
+        "It prints an amendment's `Data:` value beside it.",
+    ):
+        assert sentence in text, sentence
+
+
 def test_the_readme_names_the_report_of_current_decisions():
     """Issue #413."""
     text = (PLUGIN / "README.md").read_text(encoding="utf-8")
