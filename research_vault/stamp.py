@@ -3,8 +3,8 @@
 `structure.check_note_frontmatter` only reports a missing/mismatched `type`;
 this module repairs the mechanical half of that finding. It is purely
 additive and fully determined only — it never overrides an existing `type`,
-never guesses at ambiguous folders, and never touches a frontmatter block it
-cannot parse. Two shapes are stamped:
+never guesses at ambiguous folders, and never touches a frontmatter block
+the OKF reader cannot read. Two shapes are stamped:
 
 - No frontmatter delimiter at all (a bare capture): folder derivation
   (`structure.expected_type`), falling back to the recorded `inbox/`
@@ -14,29 +14,23 @@ cannot parse. Two shapes are stamped:
 - A parseable block whose `type` is missing as the structure check reads it
   (`frontmatter.okf_type` over `frontmatter.read_okf`: absent, or a value
   OKF rule 2's `not value` test reads as missing — a blank `type:`, `null`,
-  `~`, `false`, `0`, `[]` — whose line is replaced, never a second added),
+  `~`, `false`, `0`, `[]` — whose value is replaced, never a second added),
   with `structure.expected_type` deriving one (the fleeting fallback
   does *not* apply here — a file that already carries hand-written
   frontmatter keys but no `type` is ambiguous, not a bare capture) — insert
-  `type` as the first key. Every other value is preserved, checked by
-  reading the stamped block back; the block's formatting may be re-emitted
-  (`title: x` as `title: "x"`). The body is kept byte-for-byte, and so is
-  the file's line-ending style (CRLF is never flattened to LF).
+  `type` as the first key. Either way the edit is textual, placed by the
+  composed YAML node (`frontmatter.write_okf_type`): every other byte of the
+  note is kept, line endings included.
 
 Everything else is reported, never edited: a human decides those. Each
 reported path carries a reason — `"symlink"` (the path itself is a symlink;
 writing through it could escape the vault boundary), `"unparseable"`
-(frontmatter the flat parser or `frontmatter.read_okf` refuses; a block
-hidden behind a BOM or blank lines, or delimited by lone CRs, in a folder
-that derives a type, where a stamp would stack a second block; a block
-the two read with different keys — a duplicate top-level key, which a
-plain `{"type": derived, **data}` spread would otherwise collapse to
-last-write-wins, a key YAML reads as other than its text, or a quoted
-value that runs onto a line the flat parser takes for a key; or a block
-whose stamped form does not read back under `frontmatter.read_okf` as
-exactly `{type, **data}`, types included: values the flat view would drift,
-such as `draft: true`, `010`, `[a, b]`, a single-quoted value or a trailing
-comment), `"outage"` (the file could
+(frontmatter `frontmatter.read_okf` refuses, a duplicate key among it; a
+block hidden behind a BOM or blank lines, or delimited by lone CRs, in a
+folder that derives a type, where a stamp would stack a second block; or a
+block whose stamped form does not read back as exactly `{type, **data}`,
+types included at every level: a shape the edit does not fit, such as an
+alias elsewhere to an anchor on the replaced value), `"outage"` (the file could
 not be read at all), `"not-utf-8"` (the file is not UTF-8, so no
 frontmatter could be parsed from it), `"unwritable"` (the stamp could not
 be written back, #174),
@@ -104,8 +98,9 @@ def _reads_back(stamped: str, derived: str, okf_data: dict) -> bool:
         reparsed, _ = frontmatter.read_okf(_universal(stamped))
     except frontmatter.FrontmatterError:
         return False
-    rest = {key: value for key, value in okf_data.items() if key != "type"}
-    return _same(reparsed, {"type": derived, **rest})
+    if reparsed.pop("type", None) != derived:
+        return False
+    return _same(reparsed, {k: v for k, v in okf_data.items() if k != "type"})
 
 
 def _candidate_paths(vault: Path, paths):
@@ -150,11 +145,10 @@ def stamp_text(relative: str, text: str) -> tuple[str | None, str | None]:
     universal = _universal(text)
     try:
         # "Type missing" is decided by the structure check's own reader and
-        # test, over the universal-newline text it reads, never by the flat
-        # parser's view, so stamp never adds a type the check reads as
-        # present. A missing PyYAML is not content: it propagates.
+        # test, over the universal-newline text it reads, so stamp never
+        # adds a type the check reads as present. A missing PyYAML is not
+        # content: it propagates.
         okf_data, _ = frontmatter.read_okf(universal)
-        data, body = frontmatter.parse(text)
     except frontmatter.FrontmatterError:
         return None, "unparseable"
     if frontmatter.okf_type(okf_data):
@@ -168,25 +162,11 @@ def stamp_text(relative: str, text: str) -> tuple[str | None, str | None]:
         # fleeting fallback (see module docstring).
         return None, "no-type"
 
-    # The insert rewrites the block from the flat parser's view,
-    # so that view must have the keys the OKF reader reads, in order.
-    # Otherwise the rewrite drops or invents a key: a repeated key
-    # (a plain spread collapses it to last-write-wins), a key YAML
-    # reads as other than its text (`yes`, `1`, `.nan`, a quoted
-    # `"type"`), or a double-quoted value that runs onto a line the
-    # flat parser takes for a key (`a: "x` / `a: y"`).
-    keys = [key for key, _value in frontmatter._mapping_items(data)]
-    if keys != list(okf_data):
-        return None, "unparseable"
-    rest = {k: v for k, v in frontmatter._mapping_items(data) if k != "type"}
     try:
-        block = frontmatter.serialize({"type": derived, **rest})
+        stamped = frontmatter.write_okf_type(text, derived)
     except frontmatter.FrontmatterError:
-        return None, "unparseable"  # a tab: no scalar this emitter writes
-    if events._first_line_ending(text) == "\r\n":
-        block = block.replace("\n", "\r\n")
-    stamped = block + body
-    # With the keys agreeing, a value can still re-emit as another one.
+        # Lone CRs end the block elsewhere than the check reads it ending.
+        return None, "unparseable"
     if not _reads_back(stamped, derived, okf_data):
         return None, "unparseable"
     return stamped, None

@@ -36,7 +36,7 @@ def test_reports_unparseable_and_underived(tmp_path):
     (tmp_path / "inbox").mkdir(parents=True)
     (tmp_path / "system").mkdir(parents=True)
     bad = tmp_path / "inbox" / "broken.md"
-    bad.write_text("---\n  bad: nested\n---\ntext\n")
+    bad.write_text("---\n  bad: [nested\n---\ntext\n")
     loose = tmp_path / "system" / "note.md"
     loose.write_text("no type derivable here\n")
     stamped, reported = stamp.stamp_types(tmp_path)
@@ -45,7 +45,7 @@ def test_reports_unparseable_and_underived(tmp_path):
         ("inbox/broken.md", "unparseable"),
         ("system/note.md", "no-type"),
     ]
-    assert bad.read_text().startswith("---\n  bad: nested")  # untouched
+    assert bad.read_text().startswith("---\n  bad: [nested")  # untouched
 
 
 def test_reports_duplicate_key_frontmatter_instead_of_collapsing(tmp_path):
@@ -124,7 +124,7 @@ def test_every_skip_is_a_pass_over_not_the_end_of_the_walk(tmp_path):
     inbox.mkdir()
     (inbox / "a-dir.md").mkdir()
     (inbox / "b-link.md").symlink_to(tmp_path / "nowhere.md")
-    (inbox / "c-bad.md").write_text("---\n  bad: nested\n---\ntext\n")
+    (inbox / "c-bad.md").write_text("---\n  bad: [nested\n---\ntext\n")
     (tmp_path / "literature").mkdir()
     (tmp_path / "literature" / "dup.md").write_text(
         '---\ntags: "a"\ntags: "b"\n---\ntext\n'
@@ -266,7 +266,7 @@ def test_stamp_replaces_a_null_type_line_rather_than_adding_a_second(tmp_path):
     stamped, reported = stamp.stamp_types(tmp_path)
     assert stamped == ["literature/x.md"]
     assert reported == []
-    assert note.read_text() == '---\ntype: "literature"\ntitle: "x"\n---\nbody\n'
+    assert note.read_text() == '---\ntype: "literature"\ntitle: x\n---\nbody\n'
 
 
 def test_stamp_replaces_a_blank_type_line_and_never_raises_on_its_value(tmp_path):
@@ -279,52 +279,38 @@ def test_stamp_replaces_a_blank_type_line_and_never_raises_on_its_value(tmp_path
     stamped, reported = stamp.stamp_types(tmp_path)
     assert stamped == ["literature/x.md"]
     assert reported == []
-    assert note.read_text() == '---\ntype: "literature"\ntitle: "x"\n---\nbody\n'
+    assert note.read_text() == '---\ntype: "literature"\ntitle: x\n---\nbody\n'
 
 
 @pytest.mark.parametrize(
     "before",
     [
-        # The flat parser refuses it before anything is stamped.
-        pytest.param("---\nmeta:\n  nested: 1\n---\nbody\n", id="flat-parser-refuses"),
-        # The flat parser reads `[a` as a key; the OKF reader that decides
-        # whether a type is missing refuses the block.
         pytest.param("---\n[a: 1\n---\nbody\n", id="okf-reader-refuses"),
-        # The flat parser reads `!!int abc` as text; the OKF reader's int
-        # constructor raises a plain ValueError, which is content.
+        # The int constructor raises a plain ValueError, which is content.
         pytest.param(
             "---\ntitle: !!int abc\n---\nbody\n", id="okf-constructor-refuses"
         ),
-        # The rest are blocks both readers accept but read with different
-        # keys: the insert rewrites the block from the flat view, so it
-        # would rewrite a block the OKF reader reads otherwise.
-        # A quoted key keeps its quotes in the flat view: `"type"`, not `type`.
-        pytest.param('---\n"type": null\n---\nbody\n', id="quoted-type-key"),
-        # `yes` is the bool key True to YAML.
-        pytest.param("---\nyes: 1\n---\nbody\n", id="bool-key"),
-        # A double-quoted value continues onto a line the flat parser takes
-        # for a key: a repeated `a` (YAML reads one, 'x a: y'), and a `type`
-        # (YAML reads no type, and 'a type: b' as the title).
-        pytest.param('---\na: "x\na: y"\n---\nbody\n', id="continuation-repeats-a-key"),
+        # The rest read as YAML, but the edit does not carry them over: an
+        # alias to the anchor on the replaced value, and lone CRs that end
+        # the block where the raw text does not.
         pytest.param(
-            '---\ntitle: "a\ntype: b"\n---\nbody\n', id="continuation-reads-as-type"
+            "---\ntype: &a null\nb: *a\n---\nbody\n", id="alias-to-the-null-type"
         ),
-        # The keys agree, but the stamped block does not read back: the flat
-        # parser reads `{}` as `{"": ""}`, which re-emits as `{: ""}`.
-        pytest.param("---\nmeta: {}\n---\nbody\n", id="stamped-block-unreadable"),
+        pytest.param(
+            "---\ntitle: x\r---\rbody\n---\nmore\n", id="lone-cr-closes-the-block"
+        ),
     ],
 )
 def test_stamp_reports_a_block_whose_insert_does_not_round_trip(tmp_path, before):
-    """A block the stamped rewrite would not carry over as the OKF reader
-    reads it is reported `unparseable`, never written: one the flat parser
-    or the OKF reader refuses, or one the two read with different keys."""
+    """A block the stamped edit would not carry over as the OKF reader
+    reads it is reported `unparseable`, never written."""
     (tmp_path / "literature").mkdir()
     note = tmp_path / "literature" / "x.md"
-    note.write_text(before)
+    note.write_bytes(before.encode())
     stamped, reported = stamp.stamp_types(tmp_path)
     assert stamped == []
     assert reported == [("literature/x.md", "unparseable")]
-    assert note.read_text() == before
+    assert note.read_bytes() == before.encode()
 
 
 @pytest.mark.parametrize("value", ["false", "off", "0", "[]"])
@@ -339,7 +325,7 @@ def test_stamp_replaces_every_type_the_structure_check_reads_as_missing(
     (finding,) = structure.check_note_frontmatter(tmp_path, note)
     assert finding.reason == "schema-violation — missing type (OKF §11 rule 2)"
     assert stamp.stamp_types(tmp_path) == (["literature/x.md"], [])
-    assert note.read_text() == '---\ntype: "literature"\ntitle: "x"\n---\nbody\n'
+    assert note.read_text() == '---\ntype: "literature"\ntitle: x\n---\nbody\n'
     (finding,) = structure.check_note_frontmatter(tmp_path, note)
     assert finding.result is Result.MATCHED
 
@@ -440,12 +426,16 @@ def _assert_reported(tmp_path, before: str) -> None:
     assert note.read_bytes() == before.encode("utf-8")
 
 
+def test_stamp_reports_an_integer_over_the_digit_limit(tmp_path):
+    _assert_reported(tmp_path, "---\nn: " + "9" * 5000 + "\n---\nbody\n")
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
 @pytest.mark.parametrize(
     "line",
     [
         pytest.param('title: "a\tb"', id="tab"),
         pytest.param('title: "a\\tb"', id="escaped-tab"),
-        pytest.param("n: " + "9" * 5000, id="integer-over-the-digit-limit"),
         pytest.param("draft: true", id="boolean"),
         pytest.param("n: 010", id="octal"),
         pytest.param("q: 'x'", id="single-quoted"),
@@ -453,10 +443,52 @@ def _assert_reported(tmp_path, before: str) -> None:
         pytest.param("tags: [a, b]", id="flow-list"),
         pytest.param('tags:\n  - "a\n  - b"', id="multi-line-item"),
         pytest.param("meta: {a: true}", id="nested-boolean"),
+        pytest.param("meta:\n  nested: 1", id="nested-map"),
+        pytest.param("author:\n- name: A\n  affiliation: [B, C]", id="pandoc-author"),
+        pytest.param("yes: 1", id="bool-key"),
+        pytest.param('a: "x\na: y"', id="continuation-repeats-a-key"),
+        pytest.param('title: "a\ntype: b"', id="continuation-reads-as-type"),
+        pytest.param("meta: {}", id="empty-map"),
+        pytest.param("self: &x [*x, .nan]", id="cycle-and-nan"),
+        pytest.param("\u00e9\U0001f600: 1", id="astral-key"),
     ],
 )
-def test_stamp_reports_a_block_it_would_not_carry_over_exactly(tmp_path, line):
-    _assert_reported(tmp_path, f"---\n{line}\n---\nbody\n")
+def test_the_inserted_type_line_leaves_every_other_byte_as_it_was(line, newline):
+    """Blocks the flat view would drift or refuse (#245, #265) are stamped
+    by editing the text: one `type` line, and nothing else changes."""
+    block = f"---\n{line}\n---\nbody\n".replace("\n", newline)
+    stamped = f'---\ntype: "literature"\n{line}\n---\nbody\n'.replace("\n", newline)
+    assert stamp.stamp_text("literature/x.md", block) == (stamped, None)
+
+
+@pytest.mark.parametrize(
+    ("block", "stamped"),
+    [
+        # An indented mapping keeps its own column; a comment stays on top.
+        ("# c\n\n  a: 1", '# c\n\n  type: "literature"\n  a: 1'),
+        ("{a: 1, b: [2]}", '{type: "literature", a: 1, b: [2]}'),
+        ("", 'type: "literature"\n'),
+        ("# only a comment", 'type: "literature"\n# only a comment'),
+        # A missing value is spliced where it stands.
+        ("a: 1\ntype:\nb: 2", 'a: 1\ntype: "literature"\nb: 2'),
+        ("a: 1\ntype:   # later\nb: 2", 'a: 1\ntype: "literature"   # later\nb: 2'),
+        ("type: ~ # c", 'type: "literature" # c'),
+        ("type: |\n\nb: 2", 'type: "literature"\n\nb: 2'),
+        ('"type": null', '"type": "literature"'),
+        ("{a: 1, type: null}", '{a: 1, type: "literature"}'),
+    ],
+)
+@pytest.mark.parametrize("libyaml", [True, False])
+def test_the_type_is_placed_by_the_composed_node(monkeypatch, libyaml, block, stamped):
+    import yaml
+
+    if not libyaml:
+        monkeypatch.setattr(frontmatter, "_LOADER", None)
+        monkeypatch.setattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    assert stamp.stamp_text("literature/x.md", f"---\n{block}\n---\nbody\n") == (
+        f"---\n{stamped}\n---\nbody\n",
+        None,
+    )
 
 
 def test_a_stamped_block_reads_back_as_the_type_and_the_notes_own_values():

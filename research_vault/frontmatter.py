@@ -2,6 +2,7 @@
 
 import re
 import sys
+from typing import Literal
 
 
 class FrontmatterError(ValueError):
@@ -310,23 +311,20 @@ def _refuse_deep_nesting(block: str, loader) -> None:
             depth -= 1
 
 
-def read_okf(text: str) -> tuple[dict, str]:
-    """OKF §11's reader: YAML frontmatter as the reference implementation reads it.
-
-    Returns ``({}, text)`` for a file with no block and ``({}, body)`` for an
-    empty block (document.py:71-75). A non-mapping block, a duplicate key, an
-    unhashable key, a custom tag, a value its constructor cannot build
-    (``!!int abc``), nesting past the recursion limit and any YAML syntax
-    fault are ``FrontmatterError``; a missing PyYAML is ``DependencyMissingError``.
-    """
+def _split_block(text: str) -> tuple[int, str, str] | None:
+    """``(offset of the block, block, body)``; None for a text with no block."""
     opening = _FRONTMATTER_OPEN.match(text)
     if opening is None:
-        return {}, text
+        return None
     closing = _FRONTMATTER_CLOSE.search(text, opening.end())
     if closing is None:
         raise FrontmatterError("unterminated frontmatter")
-    block = text[opening.end() : closing.start()]
-    body = text[closing.end() :]
+    return opening.end(), text[opening.end() : closing.start()], text[closing.end() :]
+
+
+def _read_yaml(block: str, first_line: int, reader: Literal["load", "compose"]):
+    """``block`` as ``yaml.load`` or ``yaml.compose`` reads it through the OKF
+    loader, every fault of its content a ``FrontmatterError``."""
     # `_loader()` raises DependencyMissingError before any `yaml` name is
     # touched; once it has returned, the import below cannot fail.
     loader = _loader()
@@ -338,9 +336,8 @@ def read_okf(text: str) -> tuple[dict, str]:
         # resolver table and tightens the mapping constructor: `safe_load`
         # itself is `load(stream, SafeLoader)`, and no constructor here builds
         # an arbitrary Python object.
-        data = yaml.load(block, Loader=loader)  # noqa: S506
+        return getattr(yaml, reader)(block, Loader=loader)
     except yaml.YAMLError as error:
-        first_line = text.count("\n", 0, opening.end()) + 1
         raise FrontmatterError(
             f"frontmatter is not valid YAML: {_yaml_fault(error, first_line)}"
         ) from error
@@ -364,11 +361,58 @@ def read_okf(text: str) -> tuple[dict, str]:
             "frontmatter is not valid YAML: cannot construct a value "
             f"({type(error).__name__}: {error})"
         ) from error
+
+
+def read_okf(text: str) -> tuple[dict, str]:
+    """OKF §11's reader: YAML frontmatter as the reference implementation reads it.
+
+    Returns ``({}, text)`` for a file with no block and ``({}, body)`` for an
+    empty block (document.py:71-75). A non-mapping block, a duplicate key, an
+    unhashable key, a custom tag, a value its constructor cannot build
+    (``!!int abc``), nesting past the recursion limit and any YAML syntax
+    fault are ``FrontmatterError``; a missing PyYAML is ``DependencyMissingError``.
+    """
+    split = _split_block(text)
+    if split is None:
+        return {}, text
+    start, block, body = split
+    data = _read_yaml(block, text.count("\n", 0, start) + 1, "load")
     if data is None:
         return {}, body
     if not isinstance(data, dict):
         raise FrontmatterError("frontmatter block is not a mapping")
     return data, body
+
+
+def write_okf_type(text: str, value: str) -> str:
+    """``text`` with its block's ``type`` set to ``value`` by editing the text:
+    an existing ``type`` has its value spliced, and a block with none gets a
+    ``type`` line before its first key. Both places are read off the composed
+    YAML node, and every other byte is kept. A block whose shape the edit does
+    not fit comes back broken, so the caller reads the result back."""
+    split = _split_block(text)
+    if split is None:
+        raise FrontmatterError("no frontmatter block")
+    offset, block, _body = split
+    node = _read_yaml(block, text.count("\n", 0, offset) + 1, "compose")
+    scalar = _emit_scalar(value)
+    start = end = 0
+    written = f"type: {scalar}" + text[len("---") : offset]
+    if node is not None and node.id == "mapping":
+        start = end = node.start_mark.index
+        written += " " * node.start_mark.column
+        if node.flow_style:
+            start = end = block.index("{", start) + 1
+            written = f"type: {scalar}, "
+        for key, current in node.value:
+            if key.tag == "tag:yaml.org,2002:str" and key.value == "type":
+                start = current.start_mark.index
+                # A blank block scalar (`type: |`) ends past its line's end.
+                replaced = block[start : current.end_mark.index].rstrip()
+                end = start + len(replaced)
+                # A blank `type:` ends at its colon.
+                written = scalar if block[start - 1] in " \t" else f" {scalar}"
+    return text[: offset + start] + written + text[offset + end :]
 
 
 def okf_type(data) -> bool:

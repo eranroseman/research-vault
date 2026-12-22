@@ -888,7 +888,7 @@ def test_stamp_type_prints_each_report_reason_on_its_own_line(tmp_path, capsys):
     inbox = vault / "inbox"
     inbox.mkdir()
     (inbox / "b-link.md").symlink_to(vault / "nowhere.md")
-    (inbox / "c-bad.md").write_text("---\n  bad: nested\n---\ntext\n")
+    (inbox / "c-bad.md").write_text("---\n  bad: [nested\n---\ntext\n")
     (inbox / "d-idea.md").write_text("a thought\n")
     assert main(["stamp-type", "--vault", str(vault)]) == 0
     lines = capsys.readouterr().out.splitlines()
