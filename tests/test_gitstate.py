@@ -970,3 +970,76 @@ def test_commit_parents_refuses_a_range_as_its_base(tmp_vault):
     first = _git(tmp_vault, "rev-parse", "HEAD^").stdout.decode().strip()
     with pytest.raises(gitstate.GitStateError, match="not a commit or tree"):
         gitstate.commit_parents(tmp_vault, f"{first}..HEAD")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+def test_an_unreadable_file_is_captured_and_survives_planning(tmp_vault, tmp_path):
+    """#175: the image carries the reason and no bytes, the materialised copy
+    is as unreadable, and restoring puts the original image back even over a
+    copy planning could write."""
+    raw_path = b"wiki/concepts/locked.md"
+    path = tmp_vault / "wiki" / "concepts" / "locked.md"
+    path.write_bytes(b"held\n")
+    (tmp_vault / "wiki" / "concepts" / "open.md").write_bytes(b"read\n")
+    path.chmod(0)
+    planning = tmp_path / "planning"
+    snapshot = gitstate.snapshot_worktree(tmp_vault)
+    image = snapshot.image(raw_path)
+    assert (image.kind, image.mode, image.data, image.reason) == (
+        "unreadable",
+        0o100644,
+        None,
+        "[Errno 13] Permission denied",
+    )
+    assert snapshot.unreadable() == [image]
+    assert snapshot.image(b"wiki/concepts/open.md").data == b"read\n"
+
+    gitstate.materialize_snapshot(snapshot, planning)
+    copy = planning / "wiki" / "concepts" / "locked.md"
+    with pytest.raises(PermissionError):
+        copy.read_bytes()
+    copy.chmod(0o644)
+    copy.write_bytes(b"planned\n")
+    planned = gitstate.restore_candidate_nonfiles(
+        snapshot, gitstate.snapshot_worktree(planning)
+    )
+    assert gitstate.outputs_between(snapshot, planned) == ()
+    path.chmod(0o644)
+    assert path.read_bytes() == b"held\n"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+def test_an_unlistable_directory_still_refuses_the_snapshot(tmp_vault):
+    folder = tmp_vault / "wiki" / "concepts"
+    mode = folder.stat().st_mode
+    folder.chmod(0)
+    try:
+        with pytest.raises(
+            gitstate.GitStateError, match="cannot snapshot path-bytes:wiki/concepts: "
+        ):
+            gitstate.snapshot_worktree(tmp_vault)
+    finally:
+        folder.chmod(mode)
+
+
+def test_a_file_gone_while_snapshotting_is_a_change_not_an_outage(
+    tmp_vault, monkeypatch
+):
+    path = tmp_vault / "wiki" / "concepts" / "going.md"
+    path.write_bytes(b"x\n")
+    real = gitstate._normalized_live_image
+
+    def vanish(root, raw_path, st):
+        if raw_path == b"wiki/concepts/going.md":
+            path.unlink()
+        return real(root, raw_path, st)
+
+    monkeypatch.setattr(gitstate, "_normalized_live_image", vanish)
+    with pytest.raises(gitstate.GitStateError, match="cannot snapshot"):
+        gitstate.snapshot_worktree(tmp_vault)
+
+
+@pytest.mark.parametrize(("data", "reason"), [(b"x", "why"), (None, None)])
+def test_an_unreadable_image_carries_a_reason_and_no_bytes(data, reason):
+    with pytest.raises(TypeError, match="unreadable image"):
+        gitstate.FileImage(b"a.md", "unreadable", 0o100644, data, reason)

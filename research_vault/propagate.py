@@ -797,7 +797,16 @@ def lint_propagation(vault_root) -> list[Outcome]:
     vault = Path(vault_root)
     try:
         records = read_records(vault)
-    except (OSError, ValueError, KeyError, TypeError) as error:
+    except OSError as error:
+        return [
+            Outcome(
+                CHECK,
+                RepoPath(os.fsencode(RECORD_DIR)),
+                Result.UNREACHABLE,
+                f"outage — unreadable propagation record: {error}",
+            )
+        ]
+    except (ValueError, KeyError, TypeError) as error:
         return [
             Outcome(
                 CHECK,

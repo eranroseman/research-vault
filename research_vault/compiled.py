@@ -150,10 +150,14 @@ def write_record(vault_root, pages: Mapping[str, str]) -> Path:
     return path
 
 
-def _walk(vault: Path) -> tuple[dict[str, bytes], dict[str, str]]:
+def _walk(
+    vault: Path, unread: dict[str, OSError] | None = None
+) -> tuple[dict[str, bytes], dict[str, str]]:
     """Every non-excluded regular file under `wiki/` with its bytes, and every
     other node there (a symlink, to a file or a directory, or a special
-    file) with what it is. Symlinks are never followed: a symlinked `wiki`
+    file) with what it is. A file that cannot be read goes into ``unread``
+    when the caller passes one, for a row; without it the read raises, so
+    `seal` never takes such a page for a deleted one. Symlinks are never followed: a symlinked `wiki`
     itself is one node, and nothing behind it is read."""
     files: dict[str, bytes] = {}
     others: dict[str, str] = {}
@@ -185,7 +189,12 @@ def _walk(vault: Path) -> tuple[dict[str, bytes], dict[str, str]]:
             if path.is_symlink():
                 others[relative] = "symlink"
             elif path.is_file():
-                files[relative] = path.read_bytes()
+                try:
+                    files[relative] = path.read_bytes()
+                except OSError as error:
+                    if unread is None:
+                        raise
+                    unread[relative] = error
             else:
                 others[relative] = "special"
     return dict(sorted(files.items())), others
@@ -804,7 +813,8 @@ def lint_compiled_layer(
     was materialised from: its symlinks and special files, which the
     materialised tree lacks, are rows too."""
     vault = Path(vault_root)
-    files, others = _walk(vault)
+    unread: dict[str, OSError] = {}
+    files, others = _walk(vault, unread)
     if snapshot is not None:
         others = {**others, **_snapshot_nodes(snapshot)}
     # The record first: with entries recorded, a missing `wiki/` is
@@ -812,6 +822,8 @@ def lint_compiled_layer(
     try:
         record = load_record(vault)
     except RecordError as error:
+        if isinstance(error.__cause__, OSError):
+            return [_row(Result.UNREACHABLE, RECORD_PATH, f"outage — {error}")]
         return [_row(Result.UNMATCHED, RECORD_PATH, f"schema-violation — {error}")]
     if not record and not (vault / "wiki").is_dir() and not others:
         return [
@@ -823,6 +835,10 @@ def lint_compiled_layer(
         vault, base if base is not None else _Local(repository, store=journal)
     )
     rows: list[Outcome] = [_not_a_file(path, kind) for path, kind in others.items()]
+    rows.extend(
+        _row(Result.UNREACHABLE, relative, f"outage — {error}")
+        for relative, error in unread.items()
+    )
     for relative, data in files.items():
         current = _sha(data)
         recorded = record.get(relative)
@@ -836,7 +852,7 @@ def lint_compiled_layer(
             rows.append(_row(Result.MATCHED, relative, note))
             continue
         rows.append(_differs(relative))
-    for relative in sorted(set(record) - set(files) - set(others)):
+    for relative in sorted(set(record) - set(files) - set(others) - set(unread)):
         if _behind(relative, others) is not None:
             continue  # the symlink's own row stands for it
         if journal_writes.get(relative, "") is None:

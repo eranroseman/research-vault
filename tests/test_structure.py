@@ -1353,8 +1353,48 @@ def test_reserved_check_rows_an_index_it_cannot_read(tmp_path):
         (row,) = structure.check_reserved(tmp_path)
     finally:
         index.chmod(0o644)
-    assert row.target == "path-bytes:index.md"
-    assert row.reason.startswith("schema-violation — unreadable ([Errno 13]")
+    assert (row.target, row.result) == ("path-bytes:index.md", Result.UNREACHABLE)
+    assert row.reason == f"outage — [Errno 13] Permission denied: '{index}'"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+@pytest.mark.parametrize(
+    ("relative", "rows"),
+    [
+        ("daily/2026-08-16.md", [Result.UNREACHABLE]),
+        ("inbox/idea.md", []),
+    ],
+)
+def test_a_note_nobody_can_read_is_an_outage_and_a_capture_stays_exempt(
+    tmp_path, relative, rows
+):
+    path = _write(tmp_path, relative, '---\ntype: "daily"\n---\n')
+    path.chmod(0)
+    try:
+        found = structure.check_note_frontmatter(tmp_path, path)
+    finally:
+        path.chmod(0o644)
+    assert [o.result for o in found] == rows
+    assert all(o.reason.startswith("outage — [Errno 13]") for o in found)
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+def test_an_unreadable_day_file_leaves_the_render_unjudged(tmp_path):
+    from research_vault import okf
+
+    _scaffold_min(tmp_path)
+    day = _write(
+        tmp_path,
+        "log/2026-08-16.md",
+        '---\ntype: "log"\n---\n- 09:00 research_vault/0.1.0 — x\n',
+    )
+    okf.write_log(tmp_path, okf.render_log(tmp_path))
+    day.chmod(0)
+    try:
+        (row,) = structure.check_reserved(tmp_path)
+    finally:
+        day.chmod(0o644)
+    assert (row.target, row.result) == ("path-bytes:log.md", Result.UNREACHABLE)
 
 
 def test_reserved_check_rows_an_index_it_cannot_decode(tmp_path):

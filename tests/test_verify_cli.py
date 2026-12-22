@@ -19,6 +19,7 @@ from research_vault import (
     bibliography,
     checks,
     claims,
+    compiled,
     events,
     frontmatter,
     gitstate,
@@ -27,6 +28,7 @@ from research_vault import (
     lints,
     literature_notes,
     markers,
+    okf,
     verify,
     zotero,
 )
@@ -8417,3 +8419,186 @@ def test_a_head_run_publishes_its_queue_rows_from_a_clean_checkout(net_vault):
     shown = _git_bytes(net_vault, "show", "HEAD:inbox/review-queue.md")
     assert shown == (net_vault / "inbox" / "review-queue.md").read_bytes()
     assert b"- [id::" in shown
+
+
+# --- #175: a file nobody can read is an outage row, and the walk goes on ---
+
+_needs_permissions = pytest.mark.skipif(
+    os.geteuid() == 0, reason="root reads everything"
+)
+
+
+@pytest.fixture
+def full_vault(net_vault):
+    """The fixture vault, clean and committed, with every kind of record: a
+    log day and its render, a compiled-page record and a source ledger."""
+    # The fixture's planted findings go, so what is left is the outage.
+    for relative in ("projects/brief/draft.md", "wiki/concepts/mortality-trends.md"):
+        path = net_vault / relative
+        path.write_text(
+            "\n".join(
+                line
+                for line in path.read_text().splitlines()
+                if "fabricated2020" not in line
+            )
+            + "\n"
+        )
+    (net_vault / "log").mkdir(exist_ok=True)
+    (net_vault / "log" / "2026-08-16.md").write_text(
+        '---\ntype: "log"\n---\n- 09:00 research_vault/0.1.0 — captured\n'
+    )
+    okf.write_log(net_vault, okf.render_log(net_vault))
+    ledger = net_vault / "wiki" / "meta" / "ledgers" / "source-ledger.json"
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(
+        json.dumps(
+            {
+                "sources": {
+                    "s1": {
+                        "origin": {"kind": "file", "locator": "fulltext/ATT00001.md"}
+                    }
+                }
+            }
+        )
+    )
+    compiled.write_record(
+        net_vault,
+        {
+            relative: hashlib.sha256(data).hexdigest()
+            for relative, data in compiled.wiki_files(net_vault).items()
+        },
+    )
+    verify_state(net_vault, network=False, detection_date="2026-08-16")
+    _commit_all(net_vault, "all")
+    return net_vault
+
+
+def _unmatched_rows(effective):
+    return {
+        (o.check, o.target, o.reason) for o in effective if o.result is Result.UNMATCHED
+    }
+
+
+@_needs_permissions
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "literature/smith2020.md",
+        "literature/gone2019.md",
+        "projects/brief/draft.md",
+        "wiki/concepts/mortality-trends.md",
+        "wiki/meta/ledgers/source-ledger.json",
+        "log/2026-08-16.md",
+        "log.md",
+        "index.md",
+        "system/bibliography.json",
+        "system/compiled-pages.json",
+    ],
+)
+def test_an_unreadable_file_is_an_outage_row_and_no_other_verdict(full_vault, relative):
+    """The run judges the rest of the vault, names the file, calls nothing
+    deleted, changed or uncaptured because of it, writes nothing over it, and
+    holds the commit and publish surfaces at 3."""
+    _report, before, _hashes, _warnings = verify_state(full_vault, network=False)
+    path = full_vault / relative
+    held, mode = path.read_bytes(), path.stat().st_mode
+    path.chmod(0)
+    try:
+        report, effective, _hashes, warnings = verify_state(full_vault, network=False)
+    finally:
+        path.chmod(mode)
+    assert path.read_bytes() == held
+    assert _unmatched_rows(effective) <= _unmatched_rows(before)
+    named = [o for o in effective if o.target == f"path-bytes:{relative}"]
+    assert ("tree", Result.UNREACHABLE) in {(o.check, o.result) for o in named}
+    assert Result.MATCHED not in {o.result for o in named}
+    assert not [o for o in report["outcomes"] if "research-vault-" in o.reason]
+    remaining = [o for o in effective if o.result is not Result.UNMATCHED]
+    assert verify.surface_decision("audit", remaining, warnings) == (0, ())
+    for surface in ("commit", "publish"):
+        code, blockers = verify.surface_decision(surface, remaining, warnings)
+        assert code == 3
+        assert any(relative in blocker for blocker in blockers)
+    # The queue holds each record once, under the vault's own path.
+    ids = [f.id for f in inbox.load(full_vault)]
+    assert len(ids) == len(set(ids))
+
+
+@_needs_permissions
+def test_verify_prints_the_outage_and_exits_0_on_the_audit_surface(full_vault, capsys):
+    path = full_vault / "literature" / "smith2020.md"
+    path.chmod(0)
+    try:
+        code = cmd_verify(_verify_args(full_vault))
+    finally:
+        path.chmod(0o644)
+    out = capsys.readouterr().out
+    assert code == 0
+    assert (
+        "UNREACHABLE evidence-layer path-bytes:literature/smith2020.md — "
+        "outage — [Errno 13] Permission denied"
+    ) in out
+
+
+@_needs_permissions
+def test_an_ack_of_an_outage_does_not_cover_the_deletion_that_follows(full_vault):
+    path = full_vault / "literature" / "smith2020.md"
+    path.chmod(0)
+    _report, effective, hashes, _warnings = verify_state(full_vault, network=False)
+    path.chmod(0o644)
+    (outage,) = [
+        o
+        for o in effective
+        if o.check == "evidence-layer" and o.target.endswith("smith2020.md")
+    ]
+    (finding,) = [
+        f
+        for f in inbox.open_entries(full_vault)
+        if f.check == "evidence-layer" and f.target == outage.target
+    ]
+    inbox.append_ack(full_vault, finding.id, "manual — known", "human:t")
+    path.unlink()
+    _report, effective, after, _warnings = verify_state(full_vault, network=False)
+    (deleted,) = [
+        o
+        for o in effective
+        if o.check == "evidence-layer" and o.target == outage.target
+    ]
+    assert deleted.reason == "drift — literature note deleted"
+    assert after[id(deleted)] != hashes[id(outage)]
+
+
+@_needs_permissions
+def test_an_unreadable_live_file_does_not_hold_an_index_candidate(full_vault):
+    """The index candidate is judged on git's bytes, which are readable: no
+    record went unread, so there is no outage to report."""
+    path = full_vault / "log" / "2026-08-16.md"
+    path.chmod(0)
+    try:
+        report = run_verify(full_vault, network=False, git_candidate="index")
+    finally:
+        path.chmod(0o644)
+    assert not [
+        o
+        for o in report["outcomes"]
+        if o.result is Result.UNREACHABLE and o.target.endswith("2026-08-16.md")
+    ]
+
+
+@_needs_permissions
+@pytest.mark.parametrize("candidate", ["worktree", "index"])
+def test_an_unreadable_queue_is_a_run_input_and_stops_the_run(
+    net_vault, candidate, capsys
+):
+    _commit_all(net_vault, "clean")
+    queue = net_vault / "inbox" / "review-queue.md"
+    queue.chmod(0)
+    try:
+        code = cmd_verify(_verify_args(net_vault, git_candidate=candidate))
+    finally:
+        queue.chmod(0o644)
+    assert code == 2
+    assert capsys.readouterr().err == (
+        "verification unavailable: cannot read path-bytes:inbox/review-queue.md: "
+        "[Errno 13] Permission denied\n"
+    )

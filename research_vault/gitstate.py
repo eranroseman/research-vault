@@ -32,15 +32,19 @@ class FileImage:
     kind: str
     mode: int
     data: bytes | None
+    # Why an "unreadable" file's bytes are missing. Not content, so not compared.
+    reason: str | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
         RepoPath(self.raw_path)
-        if self.kind not in {"file", "directory", "symlink", "special"}:
+        if self.kind not in {"file", "directory", "symlink", "special", "unreadable"}:
             raise ValueError("unknown file-image kind")
         if self.kind in {"file", "symlink"} and type(self.data) is not bytes:
             raise TypeError("file and symlink images require bytes")
         if self.kind in {"directory", "special"} and self.data is not None:
             raise TypeError("directory and special images cannot carry bytes")
+        if self.kind == "unreadable" and (self.data is not None or not self.reason):
+            raise TypeError("an unreadable image carries a reason and no bytes")
 
 
 @dataclass(frozen=True)
@@ -61,6 +65,15 @@ class Snapshot:
 
     def image(self, raw_path: bytes) -> FileImage | None:
         return self.images.get(raw_path)
+
+    def unreadable(self) -> list[FileImage]:
+        """The files that are there and could not be read (#175): never an
+        absence, so a two-version lint must not call one deleted."""
+        return [
+            image
+            for _raw_path, image in sorted(self.images.items())
+            if image.kind == "unreadable"
+        ]
 
 
 def images_differ(before: FileImage | None, after: FileImage | None) -> bool:
@@ -290,8 +303,25 @@ def _stat_fingerprint(st: os.stat_result) -> tuple[int, ...]:
     )
 
 
+def _unreadable_image(
+    raw_path: bytes, st: os.stat_result, error: OSError
+) -> FileImage | None:
+    """The image of a regular file that is there and cannot be read, or None
+    when the fault is another: a file gone since the listing is a concurrent
+    change, and a link or a node of unknown kind has no such image."""
+    if not stat.S_ISREG(st.st_mode) or isinstance(error, FileNotFoundError):
+        return None
+    mode = 0o100755 if st.st_mode & 0o111 else 0o100644
+    reason = f"[Errno {error.errno}] {error.strerror}"
+    return FileImage(raw_path, "unreadable", mode, None, reason)
+
+
 def snapshot_worktree(vault_root: Path) -> Snapshot:
-    """Capture every live node once, excluding only the root .git subtree."""
+    """Capture every live node once, excluding only the root .git subtree.
+
+    A regular file nobody can read is captured as `unreadable` and the walk
+    goes on (#175). A directory that cannot be listed still raises: what it
+    holds is unknown, so no snapshot without it is the vault's."""
     root = os.fsencode(os.path.abspath(Path(vault_root)))
     images = {}
 
@@ -308,13 +338,19 @@ def snapshot_worktree(vault_root: Path) -> Snapshot:
                 continue
             raw_path = name if not relative else relative + b"/" + name
             RepoPath(raw_path)
+            st = None
             try:
                 st = entry.stat(follow_symlinks=False)
                 image = _normalized_live_image(root, raw_path, st)
             except OSError as error:
-                raise GitStateError(
-                    f"cannot snapshot {encode_repo_path(raw_path)}: {error}"
-                ) from error
+                unreadable = (
+                    None if st is None else _unreadable_image(raw_path, st, error)
+                )
+                if unreadable is None:
+                    raise GitStateError(
+                        f"cannot snapshot {encode_repo_path(raw_path)}: {error}"
+                    ) from error
+                image = unreadable
             images[raw_path] = image
             if image.kind == "directory":
                 visit(raw_path)
@@ -864,6 +900,11 @@ def materialize_snapshot(snapshot: Snapshot, destination: Path) -> None:
             with open(absolute, "wb") as stream:
                 stream.write(image.data or b"")
             os.chmod(absolute, 0o755 if image.mode == 0o100755 else 0o644)
+        elif image.kind == "unreadable":
+            # There and as unreadable as the original, so each collector's own
+            # guard files its outage; absent, it would read as deleted.
+            os.makedirs(os.path.dirname(absolute), exist_ok=True)
+            os.close(os.open(absolute, os.O_CREAT | os.O_EXCL, 0o000))
         # Symlinks and special nodes stay solely in the immutable candidate.
         # Creating them in the planning tree could let a collector follow a
         # mutable target outside the captured snapshot.
@@ -881,7 +922,9 @@ def restore_candidate_nonfiles(candidate: Snapshot, planned: Snapshot) -> Snapsh
                 raise GitStateError(
                     f"planning changed candidate directory {encode_repo_path(raw_path)}"
                 )
-        elif actual is not None:
+        # An unreadable file's image stands whatever planning left there: its
+        # bytes are unknown, so no output may replace them.
+        elif actual is not None and image.kind != "unreadable":
             raise GitStateError(
                 f"planning replaced candidate non-file {encode_repo_path(raw_path)}"
             )

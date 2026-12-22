@@ -2597,3 +2597,72 @@ def test_only_a_flat_json_record_under_the_record_directory_attests(
     record.write_text(json.dumps(_merge_record()))
     (fixture_vault / "literature" / "gone2019.md").unlink()
     assert _gone_deleted(_evidence_rows(fixture_vault, base))
+
+
+# --- #175: an unreadable candidate file is neither deleted nor changed ---
+
+
+def _unread(snapshot, relative):
+    """The snapshot with one file there and unreadable."""
+    raw_path = relative.encode()
+    images = dict(snapshot.images)
+    images[raw_path] = gitstate.FileImage(
+        raw_path, "unreadable", 0o100644, None, "[Errno 5] Input/output error"
+    )
+    return gitstate.Snapshot(images)
+
+
+def test_two_version_lints_row_an_unreadable_file_as_an_outage(fixture_vault):
+    base = gitstate.snapshot_worktree(fixture_vault)
+    want = "outage — [Errno 5] Input/output error"
+    for relative, lint in (
+        ("literature/smith2020.md", lints.lint_evidence_layer),
+        (
+            "literature/smith2020.md",
+            lambda b, c: lints.lint_claim_immutability(fixture_vault, b, c),
+        ),
+        (
+            "inbox/review-queue.md",
+            lambda b, c: lints.lint_append_only(fixture_vault, b, c),
+        ),
+    ):
+        candidate = _unread(base, relative)
+        rows = [o for o in lint(base, candidate) if o.result is not Result.MATCHED]
+        ours = [o for o in rows if o.target == f"path-bytes:{relative}"]
+        assert [(o.result, o.reason) for o in ours] == [(Result.UNREACHABLE, want)]
+        assert not [o for o in rows if o not in ours]
+
+
+def test_an_unreadable_new_note_is_an_outage_not_an_unattested_add(fixture_vault):
+    base = gitstate.snapshot_worktree(fixture_vault)
+    candidate = _unread(base, "literature/new2026.md")
+    rows = [
+        o
+        for o in lints.lint_evidence_layer(base, candidate)
+        if o.target == "path-bytes:literature/new2026.md"
+    ]
+    assert [o.result for o in rows] == [Result.UNREACHABLE]
+    # Not in the base, so there is no history to have been rewritten.
+    assert (
+        lints.lint_append_only(fixture_vault, base, _unread(base, "log/2026-08-17.md"))
+        == []
+    )
+
+
+def test_an_unreadable_project_file_is_not_drift_from_the_tag(fixture_vault):
+    draft = fixture_vault / "projects" / "brief" / "draft.md"
+    draft.write_text('---\ntype: "project"\nstatus: "published"\n---\nbody\n')
+    for command in (
+        ["add", "-A"],
+        ["commit", "-qm", "publish"],
+        ["tag", "published/brief-2026-08-16-090000"],
+    ):
+        subprocess.run(["git", *command], cwd=fixture_vault, check=True)
+    snapshot = gitstate.snapshot_worktree(fixture_vault)
+    assert lints.lint_published_drift(fixture_vault, snapshot) == []
+    rows = lints.lint_published_drift(
+        fixture_vault, _unread(snapshot, "projects/brief/draft.md")
+    )
+    assert [(o.target, o.result) for o in rows] == [
+        ("path-bytes:projects/brief/draft.md", Result.UNREACHABLE)
+    ]

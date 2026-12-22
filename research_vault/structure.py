@@ -179,6 +179,11 @@ def _directory_target(relative: str) -> str | RepoPath:
     return f"{relative}/" if _is_plain_text(relative) else _repo_path(relative)
 
 
+def _unread(check: str, relative: str, error: OSError) -> Outcome:
+    """A file that is there and cannot be read: an outage, never a verdict."""
+    return Outcome(check, _repo_path(relative), Result.UNREACHABLE, f"outage — {error}")
+
+
 def check_note_frontmatter(vault_root, path) -> list[Outcome]:
     """Rules 1 and 2 plus the folder-type vault rule, for one non-reserved file.
 
@@ -189,7 +194,11 @@ def check_note_frontmatter(vault_root, path) -> list[Outcome]:
     relative = Path(path).relative_to(vault).as_posix()
     try:
         data, _body = frontmatter.read_okf(Path(path).read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, frontmatter.FrontmatterError) as error:
+    except OSError as error:
+        if is_fleeting(relative):
+            return []
+        return [_unread("okf-frontmatter", relative, error)]
+    except (UnicodeError, frontmatter.FrontmatterError) as error:
         if is_fleeting(relative):
             return []
         return [
@@ -371,6 +380,7 @@ def check_reserved(vault_root) -> list[Outcome]:
 
     vault = Path(vault_root)
     problems: list[tuple[str, str]] = []
+    unread: list[Outcome] = []
     for path in sorted(vault.rglob("*.md")):
         if is_excluded(path, vault):
             continue
@@ -380,9 +390,14 @@ def check_reserved(vault_root) -> list[Outcome]:
         try:
             raw = path.read_bytes()
         except OSError as error:
-            problems.append((relative, f"unreadable ({error})"))
+            unread.append(_unread("okf-structure", relative, error))
             continue
         if relative == "log.md":
+            # A day file nobody can read leaves the render unknown.
+            lost = okf.unread_day_file(vault)
+            if lost is not None:
+                unread.append(_unread("okf-structure", relative, lost))
+                continue
             # #210: byte for byte, so a CRLF copy of the render differs too.
             if raw != okf.render_log(vault).encode("utf-8"):
                 problems.append(
@@ -445,8 +460,10 @@ def check_reserved(vault_root) -> list[Outcome]:
             if has_block and not frontmatter.okf_type(data):
                 problems.append((relative, "missing type (OKF §11 rule 2)"))
             problems.extend((relative, p) for p in _log_shape_problems(text))
-    if problems:
-        return [_okf_structure(relative, detail) for relative, detail in problems]
+    if problems or unread:
+        return unread + [
+            _okf_structure(relative, detail) for relative, detail in problems
+        ]
     return [Outcome("okf-structure", "reserved-files", Result.MATCHED, "matched")]
 
 

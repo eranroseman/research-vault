@@ -29,6 +29,16 @@ def day_files(vault_root) -> list[Path]:
     )
 
 
+def unread_day_file(vault_root) -> OSError | None:
+    """The first day file's read error, or None when every one can be read."""
+    for day_file in day_files(vault_root):
+        try:
+            day_file.read_bytes()
+        except OSError as error:
+            return error
+    return None
+
+
 def _day_lines(day_file: Path) -> list[str]:
     try:
         _data, body = frontmatter.parse(day_file.read_text(encoding="utf-8"))

@@ -107,6 +107,13 @@ def _schema_outcome(check: str, target, extra: dict | None = None) -> Outcome:
     )
 
 
+def _outage(check: str, image: gitstate.FileImage) -> Outcome:
+    """The row for a file the candidate holds and nobody could read (#175)."""
+    return Outcome(
+        check, RepoPath(image.raw_path), Result.UNREACHABLE, f"outage — {image.reason}"
+    )
+
+
 def _is_append_only_path(rel: bytes) -> bool:
     """The durable-append surfaces this lint protects (terminology §4.1).
 
@@ -143,6 +150,9 @@ def lint_append_only(
         old = base_snapshot.image(rel)
         new = candidate_snapshot.image(rel)
         old_bytes = old.data if old is not None and old.kind == "file" else None
+        if old_bytes is not None and new is not None and new.kind == "unreadable":
+            outcomes.append(_outage("append-only", new))
+            continue
         new_bytes = new.data if new is not None and new.kind == "file" else None
         if old_bytes is not None and (
             new_bytes is None or not new_bytes.startswith(old_bytes)
@@ -303,6 +313,9 @@ def lint_claim_immutability(
         head_bytes = base_image.data or b""
         head = head_bytes.decode(errors="surrogateescape")
         candidate_image = candidate_snapshot.image(rel)
+        if candidate_image is not None and candidate_image.kind == "unreadable":
+            outcomes.append(_outage("claim-immutability", candidate_image))
+            continue
         current = (
             (candidate_image.data or b"").decode(errors="surrogateescape")
             if candidate_image is not None and candidate_image.kind == "file"
@@ -417,7 +430,11 @@ def _project_differs(
     current = (
         snapshot if snapshot is not None else gitstate.snapshot_worktree(vault_root)
     )
-    return bool(project_differences(prior, current, prefix))
+    # An unreadable file has not been seen to differ; the caller rows it.
+    unread = {image.raw_path for image in current.unreadable()}
+    return any(
+        path not in unread for path in project_differences(prior, current, prefix)
+    )
 
 
 # The statuses whose project this lint watches. `corrected` is watched because
@@ -463,6 +480,12 @@ def lint_published_drift(
     outcomes: list[Outcome] = []
     for project, tag in sorted(_newest_published_tags(vault).items()):
         project_dir = f"projects/{project}"
+        if candidate_snapshot is not None:
+            outcomes.extend(
+                _outage("published-drift", image)
+                for image in candidate_snapshot.unreadable()
+                if image.raw_path.startswith(project_dir.encode() + b"/")
+            )
         if not _project_differs(vault, tag, project_dir, candidate_snapshot):
             continue
         current_statuses, malformed = _project_status(
@@ -602,7 +625,9 @@ def lint_disputed_claim(vault_root, note_file) -> list[Outcome]:
     return _deduplicate(outcomes)
 
 
-def _literature_files(snapshot: gitstate.Snapshot) -> dict[bytes, gitstate.FileImage]:
+def _literature_files(
+    snapshot: gitstate.Snapshot, kind: str = "file"
+) -> dict[bytes, gitstate.FileImage]:
     """Every literature note in the snapshot: `literature/<key>.md`, flat.
 
     The one shape capture writes (`literature_notes.note_path` refuses a `/` in the key)
@@ -616,7 +641,7 @@ def _literature_files(snapshot: gitstate.Snapshot) -> dict[bytes, gitstate.FileI
         if raw_path.startswith(b"literature/")
         and b"/" not in raw_path[len(b"literature/") :]
         and raw_path.endswith(b".md")
-        and image.kind == "file"
+        and image.kind == kind
         and not structure.is_excluded_path(raw_path)
     }
 
@@ -1042,9 +1067,13 @@ def lint_evidence_layer(
     `_frontmatter_attestation_outcomes`: a forged attestation is deliberate
     circumvention, not this check's job.
     """
-    outcomes = []
+    outcomes: list[Outcome] = []
     base_files = _literature_files(base_snapshot)
     candidate_files = _literature_files(candidate_snapshot)
+    # There and unread: an outage each, and out of every comparison below, so
+    # none reads as deleted, renamed or added.
+    unread = _literature_files(candidate_snapshot, "unreadable")
+    outcomes.extend(_outage("evidence-layer", image) for image in unread.values())
 
     duplicated: set[bytes] = set()
     for raw_path, image in sorted(candidate_files.items()):
@@ -1070,7 +1099,7 @@ def lint_evidence_layer(
                 )
             )
 
-    removed = set(base_files) - set(candidate_files)
+    removed = set(base_files) - set(candidate_files) - set(unread)
     added = set(candidate_files) - set(base_files)
     # The base side of the same reading (#20). No schema-violation row rides
     # along: those are the candidate's and the base is committed

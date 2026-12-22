@@ -368,6 +368,12 @@ def _snapshot_path_hash(
         "special",
     }:
         return None
+    if candidate_image is not None and candidate_image.kind == "unreadable":
+        # Never the base's bytes: an ack of the outage would then stand for
+        # the file's deletion.
+        return hashlib.sha256(
+            f"unreadable\0{candidate_image.reason}".encode()
+        ).hexdigest()[:16]
     if outcome.check == "append-only":
         data = _append_only_basis(vault_root, raw_target, base_snapshot)
     elif candidate_image is not None and candidate_image.kind == "file":
@@ -886,8 +892,8 @@ def _history_lints(repository, base_snapshot, candidate_snapshot, *, replay=Fals
     ]
 
 
-def _stamped(outcome, commit):
-    """The outcome again, its `extra` carrying the commit that raised it. An
+def _again(outcome, reason=None, **added):
+    """The outcome again, with another reason or more in its `extra`. An
     `Outcome` stores its repo paths encoded, so they are decoded back into
     `RepoPath`s to keep their kind (the target's and `note_path`'s)."""
     target = outcome.target
@@ -903,9 +909,39 @@ def _stamped(outcome, commit):
         outcome.check,
         target,
         outcome.result,
-        outcome.reason,
-        {**extra, "commit": commit},
+        outcome.reason if reason is None else reason,
+        {**extra, **added},
     )
+
+
+def _stamped(outcome, commit):
+    """The outcome again, its `extra` carrying the commit that raised it."""
+    return _again(outcome, commit=commit)
+
+
+def _vault_relative(outcome, vault):
+    """The outcome with the planning directory out of its reason: a guard's
+    `OSError` names the file it tried, in a temporary directory whose name
+    differs every run and means nothing to the reader."""
+    reason = outcome.reason
+    for root in (vault, vault.resolve()):
+        reason = reason.replace(f"{root}{os.sep}", "")
+    return outcome if reason == outcome.reason else _again(outcome, reason)
+
+
+def _unread_rows(snapshots) -> list:
+    """One `tree` row per file the candidate holds and nobody could read
+    (#175). The checks that read it file their own outage; this row names the
+    file even where none does, so no run is green over it."""
+    return [
+        checks.Outcome(
+            "tree",
+            RepoPath(image.raw_path),
+            Result.UNREACHABLE,
+            f"outage — {image.reason}",
+        )
+        for image in snapshots.candidate.unreadable()
+    ]
 
 
 def _row_path(outcome):
@@ -1135,6 +1171,16 @@ _QUEUE_PATH = os.fsencode(inbox.INBOX_PATH)
 _QUEUE_FOLDER = _QUEUE_PATH.rpartition(b"/")[0]
 
 
+def _require_readable_queue(snapshots):
+    """The queue is a run input, not a record under judgement: without it no
+    row can be filed and no acknowledgment honoured, so the run stops."""
+    image = snapshots.live.image(_QUEUE_PATH)
+    if image is not None and image.kind == "unreadable":
+        raise gitstate.GitStateError(
+            f"cannot read {encode_repo_path(_QUEUE_PATH)}: {image.reason}"
+        )
+
+
 def _on_live_queue(snapshots):
     """The snapshots the projection is planned on: the review queue is the
     live one whatever the candidate is (#260).
@@ -1285,6 +1331,7 @@ def _plan_state(
     raw.extend(structure.check_reserved(vault))
     raw.extend(structure.check_log_dir(vault))
     raw.extend(_tree_and_text_rows(vault, repository, snapshots))
+    raw.extend(_unread_rows(snapshots))
     if network:
         raw.extend(lifecycle.lint_lifecycle(vault, ZoteroClient(base=base)))
     else:
@@ -1340,6 +1387,7 @@ def _plan_state(
             vault, as_of=detection_date, bibliography_universe=bibliography_universe
         )
     )
+    raw = [_vault_relative(outcome, vault) for outcome in raw]
     # Every read of the queue from here on is of verify's own state.
     _seed_live_queue(vault, snapshots)
     # The open component findings capture filed, replayed with
@@ -1452,6 +1500,7 @@ def verify_state(
     snapshots = gitstate.resolve_snapshots(
         vault, git_base=git_base, candidate=git_candidate
     )
+    _require_readable_queue(snapshots)
     with tempfile.TemporaryDirectory(
         prefix="research-vault-verification-plan-"
     ) as temporary:

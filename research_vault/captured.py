@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import bibliography, clock, frontmatter, links, literature_notes, structure
 from .outcome import Outcome, Result
-from .pathcodec import RepoPath
+from .pathcodec import RepoPath, decode_repo_path
 
 CHECK = "captured-set"
 LEDGER_PATH = literature_notes.LEDGER_PATH
@@ -177,7 +177,11 @@ def _reportable(text: str) -> str:
     return " ".join(decoded.split())
 
 
-def _textual(vault: Path, entries: list[_Entry]) -> list[Outcome]:
+def _textual(
+    vault: Path, entries: list[_Entry], unread: frozenset[str] = frozenset()
+) -> list[Outcome]:
+    """``unread`` holds the names of the notes nobody could read: a citation
+    of one is not a citation of nothing."""
     outcomes: list[Outcome] = []
     pages = structure.folder_paths(vault, "wiki", "**/*.md")
     if not pages:
@@ -203,7 +207,7 @@ def _textual(vault: Path, entries: list[_Entry]) -> list[Outcome]:
             continue
         for match in _CITATION.finditer(text):
             key = match.group("key")
-            if key not in keys:
+            if key not in keys and key not in unread:
                 outcomes.append(
                     Outcome(
                         CHECK,
@@ -219,7 +223,7 @@ def _textual(vault: Path, entries: list[_Entry]) -> list[Outcome]:
             if links.is_external(link) or links.is_folder(link.target):
                 continue
             hits = index.resolve(link.target, source=relative)
-            if len(hits) == 1:
+            if len(hits) == 1 or (not hits and link.target in unread):
                 continue
             # Reported as written, alias, subpath and percent-encoding included,
             # so the finding's text is what the file says and grepping the vault
@@ -245,9 +249,11 @@ def _structural(
     entries: list[_Entry],
     as_of=None,
     bibliography_universe=_LOAD_BIBLIOGRAPHY,
+    *,
+    unread: bool = False,
 ) -> list[Outcome]:
     """The ledger half and the CSL half; neither's absence skips the other."""
-    return _ledger_rows(vault, entries, as_of) + _csl_rows(
+    return _ledger_rows(vault, entries, as_of, unread=unread) + _csl_rows(
         vault, entries, bibliography_universe
     )
 
@@ -285,7 +291,11 @@ def _csl_rows(vault: Path, entries: list[_Entry], by_key) -> list[Outcome]:
     return outcomes
 
 
-def _ledger_rows(vault: Path, entries: list[_Entry], as_of=None) -> list[Outcome]:
+def _ledger_rows(
+    vault: Path, entries: list[_Entry], as_of=None, *, unread: bool = False
+) -> list[Outcome]:
+    """``unread`` says some literature note could not be read: a text no note
+    read so far records may be that note's, which its own outage row covers."""
     ledger = vault / LEDGER_PATH
     if not ledger.is_file():
         return [
@@ -334,6 +344,8 @@ def _ledger_rows(vault: Path, entries: list[_Entry], as_of=None) -> list[Outcome
             continue
         locator = str(origin.get("locator", ""))
         match = _LOCATOR.match(locator)
+        if match is not None and match.group("key") not in written and unread:
+            continue
         if match is None or match.group("key") not in written:
             outcomes.append(
                 Outcome(
@@ -384,8 +396,15 @@ def lint_captured_set(
 ) -> list[Outcome]:
     vault = Path(vault_root)
     entries, outcomes = _read_notes(vault)  # read once, for both halves
-    outcomes += _textual(vault, entries)
-    outcomes += _structural(vault, entries, as_of, bibliography_universe)
+    unread = frozenset(
+        Path(os.fsdecode(decode_repo_path(str(o.target)))).stem
+        for o in outcomes
+        if o.result is Result.UNREACHABLE
+    )
+    outcomes += _textual(vault, entries, unread)
+    outcomes += _structural(
+        vault, entries, as_of, bibliography_universe, unread=bool(unread)
+    )
     if all(o.result is Result.SKIPPED for o in outcomes):
         # One verdict per run: the summary row exists only when nothing failed or was
         # unreachable in either half, so a report never says matched and unmatched

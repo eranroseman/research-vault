@@ -1154,6 +1154,23 @@ def test_lint_reports_a_surface_it_cannot_read_and_judges_the_rest(
     )
 
 
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+def test_lint_reports_a_record_it_cannot_read_as_an_outage(tmp_vault):
+    record = tmp_vault / "system" / "propagations" / "propagate-x.json"
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text("{}")
+    record.chmod(0)
+    try:
+        (row,) = propagate.lint_propagation(tmp_vault)
+    finally:
+        record.chmod(0o644)
+    assert (row.target, row.result) == (
+        "path-bytes:system/propagations",
+        Result.UNREACHABLE,
+    )
+    assert row.reason.startswith("outage — unreadable propagation record: [Errno 13]")
+
+
 def _merge_fake(
     monkeypatch,
     *,

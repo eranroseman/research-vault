@@ -1591,9 +1591,9 @@ def test_a_record_the_os_refuses_to_read_names_the_error_in_its_row(wiki_vault):
         (row,) = compiled.lint_compiled_layer(wiki_vault)
     finally:
         path.chmod(0o644)
-    assert row.reason.startswith(
-        "schema-violation — compiled-page record unreadable: [Errno 13]"
-    )
+    # An outage: a record nobody could read was not judged malformed (#175).
+    assert row.result is Result.UNREACHABLE
+    assert row.reason.startswith("outage — compiled-page record unreadable: [Errno 13]")
 
 
 def test_an_unreadable_or_excluded_propagation_record_is_skipped(wiki_vault):
@@ -2368,3 +2368,24 @@ def test_an_entry_checked_out_from_another_branch_is_a_hold(wiki_vault):
     )
     _resolve_union(wiki_vault)
     assert _hook(wiki_vault) == 1
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+def test_an_unreadable_page_is_an_outage_to_the_lint_and_stops_seal(wiki_vault):
+    """#175: the lint rows the page and calls it neither absent nor changed;
+    `seal` still raises, so the page's entry is never dropped as a deletion."""
+    relative = "wiki/sources/A.md"
+    page = _page(wiki_vault, relative, "---\ntype: source\n---\n")
+    compiled.write_record(wiki_vault, {relative: _sha(page.read_bytes())})
+    record = (wiki_vault / compiled.RECORD_PATH).read_bytes()
+    page.chmod(0)
+    try:
+        rows = compiled.lint_compiled_layer(wiki_vault)
+        with pytest.raises(PermissionError):
+            compiled.seal(wiki_vault)
+    finally:
+        page.chmod(0o644)
+    assert [(o.target, o.result) for o in rows if o.result is not Result.MATCHED] == [
+        (f"path-bytes:{relative}", Result.UNREACHABLE)
+    ]
+    assert (wiki_vault / compiled.RECORD_PATH).read_bytes() == record
