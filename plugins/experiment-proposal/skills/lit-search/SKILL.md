@@ -27,7 +27,7 @@ Relay the note and continue. The user may open the source. Never use cookies, us
 
 ## Keys, all optional
 
-The scripts read `OPENALEX_API_KEY` (OpenAlex is skipped without it; free at https://openalex.org/settings/api) and `CONTACT_EMAIL` (sent to every index queried) from the environment, then from the file named by `THESIS_PROPOSAL_KEYS`, then `api-keys.env` in the working directory, then `~/.config/thesis-proposal/api-keys.env` (one `KEY=VALUE` per line); `OPENCITATIONS_TOKEN` from the environment only; no Semantic Scholar key is read. Only the scripts read credentials. Keep the key file outside git.
+The scripts read `OPENALEX_API_KEY` (OpenAlex is skipped without it; free at https://openalex.org/settings/api) and `CONTACT_EMAIL` (sent to every index queried) from the environment, then from the file named by `THESIS_PROPOSAL_KEYS`, then `api-keys.env` in the working directory, then `~/.config/thesis-proposal/api-keys.env` (one `KEY=VALUE` per line); `OPENCITATIONS_TOKEN` from the environment only; no Semantic Scholar key is read. Only the scripts read credentials. To add a key, name the path and the line for the user to add; never ask for or echo a key value, and never write the key file. Keep the key file outside git.
 
 ## Agent run
 

@@ -845,6 +845,21 @@ def test_lit_search_names_every_environment_name_and_key_file_the_scripts_read()
     assert "~/.config/thesis-proposal/api-keys.env" in text
 
 
+def test_lit_search_leaves_key_values_and_the_key_file_to_the_user():
+    """The first version said it and two prunes lost it (the key file at
+    `e8057106`, the value at `bc9e766b`): "Only the scripts read credentials"
+    stops the skill reading a key, and says nothing about asking the user to
+    paste one into the chat or about the skill writing the file. Restored after
+    the cuts review of 2026-12-22; no run taught it, and a key in a transcript
+    is not a miss to wait for."""
+    keys = _skill_text("lit-search").split("## Keys, all optional")[1].split("\n## ")[0]
+    assert (
+        "Only the scripts read credentials. To add a key, name the path and the"
+        " line for the user to add; never ask for or echo a key value, and never"
+        " write the key file. Keep the key file outside git."
+    ) in keys
+
+
 def test_lit_search_names_the_wrapper_the_judged_file_the_indexes_and_the_target():
     text = _skill_text("lit-search")
     assert "3.11" in text
