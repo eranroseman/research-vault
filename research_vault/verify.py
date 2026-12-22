@@ -41,6 +41,7 @@ from .markers import (
     _terminal_anchor_match,
     _without_own_marks,
     _write_note_text,
+    unread_outcomes,
 )
 from .pathcodec import (
     RepoPath,
@@ -656,9 +657,15 @@ def _apply_state_transitions(vault_root, raw, detection_date, *, stamp):
     reopened when the ack lapses on a content-hash change — so only an outcome
     still effective is stamped. The note's verified event and failure row and
     the MATCHED clear run over every raw outcome as before.
+
+    Returns one UNREACHABLE row per check and note whose state could not be
+    written because the note cannot be read (#177), unless that check already
+    reports the note's outage.
     """
     stamp_ids = {id(outcome) for outcome in stamp}
+    unread: dict[str, list] = {}
     for outcome in raw:
+        lost = unread.setdefault(outcome.check, [])
         projection = _projection_identity(outcome)
         if projection is not None:
             citation_key, check = projection
@@ -677,12 +684,9 @@ def _apply_state_transitions(vault_root, raw, detection_date, *, stamp):
                         if outcome.result is Result.MATCHED
                         else events.record_failure(text, check, outcome.result)
                     )
-                except (
-                    OSError,
-                    UnicodeError,
-                    ValueError,
-                    frontmatter.FrontmatterError,
-                ):
+                except (OSError, UnicodeError) as error:
+                    lost.append((note, error))
+                except (ValueError, frontmatter.FrontmatterError):
                     pass
                 else:
                     if updated != text:
@@ -691,9 +695,18 @@ def _apply_state_transitions(vault_root, raw, detection_date, *, stamp):
             continue
         if outcome.result is Result.UNMATCHED:
             if id(outcome) in stamp_ids:
-                _mutate_marker(vault_root, outcome, detection_date)
+                _mutate_marker(vault_root, outcome, detection_date, unread=lost)
         elif outcome.result is Result.MATCHED:
-            _mutate_marker(vault_root, outcome, detection_date, clear=True)
+            _mutate_marker(vault_root, outcome, detection_date, clear=True, unread=lost)
+    reported = {(o.check, o.target) for o in raw if o.result is Result.UNREACHABLE}
+    return [
+        row
+        for check, notes in unread.items()
+        for row in unread_outcomes(
+            vault_root, check, notes, "verification state not written to the note"
+        )
+        if (row.check, row.target) not in reported
+    ]
 
 
 def _warning_effectiveness(outcomes, hashes, vault_root):
@@ -1408,7 +1421,13 @@ def _plan_state(
     )
     effective = _effective(authoritative, hashes, vault)
     warning_effective = _warning_effectiveness(authoritative, hashes, vault)
-    _apply_state_transitions(vault, authoritative, detection_date, stamp=effective)
+    lost = _apply_state_transitions(
+        vault, authoritative, detection_date, stamp=effective
+    )
+    if lost:
+        raw = raw + lost
+        hashes |= _hashed(vault, lost, [], bibliography_universe, snapshots)[2]
+        effective += _effective(lost, hashes, vault)
     _file_effects(vault, effective, hashes, warning_effective, detection_date)
     counts: dict[str, int] = {}
     for outcome in effective:

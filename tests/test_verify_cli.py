@@ -8602,3 +8602,161 @@ def test_an_unreadable_queue_is_a_run_input_and_stops_the_run(
         "verification unavailable: cannot read path-bytes:inbox/review-queue.md: "
         "[Errno 13] Permission denied\n"
     )
+
+
+# --- #177: a marker act on a note nobody can read says so ---
+
+_LATIN1_MARKED = (
+    b'---\ntype: "note"\n---\ncaf\xe9\n'
+    b"- (quote) [@smith2020] [failed-verification:: quote/2026-09-17] ^c-1\n"
+)
+# A path target owns the markers at a line's end, a claim's its anchored line.
+_LATIN1_LINE_MARKED = _LATIN1_MARKED.replace(b" ^c-1", b"")
+
+
+def _open_finding(vault, target, check="quote", kind="identifier"):
+    return inbox.append_entry(
+        vault,
+        check,
+        target,
+        Result.UNMATCHED,
+        "mismatch — quote",
+        date="2026-09-17",
+        target_kind=kind,
+    ).id
+
+
+def _ack(vault, finding_id):
+    return main(
+        [
+            "ack",
+            finding_id,
+            "--vault",
+            str(vault),
+            "--reason",
+            "manual — known",
+            "--actor",
+            "human:t",
+        ]
+    )
+
+
+@pytest.mark.parametrize("shape", ["claim", "path"])
+def test_an_ack_that_cannot_clear_an_undecodable_notes_marker_exits_3(
+    net_vault, capsys, shape
+):
+    """The ack stands and its id is printed; the note whose marker it could
+    not clear is named, and once the note is repaired the same ack clears it."""
+    note = net_vault / "projects" / "brief" / "latin.md"
+    marked = _LATIN1_MARKED if shape == "claim" else _LATIN1_LINE_MARKED
+    note.write_bytes(marked)
+    encoded = "path-bytes:projects/brief/latin.md"
+    finding = (
+        _open_finding(net_vault, "smith2020#^c-1")
+        if shape == "claim"
+        else _open_finding(net_vault, encoded, kind="repo-path")
+    )
+    assert _ack(net_vault, finding) == 3
+    captured = capsys.readouterr()
+    assert captured.out == f"ack/{finding}\n"
+    assert captured.err.startswith(
+        f"UNREACHABLE quote {encoded} — outage — marker not cleared: 'utf-8' codec"
+    )
+    assert note.read_bytes() == marked
+    note.write_bytes(marked.replace(b"\xe9", b"e"))
+    assert _ack(net_vault, finding) == 0
+    assert b"[failed-verification::" not in note.read_bytes()
+
+
+def test_an_ack_passes_over_an_undecodable_note_that_carries_no_marker(
+    net_vault, capsys
+):
+    (net_vault / "projects" / "brief" / "latin.md").write_bytes(b"caf\xe9\n")
+    assert _ack(net_vault, _open_finding(net_vault, "smith2020#^c-1")) == 0
+    assert capsys.readouterr().err == ""
+
+
+@_needs_permissions
+@pytest.mark.parametrize("shape", ["claim", "path"])
+def test_an_ack_names_a_note_it_may_not_open(net_vault, capsys, shape):
+    note = net_vault / "projects" / "brief" / "locked.md"
+    note.write_text("x\n")
+    encoded = "path-bytes:projects/brief/locked.md"
+    finding = (
+        _open_finding(net_vault, "smith2020#^c-1")
+        if shape == "claim"
+        else _open_finding(net_vault, encoded, kind="repo-path")
+    )
+    note.chmod(0)
+    try:
+        assert _ack(net_vault, finding) == 3
+    finally:
+        note.chmod(0o644)
+    assert capsys.readouterr().err == (
+        f"UNREACHABLE quote {encoded} — outage — marker not cleared: "
+        f"[Errno 13] Permission denied\n"
+    )
+
+
+@_needs_permissions
+def test_an_ack_names_a_literature_directory_it_cannot_list(net_vault, capsys):
+    finding = _open_finding(net_vault, "smith2020#^c-1")
+    folder = net_vault / "literature"
+    mode = folder.stat().st_mode
+    folder.chmod(0o311)
+    try:
+        assert _ack(net_vault, finding) == 3
+    finally:
+        folder.chmod(mode)
+    captured = capsys.readouterr()
+    assert captured.out == f"ack/{finding}\n"
+    assert "UNREACHABLE quote path-bytes:literature — outage — marker not" in (
+        captured.err
+    )
+
+
+def test_verify_rows_a_note_its_state_could_not_be_written_to(net_vault, monkeypatch):
+    """The stamp side: the notice's failure row belongs on the note, and the
+    note cannot be decoded, so the run files that beside the finding, once."""
+    note = net_vault / "literature" / "smith2020.md"
+    note.write_bytes(note.read_bytes() + b"caf\xe9\n")
+    _isolate_network_verify(
+        monkeypatch,
+        [_outcome("update-notice", "smith2020", Result.UNMATCHED, "retracted — x")],
+    )
+    for _ in range(2):
+        _report, effective, _hashes, warnings = verify_state(net_vault, network=True)
+        (row,) = [
+            o
+            for o in effective
+            if o.check == "update-notice" and o.target_kind == "repo-path"
+        ]
+        assert (row.target, row.result) == (
+            "path-bytes:literature/smith2020.md",
+            Result.UNREACHABLE,
+        )
+        assert row.reason.startswith(
+            "outage — verification state not written to the note: 'utf-8' codec"
+        )
+        assert verify.surface_decision("commit", [row], warnings)[0] == 3
+    filed = [f for f in inbox.load(net_vault) if f.target == row.target]
+    assert len([f for f in filed if f.check == "update-notice"]) == 1
+
+
+def test_apply_state_transitions_names_a_claim_note_it_could_not_stamp(net_vault):
+    note = net_vault / "projects" / "brief" / "latin.md"
+    note.write_bytes(b"caf\xe9\n- (quote) [@missing] ^c-1\n")
+    outcome = _outcome(
+        "quote",
+        "missing#^c-1",
+        Result.UNMATCHED,
+        "mismatch — quote",
+        note_path="projects/brief/latin.md",
+        claim_id="c-1",
+    )
+    lost = _apply_state_transitions(
+        net_vault, [outcome, outcome], "2026-08-16", stamp=[outcome]
+    )
+    assert [(o.check, o.target, o.result) for o in lost] == [
+        ("quote", "path-bytes:projects/brief/latin.md", Result.UNREACHABLE)
+    ]

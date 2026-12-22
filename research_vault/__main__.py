@@ -31,7 +31,8 @@ from . import (
 )
 from . import compile as compile_mod
 from .doctor import doctor
-from .markers import _read_note_text, clear_marker_for
+from .markers import Unread, _read_note_text, clear_marker_for, unread_outcomes
+from .outcome import Outcome
 from .pathcodec import (
     PathCodecError,
 )
@@ -603,21 +604,34 @@ def cmd_disposition(args):
     return _run_disposition(lambda: _DISPOSITIONS[args.cmd](args))
 
 
+def _clear_marker(vault, acked) -> list[Outcome]:
+    """Stand the acknowledged finding's marker down, saying so on stderr;
+    returns a row per note that could not be read to do it (#177)."""
+    unread: list[Unread] = []
+    if clear_marker_for(vault, acked.check, acked.target, unread):
+        # stderr: stdout stays the id alone, so `id=$(… ack …)` reads it.
+        print(
+            f"cleared [failed-verification:: {acked.check}] on {acked.target}",
+            file=sys.stderr,
+        )
+    return unread_outcomes(vault, acked.check, unread, "marker not cleared")
+
+
 def cmd_ack(args):
+    """Record the acknowledgment and stand its marker down. Exit 0; 2 when the
+    ack was refused; 3 when it stands but a note that may hold the marker could
+    not be read: repeat the ack once the note reads."""
     try:
         entry = inbox.append_ack(args.vault, args.finding, args.reason, args.actor)
     except (inbox.InboxError, ValueError, OSError) as error:
         print(f"acknowledgment refused: {error}", file=sys.stderr)
         return 2
     acked = next((f for f in inbox.load(args.vault) if f.id == args.finding), None)
-    if acked is not None and clear_marker_for(args.vault, acked.check, acked.target):
-        # stderr: stdout stays the id alone, so `id=$(… ack …)` reads it.
-        print(
-            f"cleared [failed-verification:: {acked.check}] on {acked.target}",
-            file=sys.stderr,
-        )
+    left = _clear_marker(args.vault, acked) if acked is not None else []
+    for outcome in left:
+        print(row_line(outcome), file=sys.stderr)
     print(entry.id)
-    return 0
+    return 3 if left else 0
 
 
 def record_finding(

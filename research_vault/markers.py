@@ -9,11 +9,13 @@ here; this module imports nothing from `verify`.
 
 import os
 import re
+import stat
 from collections.abc import Mapping
 from pathlib import Path
 
 from . import claims, gitstate, structure
-from .pathcodec import PathCodecError, decode_repo_path
+from .outcome import Outcome, Result
+from .pathcodec import PathCodecError, RepoPath, decode_repo_path
 
 _ANY_VERIFY_MARKER = r"\[failed-verification:: [A-Za-z0-9-]+/\d{4}-\d{2}-\d{2}\]"
 # The writer's own shape, both placements: `before + "[marker] " + anchor`
@@ -54,10 +56,14 @@ def _safe_relative(vault_root, target, target_kind="identifier"):
     try:
         raw = decode_repo_path(target)
         absolute = gitstate._absolute(Path(vault_root), raw)
-        image = gitstate.live_image(Path(vault_root), raw)
+        # The kind only: a file nobody can read is still this path, and the
+        # caller's own read is what reports it (#177).
+        mode = os.lstat(absolute).st_mode
+    except FileNotFoundError:
+        return Path(os.fsdecode(absolute))
     except (PathCodecError, gitstate.GitStateError, OSError):
         return None
-    if image is not None and image.kind in {"symlink", "special"}:
+    if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode)):
         return None
     return Path(os.fsdecode(absolute))
 
@@ -99,17 +105,54 @@ def _origins(outcome):
         yield note_path, claim_id, line_no
 
 
-def _rewrite_marker_lines(path, check, matcher, *, clear, first_only, date=None):
+# A note a marker act could not read, and why.
+Unread = tuple[Path, OSError | UnicodeError]
+
+
+def unread_outcomes(vault_root, check: str, unread, act: str) -> list[Outcome]:
+    """One UNREACHABLE row per note ``act`` could not be carried out on
+    (#177): the finding, or its ack, stands, and its note-side mirror does not."""
+    root = _root(vault_root)
+    rows: dict[Path, Outcome] = {}
+    for path, error in unread:
+        why = str(error)
+        if isinstance(error, OSError) and error.strerror:
+            why = f"[Errno {error.errno}] {error.strerror}"
+        rows.setdefault(
+            path,
+            Outcome(
+                check,
+                RepoPath(os.fsencode(path.relative_to(root))),
+                Result.UNREACHABLE,
+                f"outage — {act}: {why}",
+            ),
+        )
+    return list(rows.values())
+
+
+def _holds_no_marker(path, check) -> bool:
+    """Whether an undecodable note's bytes show it carries no marker for
+    ``check``: nothing to clear, so nothing was left undone."""
+    return f"[failed-verification:: {check}/".encode() not in path.read_bytes()
+
+
+def _rewrite_marker_lines(
+    path, check, matcher, *, clear, first_only, date=None, unread=None
+):
     """The one line rewriter. ``matcher(index, content)`` answers
     ``(selected, terminal_claim_id)``; on a selected line the marker for
     ``check`` is cleared (``clear``) or stamped (dated ``date``) — before the
     terminal anchor when the line has one, at the end otherwise. With
     ``first_only`` the walk stops at the first selected line whether or not
     it changed. Writes once, at the end; returns whether anything changed — a
-    note this cannot read changes nothing, and the caller's walk continues."""
+    note this cannot read changes nothing, goes into ``unread`` with its error,
+    and the caller's walk continues."""
     try:
         lines = _read_note_text(path).splitlines(keepends=True)
-    except (OSError, UnicodeError):
+    except (OSError, UnicodeError) as error:
+        moot = clear and isinstance(error, UnicodeError)
+        if unread is not None and not (moot and _holds_no_marker(path, check)):
+            unread.append((path, error))
         return False
     changed = False
     for index, line in enumerate(lines):
@@ -144,9 +187,10 @@ def _rewrite_marker_lines(path, check, matcher, *, clear, first_only, date=None)
     return changed
 
 
-def _mutate_marker(vault_root, outcome, date, *, clear=False):
+def _mutate_marker(vault_root, outcome, date, *, clear=False, unread=None):
     """Stamp (or clear) the marker at each origin of a closing check's outcome;
-    the caller decides which outcomes qualify (`verify._apply_state_transitions`)."""
+    the caller decides which outcomes qualify (`verify._apply_state_transitions`)
+    and reads the notes it could not reach from ``unread``."""
     root = _root(vault_root)
     for relative, claim_id, line_no in _origins(outcome):
         path = _safe_relative(vault_root, relative, "repo-path")
@@ -161,7 +205,13 @@ def _mutate_marker(vault_root, outcome, date, *, clear=False):
             return False, None
 
         _rewrite_marker_lines(
-            path, outcome.check, matcher, clear=clear, first_only=True, date=date
+            path,
+            outcome.check,
+            matcher,
+            clear=clear,
+            first_only=True,
+            date=date,
+            unread=unread,
         )
 
 
@@ -172,17 +222,25 @@ def _cites(content, citation_key):
     )
 
 
-def _claim_notes(vault: Path) -> list[Path]:
+def _claim_notes(vault: Path, unread: list[Unread] | None = None) -> list[Path]:
     """The notes ``_plan_state`` scans for claim lines, minus the compiled layer.
 
-    ``literature/`` flat, the same rule as every reader of it.
+    ``literature/`` flat, the same rule as every reader of it; one that
+    cannot be listed goes into ``unread`` with its error.
     """
-    return structure.folder_paths(
-        vault, "projects", "**/*.md"
-    ) + structure.folder_paths(vault, "literature", "*.md")
+    try:
+        literature = structure.literature_notes_in(vault)
+    except OSError as error:
+        if unread is None:
+            raise
+        unread.append((vault / "literature", error))
+        literature = []
+    return structure.folder_paths(vault, "projects", "**/*.md") + literature
 
 
-def clear_marker_for(vault_root, check: str, target: str) -> bool:
+def clear_marker_for(
+    vault_root, check: str, target: str, unread: list[Unread] | None = None
+) -> bool:
     """Open point 09: a human acknowledgment stands the marker down.
 
     Markers live where ``_mutate_marker`` writes them — at each claim's origin
@@ -197,19 +255,21 @@ def clear_marker_for(vault_root, check: str, target: str) -> bool:
     both for claim lines, and a capture-rendered literature note matches
     nothing only because it carries none — a hand-authored one does receive
     markers. Anything under ``wiki/`` is skipped, mirroring the writer's own
-    guard. Returns whether a marker was removed.
+    guard. Returns whether a marker was removed; ``unread`` collects each note
+    that may hold one and could not be read, so a caller can tell "nothing to
+    clear" from "could not look".
     """
     vault = _root(vault_root)
     claim_id: str | None = None
     citation_key: str | None = None
     if "#^" in target:
         claim_id = target.split("#^", 1)[1]
-        candidates = _claim_notes(vault)
+        candidates = _claim_notes(vault, unread)
     elif target.startswith("path-bytes:"):
         candidates = [_safe_relative(vault, target, "repo-path")]
     elif check == "citation-key":
         citation_key = target
-        candidates = _claim_notes(vault)
+        candidates = _claim_notes(vault, unread)
     else:
         return False
 
@@ -231,7 +291,9 @@ def clear_marker_for(vault_root, check: str, target: str) -> bool:
     for path in candidates:
         if path is None or not path.is_file() or _under_wiki(vault, path):
             continue
-        if _rewrite_marker_lines(path, check, matcher, clear=True, first_only=False):
+        if _rewrite_marker_lines(
+            path, check, matcher, clear=True, first_only=False, unread=unread
+        ):
             cleared = True
     return cleared
 
