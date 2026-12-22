@@ -1,4 +1,4 @@
-"""The Zotero add-on declaration doctor reads (decomposition decision 17)."""
+"""The Zotero add-on declaration doctor reads."""
 
 import json
 import re
@@ -352,7 +352,7 @@ def _literal_token(raw: str) -> str:
 
 def accepts(accepted: tuple[str, ...], value: str) -> bool:
     """Whether an effective value is one of the accepted literals. `set` takes
-    any value but an absent or empty one, the mirror of `unset` (R37), for a
+    any value but an absent or empty one, the mirror of `unset`, for a
     setting whose value is the person's own, such as a folder. Only a string
     the reader decoded counts as set: a token kept as written was never read,
     and an unread value is never a pass."""

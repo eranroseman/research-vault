@@ -200,7 +200,7 @@ def lint_lifecycle(vault_root, client: ZoteroClient, provenances=None) -> list[O
     vault = Path(vault_root)
     pairs = provenances if provenances is not None else _provenances(vault)
     if not pairs:
-        # Decision 26: nothing depends on Zotero yet, so the check does not
+        # Nothing depends on Zotero yet, so the check does not
         # apply; say so rather than vanish.
         return [
             Outcome(

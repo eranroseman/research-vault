@@ -128,7 +128,7 @@ def test_stable_source_id_honours_surrogatepass_on_an_undecodable_locator():
     makes the hash agree with the tool's, per the brief's printed code."""
     surrogate_locator = "fulltext/\udc80.md"
     result = compile_mod.stable_source_id("file", surrogate_locator, "a" * 64)
-    # Pinned (review M2): computed once with `"file\0<locator>\0<sha>".encode(
+    # Pinned: computed once with `"file\0<locator>\0<sha>".encode(
     # "utf-8", errors="surrogatepass")`; `surrogateescape` also encodes a lone
     # surrogate, to different bytes (src-1832e95ef88c22e2cffd), so only the
     # digest tells the handlers apart.
@@ -216,7 +216,7 @@ def test_selected_notes_skips_a_note_with_no_provenance_without_raising(tmp_vaul
 
 def test_selected_notes_skips_a_non_utf8_note_without_crashing(tmp_vault):
     """A corrupted note anywhere in ``literature/`` must not crash the whole
-    ``compile`` operation (R24) -- ``broken.md`` sorts before
+    ``compile`` operation -- ``broken.md`` sorts before
     ``jakesch.etal2023a.md`` so this also kills a ``continue`` -> ``break``
     mutant: the wanted note, read later in the same walk, must still yield."""
     (tmp_vault / "literature" / "broken.md").write_bytes(b"\xff\xfe")
@@ -429,7 +429,7 @@ def test_plan_merges_into_an_existing_ledger_and_pins_its_hash(
 def test_plan_keeps_an_existing_record_with_the_notes_source_id(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """R19: a record already compiled by the tool (active, with pages[]) is not
+    """A record already compiled by the tool (active, with pages[]) is not
     reset to unreviewed on a re-run — ``plan()`` merges with ``setdefault``
     semantics, never overwriting a source id already in the ledger."""
     _note(tmp_vault)
@@ -468,13 +468,12 @@ def test_plan_keeps_an_existing_record_with_the_notes_source_id(
 def test_plan_retires_the_stale_record_for_a_refreshed_text(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """R30 (review C1): a refreshed text has a new id, and the old record for
-    the same locator must go — the tool validates every file record's
-    ``content_sha256`` against the file's current bytes on every bundle, so a
-    stale record wedges every later ``compile``, vault-wide. The new record
-    names the dropped id in ``supersedes``; ``pages[]`` is not carried (pages
-    are the tool's, filled once its pages exist). A record for
-    another locator is untouched."""
+    """A refreshed text has a new id, and the old record for the same locator
+    must go — the tool validates every file record's ``content_sha256`` against
+    the file's current bytes on every bundle, so a stale record wedges every
+    later ``compile``, vault-wide. The new record names the dropped id in
+    ``supersedes``; ``pages[]`` is not carried (pages are the tool's, filled
+    once its pages exist). A record for another locator is untouched."""
     _note(tmp_vault)  # sha A
     _fake_tool(tmp_path, monkeypatch)
     old_id = compile_mod.stable_source_id("file", "fulltext/D7EJ9FTG.md", "f" * 64)
@@ -621,7 +620,7 @@ def test_plan_operation_id_uses_the_utc_clock_and_format(
 def test_plan_never_overwrites_a_bundle_written_in_the_same_second(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """Review M3: two plans within one second (a re-run after a refused
+    """Two plans within one second (a re-run after a refused
     apply) shared one path, the second silently overwriting the first. The
     second claims ``<stamp>-1``, the third ``<stamp>-2`` — inside the tool's
     operation-id charset — and each bundle's ``operation_id`` is its own
@@ -1094,7 +1093,7 @@ def test_cmd_compile_reports_an_invalid_plan_as_exit_1(
 def test_cmd_compile_prints_no_apply_line_for_an_invalid_plan(
     tmp_vault, tmp_path, monkeypatch, capsys
 ):
-    """Review M4: the apply line is an instruction, and an invalid plan has
+    """The apply line is an instruction, and an invalid plan has
     nothing to apply — the tool's JSON (with its ``valid: false``) is the
     whole output, exit 1."""
     _note(tmp_vault)

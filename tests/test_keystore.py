@@ -9,7 +9,7 @@ from research_vault import capture, keystore
 
 def test_store_key_creates_the_file_0600_before_any_byte_lands(tmp_vault, monkeypatch):
     """Moved from tests/test_capture.py: write_text then chmod would leave the
-    key at the umask default for the instant between them (row 47)."""
+    key at the umask default for the instant between them."""
     monkeypatch.setattr(Path, "chmod", lambda self, mode, **kwargs: None)
     previous = os.umask(0o022)
     try:
@@ -30,7 +30,7 @@ def test_capture_calls_the_store_through_the_module_not_a_re_export():
 
 
 def test_an_unparseable_store_is_moved_aside_then_written(tmp_vault, capsys):
-    """Row 47(a): the bytes are kept beside the store under a dated name, one
+    """The bytes are kept beside the store under a dated name, one
     stderr line says so, and the grant is written to a fresh store."""
     store = tmp_vault / keystore.KEY_STORE
     store.parent.mkdir(parents=True, exist_ok=True)

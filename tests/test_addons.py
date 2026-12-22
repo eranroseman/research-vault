@@ -28,7 +28,8 @@ def test_declared_parses_both_tables_strictly():
     assert needs.count("recommended") == 7
     assert needs.count("optional") == 19
     assert needs.count("excluded") >= 20
-    # ruling 9: never declared; load-failure-only rows are omitted (DP7)
+    # agent-access add-ons are never declared (research-vault is its own client);
+    # load-failure-only rows are omitted
     for absent in (
         "zotero-mcp-plugin@autoagent.my",
         "getcitation@example.com",
@@ -47,7 +48,7 @@ def test_declared_parses_both_tables_strictly():
         )
         in declaration.settings
     )
-    # DP9: onAdded is true once the live leg verified the key set
+    # onAdded is true once the live leg verified the key set
     # (2026-11-27: 29 keys in the 3.3.2 xpi; only lossless writes on add)
     assert (
         addons.Setting(
@@ -57,7 +58,7 @@ def test_declared_parses_both_tables_strictly():
         )
         in declaration.settings
     )
-    # R37: MarkDB-Connect's keys as its 0.2.4 xpi ships them (read 2026-11-27)
+    # MarkDB-Connect's keys as its 0.2.4 xpi ships them (read 2026-11-27)
     assert declaration.settings_for("daeda@mit.edu") == [
         addons.Setting(
             "MarkDB-Connect", "extensions.zotero.mdbc.removetags", ('"addonly"',)
@@ -146,7 +147,7 @@ def test_a_row_the_grammar_cannot_read_raises(monkeypatch, tmp_path):
 def test_a_cell_the_grammar_cannot_read_names_the_row(
     monkeypatch, tmp_path, old, new, reason
 ):
-    """DP5: an empty or `—` Preference cell raises like a missing add-on id."""
+    """An empty or `—` Preference cell raises like a missing add-on id."""
     _packaged(monkeypatch, tmp_path, must_replace(_GOOD, old, new))
     with pytest.raises(ValueError, match=re.escape(reason)):
         addons.declared()
@@ -356,7 +357,7 @@ def test_xpi_defaults_read_full_and_relative_keys(tmp_path):
 
 
 def test_set_accepts_any_value_but_an_absent_or_empty_one():
-    """R37: `set` mirrors `unset` for a setting whose value is the person's own
+    """`set` mirrors `unset` for a setting whose value is the person's own
     (MarkDB-Connect's source folder): any effective value but none or `""`."""
     assert addons.accepts(("set",), '"/v/literature"')
     # only a decoded string is set: a token the reader kept as written was
@@ -401,7 +402,7 @@ def test_xpi_defaults_read_single_quoted_lines_as_prefs_js_literals(tmp_path):
 
 
 def test_xpi_defaults_root_prefs_js_wins_over_defaults_preferences(tmp_path):
-    """DP21: the first occurrence wins, and the root prefs.js is read first."""
+    """The first occurrence wins, and the root prefs.js is read first."""
     _xpi(
         tmp_path,
         "both@x",
@@ -434,8 +435,8 @@ def test_xpi_defaults_name_an_unreadable_archive_or_line(tmp_path):
 def test_xpi_defaults_raises_on_an_unreadable_line_only_when_it_names_a_wanted_key(
     tmp_path,
 ):
-    """DP22: a line naming the key the grammar cannot read is
-    UNREACHABLE, never unset; a broken line about another key is not."""
+    """A line naming the key the grammar cannot read is UNREACHABLE, never
+    unset; a broken line about another key is not."""
     _xpi(
         tmp_path,
         "odd@x",
@@ -456,7 +457,7 @@ def test_xpi_defaults_raises_on_an_unreadable_line_only_when_it_names_a_wanted_k
 
 
 def test_unreadable_pref_lines_are_the_lines_the_grammar_refuses(tmp_path):
-    """DP22: the profile's prefs.js gets the same rule as an xpi's defaults:
+    """The profile's prefs.js gets the same rule as an xpi's defaults:
     doctor reads which declared keys sit on a line it cannot parse."""
     (tmp_path / "prefs.js").write_text(
         "// Mozilla User Preferences\n"

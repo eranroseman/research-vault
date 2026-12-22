@@ -115,7 +115,7 @@ def test_add_reports_a_denied_dialog_and_a_failed_create(tmp_vault, monkeypatch)
 
 def test_a_400_from_the_local_api_is_a_refusal_not_an_outage(tmp_vault, monkeypatch):
     """`lifecycle.blocked` spells the local API's refusal `not-admitted`, the
-    same as a capture read's (row 49): one refusal, one spelling."""
+    same as a capture read's: one refusal, one spelling."""
     fake = FakeZotero()
     fake.rpc("api.ready", {"zotero": "10.0.1", "betterbibtex": "9.0.63"})
     fake.post("/api/local/authorize", body={"key": "k" * 32, "remember": True})
@@ -326,7 +326,7 @@ def test_cli_add_holds_a_refusal_and_exits_1_and_a_denied_key_is_not_stored(
 ):
     """A denied dialog is `not-admitted` on `add`: printed, held under check
     id `capture`, exit 1. A key granted with `remember: false` never reaches
-    the store (row 50)."""
+    the store."""
     import research_vault.__main__ as cli
     from research_vault import inbox
 
@@ -509,7 +509,7 @@ def test_add_posts_each_item_whole_names_every_created_key_and_captures_at_now(
 
 
 def test_a_401_forgets_the_rejected_key_before_the_re_grant(tmp_vault, monkeypatch):
-    """Row 47(b): the rejected server id's entry is deleted before the dialog
+    """The rejected server id's entry is deleted before the dialog
     re-opens, so a re-grant with `remember: false` leaves no stale key in the
     store to be rejected again on the next run."""
     fake, client = _fake_for_add(monkeypatch)

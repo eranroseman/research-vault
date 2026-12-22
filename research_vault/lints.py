@@ -110,7 +110,7 @@ def _schema_outcome(check: str, target, extra: dict | None = None) -> Outcome:
 def _is_append_only_path(rel: bytes) -> bool:
     """The durable-append surfaces this lint protects (terminology §4.1).
 
-    An applied propagation plan (``system/propagations/``, decision 01) is a
+    An applied propagation plan (``system/propagations/``) is a
     write-once record: an append-only file that never grows, so the same
     prefix check refuses any rewrite of it.
     """
@@ -600,7 +600,7 @@ def _literature_files(snapshot: gitstate.Snapshot) -> dict[bytes, gitstate.FileI
     """Every literature note in the snapshot: `literature/<key>.md`, flat.
 
     The one shape capture writes (`literature_notes.note_path` refuses a `/` in the key)
-    and the captured set's own definition (decision 08: `literature/*.md`);
+    and the captured set's own definition (`literature/*.md`);
     every reader of the directory globs flat so a nested file is a literature
     note nowhere rather than somewhere.
     """
@@ -692,7 +692,7 @@ def _write_attested(base_data: dict | None, candidate_data: dict | None) -> bool
 
 
 def _note_identity(image: gitstate.FileImage) -> tuple[str, str] | None:
-    """Decision 08's identity of a literature note, `(server id, item key)`,
+    """The identity of a literature note, `(server id, item key)`,
     or None for a note that carries no complete tuple. Every caller passes an
     image straight from `_literature_files`, so it is always a `kind == "file"`
     image; only its `data` needs a guard here."""
@@ -738,13 +738,13 @@ def _frontmatter_attestation_outcomes(raw_path, base_data, candidate_data):
 
 
 MONITOR_CHECK = "capture-monitor"
-# Ruling 3: the declared add-ons move tags on every modify (Attachment
-# Scanner's status tags, MarkDB-Connect's ObsCite); a hold on each would be an
-# approval gate. Capture files one summary row per run instead (Q3).
+# The declared add-ons move tags on every modify (Attachment Scanner's status
+# tags, MarkDB-Connect's ObsCite); a hold on each would be an approval gate,
+# which makes no write safe. Capture files one summary row per run instead.
 MONITOR_EXEMPT = frozenset({"zotero-tags", "tags"})
 # The `hash_basis` every monitor row carries in `extra`: its acknowledgment
 # hash is the note's bytes plus the row's own reason (`verify._HASH_BASES`), so
-# each row is its own queue record and one ack accepts one change (ruling P4).
+# each row is its own queue record and one ack accepts one change.
 MONITOR_ROW = "monitor-row"
 # The `hash_basis` of a #206 verifier-list row: its acknowledgment hash is on
 # the committed tree, the person's additions and the removed entry
@@ -756,7 +756,7 @@ MONITOR_ROW = "monitor-row"
 # two list rows on one note apart; the tree oid names the committed lists, and
 # every commit that changes any file moves it, so a repeat removal after a
 # commit (a failure row verify records again, undated, is the same lists
-# every time) is raised again. Accepted cost (R26): an acked removal is raised
+# every time) is raised again. Accepted cost: an acked removal is raised
 # again wherever its base moves: left uncommitted while other files are
 # committed, or carried by a commit a history rewrite gives a new parent (a
 # rebase onto a moved main, a squash or rebase merge, a cherry-pick, an amend,
@@ -842,7 +842,7 @@ def _verifier_list_outcomes(raw_path, base_data, candidate_data) -> list[Outcome
     person's additions and the removed entry (`hash_basis`), because the note's
     canonical bytes exclude the lists; an acked removal is raised again
     wherever its base moves, after an unrelated commit or a history rewrite
-    (`VERIFIER_LISTS`, R26)."""
+    (`VERIFIER_LISTS`)."""
     if base_data is None or candidate_data is None:
         return []
     extra = {"hash_basis": VERIFIER_LISTS}
@@ -908,7 +908,7 @@ def monitor_reasons(base_data: dict, candidate_data: dict) -> list[str]:
     one reason each: a snapshot field outside `MONITOR_EXEMPT`, an attachment
     leaving or its md5, an identity change at one path. The monitor adds an
     older render restored (`_restored_reason`); capture reads this list to
-    tell a tag move that rides with no held value (R29)."""
+    tell a tag move that rides with no held value."""
     reasons: list[str] = []
     for key in literature_notes.SNAPSHOT_FIELDS:
         if key in MONITOR_EXEMPT:

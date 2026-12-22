@@ -18,7 +18,7 @@ so ``[[ghost:2020]]`` resolves as a name.
 
 The normaliser rewrites a note's body only; its frontmatter block is never
 normalised. Dataview's frontmatter reader takes only ``[[…]]`` as a link, so
-a rewritten property would lose its Link type (the reason Q19 masks
+a rewritten property would lose its Link type (the reason the normaliser masks
 Dataview's inline fields in the body), while Obsidian core reads both forms
 there (app.js ``cD``), so nothing
 core is lost; and ``read_okf`` at seal is the YAML gate. This deviates from the rule that the normaliser refuse a rewrite that
@@ -377,7 +377,7 @@ _INLINE_MASK = re.compile(
     f"{_CODE_SPAN}|{_HTML_COMMENT}|{_OBSIDIAN_COMMENT}", re.DOTALL
 )
 _NOT_LINE_END = re.compile(r"[^\r\n]")
-# Dataview's inline fields, in all three of its syntaxes (Q19: Dataview reads
+# Dataview's inline fields, in all three of its syntaxes (Dataview reads
 # only `[[…]]` as a Link inside one): a line-leading `key:: value`, behind a
 # list marker too, to the end of its line; and a bracketed `[key:: value]` or
 # parenthesised `(key:: value)` anywhere, keys with spaces, digits and `_`.
@@ -462,7 +462,7 @@ def _blanked(text: str, spans: list[tuple[int, int]]) -> str:
 
 def _protected_spans(text: str) -> list[tuple[int, int]]:
     """Code fences, then inline code and HTML and Obsidian comments outside
-    them, anchored claim blocks whole (Q19: their bytes are frozen by
+    them, anchored claim blocks whole (their bytes are frozen by
     claim-immutability), and Dataview's inline fields on every other line,
     `claims.FIELD_RE`'s spans among them (Dataview reads only `[[…]]`
     inside a field)."""

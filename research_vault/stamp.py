@@ -99,7 +99,7 @@ def stamp_text(relative: str, text: str) -> tuple[str | None, str | None]:
     has_delimiter = _has_delimiter(text)
     try:
         data, body = frontmatter.parse(text)
-        # Q18: "type missing" is decided by the structure check's own
+        # "Type missing" is decided by the structure check's own
         # reader and test, never by the flat parser's view of the value,
         # so stamp never adds a type the check reads as present. A block
         # the flat parser refuses is still reported, not repaired (#265).
@@ -135,7 +135,7 @@ def stamp_text(relative: str, text: str) -> tuple[str | None, str | None]:
     newline = events._first_line_ending(text)
 
     if has_delimiter:
-        # Q18: the insert rewrites the block from the flat parser's view,
+        # The insert rewrites the block from the flat parser's view,
         # so that view must have the keys the OKF reader reads, in order.
         # Otherwise the rewrite drops or invents a key: a repeated key
         # (a plain spread collapses it to last-write-wins), a key YAML

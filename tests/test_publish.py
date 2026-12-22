@@ -1228,7 +1228,7 @@ def _commit_workflow(vault, text):
 
 
 def test_the_recheck_base_is_the_whole_history_with_no_tag_and_no_ci_seed(green_vault):
-    """R19, rule 3."""
+    """`recheck_base`'s rule 3."""
     since, line = publish.recheck_base(green_vault)
     assert since is WHOLE_HISTORY
     assert line.startswith("re-check: the whole history")
@@ -1265,10 +1265,10 @@ def _replayed(vault, since):
 def test_the_recheck_base_is_the_commit_that_brought_the_recheck_into_ci(
     green_vault, monkeypatch
 ):
-    """R19, rule 2, as R30 (P50) refines it: the replay starts at the seed's
-    parent, so the seed itself is replayed with every commit after it, and a
-    bypass before it is not. R28: the line counts the commits strictly before
-    the seed and names the command that covers them."""
+    """`recheck_base`'s rule 2: the replay starts at the seed's parent, so
+    the seed itself is replayed with every commit after it, and a bypass
+    before it is not. The line counts the commits strictly before the seed
+    and names the command that covers them."""
     start = int(_git(green_vault, "rev-list", "--count", "HEAD"))
     _bypass_add_and_delete(green_vault, "before")
     _commit_workflow(green_vault, "run: python -m research_vault verify\n")
@@ -1294,7 +1294,7 @@ def test_the_recheck_base_is_the_commit_that_brought_the_recheck_into_ci(
 
 
 def test_the_newest_publication_tag_wins_over_the_ci_seed(green_vault, monkeypatch):
-    """R19, rule 1."""
+    """`recheck_base`'s rule 1."""
     start = int(_git(green_vault, "rev-list", "--count", "HEAD"))
     seeded = _commit_workflow(green_vault, "run: verify --recheck-commits x\n")
     _tag_clock(monkeypatch, "090000")
@@ -1310,7 +1310,7 @@ def test_the_newest_publication_tag_wins_over_the_ci_seed(green_vault, monkeypat
 def test_an_upgraded_vaults_seed_is_replayed_and_the_commits_before_it_counted(
     green_vault,
 ):
-    """R30 (P50), an upgraded vault: the commit that brings CI also carries a
+    """An upgraded vault: the commit that brings CI also carries a
     hand-written note, and the replay raises it at the seed. The commits
     before the seed are counted, and the command the line names replays them:
     a bypass there is found only by it."""
@@ -1333,7 +1333,7 @@ def test_an_upgraded_vaults_seed_is_replayed_and_the_commits_before_it_counted(
 
 
 def test_a_fresh_scaffolds_root_seed_is_replayed_from_the_empty_tree(tmp_vault):
-    """R30 (P50), a fresh vault's first push: the seed is the root commit and
+    """A fresh vault's first push: the seed is the root commit and
     the whole vault, so the base is the empty tree and the seed's own rows
     are raised; nothing comes before it."""
     workflows = tmp_vault / ".github" / "workflows"
@@ -1356,7 +1356,7 @@ def test_a_fresh_scaffolds_root_seed_is_replayed_from_the_empty_tree(tmp_vault):
 
 
 def test_a_seed_with_one_commit_before_it_says_so_in_the_singular(tmp_path):
-    """G16/G21: R28's singular form."""
+    """The seed line's singular form."""
     _git(tmp_path, "init", "-q")
     _commit_workflow(tmp_path, "run: verify\n")
     seeded = _commit_workflow(tmp_path, "run: verify --recheck-commits x\n")
@@ -1465,7 +1465,7 @@ def test_the_publish_gate_reads_the_zotero_its_base_names(green_vault, monkeypat
 
 
 def test_a_seed_with_two_commits_before_it_says_so_in_the_plural(tmp_path):
-    """R28's plural form starts at two."""
+    """The seed line's plural form starts at two."""
     _git(tmp_path, "init", "-q")
     _commit_workflow(tmp_path, "run: verify\n")
     _commit_workflow(tmp_path, "run: verify # again\n")
@@ -1486,7 +1486,7 @@ def test_last_publication_reads_the_tail_whatever_the_project_names_length(
 
 
 def test_the_seed_is_the_first_commit_that_brought_the_recheck_in(green_vault):
-    """R19: a later commit that changes how often the workflow says
+    """A later commit that changes how often the workflow says
     `--recheck-commits` is not the seed; the first one is."""
     seeded = _commit_workflow(green_vault, "run: verify --recheck-commits x\n")
     _commit_workflow(
@@ -1498,8 +1498,8 @@ def test_the_seed_is_the_first_commit_that_brought_the_recheck_in(green_vault):
 
 
 def test_the_seed_is_read_from_the_ci_workflow_alone(green_vault):
-    """R19 reads the vault's tracked CI workflow; a note that mentions
-    `--recheck-commits` is not where CI's re-check began."""
+    """The re-check base reads the vault's tracked CI workflow; a note that
+    mentions `--recheck-commits` is not where CI's re-check began."""
     (green_vault / "wiki" / "ci.md").write_text("we run --recheck-commits in CI\n")
     _git(green_vault, "add", "-A")
     _git(green_vault, "commit", "-qm", "a note about CI")

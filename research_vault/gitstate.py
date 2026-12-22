@@ -941,7 +941,7 @@ def commit_parents(
 def replay_covers(vault_root: Path, since: str | None, base: str) -> bool:
     """Whether a re-check of every commit since ``since`` (every commit when
     None, or when it names a tree and no commit) covers every commit since
-    ``base``: ``since`` is ``base`` or an ancestor of it (ruling P32)."""
+    ``base``: ``since`` is ``base`` or an ancestor of it."""
     vault = Path(vault_root)
     since_commit = None if since is None else _resolved(vault, since, "commit")
     if since_commit is None:
@@ -958,7 +958,7 @@ def replay_covers(vault_root: Path, since: str | None, base: str) -> bool:
 def base_is_candidates_parent(
     vault_root: Path, snapshots: VerificationSnapshots
 ) -> bool:
-    """Whether one verify run's base is its candidate's parent (ruling R18).
+    """Whether one verify run's base is its candidate's parent.
 
     A worktree or index candidate's parent is HEAD, so the default base (HEAD)
     is its parent by construction, and so is the pre-commit hook's explicit

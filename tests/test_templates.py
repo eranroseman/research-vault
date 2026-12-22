@@ -398,7 +398,7 @@ def _verify_steps():
 
 
 def test_verify_workflow_runs_on_branches_and_pull_requests_never_on_a_tag():
-    """R27 (a): publish pushes every publication tag (push.followTags); a
+    """Publish pushes every publication tag (push.followTags); a
     `branches` filter alone leaves tag pushes out, so a tag runs nothing."""
     triggers, _steps = _verify_steps()
     assert triggers == {"push": {"branches": ["**"]}, "pull_request": None}
@@ -407,13 +407,12 @@ def test_verify_workflow_runs_on_branches_and_pull_requests_never_on_a_tag():
 def test_a_created_branch_replays_from_publishs_base_not_the_empty_tree(
     net_vault, tmp_path_factory, capsys
 ):
-    """R27 (b) (F2), R30 (P50): a created ref arrives with `before` all zeros.
-    The base step gives the leg HEAD (an empty range) and the replay
-    `publish`, which the CLI resolves through `publish.recheck_base` alone.
-    The run raises the seed's own unacked recapture and a bypass after the
-    seed, each at its commit, and leaves a pre-CI, never-acked recapture
-    alone, as publish does; the empty-tree base this replaced raises that
-    one too."""
+    """A created ref arrives with `before` all zeros. The base step gives the
+    leg HEAD (an empty range) and the replay `publish`, which the CLI resolves
+    through `publish.recheck_base` alone. The run raises the seed's own unacked
+    recapture and a bypass after the seed, each at its commit, and leaves a
+    pre-CI, never-acked recapture alone, as publish does; the empty-tree base
+    this replaced raises that one too."""
     import shlex
 
     from research_vault.__main__ import main
@@ -812,7 +811,7 @@ def test_community_plugins_json_lists_exactly_the_vendored_ids():
             # vendored by scripts/vendor_obsidian_plugin.py
             assert (folder / "manifest.json").is_file(), plugin.plugin_id
         elif plugin.need == "recommended":
-            # data.json only loads nothing (Q10)
+            # data.json only loads nothing
             assert not (folder / "manifest.json").exists(), plugin.plugin_id
         else:
             assert not folder.exists(), plugin.plugin_id
@@ -1054,7 +1053,7 @@ def test_the_plugin_declaration_reader_reads_a_load_demotion():
 
 
 def test_a_load_demotion_applies_to_every_tag_of_its_plugin():
-    """R66: the row is keyed by the version measured, and a pin bump does not
+    """The row is keyed by the version measured, and a pin bump does not
     lift it; only removing the row does."""
     from research_vault import obsidian_plugins
 

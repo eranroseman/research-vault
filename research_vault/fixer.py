@@ -226,7 +226,7 @@ def staged_paths(vault_root, env=None) -> tuple[list[str], list[str]]:
     """``(fully staged, partially staged)`` added-or-modified paths.
 
     Both reads honour ``GIT_INDEX_FILE``, which is how the hook sees the
-    temporary index of a ``git commit -- <paths>`` (research Q1). Neither
+    temporary index of a ``git commit -- <paths>``. Neither
     pairs renames: a staged ``git mv`` lists its new path as added, and a
     worktree move of a staged file lists that file as changed, not hidden
     behind the name it moved to.
@@ -276,7 +276,7 @@ def unfixed_staged(vault_root, partial, env=None) -> list[str]:
     ``git add`` would commit that blob. So each staged blob (the index's,
     honouring ``GIT_INDEX_FILE``) gets ``fix``'s stamp and normalise
     decision in memory. One it would change is named, to be staged; one it
-    would leave is not (``git add -p``, Q1). An index entry that is a
+    would leave is not (``git add -p``). An index entry that is a
     symlink, or a blob that is not UTF-8, is no note the fixer writes.
     Nothing is written.
     """

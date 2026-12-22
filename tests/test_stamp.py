@@ -329,7 +329,7 @@ def test_stamp_reports_a_block_whose_insert_does_not_round_trip(tmp_path, before
 def test_stamp_replaces_every_type_the_structure_check_reads_as_missing(
     tmp_path, value
 ):
-    """One reader decides "type missing" for both (Q18): a type the structure
+    """One reader decides "type missing" for both: a type the structure
     check reports as missing is one stamp replaces, with one `type` line."""
     (tmp_path / "literature").mkdir()
     note = tmp_path / "literature" / "x.md"
@@ -373,10 +373,10 @@ def test_a_bare_root_note_is_stamped_fleeting(tmp_path):
 
 
 def test_a_typeless_note_in_the_seeded_tasknotes_folders_gets_a_type(tmp_path):
-    """R69 and the whole-plan review: a task note in the folders the seed gives
-    TaskNotes is typed, so the hook accepts it. A bare one is stamped
-    `fleeting`; one carrying TaskNotes' frontmatter with no `type` is under
-    `inbox/`'s fleeting exemption, so no `missing type` row refuses it."""
+    """A task note in the folders the seed gives TaskNotes is typed, so the
+    hook accepts it. A bare one is stamped `fleeting`; one carrying TaskNotes'
+    frontmatter with no `type` is under `inbox/`'s fleeting exemption, so no
+    `missing type` row refuses it."""
     seed = json.loads(
         resources.files("research_vault")
         .joinpath("templates/obsidian/plugins/tasknotes/data.json")

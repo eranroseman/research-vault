@@ -1396,9 +1396,10 @@ def test_max_children_and_the_cap_reach_the_launch_in_both_modes(tmp_path, monke
 def test_update_baseline_refuses_to_write_when_a_module_errors(
     tmp_path, monkeypatch, capsys
 ):
-    """The Q1 guard: a module mutmut did not finish has no survivor list, and
-    an empty contribution is not a clean one. The refusal still ends with the
-    no-tests block -- the gap is reported on every run that measured anything."""
+    """The failed-module guard: a module mutmut did not finish has no survivor
+    list, and an empty contribution is not a clean one. The refusal still ends
+    with the no-tests block -- the gap is reported on every run that measured
+    anything."""
     root = _fake_root(tmp_path)
     a, b = "research_vault/a.py", "research_vault/b.py"
     _fake_module(root, a, {ADD_1: 0, ADD_2: 1, ADD_3: 33, SIZE_1: 1})
@@ -1626,7 +1627,7 @@ def test_only_measures_the_named_modules_and_keeps_every_other_line_as_committed
     """--only re-measures the named module(s) and keeps every line of any other
     module exactly as the committed baseline carries it, reasons included: the
     file is the union of the plans' measurements, each plan re-measuring its own
-    modules (R59). The named module's old lines are replaced, never merged."""
+    modules. The named module's old lines are replaced, never merged."""
     root = _fake_root(tmp_path)
     a, b = "research_vault/a.py", "research_vault/b.py"
     _fake_module(root, a, {ADD_1: 0, ADD_2: 1, ADD_3: 1, SIZE_1: 1})

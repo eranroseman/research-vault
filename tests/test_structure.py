@@ -294,7 +294,7 @@ def test_is_excluded_leaves_ordinary_paths_alone(tmp_path, relative):
     ],
 )
 def test_is_os_litter_names_each_upstream_pattern(name, litter):
-    """Q25: every arm on its own — inside `is_excluded` the dot rule would hide
+    """Every arm on its own — inside `is_excluded` the dot rule would hide
     the AppleDouble prefix and `.DS_Store`."""
     assert structure.is_os_litter(name) is litter
 
@@ -410,7 +410,7 @@ def _walkers():
 
 @pytest.mark.parametrize("walker", sorted(_walkers()))
 def test_a_littered_vault_reads_the_same_to_every_walker(fixture_vault, walker):
-    """#194, Q25: AppleDouble files, `.DS_Store`, `desktop.ini` and dot-directory
+    """#194: AppleDouble files, `.DS_Store`, `desktop.ini` and dot-directory
     copies of real notes change nothing any walker reports."""
     read = _walkers()[walker]
     read(fixture_vault)  # the first read writes: verify's markers, okf's `log.md`
@@ -431,7 +431,7 @@ _NOT_NOTE_WALKS = {
     "scaffold.py::_add_empty_root_sentinels": "asks only whether a root is empty, to seed .gitkeep",
     "scaffold.py::_preflight_conflicts": "the same emptiness question, asked before any write",
     "compiled.py::journal_hashes": "the compile tool's own journals under .vault-meta/transactions/, a dot-directory by design",
-    "structure.py::_committed_texts": "every tracked path under fulltext/ is licensed text, a dot-named one too (W9)",
+    "structure.py::_committed_texts": "every tracked path under fulltext/ is licensed text, a dot-named one too",
 }
 _WALK_CALLS = frozenset({"glob", "rglob", "iterdir", "walk"})
 _SCOPES = (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp, ast.stmt)
@@ -539,7 +539,7 @@ def test_check_note_frontmatter_reports_an_unconstructable_value_not_a_traceback
 
 def test_root_index_with_a_boolean_key_is_reported_not_a_traceback(tmp_path):
     """`yes: 1` gives a bool key under the YAML loader; `sorted()` over mixed
-    keys raises TypeError without `key=str` (Q18)."""
+    keys raises TypeError without `key=str`."""
     _write(tmp_path, "index.md", '---\nokf_version: "0.2"\nyes: 1\n---\n# x\n')
     rows = structure.check_reserved(tmp_path)
     assert any("carries keys beyond okf_version: ['True']" in o.reason for o in rows)
@@ -658,7 +658,7 @@ _TOOL_INDEX = (
         # a nested index carries no frontmatter (OKF §8), an empty block included
         ("projects/p/index.md", '---\ntype: "index"\n---\n# P\n', True),
         ("projects/p/index.md", "---\n\n---\n# P\n", True),
-        # an empty nested index is valid (OKF §8, Q22)
+        # an empty nested index is valid (OKF §8)
         ("daily/index.md", "", False),
         ("daily/log.md", "", False),
         ("daily/log.md", '---\ntype: "log"\n---\n## 2026-10-24\n- x\n', False),
@@ -676,7 +676,7 @@ _TOOL_INDEX = (
 def test_nested_reserved_names_follow_one_shape_rule(tmp_path, relative, text, refused):
     """#209: one body-shape rule for every person-owned folder; the compile
     tool's three files pass by name; any other reserved name under wiki/ or
-    system/propagations/ is refused by name until #212's record lands (Q23)."""
+    system/propagations/ is refused by name until #212's record lands."""
     from research_vault import okf
 
     _scaffold_min(tmp_path)
@@ -787,7 +787,7 @@ def _commit_blockers(vault, candidate):
 
 
 def test_a_staged_day_file_deletion_is_refused_at_commit(fixture_vault, capsys):
-    """A staged deletion of a day file triggers the hook's render (R8), which
+    """A staged deletion of a day file triggers the hook's render, which
     writes the worktree only (#203), so the commit surface compares the
     index's log.md with a render of the index's day files: the deleted
     day's heading is still in the staged log until the render is staged."""
@@ -922,7 +922,7 @@ def test_a_stray_with_a_non_utf8_name_is_a_row_not_a_crash(tmp_path):
 )
 def test_type_fulltext_is_reserved_for_the_text_layer(tmp_path, relative):
     """A text file an Obsidian rename or Auto Note Mover carried out of
-    fulltext/ is refused, before inbox/'s fleeting exemption (Q26)."""
+    fulltext/ is refused, before inbox/'s fleeting exemption."""
     path = _write(
         tmp_path,
         relative,
@@ -1212,7 +1212,7 @@ def test_a_non_utf8_name_under_fulltext_is_a_row_not_a_crash(tmp_path):
 
 
 def test_a_dot_named_text_is_reported_by_both_checks(tmp_path):
-    """W9: `literature/`'s convention: only `.gitkeep` and OS litter are no
+    """`literature/`'s convention: only `.gitkeep` and OS litter are no
     entry; a dot-named file is a stray to text-layer, and every tracked path
     under fulltext/ is a tree row on a committed candidate."""
     from research_vault import scaffold
@@ -1249,7 +1249,7 @@ def test_a_dot_named_text_is_reported_by_both_checks(tmp_path):
 
 def test_a_text_layer_without_its_folder_is_one_skipped_row_on_fulltext(tmp_path):
     """A fresh clone has no fulltext/: the one SKIPPED row is filed, so its
-    target is half of the filing key (P59)."""
+    target is half of the filing key."""
     assert structure.check_text_layer(tmp_path) == [
         Outcome(
             "text-layer", "fulltext", Result.SKIPPED, "no-identifier — no text layer"
@@ -1259,7 +1259,7 @@ def test_a_text_layer_without_its_folder_is_one_skipped_row_on_fulltext(tmp_path
 
 def test_a_text_layer_of_valid_texts_is_one_matched_row_on_fulltext(tmp_path):
     """The MATCHED row's check and target are the filing key that closes the
-    SKIPPED ('text-layer', 'fulltext') entry once a text exists (P59)."""
+    SKIPPED ('text-layer', 'fulltext') entry once a text exists."""
     from research_vault import scaffold
 
     scaffold.scaffold_vault(tmp_path)
@@ -1317,7 +1317,7 @@ def _unreadable(monkeypatch, path):
 def test_a_text_it_cannot_read_is_one_unreachable_row_on_its_path(
     tmp_path, monkeypatch
 ):
-    """An outage reading a text is filed under the text's own path (P59), with
+    """An outage reading a text is filed under the text's own path, with
     the error as its reason."""
     from research_vault import scaffold
 

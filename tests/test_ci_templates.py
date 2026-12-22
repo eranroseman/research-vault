@@ -8,7 +8,7 @@ def test_read_only_ci_has_explicit_base_head_candidate_and_no_repository_authori
     assert text.count("permissions:") == 1
     assert "permissions:\n  contents: read" in text
     assert "persist-credentials: false" in text
-    # R27: a created branch replays from publish's base, never the empty tree.
+    # A created branch replays from publish's base, never the empty tree.
     assert "git hash-object -w -t tree /dev/null" not in text
     assert "recheck=publish" in text
     assert 'git fetch --no-tags origin "$base"' in text

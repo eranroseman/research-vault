@@ -535,7 +535,7 @@ def test_in_bundle_matches_a_whole_name_case_sensitively(name, text, present):
 
 
 def test_host_provided_subtracts_only_what_main_js_requires(fake):
-    """R64: a documented external that main.js only require()s is the app's;
+    """A documented external that main.js only require()s is the app's;
     one main.js also carries in a path, or never names, stays listed.
     Where the lockfile resolved it from does not matter."""
     lishid = "git+ssh://git@github.com/lishid/cm-language.git#1aadcc2"
@@ -628,7 +628,7 @@ def test_host_provided_is_the_sample_plugins_externals_and_node_builtins():
 
 
 def test_cc_by_4_0_is_established_and_carries_no_source_obligation():
-    """R65: attribution only; the notices discharge its BY term."""
+    """Attribution only; the notices discharge its BY term."""
     assert vendor.has_source_obligation("CC-BY-4.0") is False
     assert vendor.has_source_obligation("(MIT AND CC-BY-4.0)") is False
     assert (
@@ -661,7 +661,7 @@ def test_without_a_lockfile_the_closure_walks_the_registry_at_range_floors(fake)
     assert vendor.write_plugin("sample-plugin", "1.2.0", registry="registry") == (
         "seeded"
     )
-    # @codemirror/view is a dev name main.js only require()s: the app's (R64)
+    # @codemirror/view is a dev name main.js only require()s: the app's
     assert _names(folder) == [("@kurkle/color", "0.3.0"), ("chart.js", "4.3.0")]
     method = json.loads((folder / "SOURCE.json").read_text())["method"]
     assert "no lockfile this script reads at the commit" in method
@@ -785,7 +785,7 @@ _DEMOTION = obsidian_plugins.Demotion(
 def test_write_plugin_demotes_a_declared_load_failure_after_the_licence_screen(
     fake, monkeypatch
 ):
-    """R63: a measured load failure demotes an MIT plugin; the record keeps the
+    """A measured load failure demotes an MIT plugin; the record keeps the
     licence screen's answer and names the error first."""
     pages, _ = _web()
     folder = fake(pages)
@@ -854,10 +854,10 @@ def test_main_needs_a_tag_unless_reapplying(capsys):
     "demotion", obsidian_plugins.declared().demotions, ids=lambda d: d.plugin
 )
 def test_each_declared_load_demotion_is_what_the_record_says(demotion):
-    """The Need column is what the script wrote (decision 06): a demoted plugin
+    """The Need column is what the script wrote: a demoted plugin
     is recommended, and its committed record carries the measured error, the
     version measured and no asset. The pin is not compared with the row's
-    version: the row outlives a pin bump (R66)."""
+    version: the row outlives a pin bump."""
     plugin = obsidian_plugins.declared().by_name[demotion.plugin]
     assert plugin.need == "recommended"
     source = json.loads((SEED / plugin.plugin_id / "SOURCE.json").read_text())
@@ -869,7 +869,7 @@ def test_each_declared_load_demotion_is_what_the_record_says(demotion):
 
 
 def test_a_pin_bump_does_not_lift_a_load_demotion(fake, monkeypatch):
-    """R66: a row measured on 1.0.0 still demotes the plugin vendored at 1.2.0,
+    """A row measured on 1.0.0 still demotes the plugin vendored at 1.2.0,
     read through the declaration as the script reads it, and `--reapply`
     keeps it recommended. Only removing the row clears it."""
     declaration = obsidian_plugins.parse(

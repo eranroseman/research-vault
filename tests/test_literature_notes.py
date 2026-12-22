@@ -385,7 +385,7 @@ def test_rename_frontmatter_key_is_byte_surgical():
         )
         == "no frontmatter\n"
     )
-    # `new` is inserted literally, never read as a replacement template (row 14).
+    # `new` is inserted literally, never read as a replacement template.
     assert literature_notes.rename_frontmatter_key(
         text, "citekey", "a\\g<0>b"
     ).startswith('---\na\\g<0>b: "smith2020"\n')
@@ -546,7 +546,7 @@ def test_compiled_pages_unreadable_ledger_raises_rather_than_reading_as_empty(
     """Four-state: a missing ledger and an unreadable one must not share a value.
 
     Capture writes the note from this value, so an unreadable ledger reading as
-    `[]` would strip `## Compiled`, bump `generated`, and break decision 27's
+    `[]` would strip `## Compiled`, bump `generated`, and break the
     third-run NOOP — silently, since the next readable run re-adds it. A
     document the tool's schema would never write (no `sources` object) is
     malformed, not "no compile yet", and lands here too.
@@ -890,7 +890,7 @@ def test_base_field_map_reads_every_declared_base_field():
 def test_snapshot_folds_a_type_specific_field_to_its_base_name():
     """#188: a conference paper's venue is `proceedingsTitle` in Zotero's JSON and
     `publicationTitle` in the note, so a change of item type is not read as a
-    removed venue (Q21)."""
+    removed venue."""
     folded = literature_notes.base_field_map(SCHEMA)["conferencePaper"]
     fields = dict(
         literature_notes.snapshot(
@@ -993,7 +993,7 @@ def test_render_note_title_folds_a_title_shaped_field():
         # non-ASCII digits are not "digits only" to Obsidian's ^#\d+$
         ("٢٠٢٠", "٢٠٢٠"),
         ("", None),
-        ("---", "---"),  # R12: Obsidian accepts hyphens-only (not ASCII digits only)
+        ("---", "---"),  # Obsidian accepts hyphens-only (not ASCII digits only)
         ("_", "_"),
         ("a\x1cb", "a\x1cb"),  # JS \s lacks U+001C-U+001F and U+0085
         ("a\x85b", "a\x85b"),

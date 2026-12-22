@@ -104,7 +104,7 @@ CHECK_IDS = frozenset(
     }
 )
 # The cold-row probe ids capture files as component findings. All
-# five are filed; `advisory` is warn-only and closes no surface (R40).
+# five are filed; `advisory` is warn-only and closes no surface.
 COMPONENT_CHECKS = frozenset(
     {"plugins", "bbt-git", "advisory", "compile-tool", "obsidian"}
 )
@@ -820,7 +820,7 @@ def summary(vault, as_of: str | None = None) -> dict:
 
     ``oldest_age_days`` is the whole number of days between the instant the
     check compares against — ``as_of``, else today (UTC), through
-    ``clock.today`` (decision 28) — and ``oldest``, derived from that same
+    ``clock.today`` — and ``oldest``, derived from that same
     filtered basis — supplying the fact so a caller never has to do this date
     math itself. It is ``None`` exactly when ``oldest`` is ``None`` (nothing
     unacknowledged to age); a freshly filed entry reports ``0``, not ``None``.

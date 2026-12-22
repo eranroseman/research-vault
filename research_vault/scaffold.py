@@ -27,7 +27,7 @@ _LOCAL_ONLY_PATHS = {".git/hooks/pre-commit", ".research-vault/machine.json"}
 OBSIDIAN_DIR = ".obsidian"
 OBSIDIAN_TEMPLATE = "obsidian"
 _OBSIDIAN_UNIT = ".obsidian/"
-# R70 (#314): the vault's record that scaffold copied the seed, outside
+# The vault's record (#314) that scaffold copied the seed, outside
 # `.obsidian/` (which the person and Obsidian own). Doctor judges the Core
 # rows only when it is present.
 OBSIDIAN_SEED_RECORD = "system/obsidian-seed.json"
@@ -142,7 +142,7 @@ def _copy_obsidian_seed(vault: Path, created: list[str]) -> None:
 
 
 def _record_obsidian_seed(vault: Path, created: list[str]) -> None:
-    """R70: record that the seed was copied, with the package version that
+    """Record that the seed was copied, with the package version that
     shipped it and the date, so doctor can tell a seeded vault's Core settings
     from Obsidian's own. Written only when the copy happened; a re-seed after
     the person moved `.obsidian/` aside rewrites it."""

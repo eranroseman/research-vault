@@ -100,7 +100,7 @@ def _origins(outcome):
 
 
 def _rewrite_marker_lines(path, check, matcher, *, clear, first_only, date=None):
-    """Row 54: the one line rewriter. ``matcher(index, content)`` answers
+    """The one line rewriter. ``matcher(index, content)`` answers
     ``(selected, terminal_claim_id)``; on a selected line the marker for
     ``check`` is cleared (``clear``) or stamped (dated ``date``) — before the
     terminal anchor when the line has one, at the end otherwise. With
@@ -175,7 +175,7 @@ def _cites(content, citation_key):
 def _claim_notes(vault: Path) -> list[Path]:
     """The notes ``_plan_state`` scans for claim lines, minus the compiled layer.
 
-    ``literature/`` flat, the same rule as every reader of it (decision 08).
+    ``literature/`` flat, the same rule as every reader of it.
     """
     return [
         path

@@ -1,6 +1,6 @@
 """The current-state surfaces describe the tree as it is.
 
-Four mechanisms. Three are the residue of a hand sweep (2026-09-16) that found
+Five mechanisms. Three are the residue of a hand sweep (2026-09-16) that found
 the same defect class over and over: a path a reader cannot open, a name for a
 mechanism that no longer exists, and a status marker for a workflow that is
 gone. Records under ``docs/research/`` and ``docs/product-landscape/`` are
@@ -9,8 +9,11 @@ the ADRs, the skills, the vault template and the plugin manifests are what an ag
 scope. The fourth, the home-literal scan (#164), is not scoped to current
 state at all: it alone runs over every tracked text file, dated accounts
 included, because a leaked home-directory path is exposure wherever it sits.
+The fifth keeps bare spec-citation tags out of code, scripts and tests.
 """
 
+import fnmatch
+import functools
 import re
 import subprocess
 from pathlib import Path
@@ -299,3 +302,141 @@ def test_the_windows_home_literal_ignores_case():
     # The mount is POSIX: `/MNT/C` is a path that does not exist, not a
     # spelling of one that does.
     assert not _WINDOWS_HOME_LITERAL.search("/MNT" + "/C/USERS/someuser")
+
+
+# A bare spec-citation tag -- a review-finding, ruling, decision, plan, task
+# or register-row id -- points into a design record the reader of the code does
+# not have, so the comment says "see there" instead of saying the rule. The
+# code states the rule in words; the record keeps the id. Matched anywhere on a
+# line (comment, docstring, string literal or code), which is stricter than
+# the defect needs and costs nothing: the only identifiers in the scanned tree
+# with this shape are the lint codes the shapes below set aside. A plural or
+# list form -- a ruling list, two register rows -- is caught by its first id.
+_SPEC_TAG = re.compile(
+    r"\b(R[0-9]+[a-z]?|DP[0-9]+|Q[0-9]+|C[0-9]+[a-z]?|W[0-9]+|N[0-9]+"
+    r"|P[0-9]+[a-z]?|M[0-9]+|F[0-9]+|G[0-9]+"
+    r"|[Dd]ecisions? [0-9]+|[Rr]ulings? P?[0-9]+|[Rr]ows? [0-9]+"
+    r"|[Pp]lan [A-Z]|[Pp]lan deviation [0-9]+|[Dd]eviation [0-9]+|[Tt]ask [0-9]+)\b"
+)
+# The product and the outside world mint ids of the same shape. Each is
+# recognised by its structure and removed before the tag search, so no entry
+# names a line and none goes stale when the line moves.
+_PRODUCT_ID_SHAPES = (
+    re.compile(r"\d{4}-W\d{2}"),  # an ISO week date or weekly-note name
+    re.compile(r"%[0-9A-Fa-f]{2}"),  # a percent-encoded byte in a path
+    _WEB_URL_PATH,  # an external id in a URL path, such as an OpenAlex work
+    re.compile(r"\bC0\b"),  # the Unicode control-character set; no spec id has it
+    re.compile(r"\bC1 controls?\b"),  # the other Unicode control-character set
+    # a lint rule code in a noqa directive, the one place a linter reads it
+    re.compile(r"#\s*(?:ruff:\s*)?noqa:\s*[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*"),
+)
+# A one-line string literal, not the opening of a triple-quoted one.
+_ONE_LINE_STRING = re.compile(r"""(?<!["'])(["'])(?!\1).*?\1""")
+_QUESTION_ID = re.compile(r"\bQ[0-9]+\b")
+
+
+def _quoted_question_ids(line: str) -> str:
+    """`line` with the question ids inside its one-line string literals
+    removed, and nothing else in those literals."""
+    return _ONE_LINE_STRING.sub(lambda m: _QUESTION_ID.sub("", m.group()), line)
+
+
+# Ids that are one skill's own output, set aside only in that skill's tests.
+# Anything else there -- a finding id, a ruling, a decision -- is still a hit.
+_PRODUCT_ID_SHAPES_BY_FILE = {
+    "tests/test_experiment_proposal_*.py": (
+        # a checklist item, `row <step>.<item>`, as the checker prints it
+        functools.partial(re.compile(r"\b[Rr]ows? [0-9]+\.[0-9]+").sub, ""),
+        # a frontier question id, as the checker and the skill text quote it
+        _quoted_question_ids,
+    ),
+}
+# Files whose ids are the product's own data throughout, not citations of a
+# record: the paper-critical-analysis check report numbers its ledger rows and
+# a report's study participants in the series the detector knows.
+_PRODUCT_ID_FILES = {"tests/test_check_report.py"}
+
+
+def _spec_tags(relative: str, line: str) -> list[str]:
+    """The bare spec-citation tags on `line` of the file at `relative`, once
+    the product's own ids are set aside."""
+    if relative in _PRODUCT_ID_FILES:
+        return []
+    for shape in _PRODUCT_ID_SHAPES:
+        line = shape.sub("", line)
+    for glob, file_shapes in _PRODUCT_ID_SHAPES_BY_FILE.items():
+        if fnmatch.fnmatch(relative, glob):
+            for strip in file_shapes:
+                line = strip(line)
+    return _SPEC_TAG.findall(line)
+
+
+def test_no_bare_spec_citation_tag():
+    """Code, scripts and tests carry no bare spec-citation tag. The vendored
+    Obsidian plugin bundle is third-party code, and the vault template is user
+    content with its own conventions, so neither is scanned. A hit is fixed by
+    deleting the tag where the prose beside it already states the rule, or by
+    replacing it with the few words of the rule it stood for."""
+    hits = []
+    for path in _tracked("research_vault/*.py", "scripts/*", "tests/*.py"):
+        relative = path.relative_to(ROOT).as_posix()
+        if relative.startswith("research_vault/templates/vault/") or not path.is_file():
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            hits.extend(
+                f"{relative}:{number}: {tag}" for tag in _spec_tags(relative, line)
+            )
+    assert hits == [], "\n".join(hits)
+
+
+def test_the_spec_tag_detector():
+    """The detector flags a parenthesised finding id, a tag leading a comment,
+    every series and its plural and list forms, and passes a product id by its
+    shape, by its file, or by a shape set aside in one skill's tests only. The
+    tags are spelled in fragments because this file is itself scanned."""
+    assert _spec_tags("research_vault/x.py", "# fail closed (R" + "57)") == ["R" + "57"]
+    assert _spec_tags("research_vault/x.py", "# C" + "10: fail closed") == ["C" + "10"]
+    assert (
+        _spec_tags("tests/test_x.py", 'parse("2026-W01-1")  # every C0 control') == []
+    )
+    assert _spec_tags("tests/test_check_report.py", "C" + "1 and W" + "1") == []
+    assert _spec_tags("tests/test_x.py", "C" + "1 and W" + "1") == [
+        "C" + "1",
+        "W" + "1",
+    ]
+    for tag in ("P" + "39", "P" + "24a", "M" + "4", "F" + "11", "G" + "15"):
+        assert _spec_tags("tests/test_x.py", f"# {tag}: the rule") == [tag]
+    for cited, first in (
+        ("per ruling" + "s P" + "28, P" + "31", "ruling" + "s P" + "28"),
+        ("Ruling" + " P" + "4 says", "Ruling" + " P" + "4"),
+        ("decision" + "s 13 and 14", "decision" + "s 13"),
+        ("the register's row" + "s 1 and 2", "row" + "s 1"),
+        ("as Plan" + " B ruled", "Plan" + " B"),
+        ("plan deviation" + " 3", "plan deviation" + " 3"),
+        ("Deviation" + " 2", "Deviation" + " 2"),
+        ("Task" + " 4 review", "Task" + " 4"),
+    ):
+        assert _spec_tags("research_vault/x.py", f"# {cited}")[0] == first
+    # A lint code where the linter reads it is a real identifier; outside that
+    # context the same spelling is a citation.
+    noqa = "from .outcome import Result  # noqa: F" + "401"
+    assert _spec_tags("research_vault/x.py", noqa) == []
+    assert _spec_tags("research_vault/x.py", "# ruff: noqa: E" + "501, F" + "401") == []
+    assert _spec_tags("research_vault/x.py", "# see F" + "401") == ["F" + "401"]
+    assert _spec_tags("tests/test_x.py", '"""the C' + "1 controls (DEL, NEL)") == []
+    # The experiment-proposal tests may quote a question id and name a
+    # checklist row; a citation there is still caught, and the same question
+    # id outside a string literal or in another file is a hit.
+    proposal = "tests/test_experiment_proposal_checker.py"
+    assert _spec_tags(proposal, 'assert "Q' + '2 (item 6.2)." in out') == []
+    assert _spec_tags(proposal, "'Q" + "1 (item 1.3), partial answer.'") == []
+    assert _spec_tags(proposal, '"row' + ' 13.5 says 3 pending items"') == []
+    assert (
+        _spec_tags(proposal, '"""Fix 1 on row' + " 7.1, fix 3 on row" + " 10.5") == []
+    )
+    assert _spec_tags(proposal, "# the frontier rule (R" + "57)") == ["R" + "57"]
+    assert _spec_tags(proposal, "# Q" + "2: the hook never stages") == ["Q" + "2"]
+    assert _spec_tags(proposal, '"""Q' + "2: the hook never stages") == ["Q" + "2"]
+    assert _spec_tags(proposal, '"Q' + "1 per R" + '57"') == ["R" + "57"]
+    assert _spec_tags(proposal, "the register's row" + " 47") == ["row" + " 47"]
+    assert _spec_tags("tests/test_x.py", 'assert "Q' + '2 (item 6.2)."') == ["Q" + "2"]

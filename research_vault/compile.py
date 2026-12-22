@@ -235,8 +235,8 @@ def _run(script: Path, vault: Path, *args) -> subprocess.CompletedProcess:
     # FileNotFoundError). ruff PLW1510 requires `check=` spelled out
     # explicitly; `False` is subprocess.run's own default, so a
     # `check=False` -> `check=None` mutant is behaviorally equivalent (both
-    # are falsy to the `if check` test inside subprocess.run). Baselined
-    # (R21): mutation-baseline.txt already carries the identical shape for
+    # are falsy to the `if check` test inside subprocess.run). Baselined:
+    # mutation-baseline.txt already carries the identical shape for
     # gitstate.py's own `_git`.
     return subprocess.run(
         [sys.executable, str(script), *args, "--vault", str(vault)],
@@ -282,7 +282,7 @@ def plan(vault_root, keys, *, today=None) -> tuple[Path, dict]:
         mode = "create"
     sources = dict(current.get("sources", {}))
     for source_id, record in records_for(vault, keys, today=today).items():
-        # A changed text has a new id, and the record it replaces must go (R30):
+        # A changed text has a new id, and the record it replaces must go:
         # the tool checks every file record's content_sha256 against the
         # file's current bytes on every bundle, so a stale record for the same
         # locator wedges every later compile, vault-wide. The new record names

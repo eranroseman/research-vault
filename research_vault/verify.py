@@ -83,7 +83,7 @@ CLOSING_BY_SURFACE = {
             "capture-monitor",
             "compiled-layer",
             # Open component findings capture filed; `advisory`
-            # is warn-only and closes nothing (R40).
+            # is warn-only and closes nothing.
             "plugins",
             "bbt-git",
             "compile-tool",
@@ -178,8 +178,8 @@ def _citation_key_hash(vault_root, citation_key, candidate_snapshot=None):
     """The scope a note-targeted finding is acknowledged against (open point 07).
 
     The note's ``managed-sha256`` is the body hash capture writes, so an ack
-    survives a frontmatter-only change and lapses when the body moves
-    (decision 21). The ``_note_bytes`` digest is the fallback only for a note
+    survives a frontmatter-only change and lapses when the body moves.
+    The ``_note_bytes`` digest is the fallback only for a note
     capture never wrote.
     """
     if candidate_snapshot is not None:
@@ -325,23 +325,23 @@ def _lists_with_reason(_data: bytes, outcome, candidate_image, base_snapshot) ->
 # accept all.
 # - `lints.MONITOR_ROW` ("monitor-row"): the note's bytes plus the row's reason;
 #   each capture-monitor row is its own record, and any byte change still
-#   lapses its ack (ruling P4).
+#   lapses its ack.
 # - `lints.VERIFIER_LISTS` ("verifier-lists"): on the committed tree, the
 #   person's additions and the removed entry, not the note's bytes (which
 #   exclude the lists): the base snapshot's tree oid (the empty tree's when the
 #   base is the empty tree), the candidate's hand-written `verified` events
 #   (`_verifier_lists_bytes`), and the row's reason. An ack covers that row; a
 #   later well-formed list edit by a person, or a repeat removal after any
-#   commit, changes the hash and raises it again (#206, rulings P13, P14, P15,
-#   R16 and R17). The tree oid, not the commit id: two commits with the same
-#   tree hash the same. Accepted cost (R26): an acked removal is raised again
-#   wherever its base moves. Left uncommitted while other files are committed,
-#   it is raised after that commit; carried by a commit a history rewrite gives
-#   a new parent (a rebase onto a moved main, a squash or rebase merge, a
-#   cherry-pick, an amend, a conflicted merge concluded at the hook), it is
-#   raised again on the rewritten commit. Each takes a second ack. The hook's
-#   path (removal and ack in one commit) is rewrite-free only while that
-#   commit is never rewritten.
+#   commit, changes the hash and raises it again (#206). The tree oid, not
+#   the commit id: two commits with the same tree hash the same. Accepted
+#   cost: an acked removal is raised again wherever its base moves. Left
+#   uncommitted while other files are committed, it is raised after that
+#   commit; carried by a commit a history rewrite gives a new parent (a
+#   rebase onto a moved main, a squash or rebase merge, a cherry-pick, an
+#   amend, a conflicted merge concluded at the hook), it is raised again on
+#   the rewritten commit. Each takes a second ack. The hook's path (removal
+#   and ack in one commit) is rewrite-free only while that commit is never
+#   rewritten.
 _HASH_BASES = {
     lints.MONITOR_ROW: _with_reason,
     lints.VERIFIER_LISTS: _lists_with_reason,
@@ -825,14 +825,14 @@ def _claim_immutability(repository, base_snapshot, candidate_snapshot):
 
 
 def _compiled_layer(repository, base_snapshot, candidate_snapshot):
-    """`compiled-layer` over one commit's tree (ruling C2): the lint reads
+    """`compiled-layer` over one commit's tree: the lint reads
     files, so the candidate is materialised; no journal is read, as in CI;
     and a rename's or a propagation's reseal is judged against the pair's
     base (`compiled.snapshot_base`), the sealed bytes looked up by hash. The
     materialised tree holds no symlink, so the lint is handed the snapshot
     for those rows. A tree with nothing at or under `wiki` and no record
     has no compiled layer and is not materialised; one whose record lists
-    entries is linted, so a deleted `wiki/` is every entry absent (W2)."""
+    entries is linted, so a deleted `wiki/` is every entry absent."""
     if candidate_snapshot.image(os.fsencode(compiled.RECORD_PATH)) is None and not any(
         compiled.in_compiled_layer(path) for path in candidate_snapshot.images
     ):
@@ -858,10 +858,10 @@ HISTORY_CHECKS = tuple(_HISTORY_LINTS)
 # compile before seal files no row there.
 _REPLAY_ONLY = frozenset({"compiled-layer"})
 
-# Ruling R18: the verifier-list rows hash on the base's tree, so they are
+# The verifier-list rows hash on the base's tree, so they are
 # per-commit rows, computed only where the base is the candidate's parent. A
 # range leg over more than one commit leaves them to the re-check, and says so
-# once whenever no re-check covers its range (P34), rather than dropping them
+# once whenever no re-check covers its range, rather than dropping them
 # in silence.
 LIST_ROWS_NOTICE = (
     "evidence-layer: verifier-list rows are per-commit and this range spans "
@@ -942,24 +942,24 @@ def _holders(outcome, bases):
 def _commit_rows(repository, commit, bases, candidate, *, hasher, own_rows):
     """One commit's rows, each with the base it was raised against.
 
-    A merge reads as `git diff --cc` does (rulings P28, P31): a change that
-    arrived from exactly one side was judged at that side's own commit, which
-    the replay visits, and re-raising it at the merge under the merged bytes
-    would only break the acks filed there. A change the merge itself made
-    shows against every parent that holds the path, and it stays. So a merge
-    row is kept when it is raised against every parent holding its path (a
-    parent lacking the path stands aside; when none holds it, the path is the
-    merge's own and a row against any parent stands); a single-parent commit
-    keeps every row that test leaves.
+    A merge reads as `git diff --cc` does: a change that arrived from exactly
+    one side was judged at that side's own commit, which the replay visits, and
+    re-raising it at the merge under the merged bytes would only break the acks
+    filed there. A change the merge itself made shows against every parent that
+    holds the path, and it stays. So a merge row is kept when it is raised
+    against every parent holding its path (a parent lacking the path stands
+    aside; when none holds it, the path is the merge's own and a row against
+    any parent stands); a single-parent commit keeps every row that test
+    leaves.
 
-    A row is new at a commit, or it is not raised there (ruling P33): one a
-    parent's own tree already raises on the same bytes (the same check,
-    target, reason and hash) arrived from that parent, so a stale witness a
-    commit leaves untouched stays the commit's that wrote it. A merge that
-    rewrites a note's bytes lapses that note's acks as any edit does. Each
-    kept finding is one row, not one per parent. ``hasher(outcome, base,
-    candidate)`` is the row's acknowledgment hash; ``own_rows(snapshot)`` is
-    that tree's own rows (`_unmatched` against itself) with their hashes."""
+    A row is new at a commit, or it is not raised there: one a parent's own
+    tree already raises on the same bytes (the same check, target, reason and
+    hash) arrived from that parent, so a stale witness a commit leaves
+    untouched stays the commit's that wrote it. A merge that rewrites a note's
+    bytes lapses that note's acks as any edit does. Each kept finding is one
+    row, not one per parent. ``hasher(outcome, base, candidate)`` is the row's
+    acknowledgment hash; ``own_rows(snapshot)`` is that tree's own rows
+    (`_unmatched` against itself) with their hashes."""
     raised = [_unmatched(repository, base, candidate, replay=True) for base in bases]
 
     def inherited(key, outcome, base):
@@ -988,11 +988,11 @@ def _history_outcomes(repository, base_ref, hasher):
     ``(outcome, base snapshot, candidate snapshot)``, each outcome's `extra`
     naming its commit. A root commit's parent is the empty tree.
 
-    The lints read whole trees, as the pre-commit hook does (ruling R20): a
+    The lints read whole trees, as the pre-commit hook does: a
     row can depend on a path the commit did not touch. A commit with at most
     one parent whose tree equals that parent's changed nothing and is
     skipped; a merge always runs, since `-s ours` keeps one side's tree and
-    still drops the other's changes (P31). Each tree is read once, each blob
+    still drops the other's changes. Each tree is read once, each blob
     once across them, and a tree's own rows are linted only when a commit on
     top of it raised something (`_commit_rows`)."""
     snapshots: dict[str, gitstate.Snapshot] = {}
@@ -1006,7 +1006,7 @@ def _history_outcomes(repository, base_ref, hasher):
 
     def own_rows(tree_snapshot):
         # A tree's own rows have no base: linted against itself, a tree raises
-        # only candidate-only rows, whose hashes read the candidate alone (P57).
+        # only candidate-only rows, whose hashes read the candidate alone.
         if tree_snapshot.tree not in own:
             own[tree_snapshot.tree] = {
                 key: hasher(outcome, None, tree_snapshot)
@@ -1041,11 +1041,10 @@ def _two_version_rows(repository, snapshots, recheck_commits, *, git_base, hashe
     (`gitstate.base_is_candidates_parent`) it keeps every row. When the
     candidate is the committed HEAD and the re-check covers the leg's whole
     range (`gitstate.replay_covers`), the leg leaves every two-version row to
-    it and keeps only its candidate-only rows (rulings P29, P32): the replay
-    judges each edit at its own commit, on that commit's bytes, where the
-    hook filed its ack. Otherwise, over more than one commit, the leg keeps
-    its rows but the verifier-list ones, which no re-check covers then, and
-    says so once (rulings R18, P34)."""
+    it and keeps only its candidate-only rows: the replay judges each edit at
+    its own commit, on that commit's bytes, where the hook filed its ack.
+    Otherwise, over more than one commit, the leg keeps its rows but the
+    verifier-list ones, which no re-check covers then, and says so once."""
     leg = _history_lints(repository, snapshots.base, snapshots.candidate)
     notices = []
     if gitstate.base_is_candidates_parent(repository, snapshots):
@@ -1061,7 +1060,7 @@ def _two_version_rows(repository, snapshots, recheck_commits, *, git_base, hashe
     ):
         own = _unmatched(repository, snapshots.candidate, snapshots.candidate)
         # The replay keeps UNMATCHED rows only, so a leg row of any other
-        # result (an UNREACHABLE witness outage) stays here (ruling P42).
+        # result (an UNREACHABLE witness outage) stays here.
         leg = [
             o
             for o in leg
@@ -1095,14 +1094,14 @@ def _once_each(outcomes, hashes, history_ids):
     return [o for o in outcomes if first.get(key(o), id(o)) == id(o)]
 
 
-# The refs an in-progress merge, cherry-pick or revert names (C14).
+# The refs an in-progress merge, cherry-pick or revert names.
 _CARRYING_REFS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
 
 
 def _carried_records(repository) -> list[bytes | None]:
     """The compiled-page record of each commit an in-progress merge,
     cherry-pick or revert brings in: its entries were judged where they were
-    made (C14). A ref that does not resolve brings nothing."""
+    made. A ref that does not resolve brings nothing."""
     records: list[bytes | None] = []
     for ref in _CARRYING_REFS:
         resolved = gitstate._git(
@@ -1117,7 +1116,7 @@ def _carried_records(repository) -> list[bytes | None]:
 
 def _tracked_texts(repository, snapshots) -> set[bytes]:
     """The paths under `fulltext/` HEAD or the index tracks, for the worktree
-    candidate (W1): publish verifies the worktree, where the ignored layer
+    candidate: publish verifies the worktree, where the ignored layer
     shows whether or not git holds a text. A failed index read is no path;
     the hook's index candidate reports those itself."""
     if snapshots.candidate_name != "worktree":
@@ -1130,7 +1129,7 @@ def _tracked_texts(repository, snapshots) -> set[bytes]:
 
 
 def _tree_and_text_rows(vault, repository, snapshots) -> list:
-    """`tree` (a committed `fulltext/` path among its rows, W1) and, on the
+    """`tree` (a committed `fulltext/` path among its rows) and, on the
     worktree, `text-layer`."""
     rows = structure.check_tree(
         vault,
@@ -1138,7 +1137,7 @@ def _tree_and_text_rows(vault, repository, snapshots) -> list:
         tracked=_tracked_texts(repository, snapshots),
     )
     # `fulltext/` is ignored: the index and HEAD candidates cannot show it, so
-    # its absence there is no observation and the check files no row (R34).
+    # its absence there is no observation and the check files no row.
     if snapshots.candidate_name == "worktree":
         rows.extend(structure.check_text_layer(vault))
     return rows
@@ -1149,7 +1148,7 @@ def _compiled_layer_rows(vault, repository, snapshots) -> list:
     the hook's index the record's own custody."""
     rows = []
     # The local journal vouches for a fresh compile only on the worktree
-    # candidate (C6): what the hook commits, and what CI reads, must be
+    # candidate: what the hook commits, and what CI reads, must be
     # sealed, or every later replay holds it.
     rows.extend(
         compiled.lint_compiled_layer(
@@ -1159,7 +1158,7 @@ def _compiled_layer_rows(vault, repository, snapshots) -> list:
             snapshot=snapshots.candidate,
         )
     )
-    # The record's own custody, on the hook's index only (R44): CI and the
+    # The record's own custody, on the hook's index only: CI and the
     # replay cannot tell a page co-edited with its entry from a seal.
     if snapshots.candidate_name == "index":
         head_record = snapshots.head.image(os.fsencode(compiled.RECORD_PATH))
@@ -1295,7 +1294,7 @@ def _plan_state(
         )
     )
     # The open component findings capture filed, replayed with
-    # their stored hash (`_hashed`) from the candidate's own queue (DP35).
+    # their stored hash (`_hashed`) from the candidate's own queue.
     raw.extend(
         checks.Outcome(
             entry.check,
@@ -1328,7 +1327,7 @@ def _hashed(vault, raw, history, bibliography_universe, snapshots):
     A re-check row hashes on its own commit's snapshots, so an ack filed when
     that commit was verified (the hook's index against HEAD) is the same ack;
     every other row on the run's base and candidate. A replayed component
-    finding carries the hash capture filed it under (DP30): its target is an
+    finding carries the hash capture filed it under: its target is an
     add-on id, which no snapshot hashes."""
     planes = {id(outcome): (base, candidate) for outcome, base, candidate in history}
     authoritative = [
@@ -1447,8 +1446,8 @@ def verify_state(
 
 def row_line(outcome) -> str:
     """One printed row: result, check, target and reason, and for a row the
-    re-check raised at a past commit, that commit (ruling P40), since the
-    vault as it stands may no longer show the edit."""
+    re-check raised at a past commit, that commit, since the vault as it stands
+    may no longer show the edit."""
     line = f"{outcome.result.value} {outcome.check} {outcome.target} — {outcome.reason}"
     commit = outcome.extra.get("commit")
     return f"{line} (commit {commit[:7]})" if isinstance(commit, str) else line

@@ -200,7 +200,7 @@ def test_setup_vault_seeds_obsidian_and_hands_consent_to_the_trust_prompt():
 
 
 def test_setup_vault_says_the_compile_tool_off_pin_or_mode_holds_publish():
-    """R53: compile-tool closes publish though doctor's exit stays non-fatal,
+    """compile-tool closes publish though doctor's exit stays non-fatal,
     so the skill never calls a finding of that row a warning."""
     from research_vault.__main__ import DOCTOR_WARN_ONLY
     from research_vault.verify import CLOSING_BY_SURFACE

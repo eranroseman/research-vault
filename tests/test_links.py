@@ -332,7 +332,7 @@ def test_normalize_masks_code_fences_inline_code_and_comments(tmp_path):
 
 
 def test_normalize_skips_anchored_claim_blocks_whole_and_masks_inline_fields(tmp_path):
-    """Q19: a committed claim's bytes are frozen (claim-immutability), and
+    """A committed claim's bytes are frozen (claim-immutability), and
     Dataview reads only `[[…]]` inside a `[k:: …]` field."""
     index = _index(tmp_path)
     text = (
@@ -416,7 +416,7 @@ def test_normalize_never_rewrites_a_relative_target_and_reports_every_dead_one(
         "[[./Foo]] [[../sources/Foo|src]] [[../Foo]] [x](./Missing.md) "
         "[y](/wiki/gone.md) [z](../nope.md) "
         "[/wiki/concepts/Only Here](/wiki/concepts/Only%20Here.md)\n"
-    )  # a path-led target stays the text (R7)
+    )  # a path-led target stays the text
     assert [(p.kind, p.target) for p in problems] == [
         ("dead", "../Foo"),
         ("dead", "./Missing.md"),
@@ -695,7 +695,7 @@ def test_find_links_reads_a_table_escaped_pipe_as_the_alias_separator():
 
 
 def test_normalize_rewrites_a_table_escaped_wikilink_to_a_pipe_free_link(tmp_path):
-    """R2: the markdown form `[Here](/…)` carries no `|`, so the table cell
+    """The markdown form `[Here](/…)` carries no `|`, so the table cell
     needs no escape and the row keeps its cells; a dead one is reported
     under its target, its span as written."""
     index = _index(tmp_path)
@@ -733,7 +733,7 @@ def test_rewrite_key_keeps_a_table_escaped_pipe_as_written():
     ],
 )
 def test_normalize_masks_every_dataview_inline_field(tmp_path, field):
-    """R3, Q19: Dataview reads only `[[…]]` as a Link inside an inline field,
+    """Dataview reads only `[[…]]` as a Link inside an inline field,
     in all three of its syntaxes — a line-leading `key:: value` (behind a
     list marker too), `[key:: value]` and `(key:: value)`, keys with spaces,
     digits and `_`. A link in one is neither rewritten nor reported."""
@@ -802,7 +802,7 @@ def test_normalize_reads_no_field_where_dataview_reads_none(tmp_path):
 def test_render_keeps_the_written_target_as_the_text_unless_it_is_the_basename(
     wiki, path, rendered
 ):
-    """R7: a wikilink with no alias shows its target as written; a title,
+    """A wikilink with no alias shows its target as written; a title,
     alias, case-folded or path-led one must not turn into the file's name."""
     (link,) = links.find_links(wiki)
     assert links.render_markdown(link, path) == rendered

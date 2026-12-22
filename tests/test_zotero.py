@@ -60,7 +60,7 @@ def test_base_for_strict_refuses_a_wrong_typed_zotero_base(tmp_vault):
     assert "zotero_base must be a non-empty string" in str(error.value)
     machine.write_text('{"zotero_base": null}')
     assert zotero.base_for(tmp_vault) == zotero.DEFAULT_BASE
-    # doctor's tolerant read (row 50): the same wrong-typed value that the
+    # doctor's tolerant read: the same wrong-typed value that the
     # strict read refuses answers the default, so machine-config can report it.
     machine.write_text('{"zotero_base": 23119}')
     assert zotero.base_for(tmp_vault, None, strict=False) == zotero.DEFAULT_BASE
@@ -161,7 +161,7 @@ def test_versions_trash_and_top_carry_the_version_header(fake):
 def test_export_calls_carry_the_export_timeout_reads_keep_the_default(
     fake, monkeypatch
 ):
-    """Decision 13: the export call (``export_csl``) gets ``EXPORT_TIMEOUT``;
+    """The export call (``export_csl``) gets ``EXPORT_TIMEOUT``;
     ``ready()`` (doctor's ``bbt`` probe) and a per-item read keep the client's
     default so a busy Zotero cannot hang the loop.
 
@@ -613,7 +613,7 @@ def test_rpc_bbt_null_id_error_envelope_surfaces_error_as_unmatched(monkeypatch)
 
 
 def test_response_headers_are_read_case_insensitively(fake):
-    """Row 21: the transport builds a plain dict, and a server (or a proxy)
+    """The transport builds a plain dict, and a server (or a proxy)
     may lower-case a header name; every reader goes through one helper."""
     fake.get(
         "/api/",

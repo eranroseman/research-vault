@@ -29,7 +29,7 @@ record from --out-dir if it has one, and otherwise keeps its lines exactly as
 the committed baseline carries them, reasons included, reported per module as
 "kept N committed line(s), not measured". The file is the union of the plans'
 measurements: a plan's close re-measures the modules it touched and leaves the
-rest as the plans that measured them landed them (R59). A recorded ok still
+rest as the plans that measured them landed them. A recorded ok still
 wins over --only: to redo such a module, delete its .exit record first. Gate
 mode ignores --out-dir.
 
@@ -904,7 +904,7 @@ def _update_baseline(
             _report("[baseline]", module, "ok (cached)", 0, cached)
             result = cached
         elif only and module not in only:
-            # R59: a module outside --only keeps its committed lines (reasons
+            # A module outside --only keeps its committed lines (reasons
             # ride along through `reasons`); the file is the union of the
             # plans' measurements, each plan re-measuring its own modules.
             kept = {key for key in committed if key.startswith(f"{module}::")}

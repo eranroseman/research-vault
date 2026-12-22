@@ -170,8 +170,8 @@ def test_render_field_mapping_matches_the_same_mapping_as_a_list_item():
 # in-tree module stays, so each gap the screen found untested is pinned here.
 
 
-def test_m4_serialize_is_byte_identical_for_serializer_emitted_text():
-    """M4: `serialize(parse(x)[0]) == x` for text the serializer wrote — no
+def test_serialize_is_byte_identical_for_serializer_emitted_text():
+    """`serialize(parse(x)[0]) == x` for text the serializer wrote — no
     quote style changes, no reflow of inline mappings or list indents, the
     trailing newline kept — and `serialize()`'s lines splice lexically into
     an existing block (events.py's list writer relies on it)."""
@@ -201,8 +201,8 @@ def test_m4_serialize_is_byte_identical_for_serializer_emitted_text():
             assert frontmatter.render_field(key, value) in lines[1:-1]
 
 
-def test_m5_key_order_is_source_order_on_parse_and_insertion_order_on_dump():
-    """M5: the header a reader compares order-exactly (`inbox.py`,
+def test_key_order_is_source_order_on_parse_and_insertion_order_on_dump():
+    """The header a reader compares order-exactly (`inbox.py`,
     `searchlog.py`) never sees keys sorted; a dict dumps in insertion order
     and parses back in source order, whatever the alphabet says."""
     data = {"zulu": "1", "alpha": "2", "mike": "3"}
@@ -231,16 +231,16 @@ def test_m5_key_order_is_source_order_on_parse_and_insertion_order_on_dump():
         ('"a \\"b\\" c"', 'a "b" c'),
     ],
 )
-def test_m7_parse_scalar_never_coerces_a_yaml_1_1_shape(raw, expected):
-    """M7: only a bare optional-minus integer becomes an int; `no`, dates,
+def test_parse_scalar_never_coerces_a_yaml_1_1_shape(raw, expected):
+    """Only a bare optional-minus integer becomes an int; `no`, dates,
     floats, hex, `null` and `~` stay the strings the person wrote."""
     assert frontmatter._parse_scalar(raw) == expected
     assert type(frontmatter._parse_scalar(raw)) is type(expected)
 
 
 @pytest.mark.parametrize("fence", ["----", "---  ", "--- ", " ---", "----\r"])
-def test_m8_the_boundary_grammar_is_exact_and_shared_with_the_writers(fence):
-    """M8: `---` alone on its line, LF or CRLF, is a boundary; nothing else is.
+def test_the_boundary_grammar_is_exact_and_shared_with_the_writers(fence):
+    """`---` alone on its line, LF or CRLF, is a boundary; nothing else is.
     The byte-surgical writers spell the same grammar (`stamp._has_delimiter`,
     `events._replace_frontmatter_list`'s fence test, `literature_notes.
     rename_frontmatter_key` through `_FRONTMATTER_OPEN`/`_FRONTMATTER_CLOSE`)."""
@@ -291,7 +291,7 @@ def test_read_okf_splits_on_the_same_delimiters_as_parse():
 @pytest.mark.parametrize("value", ["null", "~", "NULL", "Null", ""])
 def test_read_okf_rule_2_reads_every_null_spelling_as_missing(value):
     """OKF's reference reader tests `not fm.get("type")`; BaseLoader would read
-    `null` as the string "null" and pass it (Q18)."""
+    `null` as the string "null" and pass it."""
     data, _ = frontmatter.read_okf(f"---\ntype: {value}\n---\n")
     assert not frontmatter.okf_type(data)
 
@@ -322,7 +322,7 @@ def test_read_okf_refuses_a_duplicate_key_and_a_non_mapping_block():
 
 def test_read_okf_turns_an_unhashable_key_into_a_frontmatter_error():
     """`date: {{date}}` is a Templater placeholder; without a hashability check the
-    duplicate-key constructor raises a bare TypeError (Q18)."""
+    duplicate-key constructor raises a bare TypeError."""
     with pytest.raises(frontmatter.FrontmatterError):
         frontmatter.read_okf("---\ndate: {{date}}\n---\n")
 

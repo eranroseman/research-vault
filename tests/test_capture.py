@@ -157,7 +157,7 @@ def test_refresh_after_compile_embeds_the_page_and_completes_the_note(
         p: p.read_bytes()
         for p in tmp_vault.rglob("*")
         if p.is_file() and ".git" not in p.parts
-    } == snapshot  # row 41: a NOOP capture changes no byte of any file
+    } == snapshot  # a NOOP capture changes no byte of any file
 
 
 def test_an_unreadable_ledger_holds_the_item_and_leaves_the_note_alone(
@@ -833,7 +833,7 @@ def test_an_unsafe_live_citation_key_is_a_schema_violation(tmp_vault, monkeypatc
 
 def test_read_item_skips_a_stored_child_without_a_key(tmp_vault, monkeypatch):
     """A malformed child (no `key`) is not a KeyError that ends the run: its
-    text is unread and it is absent from the tuple's fulltext list (row 40)."""
+    text is unread and it is absent from the tuple's fulltext list."""
     keyless = json.loads(json.dumps(ATTACHMENT))
     del keyless["key"]
     fake = _canned_run(canned_item(FakeZotero()))
@@ -848,8 +848,8 @@ def test_a_re_keyed_note_recording_an_unsafe_key_is_refused_by_identity(
     tmp_vault, monkeypatch
 ):
     """I-1: `_refused` refuses a re-keyed item when any note recording the
-    old key sits at a path other than `note_path(vault, new)` — decision 08's
-    identity, the pairs `capture()` already computes — so a hand-edited note
+    old key sits at a path other than `note_path(vault, new)` — identity by
+    `(server id, item key)`, the pairs `capture()` already computes — so a hand-edited note
     recording `../escape` no longer gets a second note beside it, and no
     `is_file()` runs before the per-item try (residual 2)."""
     fake, client, new = _re_keyed_fake(monkeypatch)
@@ -1425,8 +1425,9 @@ def test_capture_reads_the_schema_once_and_folds_the_venue(tmp_vault, monkeypatc
 
 
 def test_capture_refuses_when_the_schema_cannot_be_read(tmp_vault, monkeypatch):
-    """Q21: without the fold the snapshot would carry unfolded names, which the
-    monitor would later read as a removed venue; capture refuses instead."""
+    """Without the fold to base names the snapshot would carry unfolded names,
+    which the monitor would later read as a removed venue; capture refuses
+    instead."""
     fake = _canned_run(canned_item(FakeZotero()))
     fake.get("/api/schema", status=500, body=b"")
     client = _client(monkeypatch, fake)
@@ -1502,7 +1503,7 @@ def test_a_tag_change_that_bumped_the_item_version_is_still_tags_only(
 def test_a_tag_change_beside_an_independent_csl_entry_change_is_still_tags_only(
     tmp_vault, monkeypatch
 ):
-    """R15: Better BibTeX's CSL entry carries no tags, so a tag edit never moves
+    """Better BibTeX's CSL entry carries no tags, so a tag edit never moves
     `csl-sha256`; a CSL change that lands beside one (here the export answers a
     changed `title`, as a translator update might, while the item's own title
     stays) does. `csl-sha256` is attested, never held, so like the version
@@ -1557,7 +1558,7 @@ def _tag_summaries(vault):
 def test_each_tag_only_run_files_its_own_summary_and_an_ack_covers_that_run_only(
     tmp_vault, monkeypatch, capsys
 ):
-    """Ruling P3: the summary row carries a per-run target hash, so a second
+    """The summary row carries a per-run target hash, so a second
     run on the same day is a second record rather than a refused collision,
     and acknowledging one run's summary leaves a later run's open."""
     import research_vault.__main__ as cli
@@ -1618,9 +1619,9 @@ def _tags_and_doi_moved(item):
 def test_a_recapture_that_moved_a_held_value_is_not_summarised(
     tmp_vault, monkeypatch, mutate, children
 ):
-    """Ruling P5, as R29 narrows it: a bare version bump moved no tag, and a
-    tag move beside a held change (a snapshot value, an attachment's md5 or
-    its leaving) is the monitor's row, not the summary's."""
+    """A bare version bump moved no tag, and a tag move beside a
+    held change (a snapshot value, an attachment's md5 or its leaving) is the
+    monitor's row, not the summary's."""
     fake = _canned_run(canned_item(FakeZotero()))
     capture.capture(tmp_vault, _client(monkeypatch, fake), ["E352DFS8"])
     outcomes = _recapture_with(tmp_vault, monkeypatch, mutate, children=children)
@@ -1673,7 +1674,7 @@ def test_a_recapture_that_moved_a_held_value_is_not_summarised(
 def test_a_tag_move_beside_an_unheld_change_is_still_summarised(
     tmp_vault, monkeypatch, children, fulltext, moved
 ):
-    """R29 (F7): the summary names every note whose tag fields moved and no
+    """The summary names every note whose tag fields moved and no
     held value moved, so a tag move riding with a child note's body, an
     attachment's version or filename, or a re-indexed text (with its
     `compile-input-sha256`) is reported once, not lost."""
@@ -1692,7 +1693,7 @@ def test_a_tag_move_beside_an_unheld_change_is_still_summarised(
     )
     after_text = note.read_text()
     after = frontmatter.parse(after_text)[0]
-    # Exactly the unheld change each case names landed beside the tags (G13).
+    # Exactly the unheld change each case names landed beside the tags.
     changed = {
         key
         for key in ("attachments", "fulltext", "compile-input-sha256")
@@ -1762,7 +1763,7 @@ def test_a_recapture_after_the_attachment_is_trashed_drops_it_from_the_tuple(
 def test_capture_exports_each_rendered_items_entry_before_rendering_and_records_its_hash(
     tmp_vault, monkeypatch
 ):
-    """#196 / Q20: the note carries csl-sha256 of its own entry; the file holds
+    """#196: the note carries csl-sha256 of its own entry; the file holds
     exactly the rendered entries plus the untouched ones."""
     from research_vault import bibliography
 
@@ -1861,7 +1862,7 @@ def test_export_entry_picks_the_keys_own_entry_from_the_export(monkeypatch):
 def test_an_invalid_csl_file_is_a_schema_violation_and_is_left_as_it_stands(
     tmp_vault, monkeypatch
 ):
-    """P10: capture never overwrites a CSL file it could not read whole; the
+    """Capture never overwrites a CSL file it could not read whole; the
     file's row says why and its bytes stay."""
     fake = _canned_run(canned_item(FakeZotero()))
     client = _client(monkeypatch, fake)
@@ -1878,7 +1879,7 @@ def test_an_invalid_csl_file_is_a_schema_violation_and_is_left_as_it_stands(
 
 
 def test_an_entry_does_not_move_when_its_notes_render_fails(tmp_vault, monkeypatch):
-    """P11: the entry joins the CSL file only when its note now records its
+    """The entry joins the CSL file only when its note now records its
     hash. A recapture whose render is held (here an unreadable ledger, an
     outage on the item) exports a changed entry, and the file stays byte for
     byte as the note last recorded it."""
@@ -1898,7 +1899,7 @@ def test_an_entry_does_not_move_when_its_notes_render_fails(tmp_vault, monkeypat
 
 
 def test_a_412_before_any_note_is_written_writes_no_csl_file(tmp_vault, monkeypatch):
-    """P9's other half: with no note written before the move there is no entry
+    """With no note written before the move there is no entry
     to move, and nothing read after the move reaches the CSL file."""
     fake = _canned_run(canned_item(FakeZotero()))
     client = _client(monkeypatch, fake)
@@ -2061,7 +2062,7 @@ def _two_captured(tmp_vault, monkeypatch):
 def test_a_note_that_does_not_parse_keeps_its_entry_through_another_items_capture(
     tmp_vault, monkeypatch
 ):
-    """P37 (F5): the keep set is every entry whose `literature/<key>.md` is
+    """The keep set is every entry whose `literature/<key>.md` is
     still a file; a half-edited note another capture run cannot parse keeps
     its entry, so the note and the entry still agree once it parses again."""
     from research_vault import captured
@@ -2166,8 +2167,8 @@ def test_capture_files_each_failing_component_hashed_on_its_facts(
     client = _client(monkeypatch, fake)
     probes = _component_probes()
     monkeypatch.setattr(capture.doctor, "cold_rows", lambda vault: probes)
-    # Filing is the CLI's (DP27); a newly filed component row is exit 1 like
-    # any record (R39).
+    # Filing is the CLI's; a newly filed component row is exit 1 like any
+    # record.
     assert (
         cli._print_and_hold(
             tmp_vault, capture.capture(tmp_vault, client, ["E352DFS8"]), capture.CHECK
@@ -2193,7 +2194,7 @@ def test_capture_files_each_failing_component_hashed_on_its_facts(
             ).hexdigest()[:16],
         ),
     ]
-    # The same facts again: the standing rows file nothing and set nothing (R39).
+    # The same facts again: the standing rows file nothing and set nothing.
     assert (
         cli._print_and_hold(
             tmp_vault, capture.capture(tmp_vault, client, ["E352DFS8"]), capture.CHECK
@@ -2204,9 +2205,9 @@ def test_capture_files_each_failing_component_hashed_on_its_facts(
 
 
 def test_a_standing_component_row_is_not_refiled_on_a_later_day(tmp_vault, monkeypatch):
-    """DP33: one inbox predicate serves capture's skip. An open
-    row with the same check, target and hash is not filed again on a later
-    day, and an acknowledged one is not reopened."""
+    """One inbox predicate serves capture's skip. An open row with the same
+    check, target and hash is not filed again on a later day, and an
+    acknowledged one is not reopened."""
     import research_vault.__main__ as cli
     from research_vault import clock, inbox
 
@@ -2254,7 +2255,7 @@ def test_a_standing_component_row_is_not_refiled_on_a_later_day(tmp_vault, monke
 def test_a_factless_failing_component_files_one_row_on_its_reason(
     tmp_vault, monkeypatch
 ):
-    """DP34: a malformed extensions.json, a malformed declaration or a profile
+    """A malformed extensions.json, a malformed declaration or a profile
     hold fails a component probe with no facts; it still files, one row whose
     target is the probe id and whose fact is the probe's reason."""
     import hashlib
@@ -2294,7 +2295,7 @@ def test_a_factless_failing_component_files_one_row_on_its_reason(
 def test_cli_propagate_files_a_recaptured_component_row_once(
     tmp_vault, monkeypatch, capsys
 ):
-    """Propagate's own print-and-hold loop applies the same skip (DP33, R39):
+    """Propagate's own print-and-hold loop applies the same skip:
     the recapture's component row files once under its check and is exit 1
     then; standing, it files nothing and the exit is 0."""
     import research_vault.__main__ as cli
@@ -2482,7 +2483,7 @@ def test_capture_reports_what_its_seal_did(tmp_vault, monkeypatch):
 def test_the_folded_seal_refusal_is_hashed_on_each_path_and_its_state(
     tmp_vault, monkeypatch
 ):
-    """R42: the folded row's target_hash is the queue's 16 hex characters of
+    """The folded row's target_hash is the queue's 16 hex characters of
     the sorted `path state` facts, one per line; an absent page is
     `absent`."""
     import hashlib
@@ -2507,7 +2508,7 @@ def test_the_folded_seal_refusal_is_hashed_on_each_path_and_its_state(
 def test_a_refused_symlink_or_directory_is_hashed_as_what_stands_there(
     tmp_vault, monkeypatch
 ):
-    """R42: a refused path that is a symlink hashes as `symlink`, one that is
+    """A refused path that is a symlink hashes as `symlink`, one that is
     neither a file nor absent as `special`, so the stored finding's
     target_hash names what stands there."""
     import hashlib
@@ -2534,7 +2535,7 @@ def test_a_refused_symlink_or_directory_is_hashed_as_what_stands_there(
 def test_a_refused_page_that_cannot_be_read_is_hashed_on_its_error_type(
     tmp_vault, monkeypatch
 ):
-    """R42: a refused file whose bytes cannot be read hashes as `unreadable`
+    """A refused file whose bytes cannot be read hashes as `unreadable`
     and the error's type, so the same fault stands and another files again."""
     import hashlib
 
@@ -2599,8 +2600,8 @@ def test_capture_reports_a_seal_that_sealed_as_one_matched_row(tmp_vault, monkey
 def test_a_standing_schema_violation_is_hashed_on_its_target_and_state(
     tmp_vault, monkeypatch
 ):
-    """N2 (C10): the standing row's target_hash is the queue's 16 hex
-    characters of `target state`."""
+    """The standing row's target_hash is the queue's 16 hex characters of
+    `target state`."""
     import hashlib
 
     from research_vault import compiled
@@ -2641,7 +2642,7 @@ def test_capture_with_seal_off_does_not_seal(tmp_vault, monkeypatch):
 def test_an_unsealed_page_files_once_and_refiles_when_it_changes(
     tmp_vault, monkeypatch
 ):
-    """R42: the folded seal refusal is hashed on the refused paths and their
+    """The folded seal refusal is hashed on the refused paths and their
     current bytes, so a page left unsealed is filed once (exit 1) and stands
     on the next capture (exit 0); a change to it files again."""
     import research_vault.__main__ as cli
@@ -2729,7 +2730,7 @@ def test_a_page_whose_yaml_fails_keeps_its_error_beside_the_folded_drift(
 
 
 def test_names_that_are_not_utf8_are_counted_once(tmp_vault, monkeypatch):
-    """M4: the reason cannot carry them, so they are a count."""
+    """The reason cannot carry names that are not UTF-8, so they are a count."""
     import os
 
     try:
@@ -2744,7 +2745,7 @@ def test_names_that_are_not_utf8_are_counted_once(tmp_vault, monkeypatch):
 
 
 def test_one_name_that_is_not_utf8_is_counted_as_one_file(tmp_vault, monkeypatch):
-    """M4: a single hidden name is `1 file`, not `1 files`."""
+    """A single hidden name is `1 file`, not `1 files`."""
     from research_vault import compiled
     from research_vault.outcome import Outcome
     from research_vault.pathcodec import RepoPath
@@ -2770,7 +2771,7 @@ def test_one_name_that_is_not_utf8_is_counted_as_one_file(tmp_vault, monkeypatch
 def test_a_standing_schema_violation_files_once_and_refiles_when_it_changes(
     tmp_vault, monkeypatch
 ):
-    """N2 (C10): a compile-tool page whose YAML fails is filed once (exit 1)
+    """A compile-tool page whose YAML fails is filed once (exit 1)
     and stands on the next capture (exit 0); a change to it files again."""
     import hashlib
 
@@ -2814,9 +2815,9 @@ def test_a_standing_schema_violation_files_once_and_refiles_when_it_changes(
 
 @pytest.mark.parametrize("stop", ["server_info", "schema", "lint", "resolve_keys"])
 def test_capture_seals_on_every_early_return(tmp_vault, monkeypatch, stop):
-    """W10 (plan deviation 2): capture seals at the end of every run, the
-    runs a Zotero outage or a vault-level refusal ends early included: the
-    seal reads only the local journal."""
+    """Capture seals at the end of every run, the runs a Zotero outage or a
+    vault-level refusal ends early included: the seal reads only the local
+    journal."""
     from research_vault.outcome import Outcome
     from research_vault.zotero import ZoteroError
 
@@ -2864,8 +2865,8 @@ def _standing_then_item():
 
 
 def test_a_standing_component_row_does_not_end_the_print_and_hold_loop(tmp_vault):
-    """R39's skip passes over the standing row only: an outcome after it is
-    still held and still sets the exit."""
+    """The print-and-hold skip passes over the standing row only: an outcome
+    after it is still held and still sets the exit."""
     import research_vault.__main__ as cli
     from research_vault import inbox
 

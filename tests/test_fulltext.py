@@ -171,7 +171,7 @@ def test_write_renders_a_char_indexed_response_and_no_content_as_an_empty_body(
 
 def test_write_refuses_a_total_without_its_indexed_half(tmp_vault):
     """`totalPages` alone is not a pair: the writer now refuses it the same
-    way `verdict` calls it malformed (row 25 — `_render` guards symmetrically)."""
+    way `verdict` calls it malformed (`_render` guards symmetrically)."""
     import pytest
 
     with pytest.raises(ValueError, match="malformed — indexedPages pair missing"):
@@ -195,7 +195,7 @@ def test_write_creates_the_fulltext_directory_and_keeps_line_endings(tmp_vault):
 
 
 def test_verdict_names_the_neither_pair_case_and_an_indexed_count_over_total():
-    """Row 25: a response with neither pair is malformed under a label naming
+    """A response with neither pair is malformed under a label naming
     both units; `indexed > total` is malformed, never partial and never usable."""
     assert fulltext.verdict({"content": "y" * 600}) == (
         False,

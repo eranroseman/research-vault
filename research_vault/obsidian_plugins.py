@@ -1,7 +1,7 @@
 """The Obsidian plugin declaration the seed and doctor read.
 
 Shaped as `addons`: one packaged Markdown file, two tables, a strict reader;
-a third, the load demotions, is read by the vendoring script (R63).
+a third, the load demotions, is read by the vendoring script.
 """
 
 import json
@@ -37,7 +37,7 @@ _DEMOTION_ROW = re.compile(
     + r"\|$"
 )
 # The separator the vendoring script writes between a load demotion's error
-# and the licence screen's method in SOURCE.json (R63).
+# and the licence screen's method in SOURCE.json.
 LICENCE_SCREEN = "; licence screen: "
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 # A header is recognised by the whole row, so a data row is never dropped
@@ -75,10 +75,10 @@ class Setting(NamedTuple):
 
 
 class Demotion(NamedTuple):
-    """A measured load failure that demotes a plugin to recommended (R63): the
+    """A measured load failure that demotes a plugin to recommended: the
     vendoring script reads it after the licence screen and writes no asset.
     `version` records what was measured and selects nothing: the row applies
-    to every tag of the plugin, so a pin bump does not lift it (R66).
+    to every tag of the plugin, so a pin bump does not lift it.
     Removing the row after a re-measure is what clears it."""
 
     plugin: str

@@ -59,7 +59,7 @@ class Plan(NamedTuple):
     # already has a note and apply removes the loser's (ADR 0003's scope note
     # of 2026-11-07). Hashed with the rest, so the person approves the removal.
     removes: dict[str, str]
-    # Each removed note's sha256 at plan time (P39): the plan approves the
+    # Each removed note's sha256 at plan time: the plan approves the
     # removal of those bytes, and apply's recompute refuses `plan changed`
     # when the loser's note moved in between (a failure row verify recorded,
     # an event a person added). `literature/` hashes no surface, so only this
@@ -166,7 +166,7 @@ def _order(targets: dict[str, str], merges: dict[str, str]) -> list[tuple[str, s
 
     Where entries share a target, the survivor's own note (a plain re-key of
     the survivor) takes the rename and every merge loser after it becomes a
-    removal; with no such note, the first loser by key takes it (P25).
+    removal; with no such note, the first loser by key takes it.
     """
     return sorted(targets.items(), key=lambda e: (e[1], e[0] in merges, e[0]))
 
@@ -180,12 +180,12 @@ def _survivor_behind_its_loser(
     targets: dict[str, str],
     merges: dict[str, str],
 ) -> Outcome | None:
-    """P38 (F10): the survivor took its loser's key, the loser's note holds
-    that path, and the survivor's own note sits under an older key. The
-    re-key cannot land and the loser's note is the merge's identity entry, so
-    the plan refuses, naming the state and the hand step that unblocks it:
-    with the loser's note under another name, the next plan renames the
-    survivor's note onto the path and removes the loser's."""
+    """The survivor took its loser's key, the loser's note holds that path, and
+    the survivor's own note sits under an older key. The re-key cannot land and
+    the loser's note is the merge's identity entry, so the plan refuses, naming
+    the state and the hand step that unblocks it: with the loser's note under
+    another name, the next plan renames the survivor's note onto the path and
+    removes the loser's."""
     survivor = merges.get(new)
     if (
         old in merges
@@ -276,7 +276,7 @@ def _sources(
 ) -> tuple[dict[str, tuple[Path, literature_notes.Provenance]], list[Outcome]]:
     """The note behind each old key, found by its recorded ``citationKey``.
 
-    Decision 08's identity, not the filename: after a partial apply — an
+    The recorded key is the identity, not the filename: after a partial apply — an
     outage during the recapture is the realistic route — the note sits at
     ``literature/<new>.md`` still recording ``<old>``, and a plan that opened
     ``literature/<old>.md`` would refuse the very state it produced. Found by
@@ -453,8 +453,8 @@ def _document(plan: Plan) -> dict:
         "removes": dict(plan.removes),
         "surfaces": [surface._asdict() for surface in plan.surfaces],
     }
-    # Only when a removal binds bytes (P51): a plan with none keeps the shape,
-    # and so the hash, a release before P39 printed for it.
+    # Only when a removal binds bytes: a plan with none keeps the shape, and
+    # so the hash, a release before this field printed for it.
     if plan.removes_sha256:
         document["removes_sha256"] = dict(plan.removes_sha256)
     return document
@@ -489,8 +489,8 @@ def plan_from_document(data, source) -> Plan:
         dict(data.get("merges", {})),
         dict(data.get("removes", {})),
         # Absent from a plan with no removal, and from a document written
-        # before P39: that document still hashes to its printed hash, and one
-        # with a removal recomputes to `plan changed` at apply (P51).
+        # before this field existed: that document still hashes to its printed
+        # hash, and one with a removal recomputes to `plan changed` at apply.
         dict(data.get("removes_sha256", {})),
         tuple(Surface(str(s["path"]), str(s["sha256"])) for s in data["surfaces"]),
     )
@@ -552,7 +552,7 @@ def _apply_entry(
     """One entry of an approved plan; what it did joins the record ``document``.
 
     A rename never lands on an existing path or symlink, whatever the plan
-    said (P24's backstop): the entry is refused and nothing moves. A merge's
+    said (the backstop): the entry is refused and nothing moves. A merge's
     rename is recorded under ``moved``: the note changes identity with it, so
     the evidence-layer lint cannot pair the two paths and reads the record.
 
@@ -584,7 +584,7 @@ def _apply_entry(
     if rewritten is not None:
         rewritten.extend(changed)
     # No seal inside the recapture: the pages just rewritten are sealed by
-    # apply once the record that names the rewrite exists (R35).
+    # apply once the record that names the rewrite exists.
     recapture = capture.capture(vault, client, [approved.item_keys[old]], seal=False)
     outcomes = [
         Outcome(
@@ -614,11 +614,11 @@ def _apply_entry(
 
 
 def _drop_orphaned_entries(vault: Path) -> list[Outcome]:
-    """P36, P49: after a removal, the bibliography keeps only the entries a
-    remaining note holds, by capture's own keep set (P37). The survivor's
-    recapture wrote the file while the loser's note still stood, so the
-    loser's entry was kept then; in an identity merge the survivor holds the
-    loser's key, and its entry stays."""
+    """After a removal, the bibliography keeps only the entries a remaining
+    note holds, by capture's own keep set. The survivor's recapture wrote the
+    file while the loser's note still stood, so the loser's entry was kept
+    then; in an identity merge the survivor holds the loser's key, and its
+    entry stays."""
     try:
         entries = bibliography.load(vault)
         keep = capture._captured_keys(vault)
@@ -635,7 +635,7 @@ def _drop_orphaned_entries(vault: Path) -> list[Outcome]:
 def apply(
     vault_root, client, plan_path, approved_sha256: str, *, now=None
 ) -> list[Outcome]:
-    """Apply a plan only if the vault still computes to the approved hash (decision 01)."""
+    """Apply a plan only if the vault still computes to the approved hash."""
     vault = Path(vault_root)
     now = now or datetime.datetime.now(datetime.UTC)
     try:
@@ -719,7 +719,7 @@ def apply(
 
 def _preseal(vault: Path) -> list[Outcome]:
     """Seal every `wiki/` page whose bytes are its latest complete compile
-    write and not yet its entry (W5), before the rewrite: the reseal then
+    write and not yet its entry, before the rewrite: the reseal then
     replays this record over the bytes the compile wrote, not over an older
     seal, and a page the record never held is held from now on. Returns
     seal's refusals (a page whose frontmatter is not YAML)."""
@@ -741,7 +741,7 @@ def _preseal(vault: Path) -> list[Outcome]:
 
 def _reseal(vault: Path, rewritten: list[str]) -> list[Outcome]:
     """Reseal the sealed `wiki/` pages apply rewrote. The record
-    just written names the rewrite, which is seal's evidence (R35); a page the
+    just written names the rewrite, which is seal's evidence; a page the
     record never held was not sealed before and is the lint's to report, and
     a refusal (a page hand-edited before apply) is a row."""
     try:

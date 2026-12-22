@@ -21,7 +21,7 @@ class Probe(NamedTuple):
     """One doctor row, in the Outcome vocabulary (check/result/reason).
 
     `facts` are the per-component failing facts, one entry per component id:
-    hashable, so they never carry an installed version (DP18).
+    hashable, so they never carry an installed version.
     """
 
     check: str
@@ -201,7 +201,7 @@ def _write_guard_probe(client, skip: str | None) -> Probe:
 
 
 def _profile_facts(config) -> _ProfileFacts | _ProfileHold:
-    """Read the profile once for the three probes that need it (decision 15).
+    """Read the profile once for the three probes that need it.
 
     A configured-but-wrong profile is a finding, never "not configured": only an
     absent, null or empty key is unconfigured (as zotero_base is read).
@@ -364,7 +364,7 @@ def _export_targets_vault(export: dict, vault: Path) -> str | None:
 
     Only a path outside the vault, or a relative POSIX path (never resolved
     against the cwd), is no hit. A path that cannot be resolved raises
-    `paths.PathError`: an outage, never a pass (DP47).
+    `paths.PathError`: an outage, never a pass.
     """
     raw = export.get("path")
     if not isinstance(raw, str) or not raw:
@@ -386,7 +386,8 @@ def _export_targets_vault(export: dict, vault: Path) -> str | None:
         relative = target.relative_to(root).as_posix()
     except ValueError:
         return None
-    # Ruling 1's roster, from doctor's guard-pinned copy (test_templates pins it).
+    # The guard's roster of machine surfaces, from doctor's guard-pinned copy
+    # (test_templates pins it).
     folders = (*_ROSTER_DIR_NAMES, *_ROSTER_PREFIXES)
     if relative in _ROSTER_FILES or any(
         relative.startswith(f"{folder}/") for folder in folders
@@ -436,7 +437,7 @@ def _setting_findings(profile: _ProfileFacts, addon, settings):
         )
         if not addons.accepts(setting.accepted, value):
             accepted = ", ".join(setting.accepted)
-            # the hashed fact keys off the setting, never its value (DP46)
+            # the hashed fact keys off the setting, never its value
             facts.append(
                 (
                     f"{setting.pref} not accepted ({accepted})",
@@ -449,7 +450,7 @@ def _setting_findings(profile: _ProfileFacts, addon, settings):
 def _grouped(
     found: list[tuple[str, str, str]],
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    """(id, fact, shown) entries as one facts entry per component id (DP24)."""
+    """(id, fact, shown) entries as one facts entry per component id."""
     by_id: dict[str, list[str]] = {}
     for addon_id, fact, _shown_text in found:
         by_id.setdefault(addon_id, []).append(fact)
@@ -543,7 +544,7 @@ def _excluded_obsidian_plugins(
 ) -> list[tuple[str, str, str]] | None:
     """Enabled Obsidian plugins the declaration excludes,
     or None when `community-plugins.json` or the declaration will not read:
-    the `obsidian` row names that, and advisory claims nothing about it (R58)."""
+    the `obsidian` row names that, and advisory claims nothing about it."""
     _name, folder = _obsidian_folder(vault, config)
     try:
         enabled = _enabled_obsidian_plugins(folder)
@@ -561,10 +562,10 @@ def _excluded_obsidian_plugins(
 def _advisory_probe(
     profile: _ProfileFacts | _ProfileHold, vault: Path, config: dict
 ) -> Probe:
-    """Warn-only (#191, Q14; R40): a recommended add-on Zotero refuses to load,
+    """Warn-only (#191): a recommended add-on Zotero refuses to load,
     an add-on excluded on harm grounds that is active, and an excluded
-    Obsidian plugin that is enabled (R38). A required add-on's fault stays
-    the plugins row's (DP26); the Obsidian fact stands whatever the profile."""
+    Obsidian plugin that is enabled. A required add-on's fault stays
+    the plugins row's; the Obsidian fact stands whatever the profile."""
     read = _excluded_obsidian_plugins(vault, config)
     obsidian = read or []
     unread = "" if read is not None else _OBSIDIAN_HALF_UNREAD
@@ -648,7 +649,7 @@ def _first_stored_attachment(client) -> str | Probe:
     walk meets the same file on every run as the library grows; the unpaged
     read answered in 22 s on 1,372 rows against the client's 5 s timeout; a
     page answers in under half a second. The local API ignores a ``linkMode``
-    query filter (measured 2026-09-07, decision 25), hence the client-side test.
+    query filter (measured 2026-09-07), hence the client-side test.
     """
     inspected = 0
     total: str | None = None
@@ -756,7 +757,7 @@ def _compile_mode(vault: Path) -> tuple[str, str | None]:
     """The compile tool's mode as (shown, fact): absent `.vault-meta/mode.json`
     is generic (`wiki-mode.py:12` @32ac5a0), and so is a file without a `mode`
     key (`loaded.get("mode", "generic")`, `wiki-mode.py:156,160`); fact is None
-    when generic, and never names the mode found (DP34)."""
+    when generic, and never names the mode found."""
     path = vault / ".vault-meta" / "mode.json"
     try:
         mode = json.loads(path.read_bytes().decode()).get("mode", "generic")
@@ -777,7 +778,7 @@ def _compile_tool_probe(vault: Path) -> Probe:
     """The compile tool at its pin, and the vault's mode (#161): both findings
     share the one cell (an accepted defect). An UNMATCHED row's
     facts name the pin and generic, never the installed sha or the mode
-    found (DP34): a move between two wrong values re-fires nothing."""
+    found: a move between two wrong values re-fires nothing."""
     records = _installed_plugins().get(_COMPILE_PLUGIN)
     record = records[0] if isinstance(records, list) and records else None
     if not isinstance(record, dict):
@@ -875,8 +876,8 @@ _CORE_DEFAULT_ON = frozenset(
 
 
 def _core_plugin_off(file: str, seed_core: dict, core: dict) -> bool:
-    """Whether a Core settings file belongs to a core plugin the vault has off
-    (R54). Obsidian 1.15.1 keeps a core plugin's settings in
+    """Whether a Core settings file belongs to a core plugin the vault has off.
+    Obsidian 1.15.1 keeps a core plugin's settings in
     `<config>/<id>.json` (`loadData` is `readConfigJson(this.instance.id)` in
     `app.js`, read 2026-11-27), so the file's stem names its plugin when the
     stem is a core id; `app.json` and `core-plugins.json` name none and are
@@ -899,9 +900,9 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
     re-read clears it); drift from the seed is a note; an absent
     folder is SKIPPED. An enabled excluded plugin is a note here and an
     `advisory` fact. A seeded plugin that is off is not
-    read, manifest included (R57), nor is a core plugin's settings file while
-    that core plugin is off (R54). Core rows and core drift are judged only
-    when scaffold recorded copying the seed (`OBSIDIAN_SEED_RECORD`, R70): in
+    read, manifest included, nor is a core plugin's settings file while
+    that core plugin is off. Core rows and core drift are judged only
+    when scaffold recorded copying the seed (`OBSIDIAN_SEED_RECORD`): in
     a vault that declined it, Obsidian's own defaults are not a finding, and
     the row is SKIPPED unless an installed plugin was judged."""
     name, folder = _obsidian_folder(vault, config)
@@ -939,7 +940,7 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
                     notes_out.append(f"recommended plugin {plugin.plugin_id} installed")
                 continue
             if plugin.plugin_id not in enabled:
-                continue  # a seeded plugin that is off is not read at all (R57)
+                continue  # a seeded plugin that is off is not read at all
             installed = _config_json(folder, manifest, dict)
             if installed is None:
                 continue
@@ -952,9 +953,9 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
         for setting in declaration.settings:
             if setting.plugin == obsidian_plugins.CORE:
                 if not seeded:
-                    continue  # R70: Obsidian's own Core settings are not ours
+                    continue  # Obsidian's own Core settings are not ours
                 if _core_plugin_off(setting.file, seed_core, core):
-                    # R54: an explicit off is named by the drift note
+                    # An explicit off is named by the drift note
                     # (`core-plugins.json drifts: <id>=false`); an id missing
                     # whose default is off is named by nothing
                     continue
@@ -974,7 +975,7 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
                 ) from error
             if value not in setting.accepted:
                 accepted = ", ".join(setting.accepted)
-                # the hashed fact keys off the setting, never its value (DP46)
+                # the hashed fact keys off the setting, never its value
                 found.append(
                     (
                         component,
@@ -1000,8 +1001,8 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
 
 def _obsidian_held(name: str, notes: list[str], *, seeded: bool, judged: bool) -> Probe:
     """The `obsidian` row when nothing failed: MATCHED with its notes, or, in a
-    vault that declined the seed and has no installed plugin judged, SKIPPED
-    (R70). `judged` starts at `seeded` (a seeded vault's Core rows are always
+    vault that declined the seed and has no installed plugin judged, SKIPPED.
+    `judged` starts at `seeded` (a seeded vault's Core rows are always
     read), so only a declined vault can arrive unjudged."""
     if not seeded:
         notes = [*notes, SEED_DECLINED]
@@ -1114,7 +1115,7 @@ def _deny_rules_probe(vault: Path) -> Probe:
     }
     missing = sorted(set(expected) - present)
     if not missing:
-        # R43: a person's own Edit rules beside the roster are theirs to keep.
+        # A person's own Edit rules beside the roster are theirs to keep.
         return Probe(
             "deny-rules",
             Result.MATCHED,
@@ -1123,7 +1124,7 @@ def _deny_rules_probe(vault: Path) -> Probe:
             else f"the guard's {len(expected)} Edit deny rules are all present",
         )
     extra = present - set(expected)
-    # W11: a rule that is not UTF-8 text (a lone surrogate JSON allows) would
+    # A rule that is not UTF-8 text (a lone surrogate JSON allows) would
     # crash the print, so it is counted, never shown.
     shown = sorted(rule for rule in extra if structure._is_plain_text(rule))
     hidden = len(extra) - len(shown)
@@ -1141,7 +1142,7 @@ def _deny_rules_probe(vault: Path) -> Probe:
 # The network-free, repair-free probes capture runs after every successful run:
 # the component rows. `tree` repairs, the Zotero rows need
 # the app; `pyyaml`, `deny-rules`, `machine-config`, `remote` and `backup`
-# are setup facts, not components (DP40).
+# are setup facts, not components.
 COMPONENT_PROBES = (
     "fulltext-sync",
     "bbt-git",

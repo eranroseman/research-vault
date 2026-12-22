@@ -301,7 +301,7 @@ def test_lint_lifecycle_with_no_captured_notes_is_skipped_and_asks_nothing(
     (outcome,) = lifecycle.lint_lifecycle(tmp_vault, client)
     assert outcome.result is Result.SKIPPED
     assert outcome.reason == "no-identifier — no note carries a provenance tuple"
-    assert fake.calls == []  # decision 26: an empty vault does not wait on Zotero
+    assert fake.calls == []  # an empty vault does not wait on Zotero
 
 
 def test_verify_online_runs_the_linter_against_the_configured_base(

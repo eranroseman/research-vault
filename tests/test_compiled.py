@@ -203,7 +203,7 @@ def test_lint_reports_drift_against_the_record_and_accepts_the_local_journal(
 
 
 def test_lint_hashes_bases_canvases_and_attachments_too(wiki_vault):
-    """Q27: every file under wiki/, not only pages."""
+    """The layer hashes every file under wiki/, not only pages."""
     base = _page(wiki_vault, "wiki/views/all.base", "views: []\n")
     canvas = _page(wiki_vault, "wiki/canvases/map.canvas", "{}\n")
     image = wiki_vault / "wiki" / "fig.png"
@@ -256,7 +256,7 @@ def test_lint_reports_a_recorded_page_that_vanished_and_an_unsealed_newcomer(
 
 
 def test_a_link_only_change_from_a_rename_reseals_itself(wiki_vault):
-    """Decision 13: Obsidian's rename rewrote `[B](/wiki/concepts/B.md)` to
+    """Obsidian's rename rewrote `[B](/wiki/concepts/B.md)` to
     `[B](/wiki/concepts/C.md)`; the only differences are link destinations
     that resolve, so the page is MATCHED and seal updates the entry."""
     page = _page(
@@ -352,7 +352,7 @@ def _sealed_citing_page(vault):
 
 
 def test_a_key_rewrite_a_propagation_record_names_reseals_itself(wiki_vault):
-    """R35: the diff between the sealed bytes and the page is only the
+    """The diff between the sealed bytes and the page is only the
     citation-key rewrite an applied propagation record names."""
     page = _sealed_citing_page(wiki_vault)
     page.write_text("---\ntype: source\n---\nAs [@new2020, p. 3] shows.\n")
@@ -480,7 +480,7 @@ def test_no_wiki_is_skipped(tmp_vault):
 
 
 def test_a_retarget_between_two_pages_that_both_exist_is_drift(wiki_vault):
-    """C8a: no rename happened; Supports.md and Refutes.md both stand."""
+    """No rename happened; Supports.md and Refutes.md both stand."""
     page = _page(
         wiki_vault,
         "wiki/sources/A.md",
@@ -499,7 +499,7 @@ def test_a_retarget_between_two_pages_that_both_exist_is_drift(wiki_vault):
 
 
 def test_an_old_propagation_record_vouches_for_no_rewrite(wiki_vault):
-    """C8b: a record HEAD already holds was applied long ago; a hand edit that
+    """A record HEAD already holds was applied long ago; a hand edit that
     happens to replay it is still drift."""
     _propagation_record(wiki_vault, "20260101T000000Z", {"old2020": "new2020"})
     page = _sealed_citing_page(wiki_vault)  # commits the record with the page
@@ -511,7 +511,7 @@ def test_an_old_propagation_record_vouches_for_no_rewrite(wiki_vault):
 
 
 def test_an_uncommitted_seal_still_judges_a_rename(wiki_vault):
-    """C7: seal keeps the sealed bytes by hash, so a rename before the next
+    """Seal keeps the sealed bytes by hash, so a rename before the next
     commit is judged against them."""
     page = _page(
         wiki_vault,
@@ -533,7 +533,7 @@ def test_an_uncommitted_seal_still_judges_a_rename(wiki_vault):
 
 
 def test_a_rename_committed_before_reseal_is_found_in_the_path_s_history(wiki_vault):
-    """C7: HEAD holds the renamed bytes and the store is gone (a fresh
+    """HEAD holds the renamed bytes and the store is gone (a fresh
     clone); the history search finds the sealed blob by its hash."""
     page = _page(
         wiki_vault,
@@ -557,7 +557,7 @@ def test_a_rename_committed_before_reseal_is_found_in_the_path_s_history(wiki_va
 
 
 def test_the_journal_vouches_only_when_asked(wiki_vault):
-    """C6: verify passes journal=False on the index and HEAD candidates."""
+    """Verify passes journal=False on the index and HEAD candidates."""
     page = _page(wiki_vault, "wiki/sources/A.md", "---\ntype: source\n---\n")
     _journal(wiki_vault, "op1", {"wiki/sources/A.md": _sha(page.read_bytes())})
     assert [o.result for o in compiled.lint_compiled_layer(wiki_vault)] == [
@@ -657,11 +657,11 @@ def test_a_recorded_page_behind_a_symlinked_folder_is_the_symlink_s_row(
 
 
 def test_a_record_applied_before_the_seal_never_vouches(wiki_vault):
-    """R41 keeps F2's protection: the record's commit is an ancestor of the
-    commit that sealed the page's entry, so it predates the seal. This is
-    the later holder of a key: `old2020` was mapped away, and a new item took
-    the name before the page citing it was sealed; replaying the old record
-    over that page is a hand edit."""
+    """The record's commit is an ancestor of the commit that sealed the page's
+    entry, so it predates the seal. This is the later holder of a key:
+    `old2020` was mapped away, and a new item took the name before the page
+    citing it was sealed; replaying the old record over that page is a hand
+    edit."""
     _propagation_record(wiki_vault, "20260101T000000Z", {"old2020": "new2020"})
     _commit(wiki_vault, "an old propagation")
     page = _sealed_citing_page(wiki_vault)  # sealed in a later commit
@@ -674,7 +674,7 @@ def test_a_record_applied_before_the_seal_never_vouches(wiki_vault):
 
 
 def test_a_record_committed_after_the_seal_vouches_at_head(wiki_vault):
-    """R41: the record and the rewrite were committed by hand together; the
+    """The record and the rewrite were committed by hand together; the
     record is at HEAD, but its commit is not an ancestor of the sealing
     commit, so `seal <path>` accepts the rewrite."""
     page = _sealed_citing_page(wiki_vault)
@@ -700,7 +700,7 @@ def _git(vault, *args):
 
 
 def test_a_merge_that_reintroduces_a_seal_is_the_sealing_commit(wiki_vault):
-    """M1: S0 seals H; a side branch adds a propagation record; main reseals
+    """S0 seals H; a side branch adds a propagation record; main reseals
     H2; the merge resolution reseals H. The entry's sealing commit is the
     merge, which the side's record is an ancestor of, so a hand rewrite of
     H is not vouched for."""
@@ -739,7 +739,7 @@ def test_a_merge_that_reintroduces_a_seal_is_the_sealing_commit(wiki_vault):
 
 
 def test_a_moved_old_record_is_still_old(wiki_vault):
-    """M2: a record is known by its operation id. `git mv` of a record that
+    """A record is known by its operation id. `git mv` of a record that
     predates the seal does not make it look applied after it."""
     _propagation_record(wiki_vault, "20260101T000000Z", {"old2020": "new2020"})
     _commit(wiki_vault, "an old propagation")
@@ -788,7 +788,7 @@ def _raw_record(vault, name, operation_id, *, compact=False):
     ids=["compact", "non-string-id", "non-ascii-id"],
 )
 def test_an_old_record_in_any_spelling_never_vouches(wiki_vault, operation_id, compact):
-    """N1 (C10): a record is known by its parsed operation id, never by its
+    """A record is known by its parsed operation id, never by its
     bytes, so an old record committed compact, with a number for its id, or
     with an id outside ASCII is still old."""
     _raw_record(wiki_vault, "old.json", operation_id, compact=compact)
@@ -810,8 +810,8 @@ def test_an_old_record_in_any_spelling_never_vouches(wiki_vault, operation_id, c
 def test_a_post_seal_record_in_any_spelling_still_vouches(
     wiki_vault, operation_id, compact
 ):
-    """The R41 control under C10: a record committed after the seal vouches
-    whatever its spelling."""
+    """The hand-committed control, by parsed id: a record committed after the
+    seal vouches whatever its spelling."""
     page = _sealed_citing_page(wiki_vault)
     page.write_text("---\ntype: source\n---\nAs [@new2020, p. 3] shows.\n")
     _raw_record(wiki_vault, "new.json", operation_id, compact=compact)
@@ -821,7 +821,7 @@ def test_a_post_seal_record_in_any_spelling_still_vouches(
 
 
 def test_an_unparseable_record_in_history_never_vouches(wiki_vault):
-    """C10: a blob under system/propagations/ that does not parse may be any
+    """A blob under system/propagations/ that does not parse may be any
     record, so the lookup is undecided and nothing vouches."""
     folder = wiki_vault / propagate.RECORD_DIR
     folder.mkdir(parents=True)
@@ -836,8 +836,8 @@ def test_an_unparseable_record_in_history_never_vouches(wiki_vault):
 
 
 def test_a_stray_file_beside_the_records_decides_nothing(wiki_vault):
-    """P2: only the files `propagated_by` reads are records; a committed
-    `notes.txt` beside them leaves the R41 control vouched for."""
+    """Only the files `propagated_by` reads are records; a committed
+    `notes.txt` beside them leaves the hand-committed control vouched for."""
     folder = wiki_vault / propagate.RECORD_DIR
     folder.mkdir(parents=True)
     (folder / "notes.txt").write_text("not a record\n")
@@ -851,9 +851,9 @@ def test_a_stray_file_beside_the_records_decides_nothing(wiki_vault):
 
 
 def test_the_record_lookup_costs_a_bounded_number_of_git_calls(wiki_vault, monkeypatch):
-    """P1: 150 records, each in its own commit, then the R41 control. The
-    replay runs first and the operation-id map is read once, so the git
-    calls do not grow with records times commits."""
+    """150 records, each in its own commit, then the hand-committed
+    control. The replay runs first and the operation-id map is read once, so
+    the git calls do not grow with records times commits."""
     page = _sealed_citing_page(wiki_vault)
     folder = wiki_vault / propagate.RECORD_DIR
     folder.mkdir(parents=True, exist_ok=True)
@@ -886,9 +886,9 @@ def test_the_record_lookup_costs_a_bounded_number_of_git_calls(wiki_vault, monke
 _REWRITTEN = "---\ntype: source\n---\nAs [@new2020, p. 3] shows.\n"
 
 
-def _r41_control(vault):
-    """The R41 control: a page sealed in one commit, then its key rewrite and
-    the record naming it committed together by hand."""
+def _hand_committed_control(vault):
+    """The hand-committed control: a page sealed in one commit, then its key
+    rewrite and the record naming it committed together by hand."""
     page = _sealed_citing_page(vault)
     page.write_text(_REWRITTEN)
     _propagation_record(vault, "20261127T000000Z", {"old2020": "new2020"})
@@ -897,7 +897,7 @@ def _r41_control(vault):
 
 
 def test_a_stray_file_in_the_old_record_s_commit_leaves_the_record_old(wiki_vault):
-    """P2: the stray `0notes.txt` sorts before the record in the same commit's
+    """The stray `0notes.txt` sorts before the record in the same commit's
     raw diff; the lookup skips it and still reads the record after it."""
     folder = wiki_vault / propagate.RECORD_DIR
     folder.mkdir(parents=True)
@@ -911,14 +911,16 @@ def test_a_stray_file_in_the_old_record_s_commit_leaves_the_record_old(wiki_vaul
     assert row.result is Result.UNMATCHED
 
 
-def test_a_deleted_record_in_history_leaves_the_r41_control_vouched_for(wiki_vault):
+def test_a_deleted_record_in_history_leaves_the_hand_committed_control_vouched_for(
+    wiki_vault,
+):
     """A deletion's raw line names no new blob (forty zeros); the lookup
     reads no blob for it, so it neither fails nor decides anything."""
     _propagation_record(wiki_vault, "20260101T000000Z", {"old2020": "new2020"})
     _commit(wiki_vault, "an old propagation")
     _git(wiki_vault, "rm", "-q", "system/propagations/20260101T000000Z.json")
     _commit(wiki_vault, "the old record removed")
-    _r41_control(wiki_vault)
+    _hand_committed_control(wiki_vault)
     (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
     assert (row.result, row.reason) == (Result.MATCHED, "matched — sealed 1")
 
@@ -942,7 +944,7 @@ def test_the_history_lookups_hold_when_the_worktree_lacks_the_paths(wiki_vault):
 
 
 def test_a_record_renamed_into_place_before_the_seal_is_old(wiki_vault):
-    """M2 with rename detection off: a record committed as `stash.txt`, then
+    """With rename detection off, a record committed as `stash.txt`, then
     moved to its record name, is introduced by the move, which predates the
     seal. Renames detected would read only the old, non-record path."""
     folder = wiki_vault / propagate.RECORD_DIR
@@ -1000,18 +1002,18 @@ def _failing(monkeypatch, which):
 
 
 def test_a_failing_record_history_read_never_vouches(wiki_vault, monkeypatch):
-    """C10: the introductions log failing is an undecided lookup, a row, not
+    """The introductions log failing is an undecided lookup, a row, not
     a traceback."""
-    _r41_control(wiki_vault)
+    _hand_committed_control(wiki_vault)
     _failing(monkeypatch, lambda args: "--topo-order" in args)
     (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
     assert row.result is Result.UNMATCHED
 
 
 def test_a_failing_record_blob_read_never_vouches(wiki_vault, monkeypatch):
-    """C10: a blob batch that fails, answering nothing, is undecided: a row,
+    """A blob batch that fails, answering nothing, is undecided: a row,
     not a traceback."""
-    _r41_control(wiki_vault)
+    _hand_committed_control(wiki_vault)
     _failing(monkeypatch, lambda args: "cat-file" in args)
     (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
     assert row.result is Result.UNMATCHED
@@ -1046,7 +1048,7 @@ def test_a_file_named_head_in_an_unborn_repository_is_not_a_commit(wiki_vault):
 
 def test_the_sealing_commit_is_found_whatever_the_user_s_log_format(wiki_vault):
     _git(wiki_vault, "config", "format.pretty", "%s")
-    _r41_control(wiki_vault)
+    _hand_committed_control(wiki_vault)
     (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
     assert (row.result, row.reason) == (Result.MATCHED, "matched — sealed 1")
 
@@ -1092,7 +1094,7 @@ def test_a_later_record_write_that_keeps_the_entry_is_not_its_sealing_commit(
 
 
 def test_a_failing_sealing_commit_search_never_vouches(wiki_vault, monkeypatch):
-    _r41_control(wiki_vault)
+    _hand_committed_control(wiki_vault)
     _failing(
         monkeypatch,
         lambda args: any(isinstance(a, bytes) and a.startswith(b"-S") for a in args),
@@ -1120,7 +1122,7 @@ def test_a_page_named_outside_ascii_finds_its_sealing_commit(wiki_vault):
 
 
 def test_an_uncommitted_seal_is_newer_than_a_committed_record(wiki_vault):
-    """R41: HEAD holds no record entry for the page, so the seal is newer
+    """HEAD holds no record entry for the page, so the seal is newer
     than HEAD and the committed record predates it."""
     _propagation_record(wiki_vault, "20260101T000000Z", {"old2020": "new2020"})
     _commit(wiki_vault, "a propagation")
@@ -1140,7 +1142,7 @@ def test_an_uncommitted_seal_is_newer_than_a_committed_record(wiki_vault):
 
 
 def test_sealed_bytes_only_a_merge_resolution_wrote_are_read_from_head(wiki_vault):
-    """C7: with the store gone, a merge resolution's reseal is read from HEAD;
+    """With the store gone, a merge resolution's reseal is read from HEAD;
     the path's history (`git log --raw`, no `-m`) shows no diff for a merge."""
     page = _page(
         wiki_vault,
@@ -1199,14 +1201,14 @@ def _empty_base(vault):
 def test_the_re_check_reads_a_sealed_blob_from_deep_in_the_path_s_history(
     wiki_vault,
 ):
-    """C7: the log yields v2, v3, then v1, so the oldest blob is the batch's
+    """The log yields v2, v3, then v1, so the oldest blob is the batch's
     last answer and is found only when every earlier one parses."""
     _versions(wiki_vault, "wiki/a.md", b"v1\n", b"v2\n", b"v3\n")
     assert _empty_base(wiki_vault).sealed("wiki/a.md", _sha(b"v1\n")) == b"v1\n"
 
 
 def test_the_re_check_reads_sealed_bytes_from_the_base_snapshot(tmp_path):
-    """C2: a file image in the base whose bytes hash to the entry is the
+    """A file image in the base whose bytes hash to the entry is the
     sealed copy; any other hash, or no image, falls through to a history
     that (with no `.git`) holds nothing."""
     snapshot = gitstate.Snapshot(
@@ -1252,7 +1254,7 @@ def test_an_unborn_repository_has_no_history_and_the_page_differs(wiki_vault):
 def test_the_history_read_is_bounded_to_the_path_s_last_commits(
     wiki_vault, monkeypatch
 ):
-    """C7: only the last `HISTORY_BOUND` commits touching the path are read,
+    """Only the last `HISTORY_BOUND` commits touching the path are read,
     and a commit's old blob counts as well as its new one. A later commit
     touching another page is outside the path's history."""
     monkeypatch.setattr(compiled, "HISTORY_BOUND", 1)
@@ -1276,7 +1278,7 @@ def test_the_history_read_holds_when_git_abbreviates_with_an_ellipsis(
 def test_a_gitlink_in_the_path_s_history_ends_the_history_read(wiki_vault):
     """A gitlink may name a commit of this very repository, which the batch
     answers as `commit <size>`: not a blob, so nothing after it is read
-    (C10: fail closed), and the older blob is not found."""
+    (fail closed), and the older blob is not found."""
     _versions(wiki_vault, "wiki/p.md", b"v1\n")
     own = _git(wiki_vault, "rev-parse", "HEAD")
     _git(wiki_vault, "update-index", "--cacheinfo", f"160000,{own},wiki/p.md")
@@ -1295,7 +1297,7 @@ def test_a_record_lookup_holds_when_git_abbreviates_with_an_ellipsis(
     """`--no-abbrev`: an abbreviated record blob `a8116d9...` would be
     missing from the batch, an undecided lookup that never vouches."""
     monkeypatch.setenv("GIT_PRINT_SHA1_ELLIPSIS", "yes")
-    _r41_control(wiki_vault)
+    _hand_committed_control(wiki_vault)
     (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
     assert (row.result, row.reason) == (Result.MATCHED, "matched — sealed 1")
 
@@ -1309,13 +1311,13 @@ def test_the_record_lookup_never_reads_a_path_outside_the_records(wiki_vault):
     except OSError:
         pytest.skip("the filesystem refuses a name that is not UTF-8")
     _commit(wiki_vault, "a stray name")
-    _r41_control(wiki_vault)
+    _hand_committed_control(wiki_vault)
     (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
     assert (row.result, row.reason) == (Result.MATCHED, "matched — sealed 1")
 
 
 def test_an_operation_no_record_introduced_has_no_commits(wiki_vault):
-    _r41_control(wiki_vault)
+    _hand_committed_control(wiki_vault)
     assert compiled._Local(wiki_vault)._introduced("20990101T000000Z") == []
 
 
@@ -1681,7 +1683,7 @@ def test_seal_reads_past_its_refusals_to_the_next_page(wiki_vault):
 
 
 def test_seal_stores_a_page_sealed_before_the_store_existed(wiki_vault):
-    """C7's back-fill: an entry already equal to the page's bytes."""
+    """The store's back-fill: an entry already equal to the page's bytes."""
     page = _page(wiki_vault, "wiki/sources/A.md", "---\ntype: source\n---\nA\n")
     data = page.read_bytes()
     compiled.write_record(wiki_vault, {"wiki/sources/A.md": _sha(data)})
@@ -1839,7 +1841,7 @@ def test_custody_judges_each_removed_entry_on_its_own(wiki_vault):
 
 
 def test_custody_judges_a_rename_without_the_seal_store(wiki_vault):
-    """W3: the store holds the page's old bytes and git does not, so the
+    """The store holds the page's old bytes and git does not, so the
     index leg, which reads no store, cannot see the rename and holds."""
     old = b"---\ntype: source\n---\nSee [B](/wiki/concepts/B.md).\n"
     new = b"---\ntype: source\n---\nSee [B](/wiki/concepts/C.md).\n"
@@ -1855,11 +1857,11 @@ def test_custody_judges_a_rename_without_the_seal_store(wiki_vault):
     assert [o.target for o in rows] == ["path-bytes:wiki/sources/A.md"]
 
 
-# Final-review fix wave (W2, W3, W6, W8).
+# Final-review fix wave.
 
 
 def test_a_deleted_wiki_lists_every_recorded_page_absent(wiki_vault):
-    """W2: with the record still listing pages, a vault with no `wiki/` has
+    """With the record still listing pages, a vault with no `wiki/` has
     a compiled layer: each recorded entry is `recorded but absent`."""
     page = _page(wiki_vault, "wiki/sources/A.md", "---\ntype: source\n---\n")
     _journal(wiki_vault, "op1", {"wiki/sources/A.md": _sha(page.read_bytes())})
@@ -1887,7 +1889,7 @@ _WIKI_NOT_A_FILE = (
 
 
 def test_a_fifo_wiki_is_one_row_and_seal_refuses_the_node(wiki_vault):
-    """W2: a non-directory `wiki` is a not-a-file row, in the lint and at
+    """A non-directory `wiki` is a not-a-file row, in the lint and at
     seal, whose refusal names the node rather than each entry behind it."""
     page = _page(wiki_vault, "wiki/sources/A.md", "---\ntype: source\n---\n")
     _journal(wiki_vault, "op1", {"wiki/sources/A.md": _sha(page.read_bytes())})
@@ -1912,7 +1914,7 @@ def test_no_wiki_and_an_empty_record_is_skipped(wiki_vault):
 
 
 def test_the_index_and_head_judges_never_read_the_seal_store(wiki_vault):
-    """W3: the store is local and untracked, so CI and the replay cannot see
+    """The store is local and untracked, so CI and the replay cannot see
     it; with journal=False (the hook's index, CI's HEAD) the judge reads
     only bytes git reaches, so the hook holds what CI would hold."""
     page = _page(
@@ -1941,7 +1943,7 @@ def test_the_index_and_head_judges_never_read_the_seal_store(wiki_vault):
 
 
 def test_an_operation_id_that_is_not_text_never_reaches_the_reason(wiki_vault):
-    """W6: a lone surrogate in a record's id would crash the strict write."""
+    """A lone surrogate in a record's id would crash the strict write."""
     page = _sealed_citing_page(wiki_vault)
     page.write_text("---\ntype: source\n---\nAs [@new2020, p. 3] shows.\n")
     folder = wiki_vault / propagate.RECORD_DIR
@@ -1974,7 +1976,7 @@ def test_an_operation_id_that_is_not_text_never_reaches_the_reason(wiki_vault):
 
 
 def test_the_record_write_is_atomic(wiki_vault, monkeypatch):
-    """W8: a write interrupted before its rename leaves the old record."""
+    """A write interrupted before its rename leaves the old record."""
     compiled.write_record(wiki_vault, {"wiki/a.md": "1" * 64})
     before = (wiki_vault / compiled.RECORD_PATH).read_bytes()
 
@@ -2001,7 +2003,7 @@ def test_the_record_write_creates_the_folders_it_needs(tmp_path):
 def test_seal_writes_the_record_before_the_pages_and_a_rerun_accepts_them(
     wiki_vault, monkeypatch
 ):
-    """W8: seal computes every normalised page first and writes the record
+    """Seal computes every normalised page first and writes the record
     before any page; an interruption between the two leaves pages the
     journal still vouches for, so a rerun seals them."""
     page = _page(
@@ -2049,7 +2051,7 @@ def test_seal_writes_the_record_before_the_pages_and_a_rerun_accepts_them(
     )
 
 
-# R44 (W17): the hook's custody of the record itself, on the index.
+# The hook's custody of the record itself, on the index.
 
 _CONCEPT = '---\ntitle: "{0}"\ntype: "concept"\nstatus: "draft"\n---\n{1}\n'
 
@@ -2169,7 +2171,7 @@ def test_a_rename_reseal_passes_the_hook_without_the_store(wiki_vault):
 
 
 def test_an_uncommitted_seal_then_a_rename_holds_the_hook_until_seal(wiki_vault):
-    """W3 on the index: the hook reads no store, so it holds the page CI
+    """On the index, the hook reads no store, so it holds the page CI
     would hold; after `seal` both legs are clean."""
     (wiki_vault / "inbox" / "B.md").write_text("B\n")
     _commit(wiki_vault, "B")
@@ -2220,9 +2222,9 @@ def test_a_plain_file_named_wiki_is_not_a_directory(wiki_vault):
 
 
 def test_a_normalised_seal_is_vouched_for_only_by_the_store(wiki_vault):
-    """R45's question (a): seal records the hash of the normalised bytes,
-    which no journal names and which HEAD never held, so on the index only
-    the seal store vouches for the entry; without it the hook holds."""
+    """Seal records the hash of the normalised bytes, which no journal names
+    and which HEAD never held, so on the index only the seal store vouches for
+    the entry; without it the hook holds."""
     (wiki_vault / "inbox" / "B.md").write_text("B\n")
     _commit(wiki_vault, "B")
     page = _page(wiki_vault, "wiki/concepts/A.md", _CONCEPT.format("A", "See [[B]]."))
@@ -2236,8 +2238,8 @@ def test_a_normalised_seal_is_vouched_for_only_by_the_store(wiki_vault):
 
 
 def test_a_reseal_chain_between_commits_passes_the_hook(wiki_vault):
-    """R45's question (b): compile and seal, then a rename and its reseal,
-    with no commit between; only the store holds the intermediate seal."""
+    """Compile and seal, then a rename and its reseal, with no commit between;
+    only the store holds the intermediate seal."""
     (wiki_vault / "inbox" / "B.md").write_text("B\n")
     page = _committed_page(wiki_vault, "See [B](/inbox/B.md). v1")
     page.write_text(_CONCEPT.format("A", "See [B](/inbox/B.md). v2"))
@@ -2257,7 +2259,7 @@ def test_a_reseal_chain_between_commits_passes_the_hook(wiki_vault):
     assert _hook(wiki_vault) == 1
 
 
-# C14: a merge, cherry-pick or revert carries entries judged where they were made.
+# A merge, cherry-pick or revert carries entries judged where they were made.
 
 
 def _branch(vault):
@@ -2332,7 +2334,7 @@ def test_a_hand_co_edit_during_a_merge_still_holds_the_hook(wiki_vault):
 
 
 def test_an_entry_checked_out_from_another_branch_is_a_hold(wiki_vault):
-    """C14: with no merge, cherry-pick or revert in progress, an entry taken
+    """With no merge, cherry-pick or revert in progress, an entry taken
     from another branch has nothing behind it: the commit waits for an
     acknowledgement."""
     _diverged(wiki_vault)

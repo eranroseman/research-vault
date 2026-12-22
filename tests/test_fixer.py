@@ -371,10 +371,10 @@ def test_staged_leaves_the_log_while_a_day_file_or_the_log_has_unstaged_changes(
 
 
 def test_unfixed_staged_judges_each_partial_notes_staged_blob(tmp_vault, tmp_path):
-    """R1: a partially staged note's staged blob gets the fixer's own stamp and
+    """A partially staged note's staged blob gets the fixer's own stamp and
     normalise decision in memory. One it would change is named (the fixer's
     rewrite of the worktree after a refused commit looks like a partial
-    stage); one it would leave is not (`git add -p`, Q1); an index entry that
+    stage); one it would leave is not (`git add -p`); an index entry that
     is a symlink is never the fixer's to write; nothing is written."""
     _page(tmp_vault, "wiki/concepts/Only Here.md", "---\ntype: concept\n---\n")
     linked = "See [Only Here](/wiki/concepts/Only%20Here.md).\n"
@@ -421,7 +421,7 @@ def test_unfixed_staged_reads_the_index_git_names(tmp_vault, tmp_path):
 
 
 def test_staged_names_the_unfixed_staged_copy_a_retry_would_commit(tmp_path, capsys):
-    """R1, the repro: the first run rewrites the worktree; a retry with no
+    """The repro: the first run rewrites the worktree; a retry with no
     `git add` finds the note partially staged and names it as unfixed rather
     than skipping it, writing nothing; once staged, nothing is left to fix."""
     from research_vault import scaffold
@@ -445,7 +445,7 @@ def test_staged_names_the_unfixed_staged_copy_a_retry_would_commit(tmp_path, cap
 
 
 def test_staged_renders_the_log_when_a_day_files_deletion_is_staged(tmp_path, capsys):
-    """R8: a staged deletion of a log/ day file changes what root log.md
+    """A staged deletion of a log/ day file changes what root log.md
     renders from, as a staged addition or edit does, so it triggers the
     render; a staged deletion of any other file does not."""
     from research_vault import scaffold

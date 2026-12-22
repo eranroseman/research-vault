@@ -175,7 +175,7 @@ def test_hook_refuses_when_the_fixer_changed_a_file_and_never_stages(
             in completed.stderr
         )
     if "unfixed " in fixer_output:
-        # R1: a partially staged note whose staged copy the fixer would
+        # A partially staged note whose staged copy the fixer would
         # change, named once, in the hook's words, never as the bare line.
         assert completed.stderr.count("inbox/x.md") == 1
         assert (

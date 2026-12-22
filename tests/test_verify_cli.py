@@ -1481,7 +1481,7 @@ def test_marker_preserves_legal_trailing_anchor_whitespace(net_vault):
 
 
 def test_marker_readers_accept_a_tab_before_the_marker(net_vault):
-    """Row 55(a): `claims.ANCHOR_RE` needs no whitespace before `^`, so a
+    """`claims.ANCHOR_RE` needs no whitespace before `^`, so a
     tab-terminated claim `…\\t^id` is legal and the writer produces
     `…\\t[marker] ^id`. The readers accept `[ \\t]` before the marker; the
     writer stays, because normalising its output would move the claim's
@@ -2953,8 +2953,8 @@ def test_ack_clears_the_marker_on_a_claim_citing_a_captured_note(fixture_vault, 
         == 0
     )
     captured = capsys.readouterr()
-    # stdout is the ack's id alone (`id=$(… ack …)` must take the right line,
-    # row 53); what the ack stood down is said on stderr.
+    # stdout is the ack's id alone (`id=$(… ack …)` must take the right line);
+    # what the ack stood down is said on stderr.
     assert captured.out == f"ack/{finding_id}\n"
     assert "cleared [failed-verification:: quote]" in captured.err
     assert "- (quote) [@smith2020, p. 12] ^c-66666666\n" in draft.read_text()
@@ -3463,7 +3463,7 @@ def test_snapshot_path_hash_of_a_note_absent_from_the_candidate_falls_back_to_ba
 
 def test_a_nested_note_under_literature_is_not_a_literature_note_anywhere(net_vault):
     """One rule at every reader of `literature/`:
-    the captured set is `literature/*.md` (decision 08), capture writes only
+    the captured set is `literature/*.md`, capture writes only
     that shape (`note_path` refuses `/`), so a nested `.md` is not a
     literature note for the captured set, the linter, `--all`, the marker
     clear, the claim scan or the evidence layer. Two readers recursed: a
@@ -3542,10 +3542,9 @@ def test_markers_is_its_own_module_and_verify_imports_from_it():
 
 
 def test_rewrite_marker_lines_is_one_core_for_stamp_and_clear(net_vault):
-    """Row 54: `_mutate_marker` (first matching line, then stop) and
-    `clear_marker_for` (every matching line) share one rewriter. Two claim
-    lines carry the same anchor: the stamp lands on the first only; the clear
-    removes both."""
+    """`_mutate_marker` (first matching line, then stop) and `clear_marker_for`
+    (every matching line) share one rewriter. Two claim lines carry the same
+    anchor: the stamp lands on the first only; the clear removes both."""
     from research_vault import markers
 
     note = net_vault / "projects" / "brief" / "twice.md"
@@ -3580,9 +3579,9 @@ def test_rewrite_marker_lines_is_one_core_for_stamp_and_clear(net_vault):
 def test_mutate_marker_never_writes_under_wiki_when_the_vault_is_dot(
     fixture_vault, monkeypatch
 ):
-    """Row 55(b): the `wiki/` guard roots on `gitstate._root_bytes`, as
-    `clear_marker_for` does, so `--vault .` (a relative root) still guards
-    the compiled layer instead of raising on `relative_to`."""
+    """The `wiki/` guard roots on `gitstate._root_bytes`, as `clear_marker_for`
+    does, so `--vault .` (a relative root) still guards the compiled layer
+    instead of raising on `relative_to`."""
     from research_vault import markers
 
     monkeypatch.chdir(fixture_vault)
@@ -5472,7 +5471,7 @@ def test_capture_monitor_closes_commit_and_publish_and_its_ack_lapses_on_any_byt
 
 
 def test_each_capture_monitor_row_is_its_own_record(net_vault):
-    """Ruling P4: a restore that also moved the DOI raises two rows on one note;
+    """A restore that also moved the DOI raises two rows on one note;
     each is filed and acknowledged separately, so the #205 row is queued too."""
     from research_vault import inbox, verify
     from tests.test_lints import _recapture
@@ -5593,7 +5592,7 @@ def test_a_checkout_of_an_acked_earlier_render_raises_the_restore_row(net_vault)
         "drift — older render restored: version 13 < 14"
     ]
     # The restore is its own open record: A's ack, on A's bytes and its DOI
-    # row's reason, covers neither its id nor its hash (G14).
+    # row's reason, covers neither its id nor its hash.
     (record,) = [
         f for f in inbox.open_entries(net_vault) if f.reason == restored[0].reason
     ]
@@ -5783,7 +5782,7 @@ def test_lists_with_reason_layout_is_pinned():
 
 def test_with_reason_layout_is_pinned():
     """A capture-monitor row's hash basis is the note's bytes, a NUL and the
-    reason (ruling P4); a deliberate layout change updates the digest and
+    reason; a deliberate layout change updates the digest and
     lapses existing acks."""
     monitor_row = Outcome(
         "capture-monitor",
@@ -5866,7 +5865,7 @@ def _remove_failure_row_and_ack(vault, note, row):
 
 
 def test_a_repeat_removal_on_a_newer_base_is_raised_again(net_vault):
-    """R17: the basis carries the base tree's oid, and the commit of the first
+    """The basis carries the base tree's oid, and the commit of the first
     deletion moved it, so an ack on the first deletion of a failure row does
     not cover the second."""
     from research_vault import events
@@ -5891,7 +5890,7 @@ def test_a_repeat_removal_on_a_newer_base_is_raised_again(net_vault):
 def test_a_repeat_removal_after_the_lists_return_to_where_they_were_is_raised_again(
     net_vault,
 ):
-    """R17: lists L, the person deletes an undated failure row and acks, commits
+    """Lists L, the person deletes an undated failure row and acks, commits
     (L'), the row is recorded again and committed (L), and the person deletes it
     again. The committed lists, the person's events and the reason are the same
     as the first time; the base tree is not, so the old ack must not cover it."""
@@ -5913,7 +5912,7 @@ def test_a_repeat_removal_after_the_lists_return_to_where_they_were_is_raised_ag
 
 
 def test_a_list_row_hash_follows_the_base_tree_not_the_base_commit(net_vault):
-    """R17: a commit that changes no content (an amend, a rebase onto the same
+    """A commit that changes no content (an amend, a rebase onto the same
     tree) leaves a removal's hash where it was, so an ack filed on it would
     still stand."""
     from tests.test_lints import _with_lists
@@ -5941,7 +5940,7 @@ def test_a_list_row_hash_follows_the_base_tree_not_the_base_commit(net_vault):
 
 
 def test_a_rebase_of_an_acked_list_removal_takes_a_second_ack(net_vault):
-    """R26, the accepted cost pinned: the row hashes on its base's tree, so a
+    """The accepted cost pinned: the row hashes on its base's tree, so a
     rebase of the commit that carried a removal and its ack onto a moved
     main gives it a new parent, and the removal is raised again there. A
     second acknowledgment, on the rebased commit, clears it."""
@@ -6014,7 +6013,7 @@ def test_two_list_rows_on_one_note_hash_apart(net_vault):
 
 
 def test_a_list_row_with_no_tree_behind_the_base_has_no_hash(net_vault):
-    """R17: the basis is the base tree's oid; a base that was not read from a
+    """The basis is the base tree's oid; a base that was not read from a
     tree (hand-built, or absent) cannot supply one, and that is refused, not
     hashed on nothing."""
     outcome = Outcome(
@@ -6049,7 +6048,7 @@ def _ack_standing_citation_key(vault):
 
 
 def test_recheck_commits_raises_the_row_a_bypassed_commit_hid(net_vault):
-    """Q2: a `--no-verify` commit moves the base and the worktree diff is
+    """A `--no-verify` commit moves the base and the worktree diff is
     empty; the per-commit re-check still finds the hand edit."""
     _ack_standing_citation_key(net_vault)
     base = _commit_all(net_vault, "base")
@@ -6074,7 +6073,7 @@ def test_recheck_commits_raises_the_row_a_bypassed_commit_hid(net_vault):
 def test_a_replayed_row_names_its_commit_in_the_line_and_the_blockers(
     net_vault, capsys
 ):
-    """Ruling P40 (F13): the vault as it stands may no longer show a replayed
+    """The vault as it stands may no longer show a replayed
     row's edit, so its printed line and its blocker name the commit."""
     _ack_standing_citation_key(net_vault)
     base = _commit_all(net_vault, "base")
@@ -6107,7 +6106,7 @@ def test_a_replayed_row_names_its_commit_in_the_line_and_the_blockers(
 
 
 def test_a_leg_row_that_is_not_unmatched_survives_a_covering_replay(net_vault, capsys):
-    """Ruling P42 (F3): the replay keeps UNMATCHED rows only, so the leg keeps
+    """The replay keeps UNMATCHED rows only, so the leg keeps
     an UNREACHABLE witness outage in a range the replay covers, and CI's
     shape of the call still exits 3 once nothing else closes commit."""
     _ack_standing_citation_key(net_vault)
@@ -6191,8 +6190,8 @@ def test_recheck_commits_rows_can_be_acknowledged_and_stay_acknowledged(net_vaul
 
 
 def test_recheck_commits_reads_a_merge_against_every_parent(net_vault):
-    """Q2 [corrected]: a merge whose resolution hand-edits a note the side
-    branch added looks `added` against the first parent; combined, it is a row."""
+    """A merge whose resolution hand-edits a note the side branch added looks
+    `added` against the first parent; combined, it is a row."""
     base = _commit_all(net_vault, "base")
     subprocess.run(["git", "switch", "-qc", "side"], cwd=net_vault, check=True)
     added = net_vault / "literature" / "added.md"
@@ -6344,10 +6343,10 @@ _FAILURE_ROW = (
 
 
 def _pr_with_a_removal(vault, *, ack):
-    """R18's reproduction: L holds an undated failure row (the PR's base), an
-    unrelated commit, then the row's removal committed through the hook path:
-    the index verified against HEAD, the row acknowledged when `ack`, and the
-    removal and the ack committed together."""
+    """The per-commit list-row reproduction: L holds an undated failure row
+    (the PR's base), an unrelated commit, then the row's removal committed
+    through the hook path: the index verified against HEAD, the row
+    acknowledged when `ack`, and the removal and the ack committed together."""
     from tests.test_lints import _with_lists
 
     note = vault / "literature" / "smith2020.md"
@@ -6385,7 +6384,7 @@ def _pr_with_a_removal(vault, *, ack):
 
 
 def test_the_hook_ack_holds_in_the_ci_range_leg_and_the_replay(net_vault):
-    """R18: the hook acks against the removal commit's parent; CI's range leg
+    """The hook acks against the removal commit's parent; CI's range leg
     starts at the PR's base. The leg computes no list row over that range,
     the replay computes it against the parent, so both agree with the hook."""
     pr_base, _removal = _pr_with_a_removal(net_vault, ack=True)
@@ -6408,7 +6407,7 @@ def test_the_hook_ack_holds_in_the_ci_range_leg_and_the_replay(net_vault):
 def test_a_multi_commit_range_leg_names_the_list_rows_it_left_to_the_replay(
     net_vault,
 ):
-    """R18: no silent drop. Over more than one commit the leg computes no
+    """No silent drop. Over more than one commit the leg computes no
     list row and says so once; the replay raises the removal on its commit."""
     pr_base, removal = _pr_with_a_removal(net_vault, ack=False)
     report, effective, _hashes, _warning = verify.verify_state(
@@ -6459,7 +6458,7 @@ def test_the_cli_prints_the_list_rows_notice_once(net_vault, capsys):
 
 
 def test_a_repeat_removal_after_a_commit_is_raised_again_in_the_replay(net_vault):
-    """R17 under the replay: the first removal is acked through the hook; the
+    """Under the replay, the first removal is acked through the hook; the
     failure is recorded again, committed, and removed again with `--no-verify`.
     The second removal's base tree moved, so the replay raises it."""
     pr_base, first = _pr_with_a_removal(net_vault, ack=True)
@@ -6524,7 +6523,7 @@ def test_a_record_moving_a_loser_onto_an_unchanged_survivor_is_read_whole(
 
 
 def test_a_stale_witness_a_later_commit_leaves_alone_is_not_raised_there(net_vault):
-    """R20, P33: the replay lints whole trees, as the hook does, but a row a
+    """The replay lints whole trees, as the hook does, but a row a
     parent's own tree raises on the same bytes is not new at a commit: the
     stale witness stays the commit's that wrote it, and a commit that leaves
     the note alone never re-stamps it."""
@@ -6608,10 +6607,10 @@ def _replayed(vault, since):
 def test_a_clean_merge_of_two_edits_to_one_note_raises_only_its_new_bytes(
     net_vault,
 ):
-    """P28's probe: the DOI on one side, the body on the other, a clean merge.
+    """The DOI on one side, the body on the other, a clean merge.
     `git diff --cc` is empty, so each edit is judged once, at its own commit,
     where its ack was filed. The merged bytes are new, so the stale witness
-    they carry is the merge's row (P33), once: a later commit that leaves the
+    they carry is the merge's row, once: a later commit that leaves the
     note alone does not re-stamp it, and the leg's HEAD copy is the same row."""
     note = net_vault / "literature" / "smith2020.md"
 
@@ -6651,7 +6650,7 @@ def test_a_clean_merge_of_two_edits_to_one_note_raises_only_its_new_bytes(
 
 
 def test_a_note_no_parent_holds_is_judged_against_every_parent_once(net_vault):
-    """P28: the merge itself adds an unattested note no parent holds; the row
+    """The merge itself adds an unattested note no parent holds; the row
     is raised against both parents and kept once."""
     added = net_vault / "literature" / "merged.md"
 
@@ -6675,7 +6674,7 @@ def test_a_note_no_parent_holds_is_judged_against_every_parent_once(net_vault):
 
 
 def test_a_union_resolved_log_append_is_no_append_only_row(net_vault):
-    """P28: each side appended a line to one day file; the resolution keeps
+    """Each side appended a line to one day file; the resolution keeps
     both. Against each parent the other side's line looks like a rewrite, but
     that parent's own commit was judged already; the merge rewrote nothing."""
     day = net_vault / "log" / "2026-08-16.md"
@@ -6696,7 +6695,7 @@ def test_a_union_resolved_log_append_is_no_append_only_row(net_vault):
 
 
 def test_the_leg_leaves_every_edit_of_a_range_to_the_replay(net_vault):
-    """P29: commit A hand-edits a note through the hook path and acks it;
+    """Commit A hand-edits a note through the hook path and acks it;
     commit B touches the same note. Over CI's range the leg's copy of A's
     edit would hash on HEAD's bytes and miss the hook's ack; the replay
     judges each edit at its own commit: one open record, B's, and A's acked."""
@@ -6740,7 +6739,7 @@ def test_the_leg_leaves_every_edit_of_a_range_to_the_replay(net_vault):
 
 
 def test_a_bypassed_claim_mutation_is_replayed_and_its_ack_holds(net_vault):
-    """P30: a `--no-verify` commit mutates a claim; the replay raises one
+    """A `--no-verify` commit mutates a claim; the replay raises one
     claim-immutability row stamped with that commit, its `note_path` still a
     repo path, and an ack on it holds on the next run."""
     _ack_standing_citation_key(net_vault)
@@ -6785,7 +6784,7 @@ def test_a_bypassed_log_rewrite_is_replayed_as_one_append_only_row(net_vault):
 def test_the_publish_surface_previews_with_publishs_own_recheck_base(
     net_vault, monkeypatch, capsys
 ):
-    """R21: `--surface publish` alone replays from publish's base, so the
+    """`--surface publish` alone replays from publish's base, so the
     preview and the publication see the same rows; an explicit
     `--recheck-commits` wins, and the commit surface does not replay."""
     import research_vault.__main__ as cli
@@ -6820,7 +6819,7 @@ def test_the_publish_surface_previews_with_publishs_own_recheck_base(
         "re-check: the whole history (--recheck-commits all)"
         in capsys.readouterr().out.splitlines()
     )
-    # R27: `publish` names publish's base on any surface, CI's created ref.
+    # `publish` names publish's base on any surface, CI's created ref.
     cli.main([*common, "--surface", "commit", "--recheck-commits", "publish"])
     assert seen["recheck_commits"] == "published/brief-2026-01-01-090000"
     assert (
@@ -6837,7 +6836,7 @@ def test_the_publish_surface_previews_with_publishs_own_recheck_base(
 
 
 def test_an_ours_merge_that_drops_the_other_sides_note_is_replayed(net_vault):
-    """P31: `git merge -s ours` keeps one parent's tree, so it equals that
+    """`git merge -s ours` keeps one parent's tree, so it equals that
     parent's and still drops the other side's note; a merge is never skipped."""
     base = _commit_all(net_vault, "base")
     kept = net_vault / "literature" / "kept.md"
@@ -6897,7 +6896,7 @@ def _doi_rows(effective):
 
 
 def test_an_uncommitted_edit_over_an_older_base_keeps_its_row(net_vault):
-    """P32: the replay covers commits up to HEAD only; the leg over a worktree
+    """The replay covers commits up to HEAD only; the leg over a worktree
     candidate keeps its two-version rows for the uncommitted edit."""
     old = _old_then_unrelated(net_vault)
     _doi_edit(net_vault)
@@ -6910,7 +6909,8 @@ def test_an_uncommitted_edit_over_an_older_base_keeps_its_row(net_vault):
 def test_the_publish_preview_over_an_older_base_keeps_an_uncommitted_row(
     net_vault, capsys
 ):
-    """P32 through R21: `verify --surface publish --git-base X`."""
+    """`verify --surface publish --git-base X` replays from publish's base,
+    and the leg over X keeps its uncommitted row."""
     old = _old_then_unrelated(net_vault)
     _doi_edit(net_vault)
     main(
@@ -6932,7 +6932,7 @@ def test_the_publish_preview_over_an_older_base_keeps_an_uncommitted_row(
 
 
 def test_a_leg_base_older_than_the_recheck_base_keeps_the_uncovered_rows(net_vault):
-    """P32: commits between the leg's base and the re-check's are the leg's."""
+    """Commits between the leg's base and the re-check's are the leg's."""
     old = _commit_all(net_vault, "old")
     _doi_edit(net_vault)
     edited = _commit_all(net_vault, "DOI, bypassed")
@@ -6948,7 +6948,7 @@ def test_a_leg_base_older_than_the_recheck_base_keeps_the_uncovered_rows(net_vau
         recheck_commits=edited,
     )
     assert [o.extra.get("commit") for o in _doi_rows(effective)] == [None]
-    # P34: the re-check is newer than the leg's base, so it covers none of the
+    # The re-check is newer than the leg's base, so it covers none of the
     # list rows the leg withholds; the notice says so.
     assert report["notices"] == [verify.LIST_ROWS_NOTICE]
     # A HEAD-candidate run refuses a worktree the last run's filings moved.
@@ -6965,7 +6965,7 @@ def test_a_leg_base_older_than_the_recheck_base_keeps_the_uncovered_rows(net_vau
 
 
 def test_holders_are_the_parents_that_hold_the_path():
-    """P28: a parent lacking the path stands aside; when none holds it the
+    """A parent lacking the path stands aside; when none holds it the
     path is the merge's own and binds no parent; a pathless row binds all."""
     image = gitstate.FileImage(b"literature/n.md", "file", 0o100644, b"x")
     holding = gitstate.Snapshot({b"literature/n.md": image})
@@ -6983,7 +6983,7 @@ def test_holders_are_the_parents_that_hold_the_path():
 
 
 def test_a_rename_the_merge_makes_by_hand_is_raised(net_vault):
-    """P28's no-holder case: one side adds a note; the merge renames it by
+    """The no-holder case: one side adds a note; the merge renames it by
     hand. No parent holds the new path, and the rows differ by parent (a
     rename against the side that added it, nothing against the other, whose
     copied `generated` reads as an attested add); the path is wholly the
@@ -7095,7 +7095,7 @@ def _unrelated(vault, name):
 
 
 def test_a_merge_keeps_every_path_its_resolution_hand_edited(net_vault):
-    """P28: the resolution hand-edits a note both parents hold and one only
+    """The resolution hand-edits a note both parents hold and one only
     the side holds; each is the merge's own change and each is a row."""
     smith = net_vault / "literature" / "smith2020.md"
     zed = net_vault / "literature" / "zed2021.md"
@@ -7299,7 +7299,7 @@ def test_a_force_added_text_file_is_refused_at_commit(net_vault):
 
 
 def test_an_index_candidate_files_no_text_layer_row(net_vault):
-    """R34: `fulltext/` cannot be seen on the index candidate (it is ignored),
+    """`fulltext/` cannot be seen on the index candidate (it is ignored),
     so "absent" there is no observation: the check does not run, no row is
     emitted and no inbox entry is filed. The worktree candidate reports the
     same vault's missing folder as its SKIPPED row."""
@@ -7316,7 +7316,7 @@ def test_an_index_candidate_files_no_text_layer_row(net_vault):
 def test_a_worktree_verify_without_fulltext_yields_the_skipped_text_layer_row(
     net_vault,
 ):
-    """R34: on the worktree the folder is visible, so a vault without
+    """On the worktree the folder is visible, so a vault without
     `fulltext/` keeps the SKIPPED "no text layer" row."""
     from research_vault import verify
 
@@ -7368,7 +7368,7 @@ def test_a_non_utf8_name_under_fulltext_does_not_crash_verify(net_vault):
 def test_open_component_rows_close_publish_until_acknowledged(net_vault):
     """Verify replays the open component rows with their stored hash;
     `plugins`, `bbt-git` and `compile-tool` close publish, never commit, and
-    `advisory` closes nothing (R40). An ack closes the row and the replay
+    `advisory` closes nothing. An ack closes the row and the replay
     never re-files it."""
     _ack_standing_citation_key(net_vault)
     assert inbox.COMPONENT_CHECKS <= inbox.CHECK_IDS
@@ -7425,7 +7425,7 @@ def test_open_component_rows_close_publish_until_acknowledged(net_vault):
 
 
 def test_a_hashless_component_row_replays_without_crashing_verify(net_vault):
-    """DP31: a component row filed with no hash (the `finding` verb allows it)
+    """A component row filed with no hash (the `finding` verb allows it)
     replays with its hash unchanged, None, so it matches its own open key and
     verify files nothing new."""
     _ack_standing_citation_key(net_vault)
@@ -7525,7 +7525,7 @@ def test_a_non_utf8_name_under_wiki_is_a_row_not_a_crash(net_vault):
 
 
 def test_the_recheck_finds_a_bypassed_hand_edit_under_wiki(net_vault):
-    """C2: the per-commit re-check runs compiled-layer on each commit's tree
+    """The per-commit re-check runs compiled-layer on each commit's tree
     with no journal: a hand edit committed with `--no-verify` is found at its
     commit."""
     base = subprocess.run(
@@ -7546,7 +7546,7 @@ def test_the_recheck_finds_a_bypassed_hand_edit_under_wiki(net_vault):
         for o in effective
         if o.check == "compiled-layer" and o.result is Result.UNMATCHED
     ]
-    # One reason on every leg (C13): the worktree's row and the replay's are
+    # One reason on every leg: the worktree's row and the replay's are
     # one row, the replay's copy naming the commit.
     assert [(o.target, o.reason, o.extra.get("commit")) for o in rows] == [
         (
@@ -7563,7 +7563,7 @@ def test_the_recheck_finds_a_bypassed_hand_edit_under_wiki(net_vault):
 
 
 def test_the_recheck_judges_a_rename_reseal_against_its_own_base(net_vault):
-    """C2: the recorded bytes are read from the pair's base, not HEAD. Here
+    """The recorded bytes are read from the pair's base, not HEAD. Here
     HEAD holds a later seal of the page, so a HEAD read would find no
     recorded text at the rename commit and call it drift."""
     from research_vault import compiled
@@ -7604,7 +7604,7 @@ def test_the_recheck_judges_a_rename_reseal_against_its_own_base(net_vault):
 
 
 def test_an_unsealed_page_the_journal_names_holds_the_index_candidate(net_vault):
-    """C6: the journal vouches only on the worktree; what the hook commits
+    """The journal vouches only on the worktree; what the hook commits
     (the index) must be sealed, or every later replay would hold it."""
     from tests.test_compiled import _journal
 
@@ -7708,7 +7708,7 @@ def _propagated_page(net_vault, *, record_in_base):
 def test_the_recheck_accepts_only_a_propagation_record_the_commit_adds(
     net_vault, record_in_base
 ):
-    """C8b in the replay: a record absent from the base vouches for the key
+    """In the replay, a record absent from the base vouches for the key
     rewrite; one the base already holds does not."""
     base, rewritten = _propagated_page(net_vault, record_in_base=record_in_base)
     _report, effective, _hashes, _warning = verify.verify_state(
@@ -7739,9 +7739,9 @@ def test_the_recheck_accepts_only_a_propagation_record_the_commit_adds(
 def test_the_recheck_reads_every_base_record_by_its_parsed_operation_id(
     net_vault, other, held
 ):
-    """C8b and C10 in the replay: a base record naming another operation
-    leaves the added record free to vouch; a base file that does not parse
-    may name any operation, so the added record never vouches."""
+    """In the replay, a base record naming another operation leaves the added
+    record free to vouch; a base file that does not parse may name any
+    operation, so the added record never vouches."""
     from research_vault import propagate
 
     record_dir = net_vault / propagate.RECORD_DIR
@@ -7829,7 +7829,7 @@ def test_the_recheck_finds_a_symlinked_wiki_at_its_commit(net_vault):
 
 
 def test_a_hand_committed_key_rewrite_names_seal_and_seal_clears_it(net_vault, capsys):
-    """R41 end to end: a key rewrite committed by hand with its propagation
+    """End to end: a key rewrite committed by hand with its propagation
     record. On CI's HEAD leg (base == candidate) and locally the row names
     its remedy, `seal <path>`; seal accepts the rewrite on the record's
     evidence, and the next run, local and on HEAD, files nothing for it."""
@@ -7907,9 +7907,10 @@ def test_seal_takes_base_after_the_verb_and_requires_vault(net_vault, capsys):
 
 
 def test_the_recheck_knows_a_moved_record_by_its_operation_id(net_vault):
-    """M2 in the replay: the commit moves an old record (`git mv`) and
-    rewrites the key by hand. The base holds no file at the new path, but it
-    holds a record of that operation id, so the rewrite is not vouched for."""
+    """A record is known by its operation id, not its path, in the replay too:
+    the commit moves an old record (`git mv`) and rewrites the key by hand. The
+    base holds no file at the new path, but it holds a record of that operation
+    id, so the rewrite is not vouched for."""
     base, _rewritten = _propagated_page(net_vault, record_in_base=True)
     subprocess.run(["git", "reset", "-q", "--hard", base], cwd=net_vault, check=True)
     page = net_vault / "wiki" / "concepts" / "citing.md"
@@ -7943,7 +7944,7 @@ def test_the_recheck_knows_a_moved_record_by_its_operation_id(net_vault):
 def test_the_recheck_knows_an_old_record_in_any_spelling(
     net_vault, operation_id, compact
 ):
-    """N1 in the replay (C10): the base's records are parsed, so an old one
+    """In the replay, the base's records are parsed, so an old one
     in any spelling never vouches for a hand rewrite in a later commit."""
     from research_vault import propagate
 
@@ -7996,7 +7997,7 @@ def _head(vault):
 
 
 def test_a_replayed_compiled_row_names_the_acknowledgement(net_vault):
-    """W4, C13: a row stamped to a past commit cannot be cleared by a revert
+    """A row stamped to a past commit cannot be cleared by a revert
     or a reseal; its reason, the same on every leg, says so."""
     base = _head(net_vault)
     page = net_vault / "wiki" / "concepts" / "mortality-trends.md"
@@ -8027,7 +8028,7 @@ def test_a_replayed_compiled_row_names_the_acknowledgement(net_vault):
 
 
 def test_deleting_all_of_wiki_holds_every_candidate(net_vault):
-    """W2: `git rm -r wiki` leaves no wiki/ in git, but the record still
+    """`git rm -r wiki` leaves no wiki/ in git, but the record still
     lists its pages: the index, HEAD and the replay each report every
     recorded page absent."""
     from research_vault import compiled
@@ -8070,7 +8071,7 @@ def test_deleting_all_of_wiki_holds_every_candidate(net_vault):
 
 
 def test_a_committed_text_file_holds_publish(net_vault):
-    """W1: a text force-added and committed with `--no-verify` is tracked by
+    """A text force-added and committed with `--no-verify` is tracked by
     HEAD, so the worktree candidate publish verifies reports it too."""
     from research_vault import fulltext
 
@@ -8121,7 +8122,7 @@ def _commit_file(repo, relative, text, message):
 def test_a_carrying_ref_that_does_not_resolve_brings_nothing_even_beside_its_name(
     tmp_path,
 ):
-    """C14: with no merge, cherry-pick or revert in progress no record is
+    """With no merge, cherry-pick or revert in progress no record is
     carried, though a worktree file is named as the ref expression is."""
     repo = _git_repo(tmp_path / "repo")
     _commit_file(repo, "a.txt", "a\n", "one")
@@ -8130,7 +8131,7 @@ def test_a_carrying_ref_that_does_not_resolve_brings_nothing_even_beside_its_nam
 
 
 def test_a_commit_adding_an_unsealed_page_with_no_record_is_linted(tmp_path):
-    """C2: a tree with wiki content and no compiled-page record has a
+    """A tree with wiki content and no compiled-page record has a
     compiled layer, and its unsealed page is a row at that commit."""
     repo = _git_repo(tmp_path / "repo")
     _commit_file(repo, "wiki/page.md", '---\ntype: "concept"\n---\nby hand\n', "page")
@@ -8144,8 +8145,9 @@ def test_a_commit_adding_an_unsealed_page_with_no_record_is_linted(tmp_path):
 
 
 def test_an_unsealed_page_a_later_commit_leaves_alone_is_not_raised_there(tmp_path):
-    """P33 for compiled-layer: the parent tree's own rows are linted as the
-    replay lints, so the row the parent raised is inherited, not re-raised."""
+    """A row is raised only where it is new, for compiled-layer too: the parent
+    tree's own rows are linted as the replay lints, so the row the parent
+    raised is inherited, not re-raised."""
     repo = _git_repo(tmp_path / "repo")
     first = _commit_file(
         repo, "wiki/page.md", '---\ntype: "concept"\n---\nby hand\n', "page"
@@ -8158,7 +8160,7 @@ def test_an_unsealed_page_a_later_commit_leaves_alone_is_not_raised_there(tmp_pa
 
 
 def test_a_text_only_the_index_tracks_is_tracked(net_vault):
-    """W1: a force-added text the index holds and HEAD does not is listed."""
+    """A force-added text the index holds and HEAD does not is listed."""
     from types import SimpleNamespace
 
     from research_vault import fulltext
@@ -8179,7 +8181,7 @@ def test_a_text_only_the_index_tracks_is_tracked(net_vault):
 
 
 def test_a_text_head_tracks_is_tracked_when_the_index_cannot_be_read(net_vault):
-    """W1: HEAD's texts stand on their own; a failed index read is no path,
+    """HEAD's texts stand on their own; a failed index read is no path,
     not a failure."""
     from types import SimpleNamespace
 

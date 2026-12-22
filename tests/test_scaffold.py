@@ -707,8 +707,8 @@ def test_scaffold_seeds_obsidian_only_when_asked_and_as_one_unit(tmp_path):
 
 
 def test_scaffold_records_the_seed_it_copied_outside_obsidian(tmp_path):
-    """R70 (#314): a tracked record in `system/`, never inside `.obsidian/`,
-    names the package version and the date; a skipped seed writes none."""
+    """A tracked record in `system/`, never inside `.obsidian/`, names the
+    package version and the date; a skipped seed writes none (#314)."""
     from research_vault import __version__, clock
 
     vault = tmp_path / "vault"

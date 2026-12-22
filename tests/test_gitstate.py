@@ -782,7 +782,7 @@ def test_allowed_manifest_path_needs_a_file_image_an_md_suffix_and_an_owned_root
 
 
 def test_a_tree_snapshot_knows_its_tree_oid_and_compares_without_it(tmp_vault):
-    """R17: the oid is how a hash names the whole tree; it is not content."""
+    """The oid is how a hash names the whole tree; it is not content."""
     (tmp_vault / "note.md").write_bytes(b"x\n")
     commit = _commit(tmp_vault)
     oid = _git(tmp_vault, "rev-parse", f"{commit}^{{tree}}").stdout.decode().strip()
@@ -847,7 +847,8 @@ def test_commit_parents_refuses_a_base_that_names_nothing(tmp_vault):
 def test_base_is_candidates_parent_by_construction_by_parent_tree_and_never_for_a_merge(
     tmp_vault,
 ):
-    """R18: where the verifier-list rows are computed."""
+    """Where the per-commit verifier-list rows are computed: only where the
+    base is the candidate's parent."""
 
     def parent(**kwargs):
         snapshots = gitstate.resolve_snapshots(tmp_vault, **kwargs)

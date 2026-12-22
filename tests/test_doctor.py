@@ -86,7 +86,7 @@ def _hermetic_host(monkeypatch):
 
 
 def _probes(**states):
-    """Real four-field Probe rows (DP13): cmd_doctor reads them by field name."""
+    """Real four-field Probe rows: cmd_doctor reads them by field name."""
     return [
         doctor.Probe(
             name,
@@ -686,7 +686,7 @@ def test_doctor_plugins_fails_when_an_active_addons_value_is_not_accepted(
 def test_doctor_plugins_reads_markdb_connects_source_folder_as_set_or_not(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """R37: the shipped empty source folder fails `set`; a folder passes. The
+    """The shipped empty source folder fails `set`; a folder passes. The
     other five values as MarkDB-Connect 0.2.4 ships them (read 2026-11-27)."""
     shipped = (
         'pref("extensions.zotero.mdbc.sourcedir", "");\n'
@@ -875,7 +875,7 @@ def test_doctor_path_shim_fails_when_the_resolved_file_is_absent(
 
 
 def test_doctor_path_shim_skips_a_posix_file_url(tmp_vault, tmp_path, monkeypatch):
-    """Row 45: the shim resolves Windows file URLs only. A URL whose path carries no drive letter is SKIPPED with the
+    """The shim resolves Windows file URLs only. A URL whose path carries no drive letter is SKIPPED with the
     raw URL, never fed to `wslpath` (which answers a relative path with exit
     0 and mangles the reason)."""
     vault = _profiled_vault(tmp_vault, tmp_path, _profile(tmp_path))
@@ -1063,7 +1063,7 @@ def test_doctor_translator_formats_warns_when_the_closed_route_reopens(
         ({COMPILE_PLUGIN: [{"gitCommitSha": "0000000beef"}]}, Result.UNMATCHED),
         ({COMPILE_PLUGIN: [{"gitCommitSha": "32ac5a02c4e0"}]}, Result.MATCHED),
         # An installed record without a sha is malformed: UNMATCHED, and the
-        # reason says so rather than printing `at , pin is` (row 42).
+        # reason says so rather than printing `at , pin is`.
         ({COMPILE_PLUGIN: [{"installPath": "/x"}]}, Result.UNMATCHED),
     ],
 )
@@ -1240,7 +1240,7 @@ def test_installed_plugins_reads_the_registry_under_home_or_answers_empty(
 def test_doctor_plugins_reports_a_required_addon_that_is_inactive(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """Row 44: `active: false` with `appDisabled: false` is `inactive`, a
+    """`active: false` with `appDisabled: false` is `inactive`, a
     failure for a required add-on."""
     addons = [
         {
@@ -1448,7 +1448,7 @@ def test_plugins_is_unreachable_when_a_needed_default_cannot_be_read(
 def test_plugins_is_unreachable_when_a_prefs_js_line_naming_a_key_is_unreadable(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """DP22: never `unset` for a key on a line the grammar refuses."""
+    """Never `unset` for a key on a line the grammar refuses."""
     profile = _profile_with(
         tmp_path,
         [_addon(BBT, "9.0.68"), _addon("zoteroshortdoi@wiernik.org", "2.2.0")],
@@ -1520,7 +1520,7 @@ def test_advisory_warns_on_an_app_disabled_recommended_and_an_active_excluded_ad
 def test_advisory_leaves_an_app_disabled_required_addon_to_plugins(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """DP26: advisory's appDisabled branch covers recommended only."""
+    """Advisory's appDisabled branch covers recommended only."""
     profile = _profile_with(
         tmp_path, [_addon(BBT, "9.0.68", active=False, app_disabled=True)], []
     )
@@ -1543,7 +1543,7 @@ def test_advisory_is_skipped_when_extensions_json_is_the_plugins_fault(
 def test_an_active_build_below_the_floor_fails_plugins(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """#191, DP16, DP18: the reason shows the installed version; the hashable
+    """#191: the reason shows the installed version; the hashable
     fact does not."""
     profile = _profile_with(
         tmp_path,
@@ -1587,7 +1587,7 @@ def test_an_unreadable_version_against_a_floor_fails_plugins(
 
 
 def test_bbt_auto_export_into_the_vault_fails_plugins(tmp_vault, tmp_path, monkeypatch):
-    """DP15: tmp_vault is tmp_path, and path_map maps D:\\Zotero\\ onto it."""
+    """tmp_vault is tmp_path, and path_map maps D:\\Zotero\\ onto it."""
     export = json.dumps(
         {
             "type": "library",
@@ -1660,7 +1660,7 @@ def _exports_probe(tmp_vault, tmp_path, monkeypatch, *paths_out):
 def test_an_unresolvable_auto_export_path_is_an_outage_not_a_pass(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """DP47: an unmapped drive with wslpath failing is UNREACHABLE."""
+    """An unmapped drive with wslpath failing is UNREACHABLE."""
 
     real_run = subprocess.run
 
@@ -1678,7 +1678,7 @@ def test_an_unresolvable_auto_export_path_is_an_outage_not_a_pass(
 def test_a_malformed_machine_json_makes_an_auto_export_unresolvable(
     tmp_vault, tmp_path, monkeypatch
 ):
-    """DP47: the machine-config failure is not "outside the vault"."""
+    """The machine-config failure is not "outside the vault"."""
     profile = _profile_with(
         tmp_path,
         [_addon(BBT, "9.0.68")],
@@ -1783,7 +1783,7 @@ def test_a_non_string_version_against_a_floor_is_unreadable_not_a_crash(
 def test_a_wrong_shaped_path_map_makes_an_auto_export_unresolvable(
     path_map, tmp_vault, tmp_path, monkeypatch
 ):
-    """Fix round 2 (DP47): machine.json that parses but has the wrong shape is
+    """Fix round 2: machine.json that parses but has the wrong shape is
     an outage, never a crash."""
     profile = _profile_with(
         tmp_path,
@@ -1810,7 +1810,7 @@ def test_cold_rows_run_no_network_and_no_repair(tmp_vault, tmp_path, monkeypatch
     """The subset capture runs. No ZoteroClient is built, scaffold never runs."""
     profile = _profile(tmp_path)
     vault = _profiled_vault(tmp_vault, tmp_path, profile)
-    # doctor binds scaffold_vault by name at import (DP36): patch that binding.
+    # doctor binds scaffold_vault by name at import: patch that binding.
     monkeypatch.setattr(
         doctor, "scaffold_vault", lambda *a, **k: pytest.fail("repair ran")
     )
@@ -1827,7 +1827,7 @@ def test_cold_rows_run_no_network_and_no_repair(tmp_vault, tmp_path, monkeypatch
 def test_compile_tool_off_pin_carries_a_fact_without_the_installed_sha(
     tmp_path, monkeypatch
 ):
-    """DP34: every UNMATCHED component probe files, so compile-tool's two
+    """Every UNMATCHED component probe files, so compile-tool's two
     UNMATCHED rows carry one fact; the fact names the pin, never the
     installed sha, so a move between two wrong shas re-fires nothing."""
     expected = ((COMPILE_PLUGIN, ("off pin 32ac5a0",)),)
@@ -1904,7 +1904,7 @@ def test_deny_rules_row_compares_the_vault_settings_with_the_roster(tmp_vault):
 
 
 def test_deny_rules_reports_extras_only_beside_a_missing_rule(tmp_vault):
-    """R43: a complete roster with the person's own Edit rules is MATCHED;
+    """A complete roster with the person's own Edit rules is MATCHED;
     a missing roster rule lists the missing ones, then the extras."""
     import json
 
@@ -1928,7 +1928,7 @@ def test_deny_rules_reports_extras_only_beside_a_missing_rule(tmp_vault):
 
 
 def test_a_deny_rule_that_is_not_text_never_reaches_the_reason(tmp_vault):
-    """W11: a lone surrogate in a rule would crash doctor's print."""
+    """A lone surrogate in a rule would crash doctor's print."""
     settings = tmp_vault / ".claude" / "settings.json"
     settings.parent.mkdir()
     roster = doctor.expected_deny_rules()
@@ -2001,7 +2001,7 @@ def test_a_deny_rule_that_is_not_an_edit_rule_is_neither_present_nor_extra(
 
 
 def test_two_deny_rules_that_are_not_text_are_counted_in_the_plural(tmp_vault):
-    """W11: more than one hidden rule reads "rules that are", never shown."""
+    """More than one hidden rule reads "rules that are", never shown."""
     settings = tmp_vault / ".claude" / "settings.json"
     settings.parent.mkdir()
     roster = doctor.expected_deny_rules()
@@ -2095,7 +2095,7 @@ def test_obsidian_probe_notes_a_version_bump_and_core_drift_but_fails_only_a_dec
     probe = doctor._obsidian_probe(vault, {})
     assert probe.result is Result.UNMATCHED
     assert probe.reason == "Core core-plugins.json sync=true (accepted false)"
-    # DP46: the hashed fact keys off the setting, never its value.
+    # The hashed fact keys off the setting, never its value.
     assert probe.facts == (("core", ("core-plugins.json sync not accepted (false)",)),)
 
 
@@ -2149,7 +2149,7 @@ def test_obsidian_probe_fails_a_config_file_of_the_wrong_json_type(tmp_path):
         "obsidian", Result.UNMATCHED, f"Core {fact}", facts=(("core", (fact,)),)
     )
     config = {}
-    assert doctor._excluded_obsidian_plugins(vault, config) is None  # unread (R58)
+    assert doctor._excluded_obsidian_plugins(vault, config) is None  # unread
     enabled.write_text(seeded)
     (vault / ".obsidian" / "plugins" / "dataview" / "manifest.json").write_text("[]")
     probe = doctor._obsidian_probe(vault, {})
@@ -2196,9 +2196,9 @@ def test_obsidian_probe_reports_recommended_and_excluded_plugins_present(tmp_pat
 
 
 def test_advisory_warns_on_an_enabled_excluded_obsidian_plugin(tmp_path):
-    """R38: an excluded plugin in community-plugins.json is
-    an advisory fact, whatever the Zotero profile's state; advisory is
-    warn-only and holds nothing (R40)."""
+    """An excluded plugin in community-plugins.json is an advisory fact,
+    whatever the Zotero profile's state; advisory is warn-only and holds
+    nothing."""
     vault = _seeded_vault(tmp_path)
     enabled = vault / ".obsidian" / "community-plugins.json"
     enabled.write_text(json.dumps([*json.loads(enabled.read_text()), "obsidian-git"]))
@@ -2227,7 +2227,7 @@ def test_advisory_warns_on_an_enabled_excluded_obsidian_plugin(tmp_path):
 
 
 def test_obsidian_probe_skips_a_core_plugins_settings_file_while_it_is_off(tmp_path):
-    """R54: `<id>.json` is the core plugin `<id>`'s settings (`readConfigJson(
+    """`<id>.json` is the core plugin `<id>`'s settings (`readConfigJson(
     this.instance.id)`, app.js 1.15.1); while it is off its keys are not judged
     and the drift note names it. `app.json` belongs to no plugin."""
     vault = _seeded_vault(tmp_path)
@@ -2278,7 +2278,7 @@ def test_core_plugin_off_reads_the_stem_against_the_seeds_core_ids():
     ("core_id", "result"),
     [
         # Obsidian 1.15.1: publish has no defaultOn, markdown-importer is no
-        # longer a core plugin; sync, canvas and properties default on (R55)
+        # longer a core plugin; sync, canvas and properties default on
         ("publish", Result.MATCHED),
         ("markdown-importer", Result.MATCHED),
         ("sync", Result.UNMATCHED),
@@ -2303,7 +2303,7 @@ def test_a_core_row_accepts_unset_only_where_obsidians_default_is_off(
 
 
 def test_obsidian_probe_reads_no_manifest_behind_a_disabled_seeded_plugin(tmp_path):
-    """R57: a seeded plugin that is off is skipped whole, its manifest too: a
+    """A seeded plugin that is off is skipped whole, its manifest too: a
     corrupt manifest is judged only when the plugin is enabled."""
     vault = _seeded_vault(tmp_path)
     folder = vault / ".obsidian"
@@ -2330,7 +2330,7 @@ def test_obsidian_probe_reads_no_manifest_behind_a_disabled_seeded_plugin(tmp_pa
 def test_advisory_claims_nothing_of_an_obsidian_half_it_could_not_read(
     tmp_vault, tmp_path, monkeypatch, unread
 ):
-    """R58: an unreadable or misshapen community-plugins.json is the obsidian
+    """An unreadable or misshapen community-plugins.json is the obsidian
     row's finding; advisory's MATCHED reason says it did not read that half."""
     profile = _profile_with(tmp_path, [_addon(BBT, "9.0.68")], [])
     vault = _profiled_vault(tmp_vault, tmp_path, profile)
@@ -2387,7 +2387,7 @@ def test_compile_tool_probe_reads_the_vaults_mode(tmp_vault, monkeypatch):
     probe = doctor._compile_tool_probe(tmp_vault)
     assert probe.result is Result.UNMATCHED
     assert "mode lyt, the vault runs generic" in probe.reason
-    # DP34: the fact names generic, never the mode found.
+    # The fact names generic, never the mode found.
     assert probe.facts == ((COMPILE_PLUGIN, ("mode not generic",)),)
     (meta / "mode.json").write_text("{bad")
     probe = doctor._compile_tool_probe(tmp_vault)
@@ -2426,7 +2426,7 @@ def _declined_vault(tmp_path):
 def test_obsidian_probe_skips_core_rows_when_the_seed_was_declined(
     tmp_path, monkeypatch
 ):
-    """R70 (#314): with no seed record, Obsidian's own Core settings are not a
+    """#314: with no seed record, Obsidian's own Core settings are not a
     finding. Doctor exits 0 and capture files no `obsidian` record."""
     import research_vault.__main__ as cli
     from research_vault import capture
@@ -2449,7 +2449,7 @@ def test_obsidian_probe_skips_core_rows_when_the_seed_was_declined(
 
 
 def test_a_declined_seed_still_judges_an_installed_plugin(tmp_path):
-    """R70: plugin rows are judged whenever the plugin is installed."""
+    """Plugin rows are judged whenever the plugin is installed."""
     vault = _declined_vault(tmp_path)
     folder = vault / ".obsidian"
     (folder / "community-plugins.json").write_text(json.dumps(["dataview"]))
@@ -2917,8 +2917,8 @@ def test_every_push_spelling_better_bibtexs_ini_reads_as_true_opts_in(line):
 def test_an_auto_export_into_any_roster_surface_fails(
     tmp_vault, tmp_path, monkeypatch, target
 ):
-    """Ruling 1's roster is the guard's: the compiled-page record (R44) and
-    R45's seal store are machine surfaces an export must not target."""
+    """The guard's roster of machine surfaces holds the compiled-page record
+    and the seal store, so an export must not target them."""
     probe = _exports_probe(tmp_vault, tmp_path, monkeypatch, target)
     assert probe.result is Result.UNMATCHED, probe
 
@@ -2984,7 +2984,7 @@ def _install(vault, plugin_id, version, data=None):
 
 def test_obsidian_probe_reads_every_plugin_past_a_skipped_one(tmp_path):
     """Each skip in the plugin walk passes over one plugin, never ends the
-    walk: an off seeded plugin (R57), an enabled one without a manifest, a
+    walk: an off seeded plugin, an enabled one without a manifest, a
     recommended one and an excluded one each come before a plugin still
     read, and every note joins in declaration order."""
     vault = _seeded_vault(tmp_path)
@@ -3003,7 +3003,7 @@ def test_obsidian_probe_reads_every_plugin_past_a_skipped_one(tmp_path):
 
 def test_obsidian_probe_reads_every_setting_past_a_skipped_one(tmp_path):
     """Each skip in the settings walk passes over one setting, never ends the
-    walk: a core plugin that is off (R54), a plugin that is off, and the
+    walk: a core plugin that is off, a plugin that is off, and the
     recommended Citations (off in the seed) each come before a key judged."""
     vault = _seeded_vault(tmp_path)
     core = vault / ".obsidian" / "core-plugins.json"
@@ -3056,16 +3056,18 @@ def test_obsidian_probe_fails_a_malformed_declaration(tmp_path, monkeypatch):
     vault = _seeded_vault(tmp_path)
 
     def malformed():
-        raise ValueError("row 3 has no pin")
+        raise ValueError("a plugin has no pin")
 
     monkeypatch.setattr(doctor.obsidian_plugins, "declared", malformed)
     assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
-        "obsidian", Result.UNMATCHED, "plugin declaration malformed: row 3 has no pin"
+        "obsidian",
+        Result.UNMATCHED,
+        "plugin declaration malformed: a plugin has no pin",
     )
 
 
 def test_a_declined_seed_is_judged_by_a_manifest_or_a_setting_alone(tmp_path):
-    """R70: in a declined vault, one installed plugin read makes the row
+    """In a declined vault, one installed plugin read makes the row
     MATCHED, whether it was read for its manifest (Calendar declares no key)
     or for its keys (Dataview with no manifest)."""
     declined = f".obsidian: {doctor.SEED_DECLINED}"
@@ -3129,7 +3131,7 @@ def test_compile_tool_shows_a_non_string_mode_as_json(tmp_vault, monkeypatch):
 
 def test_a_seeded_vault_with_no_plugin_installed_is_still_judged(tmp_path):
     """A seeded vault's Core rows are read, so its row is MATCHED with no
-    community plugin enabled at all, never SKIPPED (R70)."""
+    community plugin enabled at all, never SKIPPED."""
     vault = _seeded_vault(tmp_path)
     _enable(
         vault,

@@ -58,7 +58,7 @@ SNAPSHOT_FIELDS: tuple[str, ...] = (
     "zotero-tags",
     "tags",
 )
-# Obsidian 1.13.7's rejected tag characters, copied literally (Q9): general
+# Obsidian 1.13.7's rejected tag characters, copied literally: general
 # (U+2000-U+206F) and supplemental (U+2E00-U+2E7F) punctuation, ASCII
 # punctuation other than `_ - /`, and JavaScript's `\s` spelled out below. JS
 # `\s` has U+FEFF and lacks U+001C-U+001F and U+0085, so Python's `\s` is not
@@ -79,7 +79,7 @@ def slug_tag(name: str) -> str | None:
     no empty `/` segment (leading, trailing or doubled `/`). The repair turns
     every rejected character into `-`, collapses runs, keeps `/` so it nests,
     and drops `-` around `/` and at the ends; empty and all-digit results are
-    None (#195, Q9)."""
+    None (#195)."""
     if (
         name
         and not TAG_REJECT.search(name)
@@ -375,7 +375,7 @@ def _owned_list_index(lines: list[str], field: str) -> int | None:
 
 
 def frontmatter_value(value):
-    """Decision 9: a string with line breaks becomes a list of its lines."""
+    """A string with line breaks becomes a list of its lines."""
     if isinstance(value, str):
         # Each line goes through display_text: the codec rejects every C0 control,
         # and a tab inside an abstract must not hold the whole capture.
@@ -499,7 +499,7 @@ def compiled_pages(vault_root, provenance: Provenance) -> list[str]:
     unreadable one raises ``LedgerUnreadableError`` rather than reading as
     empty, because capture writes the note from this value — a transient read
     failure would otherwise strip ``## Compiled``, bump ``generated``, and break
-    decision 27's third-run NOOP, silently, since the next readable run re-adds
+    the third-run NOOP, silently, since the next readable run re-adds
     it. Only records the wrapper wrote match (their locator is
     fulltext/<key>.md); a record from any other route embeds nothing
     and the captured-set lint reports it not-captured.
@@ -531,7 +531,7 @@ def compiled_pages(vault_root, provenance: Provenance) -> list[str]:
 
 
 def render_body(provenance: Provenance, children, child_notes, pages=()) -> str:
-    """The three mechanical pointers and the child notes (decision 27), in order.
+    """The three mechanical pointers and the child notes, in order.
 
     Its vault links take the markdown form with a ``/``-led path:
     the normaliser skips ``literature/``, so the note is rendered in that

@@ -69,7 +69,8 @@ def test_unescape_inverts_html_escaping_for_entity_looking_input():
 def test_unescape_decodes_the_numeric_newline_spellings():
     """`&#13;`/`&#10;` are the spelling a selector emitter must use for a line
     break: an attribute value may not carry one literally, and this is the half
-    of that round trip the vault keeps (decision 20 holds the emitter)."""
+    of that round trip the vault keeps (the emitter is deferred with
+    annotations)."""
     assert (
         selectors.unescape_selector("before&#13;&#10;after&#10;") == "before\r\nafter\n"
     )

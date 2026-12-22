@@ -10,7 +10,7 @@ that cannot be established, makes the plugin recommended: data.json stays, no
 asset is written, SOURCE.json says why. The script never edits the declaration
 table; a test compares the two.
 
-A measured load failure demotes too (R63). The declaration's Load demotions
+A measured load failure demotes too. The declaration's Load demotions
 table names the plugin, the version and host measured, the error and the
 date; after the licence screen the script makes a plugin named there
 recommended whatever its licence, drops the assets, LICENSE and
@@ -21,7 +21,7 @@ applies the table to the committed record offline, without the network:
 it demotes from SOURCE.json as it stands and never re-seeds (clearing a
 demotion needs the assets, so it is a run with network after the row goes).
 
-What is bundled (R50, #306). The rule is chosen so that any error is
+What is bundled (#306). The rule is chosen so that any error is
 over-attribution: THIRD-PARTY-NOTICES and SOURCE.json's `bundled` list
 
 1. the lockfile's full transitive production closure: package-lock.json or
@@ -35,7 +35,7 @@ over-attribution: THIRD-PARTY-NOTICES and SOURCE.json's `bundled` list
    continued by `[A-Za-z0-9_-]` on either side, anywhere in the file (a
    require, an import path, a comment, or an unrelated word that is also the
    name, which over-attributes); deterministic for a given main.js;
-3. less HOST_PROVIDED, the only subtraction (R64): Obsidian's documented
+3. less HOST_PROVIDED, the only subtraction: Obsidian's documented
    externals, the names the official sample plugin's esbuild.config.mjs marks
    external (obsidianmd/obsidian-sample-plugin at
    07ceb81d1fb3384af611ebf665a1ec42a7e5926d: `obsidian`, `electron`, eight
@@ -90,7 +90,7 @@ _API = "https://api.github.com/"
 COPYLEFT = re.compile(
     r"^(GPL|LGPL|AGPL|MPL|EUPL|CPAL|CDDL|OSL|EPL|CECILL|SSPL)\b", re.IGNORECASE
 )
-# CC-BY-4.0 (R65) carries attribution but no source obligation, so it does not
+# CC-BY-4.0 carries attribution but no source obligation, so it does not
 # demote; THIRD-PARTY-NOTICES, which names every bundled package with its
 # licence and URL, discharges its BY term.
 PERMISSIVE = re.compile(
@@ -98,7 +98,7 @@ PERMISSIVE = re.compile(
     r"|CC-BY-4\.0|BlueOak-1\.0\.0|WTFPL|PSF-2\.0|Python-2\.0)$",
     re.IGNORECASE,
 )
-# Obsidian's documented externals (R64): `external` in the official sample
+# Obsidian's documented externals: `external` in the official sample
 # plugin's esbuild.config.mjs at obsidianmd/obsidian-sample-plugin
 # 07ceb81d1fb3384af611ebf665a1ec42a7e5926d (fetched 2026-11-27), whose last
 # entry is `...builtinModules` from `node:module`; NODE_BUILTINS is that list
@@ -402,7 +402,7 @@ class Locked(NamedTuple):
 def is_host_provided(
     name: str, main_js: str | None, installed: frozenset[str] = frozenset()
 ) -> bool:
-    """The HOST_PROVIDED subtraction (R64): a host-provided name main.js
+    """The HOST_PROVIDED subtraction: a host-provided name main.js
     references only as the whole argument of `require("…")` (either quote).
     Any other occurrence is bundled code and keeps the name listed; so does
     no require at all, or no main.js, because the error must be
@@ -736,7 +736,7 @@ def installed(repo: str, commit: str) -> tuple[str, dict, list[Locked]]:
 def enumerate_bundled(
     packages: list[Locked], package: dict, main_js: str | None
 ) -> list[Locked]:
-    """R50: the production closure, plus every package.json devDependency
+    """The production closure, plus every package.json devDependency
     whose name in_bundle finds in main.js (each version the lockfile installs),
     less is_host_provided. Without main.js (a plugin already demoted by its own
     licence) only the closure is listed."""
@@ -782,7 +782,7 @@ _LICENCE_SCREEN = obsidian_plugins.LICENCE_SCREEN
 
 
 def load_demotion(plugin_id: str) -> obsidian_plugins.Demotion | None:
-    """The declaration's Load demotions row for `plugin_id`, or None (R63)."""
+    """The declaration's Load demotions row for `plugin_id`, or None."""
     return obsidian_plugins.declared().demotion_for(plugin_id)
 
 
@@ -815,7 +815,7 @@ def _write_record(folder: Path, source: dict, files: dict[str, bytes]) -> None:
 
 
 def reapply(plugin_id: str) -> str:
-    """Apply the Load demotions table to the committed record, offline (R63)."""
+    """Apply the Load demotions table to the committed record, offline."""
     folder = PLUGINS / plugin_id
     record = folder / "SOURCE.json"
     try:
@@ -910,7 +910,7 @@ def write_plugin(
         "source": None
         if decision == "seeded"
         else f"https://github.com/{repo}/tree/{tag}",
-        # the licence's answer; a load demotion leaves it true (R63)
+        # the licence's answer; a load demotion leaves it true
         "redistributable": licence_decision == "seeded",
         "measured": today or datetime.datetime.now(datetime.UTC).date().isoformat(),
         "method": method if demotion is None else demoted_method(demotion, method),

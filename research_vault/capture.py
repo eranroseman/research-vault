@@ -305,7 +305,7 @@ def _capture_one(
 def _export_entry(
     client: ZoteroClient, requested_key: str, citation_key: str
 ) -> dict | Outcome:
-    """One `item.export` for one key, before the render (Q20): the entry the
+    """One `item.export` for one key, before the render: the entry the
     note will hash, or the item's row. No entry for the key is a mismatch; a
     refusal or an outage is `lifecycle.blocked`'s split."""
     try:
@@ -361,7 +361,7 @@ def _update_csl(vault: Path, rendered_entries: Mapping[str, dict]) -> Outcome:
 
 
 def _captured_keys(vault: Path) -> set[str]:
-    """The keys whose entries stay (P37): every key a note records, and every
+    """The keys whose entries stay: every key a note records, and every
     `literature/<key>.md` that is still a file, so a note that cannot be read
     or parsed this run keeps its entry. Only a key whose note is gone drops."""
     files = {
@@ -483,11 +483,11 @@ def _re_key_target(prior) -> str | None:
 
 
 def _tags_summary(outcomes: list[Outcome], now: datetime.datetime) -> list[Outcome]:
-    """Q3: the monitor exempts the tag fields, so a run that moved only tags
-    says so once, under `capture`, which closes no surface (ruling 3).
+    """The monitor exempts the tag fields, so a run that moved only tags
+    says so once, under `capture`, which closes no surface.
 
     The target is the fixed word `tags`, so the run's own timestamp and notes
-    are its target hash (ruling P3): each run files its own record, and an
+    are its target hash: each run files its own record, and an
     acknowledgment covers that run only.
     """
     retagged = sorted(str(o.target) for o in outcomes if o.extra.get("tags-only"))
@@ -530,9 +530,9 @@ def capture(
     now = now or datetime.datetime.now(datetime.UTC).replace(microsecond=0)
 
     def tail() -> list[Outcome]:
-        # Plan deviation 2: every run seals, one a Zotero outage or a
-        # vault-level refusal ends early too (W10); the seal reads only the
-        # local journal, so nothing it needs is behind the refusal.
+        # Every run seals, one a Zotero outage or a vault-level refusal
+        # ends early too; the seal reads only the local journal, so
+        # nothing it needs is behind the refusal.
         return _sealed(vault) if seal else []
 
     try:
@@ -680,7 +680,7 @@ def _component_findings(vault: Path) -> list[Outcome]:
     one UNMATCHED row per failing component under the probe's id, hashed on
     the failing facts alone. A failing probe with no facts (a malformed
     `extensions.json` or declaration, a profile hold) is one row whose target
-    is the probe id and whose fact is its reason (DP34)."""
+    is the probe id and whose fact is its reason."""
     try:
         probes = doctor.cold_rows(vault)
     except Exception as error:
@@ -750,7 +750,7 @@ def _current(vault: Path, row: Outcome) -> str:
 
 def _names(rows: list[Outcome]) -> str:
     """The refused paths, each once; names that are not UTF-8 text as a
-    count (M4), since the reason cannot carry them."""
+    count, since the reason cannot carry them."""
     shown: set[str] = set()
     hidden = 0
     for row in rows:
@@ -773,7 +773,7 @@ def _names(rows: list[Outcome]) -> str:
 
 
 def _standing_violation(vault: Path, row: Outcome) -> Outcome:
-    """A schema violation seal reported, made standing (C10, N2): hashed on
+    """A schema violation seal reported, made standing: hashed on
     its target and that target's current state, so it files once and a
     capture while it stands exits 0; a changed state files again. The
     target becomes an identifier, as the queue's standing test reads one
@@ -805,7 +805,7 @@ def _sealed(vault: Path) -> list[Outcome]:
     seal reported it. ``seal=False`` is propagate's recapture,
     which seals once its record names the rewrite.
 
-    R42: the folded row is hashed on the failing facts alone, each refused
+    The folded row is hashed on the failing facts alone, each refused
     path with its current state, as `_component_findings` hashes a
     component's, and marked ``standing``: a page left unsealed is filed once
     and skipped while it stands, and a changed page files again."""

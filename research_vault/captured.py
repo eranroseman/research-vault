@@ -2,7 +2,7 @@
 
 "Captured" is a fact about this vault's evidence layer that nothing external
 knows. The set is the citation keys recorded in parseable literature notes
-that carry an item key (decision 8) — not the filenames.
+that carry an item key — not the filenames.
 """
 
 import json
@@ -36,7 +36,7 @@ def _read_notes(vault: Path) -> tuple[list[_Entry], list[Outcome]]:
     """Every note under literature/ with its tuple and path — and a row for every note the reader cannot take.
 
     lifecycle._provenances skips such a note silently, and capture reports it only when its key is
-    requested; decision 08 then drops the key from the captured set and so from the CSL file. This
+    requested; the key then drops out of the captured set and so out of the CSL file. This
     lint is the mechanism that design relies on: the omission is reported here, never silent.
     It is the one reader: the keys behind `[@k]` and the index behind `[[k]]` both come from it.
     """
@@ -100,7 +100,7 @@ DEAD_LINK = "dead-link"
 def literature_paths(vault_root) -> tuple[dict[str, str], dict[str, str]]:
     """Citation key → the note recording it, and title or alias → that note.
 
-    The captured set's own reading (decision 08): the key is the recorded
+    The captured set's own reading: the key is the recorded
     `citationKey`, never the filename, so a re-keyed note awaiting propagation
     still resolves under the name its tuple records.
     """
@@ -257,7 +257,7 @@ def _structural(
 
 
 def _csl_rows(vault: Path, entries: list[_Entry], by_key) -> list[Outcome]:
-    """#196 / Q20: every note that records `csl-sha256` matches its entry
+    """#196: every note that records `csl-sha256` matches its entry
     exactly. An unreadable or invalid file is the citation-key check's row."""
     if by_key is _LOAD_BIBLIOGRAPHY:
         try:

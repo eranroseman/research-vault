@@ -114,7 +114,7 @@ def _print_and_hold(vault, outcomes, check: str) -> int:
     a component finding (``inbox.COMPONENT_CHECKS``): it is held
     under its own check with its facts' hash, and one that already stands —
     open or acknowledged, on any day — files nothing and sets no exit
-    (``_standing_component``, R39). Only ``UNMATCHED``
+    (``_standing_component``). Only ``UNMATCHED``
     and ``UNREACHABLE`` outcomes are held — ``SKIPPED`` is automatic-only and
     never a finding (an item with no attachment to read is a class this
     iteration does not handle, not a capture failure), and ``record_finding``
@@ -141,7 +141,7 @@ def _standing_component(vault, outcome, held: str) -> bool:
     """Whether ``outcome`` is a component finding the queue already holds in
     scope (``inbox.component_standing``): re-filed on a later day
     it would be a second open row for one standing fault. A row marked
-    ``standing`` in its extra (capture's folded seal refusal, R42) is
+    ``standing`` in its extra (capture's folded seal refusal) is
     judged the same way under the check it is ``held`` under, so a page left
     unsealed is filed once, not once per capture."""
     if (
@@ -222,7 +222,7 @@ def cmd_add(args):
 def _hold_outcome(vault, check: str, outcome) -> None:
     """One outcome's hold, the one form every print-and-hold loop files: a
     row whose fixed target cannot tell one run from the next carries its own
-    hash (capture's tags summary, ruling P3)."""
+    hash (capture's tags summary)."""
     target_hash = outcome.extra.get("target_hash")
     _hold(
         vault,
@@ -332,7 +332,7 @@ def cmd_propagate(args):
         if _standing_component(args.vault, outcome, outcome.check):
             continue
         if outcome.result is Result.UNMATCHED:
-            # Capture's tags summary rides the recapture (ruling P41).
+            # Capture's tags summary rides the recapture, held per run.
             _hold_outcome(args.vault, outcome.check, outcome)
             worst = 1
         elif outcome.result is Result.UNREACHABLE and worst == 0:
@@ -352,12 +352,12 @@ def _as_of(args) -> str | None:
 def _recheck(args, surface) -> tuple[str | object | None, str | None]:
     """The re-check base and the line naming it: an explicit
     `--recheck-commits` wins (`all` the whole history, `publish` publish's
-    base); the publish surface otherwise uses publish's own base (R21), so
+    base); the publish surface otherwise uses publish's own base, so
     the preview and the publication see the same rows."""
     if args.recheck_commits == "all":
         return WHOLE_HISTORY, "re-check: the whole history (--recheck-commits all)"
     if args.recheck_commits == "publish":
-        # Publish's own base, its rule in one place (R27): CI's created ref.
+        # Publish's own base, its rule in one place: CI's created ref.
         return publish.recheck_base(args.vault)
     if args.recheck_commits is not None:
         return args.recheck_commits, (

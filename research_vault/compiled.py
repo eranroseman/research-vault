@@ -7,30 +7,30 @@ that exact path, so a File-recovery restore of an older compile is never
 re-sealed. Two changes no journal wrote are accepted too, each a definite
 test against the sealed bytes:
 
-- a change only of link destinations that follow a rename (decision 13,
-  C8a): the old target no longer resolves, the new one resolves to one file;
+- a change only of link destinations that follow a rename: the old target
+  no longer resolves, the new one resolves to one file;
 - a change only of the citation-key rewrites an applied propagation record
-  names (R35), when that record was applied after the page's sealed entry:
+  names, when that record was applied after the page's sealed entry:
   locally, no commit introducing its operation id is an ancestor of the
-  commit that introduced the entry (R41); in the per-commit re-check, the
-  change adds it (C8b).
+  commit that introduced the entry; in the per-commit re-check, the
+  change adds it.
 
-The sealed bytes are looked up by hash (C7): seal and the worktree read the
+The sealed bytes are looked up by hash: seal and the worktree read the
 copy seal keeps under `.vault-meta/` first; the hook's index and CI's HEAD
-read only what git reaches, HEAD and the path's recent history (W3); the
+read only what git reaches, HEAD and the path's recent history; the
 re-check reads the pair's base and the path's history. Seal normalises a
 page's links, records the hash of the normalised bytes, and
-writes the record, atomically, before the pages it rewrote (W8).
+writes the record, atomically, before the pages it rewrote.
 
 The `compiled-layer` check compares every file with its entry, reports each
-recorded entry with no file (a deleted `wiki/` included, W2), and makes
+recorded entry with no file (a deleted `wiki/` included), and makes
 every symlink or special node at or under `wiki` one row standing for the
 entries behind it. On the worktree it also accepts the latest complete
 journal write, so a fresh compile files no row before seal; the hook's
-index, CI and the re-check read only the record (C6). Every drift reason
-says a re-check row clears only by acknowledgement (W4, C13). On the
+index, CI and the re-check read only the record. Every drift reason
+says a re-check row clears only by acknowledgement. On the
 hook's index alone, `lint_record_custody` also judges each record entry
-that changed against HEAD (R44).
+that changed against HEAD.
 """
 
 from __future__ import annotations
@@ -123,7 +123,7 @@ def parse_record(data: bytes) -> dict[str, str]:
 def write_record(vault_root, pages: Mapping[str, str]) -> Path:
     """Write the record atomically, as `_store` writes a sealed copy: a temp
     file beside it, then `os.replace`, so an interrupted write leaves the old
-    record whole (W8)."""
+    record whole."""
     path = Path(vault_root) / RECORD_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
     document = {"schema": SCHEMA, "pages": dict(sorted(pages.items()))}
@@ -150,7 +150,7 @@ def _walk(vault: Path) -> tuple[dict[str, bytes], dict[str, str]]:
     if wiki.is_symlink():
         return files, {"wiki": "symlink"}
     if not wiki.is_dir():
-        # A FIFO, a socket or a plain file named `wiki` is one node (W2).
+        # A FIFO, a socket or a plain file named `wiki` is one node.
         if wiki.is_file():
             return files, {"wiki": "file"}
         return files, ({"wiki": "special"} if os.path.lexists(wiki) else others)
@@ -269,8 +269,8 @@ def journal_hashes(repository_root) -> dict[str, str | None]:
 def only_link_targets_changed(
     old: str, new: str, index: links.Index, source: str
 ) -> bool:
-    """Decision 13's definite test: the two texts differ only in link
-    destinations, and each changed one follows a rename (C8a): its old
+    """The link-only definite test: the two texts differ only in link
+    destinations, and each changed one follows a rename: its old
     target no longer resolves in the current index and its new one resolves
     to exactly one file. A retarget between two pages that both exist is an
     edit, not a rename."""
@@ -300,10 +300,10 @@ def only_link_targets_changed(
 def propagated_by(
     old: str, new: str, vault: Path, source: str, base: Base, recorded: str
 ) -> str | None:
-    """R35's definite test: the operation id of an applied propagation record
-    whose rewrites, replayed over `old` exactly as `propagate.apply` made
-    them, give `new`; None when no record does. Only a record applied after
-    the page's sealed entry counts (C8b, widened by R41; `Base.vouches`), so
+    """The propagation definite test: the operation id of an applied
+    propagation record whose rewrites, replayed over `old` exactly as
+    `propagate.apply` made them, give `new`; None when no record does. Only a
+    record applied after the page's sealed entry counts (`Base.vouches`), so
     an old record (a key a later item took) or one that predates the seal
     never vouches for a hand edit. One record at a time: `propagate.apply`
     reseals after each."""
@@ -325,19 +325,19 @@ def propagated_by(
         text = old
         for before, after in propagate.rewrites(record):
             text = propagate.rewrite_text(text, before, after, source=source)
-        # The replay first (P1): the custody lookup reads git, and only a
+        # The replay first: the custody lookup reads git, and only a
         # record that reproduces the page needs it.
         if text == new and base.vouches(record.operation_id, source, recorded):
             return record.operation_id
     return None
 
 
-# Where seal keeps a content-addressed copy of each page it sealed (C7):
+# Where seal keeps a content-addressed copy of each page it sealed:
 # untracked and local, under the compile tool's own ignored `.vault-meta/`
 # (the seeded `.gitignore` ignores it).
 SEALED_STORE = ".vault-meta/research-vault/sealed"
 # How many commits touching a path the history search reads for the sealed
-# bytes when neither the store nor the base holds them (C7).
+# bytes when neither the store nor the base holds them.
 HISTORY_BOUND = 50
 
 
@@ -390,7 +390,7 @@ def _history_blob(repository: Path, relative: str, sha: str) -> bytes | None:
 class Base:
     """Where the sealed bytes and the change's base are read: the revision a
     change is judged against. Sealed bytes are looked up by their hash, never
-    by one revision alone (C7)."""
+    by one revision alone."""
 
     def __init__(self, repository: Path) -> None:
         self._repository = repository
@@ -400,8 +400,8 @@ class Base:
 
     def vouches(self, operation: str, page: str, recorded: str) -> bool:
         """Whether the propagation record of ``operation`` was applied after
-        ``page``'s sealed entry ``recorded`` (C8b): here, the change adds it.
-        A record is known by its operation id, not its path (M2), so an old
+        ``page``'s sealed entry ``recorded``: here, the change adds it.
+        A record is known by its operation id, not its path, so an old
         record moved by `git mv` is still old: no file under
         `system/propagations/` in the base names that id. The replay's rule,
         which reads only the record."""
@@ -419,7 +419,7 @@ class _UndecidedError(Exception):
 def _parsed_operation(data: bytes) -> str | None:
     """A record file's operation id, normalised as `plan_from_document`
     normalises it (``str()``); None for a JSON object without one. A file
-    that is not JSON is undecided (C10: fail closed), since it may be a
+    that is not JSON is undecided (fail closed), since it may be a
     record in any spelling."""
     try:
         document = json.loads(data.decode("utf-8"))
@@ -431,7 +431,7 @@ def _parsed_operation(data: bytes) -> str | None:
 
 
 def is_record_file(raw_path: bytes) -> bool:
-    """A path `propagated_by` reads as a propagation record (P2):
+    """A path `propagated_by` reads as a propagation record:
     `system/propagations/<name>.json`, not nested, not excluded. A stray
     `notes.txt` beside the records is no record and decides nothing."""
     prefix = b"system/propagations/"
@@ -449,7 +449,7 @@ class _Local(Base):
     the change's base is HEAD. With no `.git` at all every record vouches:
     there is no history for a record to predate.
 
-    ``store`` False reads only bytes git reaches (W3): the store is local and
+    ``store`` False reads only bytes git reaches: the store is local and
     untracked, so the hook's index and CI's HEAD candidates, which CI and the
     replay must agree with, never consult it. `seal` and the worktree do."""
 
@@ -457,7 +457,7 @@ class _Local(Base):
         super().__init__(repository)
         self._use_store = store
         # operation id -> the commits that introduced a record of it, built
-        # once per judge (P1); an _UndecidedError when that read failed.
+        # once per judge; an _UndecidedError when that read failed.
         self._introductions: dict[str, list[str]] | _UndecidedError | None = None
 
     def sealed(self, relative: str, sha: str) -> bytes | None:
@@ -471,19 +471,19 @@ class _Local(Base):
         return _history_blob(self._repository, relative, sha)
 
     def vouches(self, operation: str, page: str, recorded: str) -> bool:
-        """R41: a record vouches only when no commit that introduced its
+        """A record vouches only when no commit that introduced its
         operation id is an ancestor of the commit that introduced the page's
         sealed entry, so `seal <path>` still accepts a key rewrite
         committed with its record by hand. A record no commit holds is newer
         than any committed seal. A record from before the seal (a key a later
         item took included) never vouches, and neither does a committed one
         when the entry is not committed: the seal is then newer than HEAD.
-        The record is known by its operation id (M2): a `git mv` of an old
+        The record is known by its operation id: a `git mv` of an old
         record keeps the commit that first introduced it."""
         try:
             introduced = self._introduced(operation)
         except _UndecidedError:
-            return False  # C10: a lookup that could not finish never vouches
+            return False  # a lookup that could not finish never vouches
         if not introduced:
             return True
         sealing = self._sealing_commit(page, recorded)
@@ -508,7 +508,7 @@ class _Local(Base):
         """The newest commit whose record introduced ``page``'s entry
         ``recorded``, when HEAD's record holds it; None otherwise. `-m`
         diffs a merge against each parent, so an entry a merge resolution
-        reintroduced names the merge (M1); the blob check confirms it."""
+        reintroduced names the merge; the blob check confirms it."""
         needle = (
             json.dumps(page, ensure_ascii=False) + ": " + json.dumps(recorded)
         ).encode("utf-8", errors="surrogateescape")
@@ -544,9 +544,9 @@ class _Local(Base):
 
     def _read_introductions(self) -> dict[str, list[str]]:
         """Every operation id a record HEAD reaches ever carried, with the
-        commits that introduced a blob of it (C10: by parsed content, never
-        by bytes), from one `git log --raw` and one `git cat-file --batch`
-        (P1). Only record files count (`is_record_file`, P2). Raises
+        commits that introduced a blob of it (by parsed content, never
+        by bytes), from one `git log --raw` and one `git cat-file --batch`.
+        Only record files count (`is_record_file`). Raises
         `_UndecidedError` when git fails or a record blob does not parse."""
         if not (self._repository / ".git").exists():
             return {}
@@ -624,7 +624,7 @@ class _Local(Base):
 
 
 class _Snapshot(Base):
-    """The re-check's judge (C2): the pair's base snapshot, then the path's
+    """The re-check's judge: the pair's base snapshot, then the path's
     history; no local store, as in CI."""
 
     def __init__(self, snapshot, repository: Path) -> None:
@@ -640,7 +640,7 @@ class _Snapshot(Base):
     def _names_operation(self, operation: str) -> bool:
         """Whether any file under `system/propagations/` in the base names
         ``operation``, by its parsed id; a file that does not parse counts
-        as naming it (C10: fail closed)."""
+        as naming it (fail closed)."""
         for raw, image in self._snapshot.images.items():
             if not is_record_file(raw) or image.kind != "file":
                 continue
@@ -667,7 +667,7 @@ def stored_bytes(repository: Path, sha: str) -> bytes | None:
 
 
 def _store(repository: Path, data: bytes) -> None:
-    """Keep the sealed bytes by hash (C7), so a rename or a propagation before
+    """Keep the sealed bytes by hash, so a rename or a propagation before
     the next commit is still judged against them."""
     folder = repository / SEALED_STORE
     target = folder / _sha(data)
@@ -689,12 +689,12 @@ def _row(result: Result, relative: str, reason: str) -> Outcome:
     return Outcome(CHECK, RepoPath(os.fsencode(relative)), result, reason)
 
 
-# Every drift reason names its remedy (R41): the acts that clear the row
+# Every drift reason names its remedy: the acts that clear the row
 # without an acknowledgement, then the acknowledgement. One reason serves the
 # worktree, the hook and the per-commit re-check alike, so one edit files one
 # record; its tail says that a row the re-check
 # stamped with a past commit, where no act now reaches, clears only by
-# acknowledgement (W4).
+# acknowledgement.
 _STAMPED = " (a row stamped with a commit clears only by acknowledgement)"
 UNSEALED_REMEDY = (
     "write it through the compile tool and seal, remove it, or acknowledge" + _STAMPED
@@ -770,7 +770,7 @@ class _Witness:
             return f"matched — link targets follow a rename; run seal {shown}"
         operation = propagated_by(old, new, self._vault, relative, self._base, recorded)
         if operation is not None:
-            # W6: an id that is not plain text would crash the strict write.
+            # An id that is not plain text would crash the strict write.
             named = (
                 f"propagation {operation}"
                 if structure._is_plain_text(operation)
@@ -791,11 +791,11 @@ def lint_compiled_layer(
     """Every file under `wiki/` against the record, and every symlink or
     special file there as a row.
 
-    ``base`` is the per-commit re-check's mode (ruling C2, `snapshot_base`):
+    ``base`` is the per-commit re-check's mode (`snapshot_base`):
     the change is judged against the pair's base, and no journal is read, as
     in CI. Without it, the judge is local (the seal store, HEAD, the path's
     history). ``journal`` accepts the latest complete journal write of a path
-    as MATCHED: only on the worktree candidate (C6), since a page committed
+    as MATCHED: only on the worktree candidate, since a page committed
     unsealed would hold every later replay; the hook's index and CI's HEAD
     pass ``journal=False``. ``snapshot`` is the git snapshot ``vault_root``
     was materialised from: its symlinks and special files, which the
@@ -804,7 +804,7 @@ def lint_compiled_layer(
     files, others = _walk(vault)
     if snapshot is not None:
         others = {**others, **_snapshot_nodes(snapshot)}
-    # The record first (W2): with entries recorded, a missing `wiki/` is
+    # The record first: with entries recorded, a missing `wiki/` is
     # every entry absent, not a vault with no compiled layer.
     try:
         record = load_record(vault)
@@ -856,7 +856,7 @@ def lint_record_custody(
     repository_root=None,
     carried: Iterable[bytes | None] = (),
 ) -> list[Outcome]:
-    """The hook's custody of the record itself (R44): on the index candidate,
+    """The hook's custody of the record itself: on the index candidate,
     every entry that changed against HEAD's record has a writer behind it.
 
     A changed or added entry is justified by a complete journal write of
@@ -869,7 +869,7 @@ def lint_record_custody(
     is a row. CI and the replay cannot run this: there a co-edited page and
     entry look like a seal.
 
-    The store counts here because some seals have no other evidence (R45):
+    The store counts here because some seals have no other evidence:
     seal records the hash of the normalised bytes, which no journal names,
     and a reseal chain before a commit (compile and seal, then a rename's or
     a propagation's reseal) starts from bytes only the store holds. Like the
@@ -878,7 +878,7 @@ def lint_record_custody(
     `lint_compiled_layer`; an unreadable HEAD record counts as empty.
 
     ``carried`` holds the records of the commits an in-progress merge,
-    cherry-pick or revert brings in (C14): an entry equal to that path's
+    cherry-pick or revert brings in: an entry equal to that path's
     entry there, or an entry removed where that record also lacks it, was
     judged at the commit that made it."""
     vault = Path(vault_root)
@@ -993,7 +993,7 @@ def seal(
         current = _sha(files[relative])
         if record.get(relative) == current:
             if relative.endswith(".md"):
-                _store(repository, files[relative])  # an entry sealed before C7
+                _store(repository, files[relative])  # sealed before the store existed
             continue
         accepted = journal.get(relative) == current or (
             relative in record
@@ -1033,7 +1033,7 @@ def seal(
             _store(repository, files[relative])
         record[relative] = current
         sealed += 1
-    # The record before the pages (W8): a run interrupted between the two
+    # The record before the pages: a run interrupted between the two
     # leaves pages whose bytes the journal still names, so a rerun seals them.
     if sealed:
         write_record(vault, record)

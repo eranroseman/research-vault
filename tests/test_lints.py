@@ -824,7 +824,7 @@ def test_a_renamed_note_with_a_hand_edited_key_names_the_key(fixture_vault):
 
 def test_rename_pairs_by_zotero_identity_before_body_bytes(fixture_vault):
     """Propagate re-keys and re-renders, so the bytes differ; the pairing is
-    decision 08's identity. A note with no tuple still pairs by body bytes.
+    by `(server id, item key)`. A note with no tuple still pairs by body bytes.
     `_refresh_body_witness` also moves `managed-sha256` with no `generated`
     bump, so the per-key diagnostic that now reaches renamed pairs (#21)
     names that too — the rename row is not the only finding here."""
@@ -1800,7 +1800,7 @@ def test_monitor_is_silent_on_an_unattested_change(fixture_vault):
 
 
 def test_monitor_exempts_both_tag_fields(fixture_vault):
-    """Designs test 14: a tag-only recapture commits clean (ruling 3: the
+    """Designs test 14: a tag-only recapture commits clean (the
     scanner's status tags move on every modify)."""
     base = _base_tree(fixture_vault)
     note = fixture_vault / "literature" / "smith2020.md"
@@ -2085,7 +2085,7 @@ _UNPARSEABLE = "\n  bad: nested\n---\n"
 
 
 def test_monitor_files_nothing_when_either_side_does_not_parse(fixture_vault):
-    """P56: an unparseable side is evidence-layer's row (`_write_attested`
+    """An unparseable side is evidence-layer's row (`_write_attested`
     reads no attestation across it), so the monitor files nothing for it,
     base or candidate."""
     note = fixture_vault / "literature" / "smith2020.md"
@@ -2120,7 +2120,7 @@ def test_monitor_files_nothing_when_either_side_does_not_parse(fixture_vault):
 
 
 def test_a_rename_that_drops_a_failure_row_raises_that_one_list_row(fixture_vault):
-    """P43 (F19): the rename branch's verifier-list call is the only thing that
+    """The rename branch's verifier-list call is the only thing that
     catches a #206 removal riding a propagate rename."""
     note = fixture_vault / "literature" / "smith2020.md"
     _with_lists(note, [], [("update-notice", "UNMATCHED")])
@@ -2479,7 +2479,7 @@ def test_a_record_already_in_the_base_attests_no_later_deletion(fixture_vault):
 def test_a_merge_losers_rename_is_attested_by_the_records_moved(
     fixture_vault, overrides, attested
 ):
-    """P24: a merge loser renamed onto the survivor's path and recaptured as
+    """A merge loser renamed onto the survivor's path and recaptured as
     the survivor changes identity, so no pairing sees the rename; the record's
     `moved` accounts for the old path when it lands on a merge's survivor."""
     base = _base_tree(fixture_vault)

@@ -295,7 +295,7 @@ CI_WORKFLOW = ".github/workflows/verify.yml"
 
 
 def recheck_base(vault) -> tuple[str | object, str]:
-    """The publish re-check's base, and one line naming it and its rule (R19).
+    """The publish re-check's base, and one line naming it and its rule.
 
     In order: the newest publication tag; else the commit that brought
     `--recheck-commits` into the vault's tracked CI workflow (a fresh
@@ -328,11 +328,11 @@ def recheck_base(vault) -> tuple[str | object, str]:
 
 
 def _seed_base(vault, seed: str) -> tuple[str, str]:
-    """Rule 2's base (R30, P50): the seed's parent, or the empty tree for a
+    """Rule 2's base: the seed's parent, or the empty tree for a
     root seed, so the seed itself is replayed; a created ref's first push
     that brought CI was re-checked by nothing else. The line counts what the
     replay leaves out, the commits before the seed, and names the one
-    command that covers them (R28)."""
+    command that covers them."""
     named = (
         f"re-check: {seed} and every commit after it (the commit that "
         f"brought --recheck-commits into {CI_WORKFLOW})"

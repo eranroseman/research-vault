@@ -58,7 +58,7 @@ def test_captured_set_is_the_recorded_keys_not_the_filenames(tmp_vault):
 
 
 def test_a_note_the_reader_cannot_take_is_a_row_not_a_silent_omission(tmp_vault):
-    """Decision 08 drops a corrupt note's key from the captured set; this lint is what says so."""
+    """The captured set drops a corrupt note's key; this lint is what says so."""
     _note(tmp_vault, "smith2020", "E352DFS8")
     (tmp_vault / "literature" / "broken.md").write_text(
         "---\ntype: literature\n"
@@ -868,7 +868,7 @@ def test_literature_paths_maps_keys_and_names_to_the_note_that_records_them(tmp_
 
 
 def test_a_table_escaped_wikilink_is_checked_not_read_as_a_folder(tmp_vault):
-    """R2, the repro: in a table `[[x\\|y]]` escapes its pipe. The `\\` is no
+    """The repro: in a table `[[x\\|y]]` escapes its pipe. The `\\` is no
     part of the target, so each link is checked like its unescaped twin and
     reported as written; a resolving one is no row."""
     _note(tmp_vault, "smith2020", "SMITH001")
@@ -899,7 +899,7 @@ def test_a_table_escaped_wikilink_is_checked_not_read_as_a_folder(tmp_vault):
 
 
 def test_a_csl_entry_that_does_not_match_its_notes_hash_is_a_mismatch_row(tmp_vault):
-    """Designs test 15, Q20's exact backstop: a hand-edited entry, a note
+    """Designs test 15, the note hash's exact backstop: a hand-edited entry, a note
     reverted without its entry, or an entry that moved alone."""
 
     from research_vault import bibliography
@@ -995,7 +995,7 @@ def test_an_unterminated_wikilink_after_a_leading_blank_line_counts_it(tmp_vault
 def test_every_note_recording_csl_sha256_is_compared_past_the_ones_before_it(
     tmp_vault,
 ):
-    """#196 / Q20: a note without `csl-sha256` and a note whose entry matches
+    """#196: a note without `csl-sha256` and a note whose entry matches
     are passed over; the mismatch after them is still the row."""
     from research_vault import bibliography
 

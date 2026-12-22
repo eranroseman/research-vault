@@ -564,7 +564,7 @@ def test_a_partial_apply_can_be_re_run_because_plan_finds_the_note_by_its_record
 ):
     """After an outage during the recapture the note sits at
     literature/new2020.md still recording citationKey: old2020. The captured
-    set is the recorded key, not the filename (decision 08), so a re-run plans,
+    set is the recorded key, not the filename, so a re-run plans,
     treats the note as already at its target, and still rewrites, recaptures
     and records."""
     _seed(tmp_vault)
@@ -1335,7 +1335,7 @@ def _survivor_note(vault, item_key="NEW00001"):
 def test_apply_refuses_a_merge_whose_survivor_note_appeared_after_the_plan(
     tmp_vault, monkeypatch
 ):
-    """P19: rename or removal is the plan's, hashed in `removes`, never chosen
+    """Rename or removal is the plan's, hashed in `removes`, never chosen
     at apply time. `literature/` hashes no surface, so only `removes` can
     tell an approved rename from the removal it would otherwise become."""
     _seed(tmp_vault)
@@ -1351,7 +1351,7 @@ def test_apply_refuses_a_merge_whose_survivor_note_appeared_after_the_plan(
 
 
 def test_cli_prints_a_merge_and_the_removal_it_approves(tmp_vault, monkeypatch, capsys):
-    """P19: the printed plan names the removal the hash binds; a plain re-key
+    """The printed plan names the removal the hash binds; a plain re-key
     still prints `rename`."""
     _seed(tmp_vault)
     cli, _bases = _cli(monkeypatch, _merge_fake(monkeypatch, survivor_has_note=False))
@@ -1369,7 +1369,7 @@ def test_cli_prints_a_merge_and_the_removal_it_approves(tmp_vault, monkeypatch, 
 
 
 def test_plan_refuses_a_merge_onto_another_items_note(tmp_vault, monkeypatch):
-    """P20: the survivor's path holding another item's note (or another
+    """The survivor's path holding another item's note (or another
     database's) is no survivor note; nothing is removed or recaptured over."""
     _seed(tmp_vault)
     loser = (tmp_vault / "literature" / "old2020.md").read_bytes()
@@ -1392,7 +1392,7 @@ def test_plan_refuses_a_merge_onto_another_items_note(tmp_vault, monkeypatch):
 
 
 def test_a_merge_into_the_losers_own_key_leaves_no_stale_key(tmp_vault, monkeypatch):
-    """P21: a survivor carrying the loser's key maps nothing: no rename, no
+    """A survivor carrying the loser's key maps nothing: no rename, no
     rewrite, no `mapping` entry for lint_propagation to call stale; the
     survivor is still recaptured over the note."""
     _seed(tmp_vault)
@@ -1426,7 +1426,7 @@ def _stub_capture(monkeypatch, vault, *rows):
 def test_the_removal_unlinks_the_loser_and_never_renames_over_the_survivor(
     tmp_vault, monkeypatch
 ):
-    """P22, P23: with capture stubbed, the survivor's note keeps its own
+    """With capture stubbed, the survivor's note keeps its own
     bytes (a rename over it would leave old2020's), and the loser's note
     still exists while the survivor is recaptured."""
     _seed(tmp_vault)
@@ -1460,7 +1460,7 @@ def test_the_removal_unlinks_the_loser_and_never_renames_over_the_survivor(
 def test_a_survivor_recapture_that_did_not_render_keeps_the_loser(
     tmp_vault, monkeypatch, rows
 ):
-    """P23: the scope note's condition is the survivor re-rendered in the
+    """The scope note's condition is the survivor re-rendered in the
     same act; without capture's MATCHED row for it the loser's note stays,
     the apply says so, and the record does not name it as removed."""
     _seed(tmp_vault)
@@ -1491,7 +1491,7 @@ def test_a_survivor_recapture_that_did_not_render_keeps_the_loser(
 def test_plan_refuses_a_merge_onto_a_survivor_path_it_cannot_read_as_a_note(
     tmp_vault, monkeypatch, shape
 ):
-    """P20: a symlink (even to the survivor's own note) or a directory at the
+    """A symlink (even to the survivor's own note) or a directory at the
     survivor's path is not a note plan may remove the loser's for."""
     _seed(tmp_vault)
     target = tmp_vault / "literature" / "new2020.md"
@@ -1528,7 +1528,7 @@ def _two_loser_fake(monkeypatch):
 def test_two_losers_into_a_note_less_survivor_plan_one_rename_and_one_removal(
     tmp_vault, monkeypatch, capsys
 ):
-    """P24: the first loser (sorted) is renamed onto the survivor's path, which
+    """The first loser (sorted) is renamed onto the survivor's path, which
     the plan then holds as occupied by the survivor-to-be; the second is a
     planned, hashed, printed removal — never a rename over the first."""
     _seed(tmp_vault)
@@ -1548,7 +1548,7 @@ def test_two_losers_into_a_note_less_survivor_plan_one_rename_and_one_removal(
 def test_two_losers_apply_renames_one_and_removes_the_other_after_the_render(
     tmp_vault, monkeypatch
 ):
-    """P24 (3): the survivor's note is its render, not old2021's bytes;
+    """The survivor's note is its render, not old2021's bytes;
     old2021.md goes only after a MATCHED recapture, `removed` names exactly
     it, and the evidence-layer lint is silent on both notes that left."""
     _seed(tmp_vault)
@@ -1586,7 +1586,7 @@ def test_two_losers_apply_renames_one_and_removes_the_other_after_the_render(
 
 @pytest.mark.parametrize("shape", ["file", "dangling-symlink"])
 def test_apply_entry_never_renames_onto_an_existing_path(tmp_vault, monkeypatch, shape):
-    """P24 (2), the backstop: an entry not planned as a removal whose target
+    """The backstop: an entry not planned as a removal whose target
     exists at rename time is refused; nothing moves, nothing is recaptured
     or recorded as removed."""
     _seed(tmp_vault)
@@ -1627,7 +1627,7 @@ def test_apply_entry_never_renames_onto_an_existing_path(tmp_vault, monkeypatch,
         )
     ]
     assert seen == []
-    # P26: the refused entry leaves the record; it never happened.
+    # The refused entry leaves the record; it never happened.
     assert (document["removed"], document["moved"]) == ([], {})
     assert (document["mapping"], document["item_keys"], document["merges"]) == (
         {},
@@ -1642,7 +1642,7 @@ def test_apply_entry_never_renames_onto_an_existing_path(tmp_vault, monkeypatch,
 def test_a_survivor_re_keyed_in_the_same_pass_takes_the_rename_and_the_loser_goes(
     tmp_vault, monkeypatch, capsys, stale
 ):
-    """P25: zed2020 is the survivor's own note under a stale key (re-keyed),
+    """Here zed2020 is the survivor's own note under a stale key (re-keyed),
     old2020 a loser merged into it, and new2020.md does not exist. Whatever
     the keys' sort order, the survivor's note is renamed and recaptured, and
     the loser is a planned removal that goes after the MATCHED recapture."""
@@ -1693,7 +1693,7 @@ def test_a_survivor_re_keyed_in_the_same_pass_takes_the_rename_and_the_loser_goe
 
 
 def test_two_re_keys_onto_one_key_name_the_claim_not_a_file(tmp_vault, monkeypatch):
-    """P25: the second entry for a path the first claims is refused by the
+    """The second entry for a path the first claims is refused by the
     claim; the file does not exist, so "already exists" would be false."""
     _seed(tmp_vault)
     (tmp_vault / "literature" / "other2020.md").write_text(
@@ -1739,7 +1739,7 @@ def test_a_merge_loser_onto_another_items_claim_names_the_claim(tmp_vault, monke
 
 
 def test_a_backstop_refused_entry_leaves_no_stale_key(tmp_vault, monkeypatch):
-    """P26: the record names only what was applied. An entry the backstop
+    """The record names only what was applied. An entry the backstop
     refused keeps its old key live, so lint_propagation must not call the
     surfaces naming it stale."""
     _seed(tmp_vault)
@@ -1839,7 +1839,7 @@ def test_a_merge_runs_end_to_end_through_the_residue_and_evidence_checks(
     """Plan from the linter, apply, then
     the residue check and the evidence layer over apply's own record. With a
     survivor note the loser's note goes after the survivor's MATCHED
-    recapture, and its bibliography entry with it (P36); without one it is
+    recapture, and its bibliography entry with it; without one it is
     renamed onto the survivor's key. Either way every surface is rewritten."""
     from research_vault import bibliography, captured
 
@@ -1850,7 +1850,7 @@ def test_a_merge_runs_end_to_end_through_the_residue_and_evidence_checks(
         entries.append({"id": "new2020", "title": "T"})
     bibliography.write(tmp_vault, entries)
     # The seed's wiki/ pages are compiled pages, sealed as they stand, so
-    # apply's reseal through its own record is part of the run (R35).
+    # apply's reseal through its own record is part of the run.
     compiled.write_record(
         tmp_vault,
         {
@@ -1901,7 +1901,7 @@ def test_a_merge_runs_end_to_end_through_the_residue_and_evidence_checks(
         for o in effective
         if o.result in (Result.UNMATCHED, Result.UNREACHABLE) and o.check in closing
     ]
-    # Verify after apply (G15): no stale key, no deletion or rename row, no
+    # Verify after apply: no stale key, no deletion or rename row, no
     # bibliography row. What stays is the seed's own `[[older2020]]` (a link
     # to no note) and, with a survivor note, the monitor's rows for the
     # survivor's first full render over a bare seed note: values added.
@@ -1931,7 +1931,7 @@ def _csl_sha(text):
 def test_a_merge_removal_drops_only_the_losers_bibliography_entry(
     tmp_vault, monkeypatch
 ):
-    """P36 (F4/F9): the survivor's recapture wrote the CSL file while the
+    """The survivor's recapture wrote the CSL file while the
     loser's note still stood; the removal then drops the loser's entry
     through bibliography's own writer, and leaves every other entry alone."""
     from research_vault import bibliography
@@ -1971,7 +1971,7 @@ def test_a_merge_removal_drops_only_the_losers_bibliography_entry(
 def test_a_removal_whose_bibliography_is_invalid_says_so_and_keeps_the_file(
     tmp_vault, monkeypatch, broken, result, reason
 ):
-    """G10: the row carries bibliography's own verdict, an outage for a file
+    """The row carries bibliography's own verdict, an outage for a file
     it could not read, and the file is left as it stands."""
     _seed(tmp_vault)
     _survivor_note(tmp_vault)
@@ -1996,7 +1996,7 @@ def test_a_removal_whose_bibliography_is_invalid_says_so_and_keeps_the_file(
 def test_a_removal_binds_the_losers_bytes_and_apply_refuses_when_they_moved(
     tmp_vault, monkeypatch
 ):
-    """P39 (F11): the plan's `removes_sha256` binds the loser note's bytes, so
+    """The plan's `removes_sha256` binds the loser note's bytes, so
     a failure row verify recorded on it between plan and apply is `plan
     changed`, never deleted unseen with the note."""
     from research_vault import events
@@ -2022,7 +2022,7 @@ def test_a_removal_binds_the_losers_bytes_and_apply_refuses_when_they_moved(
 def test_an_identity_merge_behind_the_survivors_older_note_names_the_hand_step(
     tmp_vault, monkeypatch
 ):
-    """P38 (F10): the survivor took the loser's key and keeps its own note
+    """The survivor took the loser's key and keeps its own note
     under an older key; the loser's note holds the path. The plan refuses
     and names the state and the step; taking the step, the next plan
     renames the survivor's note onto the path and removes the loser's."""
@@ -2063,7 +2063,7 @@ def test_an_identity_merge_behind_the_survivors_older_note_names_the_hand_step(
     assert not [
         o for o in propagate.lint_propagation(tmp_vault) if o.result is Result.UNMATCHED
     ]
-    # P49 (G1/G2): the loser's removal keeps the survivor's entry, which now
+    # The loser's removal keeps the survivor's entry, which now
     # sits under the loser's own key.
     from research_vault import bibliography, captured
 
@@ -2083,9 +2083,9 @@ def test_an_identity_merge_behind_the_survivors_older_note_names_the_hand_step(
 def test_cli_propagate_files_each_runs_tags_summary_as_its_own_record(
     tmp_vault, monkeypatch, capsys
 ):
-    """Ruling P41 (F6): a survivor's recapture whose only change is tags (a
+    """A survivor's recapture whose only change is tags (a
     merge unions them) brings capture's summary row through apply; the CLI
-    files it with its per-run target hash, as `_print_and_hold` does (P3), so
+    files it with its per-run target hash, as `_print_and_hold` does, so
     two such applies on one day are two records, not a refused collision."""
     from research_vault import inbox
 
@@ -2125,8 +2125,8 @@ def test_cli_propagate_files_each_runs_tags_summary_as_its_own_record(
     assert len({f.target_hash for f in summaries}) == 2
 
 
-def _pre_p39_plan(vault, planned):
-    """The plan document as a release before P39 wrote it: no `removes_sha256`,
+def _plan_without_removes_sha256(vault, planned):
+    """The plan document as an older release wrote it: no `removes_sha256`,
     hashed as it was printed then."""
     document = {
         "schema": propagate.SCHEMA,
@@ -2139,20 +2139,20 @@ def _pre_p39_plan(vault, planned):
         "surfaces": [s._asdict() for s in planned.surfaces],
     }
     text = propagate._canonical(document)
-    path = vault / propagate.PLAN_DIR / "pre-p39.json"
+    path = vault / propagate.PLAN_DIR / "no-removes-sha256.json"
     path.write_text(text, encoding="utf-8")
     return path, hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def test_a_plan_approved_before_p39_still_applies(tmp_vault, monkeypatch):
-    """P51 (G6/G9/G12/G19): a plan with no removal omits `removes_sha256`, so
-    a document written before P39 re-hashes to the hash printed for it and
+def test_a_plan_approved_before_removes_sha256_still_applies(tmp_vault, monkeypatch):
+    """A plan with no removal omits `removes_sha256`, so a document written
+    before that field existed re-hashes to the hash printed for it and
     applies."""
     _seed(tmp_vault)
     client = _zotero(monkeypatch)
     planned, written, sha = _planned(tmp_vault, client)
     assert "removes_sha256" not in json.loads(written.read_text())
-    path, old_sha = _pre_p39_plan(tmp_vault, planned)
+    path, old_sha = _plan_without_removes_sha256(tmp_vault, planned)
     assert old_sha == sha
     monkeypatch.setattr(propagate.capture, "capture", lambda *_a, **_k: [])
     outcomes = propagate.apply(tmp_vault, client, path, old_sha)
@@ -2160,14 +2160,17 @@ def test_a_plan_approved_before_p39_still_applies(tmp_vault, monkeypatch):
     assert (tmp_vault / "literature" / "new2020.md").is_file()
 
 
-def test_a_removal_approved_before_p39_is_planned_again(tmp_vault, monkeypatch):
-    """P51: a pre-P39 removal never bound the loser's bytes, so its recompute
-    differs and apply says `plan changed`, never that the hash is wrong."""
+def test_a_removal_approved_before_removes_sha256_is_planned_again(
+    tmp_vault, monkeypatch
+):
+    """A removal planned before `removes_sha256` existed never bound the
+    loser's bytes, so its recompute differs and apply says `plan changed`,
+    never that the hash is wrong."""
     _seed(tmp_vault)
     _survivor_note(tmp_vault)
     client = _merge_fake(monkeypatch, survivor_has_note=True)
     planned, _written, _sha = _planned(tmp_vault, client, mapping=None)
-    path, old_sha = _pre_p39_plan(tmp_vault, planned)
+    path, old_sha = _plan_without_removes_sha256(tmp_vault, planned)
     (refused,) = propagate.apply(tmp_vault, client, path, old_sha)
     assert refused.reason.startswith("mismatch — plan changed")
     assert (tmp_vault / "literature" / "old2020.md").is_file()
@@ -2176,7 +2179,7 @@ def test_a_removal_approved_before_p39_is_planned_again(tmp_vault, monkeypatch):
 def test_cli_prints_an_identity_merge_under_the_losers_own_key(
     tmp_vault, monkeypatch, capsys
 ):
-    """P21: an identity merge stays out of the plan's mapping, and its line
+    """An identity merge stays out of the plan's mapping, and its line
     names the key it keeps."""
     _seed(tmp_vault)
     client = _merge_fake(monkeypatch, survivor_has_note=False, citation_key="old2020")
@@ -2209,7 +2212,7 @@ def test_a_surface_with_a_byte_that_is_not_utf8_is_planned_and_rewritten(
 def test_the_first_loser_by_key_takes_the_rename_whatever_the_mapping_order(
     tmp_vault, monkeypatch
 ):
-    """P25 (`_order`): with no survivor note, the first loser by key takes
+    """`_order`: with no survivor note, the first loser by key takes
     the rename and the other is the removal."""
     _seed(tmp_vault)
     _seed_second_loser(tmp_vault)
@@ -2229,8 +2232,8 @@ _RENAMED_OVER = "schema-violation — literature/old2020.md already exists; noth
 def test_an_identity_merge_onto_a_symlinked_loser_path_is_refused_as_occupied(
     tmp_vault, monkeypatch
 ):
-    """P38's state with the loser's path a symlink: no note is read through
-    it, so nothing says it holds the loser's note, and the path is occupied."""
+    """A survivor that took its loser's key while its own note sits under an
+    older key, with the loser's path a symlink: no note is read through it, so nothing says it holds the loser's note, and the path is occupied."""
     _seed(tmp_vault)
     literature = tmp_vault / "literature"
     (tmp_vault / "loser.note").write_bytes((literature / "old2020.md").read_bytes())
@@ -2243,11 +2246,12 @@ def test_an_identity_merge_onto_a_symlinked_loser_path_is_refused_as_occupied(
     assert [(o.target, o.reason) for o in outcomes] == [("zed2020", _RENAMED_OVER)]
 
 
-def test_a_second_survivor_note_claiming_the_path_is_not_the_p38_state(
+def test_a_second_survivor_note_claiming_the_path_is_not_the_older_key_state(
     tmp_vault, monkeypatch
 ):
-    """P38 names a loser's note at the path; when the survivor's own other
-    note claims it first in the plan, the refusal names that claim."""
+    """The older-key refusal names a loser's note at the path; when the
+    survivor's own other note claims it first in the plan, the refusal names
+    that claim."""
     _seed(tmp_vault)
     literature = tmp_vault / "literature"
     (literature / "old2020.md").rename(literature / "old2020-merged.md")
@@ -2267,8 +2271,9 @@ def test_a_second_survivor_note_claiming_the_path_is_not_the_p38_state(
 def test_an_unrelated_note_re_keyed_onto_an_identity_merges_key_is_occupied(
     tmp_vault, monkeypatch
 ):
-    """P38 is about the survivor's own note; another item's note re-keyed onto
-    the identity merge's key meets an occupied path, not the P38 refusal."""
+    """The older-key refusal is about the survivor's own note; another item's
+    note re-keyed onto the identity merge's key meets an occupied path, not
+    that refusal."""
     _seed(tmp_vault)
     (tmp_vault / "literature" / "zed2020.md").write_text(_note("ZED00001", "zed2020"))
     other = {
@@ -2328,7 +2333,7 @@ def test_a_refused_entry_does_not_end_the_plans_walk(
 
 def _sealed_seed(vault, *, commit=False):
     """`_seed`, with wiki/sources/A.md sealed from a complete compile journal,
-    committed or not (C7: seal keeps the sealed bytes by hash)."""
+    committed or not (seal keeps the sealed bytes by hash)."""
     from tests.test_compiled import _journal
 
     _seed(vault)
@@ -2348,9 +2353,10 @@ def _sealed_seed(vault, *, commit=False):
 
 @pytest.mark.parametrize("commit", [False, True], ids=["uncommitted", "committed"])
 def test_apply_reseals_the_compiled_pages_it_rewrote(tmp_vault, monkeypatch, commit):
-    """R35: the applied propagation record names the key rewrite, so seal
+    """The applied propagation record names the key rewrite, so seal
     accepts the rewritten page with no journal entry for it. The brief's form
-    seeds the record and journal with no commit (C7)."""
+    seeds the record and journal with no commit (seal finds sealed bytes by hash,
+    not from HEAD)."""
     page = _sealed_seed(tmp_vault, commit=commit)
     client = _zotero(monkeypatch)
     _, path, digest = _planned(tmp_vault, client)
@@ -2372,7 +2378,7 @@ def test_apply_reseals_the_compiled_pages_it_rewrote(tmp_vault, monkeypatch, com
 
 
 def test_two_applies_without_a_commit_between_reseal_both_times(tmp_vault, monkeypatch):
-    """C7: the second apply's sealed bytes are the first apply's reseal, kept
+    """The second apply's sealed bytes are the first apply's reseal, kept
     by hash, though neither is committed."""
     page = _sealed_seed(tmp_vault)
     client = _zotero(monkeypatch)
@@ -2435,7 +2441,7 @@ def test_apply_still_refuses_a_page_hand_edited_before_it(tmp_vault, monkeypatch
 def test_the_preseal_leaves_a_page_already_sealed_at_its_journal_bytes(
     tmp_vault, monkeypatch
 ):
-    """W5: only a page whose journal bytes are not yet its record entry is
+    """Only a page whose journal bytes are not yet its record entry is
     presealed; one sealed at those bytes is not sealed again."""
     from tests.test_compiled import _journal
 
@@ -2463,7 +2469,7 @@ def test_the_reseal_over_an_unreadable_record_reseals_nothing(tmp_vault):
 def test_apply_keeps_the_preseals_refusal_of_a_page_it_did_not_rewrite(
     tmp_vault, monkeypatch
 ):
-    """W5: a compile-tool page whose frontmatter is not YAML is refused by
+    """A compile-tool page whose frontmatter is not YAML is refused by
     the preseal; apply rewrites and reseals nothing of it, so the refusal is
     one of its rows."""
     from tests.test_compiled import _journal
@@ -2495,7 +2501,7 @@ def test_apply_keeps_the_preseals_refusal_of_a_page_it_did_not_rewrite(
 def test_apply_seals_a_compiled_page_before_it_rewrites_it(
     tmp_vault, monkeypatch, recorded
 ):
-    """W5: a page the compile tool wrote and nobody sealed yet is sealed
+    """A page the compile tool wrote and nobody sealed yet is sealed
     from its journal before the rewrite, so apply's reseal accepts the
     rewrite instead of leaving drift that cannot be sealed."""
     from tests.test_compiled import _journal

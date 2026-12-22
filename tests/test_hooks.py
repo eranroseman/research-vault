@@ -2184,7 +2184,7 @@ def test_real_hook_reports_a_partially_staged_file_and_leaves_it(
 ):
     """A partially staged note is never rewritten. Its staged copy is judged:
     one the fixer would change refuses the commit before verify; one it
-    would leave commits as staged (`git add -p`, Q1), worktree untouched."""
+    would leave commits as staged (`git add -p`), worktree untouched."""
     vault, env = _hook_vault(tmp_path, hook_vault_template)
     note = vault / "daily" / "d.md"
     note.write_text("a\n")
@@ -2219,7 +2219,7 @@ def test_real_hook_reports_a_partially_staged_file_and_leaves_it(
 def test_real_hook_refuses_a_retry_until_the_fixed_copy_is_staged(
     tmp_path, hook_vault_template
 ):
-    """R1: after a refused commit the fixer's own rewrite leaves the note
+    """After a refused commit the fixer's own rewrite leaves the note
     partially staged, so a retry with no `git add` must not commit the
     unfixed staged copy; staging it lets the commit through with the fix."""
     vault, env = _hook_vault(tmp_path, hook_vault_template)

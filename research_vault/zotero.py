@@ -25,7 +25,7 @@ ITEM_KEY = re.compile(r"^[A-Z0-9]{8}$")
 
 
 def header(headers, name: str) -> str | None:
-    """One response header, matched case-insensitively (row 21): the transport
+    """One response header, matched case-insensitively: the transport
     hands back a plain dict of whatever names the server sent."""
     wanted = name.lower()
     for key, value in headers.items():
@@ -35,7 +35,7 @@ def header(headers, name: str) -> str | None:
 
 
 _USER = "/api/users/0"
-# Decision 13: the Better BibTeX library route (retired by #196) measured
+# The Better BibTeX library route (retired by #196) measured
 # 4.78 s cold against the client's 5.0 s default, and a busy Zotero's own retry
 # then timed out too. About six times the cold measurement; only `export_csl`
 # uses it (never a per-item read, and never `ready()` — a busy Zotero must not
@@ -284,7 +284,7 @@ class ZoteroClient:
         return self._validate_object_list(payload, "children")
 
     def annotations(self, key) -> list[dict]:
-        """The annotation route; measured but unwired this iteration (decision 28)."""
+        """The annotation route; measured but unwired this iteration."""
         payload, _ = self._local_json(
             f"{_USER}/items/{key}/children?itemType=annotation"
         )

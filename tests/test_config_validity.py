@@ -657,7 +657,7 @@ def test_markdown_table_rows_have_no_truncated_code_spans(path):
 
 
 def test_the_package_reads_one_date_clock():
-    """A check takes its instant as an argument (decision 28); only clock.py reads today's date."""
+    """A check takes its instant as an argument; only clock.py reads today's date."""
     # The call shape, not one spelling: `now(tz=datetime.UTC).date()` is the
     # same reader.
     reads_today = re.compile(r"\.now\([^)]*\)\.date\(\)")
@@ -725,7 +725,7 @@ def test_fixture_substitutions_cannot_become_no_ops():
     ],
 )
 def test_write_leg_guard_recognises_production_by_endpoint_not_string(base, production):
-    """Review M8: the write leg's guard was string equality on
+    """The write leg's guard was string equality on
     ``zotero.DEFAULT_BASE``, so ``http://127.0.0.1:23119`` — the same
     production instance by another loopback spelling — walked through it.
     Host and port after ``urlsplit``, every loopback name alike."""

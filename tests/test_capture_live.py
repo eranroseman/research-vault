@@ -283,7 +283,7 @@ def test_a_tagged_items_csl_entry_carries_no_tags_or_keyword():
     if tagged is None:
         pytest.skip("no tagged item with a citation key on this instance")
     (entry,) = client.export_csl([tagged["data"]["citationKey"]])
-    _record("R15 csl keys", READ_BASE, {"keys": sorted(entry)})
+    _record("csl keys", READ_BASE, {"keys": sorted(entry)})
     assert "tags" not in entry
     extra = tagged["data"].get("extra") or ""
     if not re.search(r"^\s*keyword:", extra, re.MULTILINE | re.IGNORECASE):

@@ -45,15 +45,16 @@ _FOLDER_TYPES = {
 # (`validateConfigDir`, app.js 1.13.7), so a plugin's README.md under
 # `.obsidian/`, Claude Code's `.claude/`, Obsidian's `.trash/` and a
 # plugin's nested dotfile are never notes. The OS-litter names are the
-# three upstream gitignore templates spell (Q25): macOS `.DS_Store` and
+# three upstream gitignore templates spell: macOS `.DS_Store` and
 # AppleDouble `._*` (which match a `*.md` glob), and Windows `desktop.ini`
 # in both casings.
 OS_LITTER = frozenset({".DS_Store", "desktop.ini", "Desktop.ini"})
 _APPLE_DOUBLE_PREFIX = "._"
 RESERVED_NAMES = frozenset({"index.md", "log.md"})
-# docs/agents/okf-conformance.md's register, rows 1 and 2: the adopted compile
-# tool writes these three reserved-name files with its own shape (frontmatter
-# on the two indexes, model-formatted bullets in its log), at hard-coded paths.
+# docs/agents/okf-conformance.md's deviation register, the index-frontmatter
+# and `wiki/log.md` rows: the adopted compile tool writes these three
+# reserved-name files with its own shape (frontmatter on the two indexes,
+# model-formatted bullets in its log), at hard-coded paths.
 # They pass by name; any other reserved name under wiki/ is refused by name
 # until the compiled-page record (#212) can say who wrote it.
 _TOOL_RESERVED_FILES = frozenset(
@@ -160,7 +161,7 @@ def check_note_frontmatter(vault_root, path) -> list[Outcome]:
             )
         ]
     # `type: fulltext` belongs to fulltext/ alone, and the test comes
-    # before inbox/'s exemption so a moved text file is refused anywhere (Q26).
+    # before inbox/'s exemption so a moved text file is refused anywhere.
     if data.get("type") == "fulltext" and not relative.startswith(f"{_FULLTEXT_DIR}/"):
         return [
             Outcome(
@@ -220,7 +221,7 @@ def _log_shape_problems(text: str) -> list[str]:
 
 def _index_shape_problems(body: str) -> list[str]:
     """§8 index shape: headings carrying lists of entries; an empty body is
-    valid (Q22). Prose outside a heading or a list item is the finding; an
+    valid. Prose outside a heading or a list item is the finding; an
     indented line under a list entry is that entry's continuation."""
     in_list = False
     for line in body.splitlines():
@@ -417,7 +418,7 @@ def check_tree(
     Doctor keeps a separate `tree` probe for repair-at-setup; this is a
     different job — verify-side attestation only, no repair. The existing
     tree row, plus one row per directory nested under `literature/`: every
-    reader of the evidence layer globs it flat (decision 08), so a note in a
+    reader of the evidence layer globs it flat, so a note in a
     nested directory is a literature note nowhere — reported here rather than
     typed by folder and forgotten. So is every file there but `.gitkeep` and
     `<citation key>.md` (#211): a PDF, a text file, a name no key gives, a
@@ -475,12 +476,12 @@ def check_tree(
                 )
     # #211: the layer is gitignored; a path under it on a committed candidate
     # is a force-added text, licensed material with no finding otherwise. Every
-    # tracked path is one, a dot-named one too (W9): no walker filter applies.
+    # tracked path is one, a dot-named one too: no walker filter applies.
     committed: set[bytes] = set()
     if candidate_name != "worktree":
         committed.update(_committed_texts(vault))
     else:
-        # W1: the worktree is what publish verifies, and the layer it shows is
+        # The worktree is what publish verifies, and the layer it shows is
         # the ignored one; a text HEAD or the index tracks is committed all
         # the same.
         committed.update(
@@ -500,7 +501,7 @@ def check_tree(
 
 def _committed_texts(vault: Path) -> set[bytes]:
     """Every file under `fulltext/` in a committed candidate's tree: each is a
-    tracked text, so no walker predicate filters them (W9)."""
+    tracked text, so no walker predicate filters them."""
     text_layer = vault / _FULLTEXT_DIR
     if not text_layer.is_dir():
         return set()
@@ -528,7 +529,7 @@ def check_text_layer(vault_root) -> list[Outcome]:
     never writes a marker into a text file. A vault without `fulltext/` yields one
     SKIPPED row, as a fresh clone has none. The folder is ignored, so only the
     worktree candidate can see it: the caller runs this check there alone, and the
-    index and HEAD candidates file no text-layer row (R34)."""
+    index and HEAD candidates file no text-layer row."""
     from . import fulltext
 
     vault = Path(vault_root)
@@ -545,7 +546,7 @@ def check_text_layer(vault_root) -> list[Outcome]:
     rows: list[Outcome] = []
     seen = False
     for child in sorted(folder.iterdir()):
-        # `literature/`'s convention (W9): the sentinel, OS litter and a
+        # `literature/`'s convention: the sentinel, OS litter and a
         # dot-directory are no entry; a dot-named file is a stray.
         if child.name == ".gitkeep" or is_os_litter(child.name):
             continue
