@@ -687,7 +687,8 @@ def test_doctor_plugins_reads_markdb_connects_source_folder_as_set_or_not(
     tmp_vault, tmp_path, monkeypatch
 ):
     """The shipped empty source folder fails `set`; a folder passes. The
-    other five values as MarkDB-Connect 0.2.4 ships them (read 2026-11-27)."""
+    other five values as MarkDB-Connect 0.2.4 and 0.2.5, its floor
+    (#199), ship them (read 2026-11-27 and 2026-12-22)."""
     shipped = (
         'pref("extensions.zotero.mdbc.sourcedir", "");\n'
         'pref("extensions.zotero.mdbc.matchstrategy", "citekeyyaml");\n'
@@ -702,7 +703,7 @@ def test_doctor_plugins_reads_markdb_connects_source_folder_as_set_or_not(
     ]
     addons_list = [
         _addon("better-bibtex@iris-advies.com", "9.0.63"),
-        _addon("daeda@mit.edu", "0.2.4"),
+        _addon("daeda@mit.edu", "0.2.5"),
     ]
     profile = _profile_with(
         tmp_path / "empty",
@@ -1596,6 +1597,36 @@ def test_an_active_build_below_the_floor_fails_plugins(
         "DOI Manager 1.7.0-beta below 2.2.0",
         facts=(("zoteroshortdoi@wiernik.org", ("below 2.2.0",)),),
     )
+
+
+@pytest.mark.parametrize(
+    ("addon_id", "version", "below"),
+    [
+        ("zotero-format-metadata@northword.cn", "3.3.2", "4.0.3"),
+        ("zotero-format-metadata@northword.cn", "4.0.2", "4.0.3"),
+        ("zotero-format-metadata@northword.cn", "4.0.3", None),
+        ("zotero-format-metadata@northword.cn", "5.0.1", None),
+        ("daeda@mit.edu", "0.2.4", "0.2.5"),
+        ("daeda@mit.edu", "0.2.5", None),
+    ],
+)
+def test_a_build_that_registers_the_no_prompt_install_route_is_below_its_floor(
+    tmp_path, addon_id, version, below
+):
+    """#199: Linter for Zotero before 4.0.3 and MarkDB-Connect before 0.2.5
+    bundle zotero-plugin-toolkit 5.x and register its `zotero://plugin`
+    install route at load; toolkit 6.0.0 removed it."""
+    profile = _profile_with(
+        tmp_path, [_addon(BBT, "9.0.77"), _addon(addon_id, version)], []
+    )
+    probe = doctor._plugins_probe(_facts(profile), tmp_path)
+    facts = dict(probe.facts).get(addon_id, ())
+    floors = [fact for fact in facts if fact.startswith("below ")]
+    assert floors == ([] if below is None else [f"below {below}"])
+    if below is not None:
+        assert probe.result is Result.UNMATCHED
+        name = addons.declared().by_id[addon_id].name
+        assert f"{name} {version} below {below}" in probe.reason
 
 
 def test_an_unreadable_version_against_a_floor_fails_plugins(
