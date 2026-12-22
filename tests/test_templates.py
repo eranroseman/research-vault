@@ -59,6 +59,29 @@ def test_packaged_context_is_the_canonical_glossary_source():
     assert asset("context.md").read_bytes() == (REPO / "CONTEXT.md").read_bytes()
 
 
+def test_no_shipped_doc_makes_the_compile_tool_the_only_writer_of_wiki():
+    """`seal` and `propagate` write page bytes under `wiki/` too (#316)."""
+    docs = [
+        REPO / "CONTEXT.md",
+        REPO / "README.md",
+        asset("context.md"),
+        asset("vault/AGENTS.md"),
+        *sorted((REPO / "skills").glob("*/SKILL.md")),
+    ]
+    sole = re.compile(r"written only by the (?:tool|adopted compile tool)")
+    assert [doc for doc in docs if sole.search(doc.read_text("utf-8"))] == []
+    glossary = (REPO / "CONTEXT.md").read_text("utf-8")
+    entries = {
+        name: next(
+            line for line in glossary.splitlines() if line.startswith(f"**{name}**")
+        )
+        for name in ("Compiled layer", "System folder")
+    }
+    assert "`seal`" in entries["Compiled layer"]
+    assert "`propagate`" in entries["Compiled layer"]
+    assert "`system/compiled-pages.json`" in entries["System folder"]
+
+
 def test_markdown_templates_have_expected_okf_frontmatter():
     reserved = {
         path
@@ -183,8 +206,10 @@ def test_markdown_templates_match_canonical_content():
         "merge, cherry-pick or revert (`git checkout other -- "
         "system/compiled-pages.json`) is a hold, not a gap: the commit waits "
         "for an acknowledgement.\n\n"
-        "`wiki/` is written only by the adopted compile tool's transaction "
-        "engine; never `Write` or `Edit` under it. A hand edit under `wiki/` "
+        "`wiki/` is written by the adopted compile tool's transaction engine "
+        "and, within research-vault, only through sealing: `seal` normalises a "
+        "page's links, and `propagate` rewrites citation keys and reseals "
+        "the pages. Never `Write` or `Edit` under it. A hand edit under `wiki/` "
         "is reported against the compiled-page record, "
         "`system/compiled-pages.json`, and holds the commit.\n\n"
         "`capture` is the sole writer of the CSL file `system/bibliography.json`, "

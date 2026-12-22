@@ -14,7 +14,7 @@ Trust-first academic research on a personal knowledge vault: every claim traceab
 
 **Text layer**: The extracted full text of every indexed attachment, one file per attachment at `fulltext/<attachment key>.md`, gitignored and regenerable from Zotero. Obsidian indexes it; git never carries it. Each file carries `managed-sha256`, the hash of the file without that line, so any edit reads as stale. Its sha256 is machine-local: two machines indexing one PDF do not produce identical text.
 
-**Compiled layer**: The adopted compile tool's pages under `wiki/`: one per-source page under `wiki/sources/` and cross-source pages under `wiki/concepts/`. Nothing under `wiki/` passes an evidence gate; it asserts arrangement, not evidence, and is written only by the tool's transaction engine. Its `entity` pages are compiled pages like the rest: they give a person, place or event no identity, and the only identity the vault assigns is a source's item key.
+**Compiled layer**: The adopted compile tool's pages under `wiki/`: one per-source page under `wiki/sources/` and cross-source pages under `wiki/concepts/`. Nothing under `wiki/` passes an evidence gate; it asserts arrangement, not evidence. It is written by the tool's transaction engine and, within research-vault, only through sealing: `seal` normalises a page's links, and `propagate` rewrites citation keys and reseals the pages; no hand or skill edit writes there. Its `entity` pages are compiled pages like the rest: they give a person, place or event no identity, and the only identity the vault assigns is a source's item key.
 _Avoid_: synthesis layer, synthesis note (the layer moved under `wiki/` and took the tool's page names)
 
 **Literature note**: The vault's record of one captured source, `literature/<citation key>.md`, wholly machine-written by capture: a metadata snapshot, a provenance tuple, and a body carrying only what frontmatter cannot — the attachment list and the item's Zotero child notes. Per-source prose belongs in a Zotero child note, which capture renders.
@@ -29,7 +29,7 @@ _Avoid_: synthesis layer, synthesis note (the layer moved under `wiki/` and took
 
 **Task note**: One task as a note (`TaskNotes/`), typed `task` at any depth, written by the TaskNotes plugin in its default folders. Not a machine surface; not a fleeting capture.
 
-**System folder**: The vault's support artifacts (`system/`): templates, bases, the CSL file (`system/bibliography.json`), the Obsidian seed record (`system/obsidian-seed.json`) and the applied propagation plans (`system/propagations/`).
+**System folder**: The vault's support artifacts (`system/`): templates, bases, the CSL file (`system/bibliography.json`), the Obsidian seed record (`system/obsidian-seed.json`), the compiled-page record (`system/compiled-pages.json`: the hash of every file under `wiki/`, which the `compiled-layer` check compares against) and the applied propagation plans (`system/propagations/`).
 
 **Propagation plan**: The computed description of one re-key pass — the old→new mapping, the item key behind it, the note rename, every surface to rewrite with its hash as it stands — printed for a person to approve and applied only against its own sha256. The applied plan, kept under `system/propagations/` and never rewritten, is the record a reader follows an old key forward through and the residue check reads.
 
