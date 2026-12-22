@@ -10,6 +10,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 - **kind** is `draft-checked` (the draft can show it: `review` passes it only with a quoted passage and its location), `attested` (it concerns the process, not the text: `review` records the user's confirmation) or `defend-stage` (research-wayfinder's defend stage; `review` never checks it).
 - **scope** is `design-tree` (`design` elicits it, in rounds ordered by `depends on`) or `review-only` (checked against the draft only).
 - **depends on** lists the items that must be settled before this one is asked or checked; `none` when there are none. For `design`'s rounds only `design-tree` dependencies block a question.
+- A list after `such as` gives examples; none of them is a required part of the item.
 - Cite an item anywhere as `item 7.4`, or several as `items 7.1, 7.2 and 7.5`.
 
 ## Deviations from the guide

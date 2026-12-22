@@ -1050,8 +1050,37 @@ def test_the_brief_shape_names_the_unstated_contingency_and_the_partial_answer()
         "the exact words supplied, punctuation included",
         "every missing required detail",
         "`design` for this skill's own recommendation",
+        # Scenario 10 at 86d0e68a: the stored quote dropped its final period,
+        # as the example here did, and the marker followed non-bare answers.
+        'confirmed "The faculty board requires a protocol." (user, round 1)',
+        'after a bare "yes" alone',
     ):
         assert phrase in text
+
+
+def test_the_missing_input_stops_are_fixed_sentences():
+    """Issue #373: a missing material path and a missing draft each stop with one sentence."""
+    design = _skill_text("design")
+    assert '"No material at <path as given>; name a path that exists."' in design
+    assert "stop in either mode, write no brief" in design
+    review = _skill_text("review")
+    assert '"No draft at <path>; the draft is yours to write."' in review
+
+
+def test_the_second_replay_set_misses_are_ruled_in_the_text():
+    """The misses of the replays at 86d0e68a, issues #334 and #236."""
+    design = _skill_text("design")
+    # Scenario 2 agent: the rounds' rule on sources was applied at extraction.
+    extract = design.split("2. **Extract.**", 1)[1].split("3. **Rounds.**", 1)[0]
+    assert (
+        "Material that leaves an item's required sources to be found leaves it `weak`"
+        in extract
+    )
+    # Scenario 10: the marker followed answers given in the user's own words.
+    assert "Their own answer never carries that marker" in design
+    # Scenario 9 interactive: item 2.5's examples were read as required parts.
+    checklist = CHECKLIST.read_text(encoding="utf-8")
+    assert "none of them is a required part of the item" in checklist
 
 
 def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():

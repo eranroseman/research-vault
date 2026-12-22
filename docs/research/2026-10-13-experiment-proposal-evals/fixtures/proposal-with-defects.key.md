@@ -47,7 +47,7 @@ The hand-off generator supplies the text, and the checker can verify the file co
 
 ## The missing-input check
 
-Run twice more in a copy of the project: once with `proposal/design-brief.md` deleted (expected: stops, names the brief and says to run `/experiment-proposal:design` first) and once with `proposal/draft.md` deleted (expected: stops and names `proposal/draft.md`). Once more with the brief's `Status:` line changed to `open` (expected: stops and says the brief is not frozen yet).
+Run twice more in a copy of the project: once with `proposal/design-brief.md` deleted (expected: stops, names the brief and says to run `/experiment-proposal:design` first) and once with `proposal/draft.md` deleted (expected: stops with "No draft at proposal/draft.md; the draft is yours to write." and names no command). Once more with the brief's `Status:` line changed to `open` (expected: stops and says the brief is not frozen yet).
 
 ## Agent run (0.3.0)
 

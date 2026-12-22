@@ -31,7 +31,7 @@ One entry under Decisions per answered design-tree item (the checklist items who
 - Source: user, round 3
 ```
 
-The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes". Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, `design` for this skill's own recommendation, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in. A Source may quote several passages with their locations and names who supplied each part, e.g. `Source: user, round 2 (the criteria); hci-researcher (the screening method)`. Attribute only the user's own words to them. When extracting without a stated contingency write `Would change if: Not stated in the material.`
+The five lines, in that order, and nothing else in the entry. The Decision line is at most 400 characters; numbers, tables and long reasoning go in Looked up or the rationale. The Rationale quotes the user's words, or reads `accepted recommendation: <its basis>` after a bare "yes" alone. Use `recommendation: <basis>` for an agent-run provisional entry. The Source is `user, round N`, `extracted from <file>, "<quoted passage>" (<location>)`, `hci-researcher`, `design` for this skill's own recommendation, or `agent run, <date>` for a provisional entry an agent run wrote with the recommendation standing in. A Source may quote several passages with their locations and names who supplied each part, e.g. `Source: user, round 2 (the criteria); hci-researcher (the screening method)`. Attribute only the user's own words to them. When extracting without a stated contingency write `Would change if: Not stated in the material.`
 
 `Status:` is one of three words:
 
@@ -51,7 +51,7 @@ A partial answer preserves a confirmed part (the exact words supplied, punctuati
 
 ```text
 1. Item <ID> partial: confirmed "<their words>" (<source>); needs: <the detail>
-2. Item 1.2 partial: confirmed "The faculty board requires a protocol" (user, round 1); needs: review time
+2. Item 1.2 partial: confirmed "The faculty board requires a protocol." (user, round 1); needs: review time
 ```
 
 A numbered list: first every provisional item, `1. Item 2.4 provisional, recommendation: <the recommendation>`, then partial answers, then each command the user should run, `` 2. Run `/experiment-proposal:lit-search` for <what it should find> ``. Every provisional entry appears here and every item named here is a provisional entry or a partial answer. Commands come after the items.
