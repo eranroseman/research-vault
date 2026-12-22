@@ -577,10 +577,10 @@ def test_published_drift_reads_no_dot_directory_or_os_litter(fixture_vault):
     assert lints.lint_published_drift(fixture_vault, candidate_snapshot=snapshot) == []
 
 
-@pytest.mark.parametrize("mode", ["snapshot", "tag", "walk"])
-def test_project_status_reads_only_the_notes_in_every_mode(fixture_vault, mode):
-    """#242: the snapshot branch, which verify always takes, and the tag branch
-    read a dot-directory's and an AppleDouble's `status:`."""
+@pytest.mark.parametrize("mode", ["worktree", "tag"])
+def test_project_status_reads_only_the_notes_in_either_version(fixture_vault, mode):
+    """#242: a dot-directory's and an AppleDouble's `status:` was read from the
+    worktree snapshot and from the tag's."""
     project = fixture_vault / "projects" / "brief"
     (project / "draft.md").write_text('---\ntype: "project"\nstatus: "draft"\n---\n')
     (project / ".hot").mkdir()
@@ -589,15 +589,12 @@ def test_project_status_reads_only_the_notes_in_every_mode(fixture_vault, mode):
     subprocess.run(["git", "add", "-Af"], cwd=fixture_vault, check=True)
     subprocess.run(["git", "commit", "-qm", "litter"], cwd=fixture_vault, check=True)
     subprocess.run(["git", "tag", "t"], cwd=fixture_vault, check=True)
-    source = {
-        "snapshot": {"snapshot": gitstate.snapshot_worktree(fixture_vault)},
-        "tag": {"tag": "t"},
-        "walk": {},
-    }[mode]
-    assert lints._project_status(fixture_vault, "projects/brief", **source) == (
-        {"draft"},
-        [],
+    snapshot = (
+        gitstate.snapshot_tree(fixture_vault, "t")
+        if mode == "tag"
+        else gitstate.snapshot_worktree(fixture_vault)
     )
+    assert lints._project_status(snapshot, "projects/brief") == ({"draft"}, [])
 
 
 def test_append_only_and_immutability_ignore_dot_paths_and_litter(fixture_vault):

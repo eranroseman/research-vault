@@ -1232,7 +1232,7 @@ def _on_live_queue(snapshots):
         live = snapshots.live.image(raw_path)
         if live is not None:
             images.setdefault(raw_path, live)
-    return replace(snapshots, candidate=gitstate.Snapshot(images))
+    return replace(snapshots, candidate=replace(snapshots.candidate, images=images))
 
 
 def _seed_live_queue(vault, snapshots):

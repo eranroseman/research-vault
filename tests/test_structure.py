@@ -487,6 +487,7 @@ def test_every_walker_in_the_package_uses_the_one_predicate():
 _UNFILTERED_SNAPSHOT_READS = {
     "compiled.py::_names_operation": "filters through `is_record_file`, which calls the predicate",
     "verify.py::_compiled_layer": "asks only whether the tree is worth materialising for the lint",
+    "verify.py::_on_live_queue": "rebuilds the candidate it was given, with one file replaced",
     "verify.py::_tracked_texts": "every tracked path under fulltext/ is licensed text, a dot-named one too",
 }
 
@@ -583,11 +584,6 @@ def _folder_walks():
         "compiled": ("wiki", compiled._walk, ({}, {"wiki": "symlink"})),
         "verify-projects": ("projects", verify._note_files, []),
         "markers-projects": ("projects", markers._claim_notes, []),
-        "published-paths": (
-            "projects",
-            lambda v: lints._current_paths(v, "projects/brief"),
-            set(),
-        ),
         "verify-literature": ("literature", verify._note_files, []),
         "markers-literature": ("literature", markers._claim_notes, []),
         "captured": ("literature", captured._read_notes, ([], [])),
