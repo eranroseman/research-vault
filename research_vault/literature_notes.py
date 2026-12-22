@@ -152,14 +152,24 @@ class Provenance:
     csl_sha256: str | None = None
 
 
+# The control characters `frontmatter._CONTROL` refuses that `str.split` does not
+# already collapse as whitespace.
+_NON_SPACE_CONTROL = re.compile(r"[\x00-\x08\x0e-\x1b\x7f]")
+
+
 def display_text(value) -> str:
     """Collapse a display-class value so it can never span a rendered line.
+
+    Whitespace collapses to one space; any other control character is dropped,
+    so no value leaves here that the frontmatter serializer refuses (#281).
 
     Total by design: a capture is never held on ugly-but-real metadata. Without
     a line break, injected text cannot forge a claim line, a blockquote line, a
     heading, or a frontmatter boundary.
     """
-    return "" if value is None else " ".join(str(value).split())
+    if value is None:
+        return ""
+    return " ".join(_NON_SPACE_CONTROL.sub("", str(value)).split())
 
 
 def note_body(text: str) -> str:

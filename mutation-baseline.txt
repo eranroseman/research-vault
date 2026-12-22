@@ -1717,7 +1717,6 @@ research_vault/literature_notes.py::func/compiled_pages::-        document = jso
 research_vault/literature_notes.py::func/compiled_pages::-        document = json.loads(ledger.read_text(encoding="utf-8"))\n+        document = json.loads(ledger.read_text(encoding=None))
 research_vault/literature_notes.py::func/compiled_pages::-        origin = record.get("origin", {}) if isinstance(record, dict) else {}\n+        origin = record.get("origin", ) if isinstance(record, dict) else {}
 research_vault/literature_notes.py::func/compiled_pages::-        origin = record.get("origin", {}) if isinstance(record, dict) else {}\n+        origin = record.get("origin", None) if isinstance(record, dict) else {}
-research_vault/literature_notes.py::func/display_text::-    return "" if value is None else " ".join(str(value).split())\n+    return "XXXX" if value is None else " ".join(str(value).split())
 research_vault/literature_notes.py::func/note_path::-        or citation_key in {".", ".."}\n+        or citation_key in {".", "XX..XX"}
 research_vault/literature_notes.py::func/note_path::-        or citation_key in {".", ".."}\n+        or citation_key in {"XX.XX", ".."}
 research_vault/literature_notes.py::func/rename_frontmatter_key::-    closing = frontmatter._FRONTMATTER_CLOSE.search(text, opening.end())\n+    closing = frontmatter._FRONTMATTER_CLOSE.search(text, )

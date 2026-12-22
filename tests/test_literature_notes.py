@@ -1043,21 +1043,38 @@ def test_slug_tag_keeps_a_code_point_obsidian_accepts(ch):
 
 
 @pytest.mark.parametrize(
-    "ch", ["\x01", "\x07", "\x7f"], ids=["U+0001", "U+0007", "U+007F"]
+    "ch",
+    ["\x00", "\x01", "\x08", "\x0e", "\x1b", "\x7f"],
+    ids=lambda ch: f"U+{ord(ch):04X}",
 )
-def test_a_c0_control_obsidian_accepts_passes_slugging_but_frontmatter_refuses_it(
-    ch,
-):
-    # Pins today's behaviour: Obsidian's class lacks these, so
-    # slug_tag and slug_tags keep them; the serializer then refuses the value,
-    # so the whole item is a schema-violation. A defect, filed, not fixed here.
-    tag = f"a{ch}b"
-    assert literature_notes.slug_tag(tag) == tag
-    assert literature_notes.slug_tags([{"tag": tag}]) == [tag]
-    fields = _snapshot_fields(tag)
-    assert fields["tags"] == [tag]
-    with pytest.raises(frontmatter.FrontmatterError, match="control or line-break"):
-        frontmatter.serialize({"tags": fields["tags"]})
+def test_a_control_character_in_a_tag_or_title_is_dropped_not_refused(ch):
+    """#281: Obsidian's class lacks these, so slug_tag keeps them, and the
+    serializer refuses them; one stray tag made its whole item uncapturable."""
+    assert literature_notes.slug_tag(f"a{ch}b") == f"a{ch}b"
+    data = _render_data(
+        {
+            "itemType": "journalArticle",
+            # Dropped before the whitespace collapse, so none is left at an end.
+            "title": f"{ch} Co{ch}-writing",
+            "tags": [{"tag": f"a{ch}b"}],
+        }
+    )
+    assert data["title"] == "Co-writing"
+    assert data["aliases"] == ["Co-writing"]
+    assert data["zotero-tags"] == [{"tag": "ab"}]
+    assert data["tags"] == ["ab"]
+
+
+def test_display_text_leaves_nothing_the_serializer_refuses():
+    """Whitespace collapses to a space, a control character that is not
+    whitespace goes, and every other code point stays."""
+    refused = [chr(n) for n in range(0x110000) if frontmatter._CONTROL.match(chr(n))]
+    for ch in refused:
+        assert literature_notes.display_text(f"a{ch}b") == (
+            "a b" if ch.isspace() else "ab"
+        )
+    for ch in "\x80\x84\x86\x9f\u200b\ufeff":
+        assert literature_notes.display_text(f"a{ch}b") == f"a{ch}b"
 
 
 def test_slug_tags_drops_duplicates_ignoring_case_and_keeps_both_tag_types():

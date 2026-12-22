@@ -30,6 +30,7 @@ def test_capture_source_keeps_the_kept_rules():
         # once carried a `re-keyed` row capture never emitted.
         "`UNMATCHED KEY — re-keyed — old → new; run propagate`",
         "a SKIPPED line is never filed",
+        "any other control character (U+0000–U+001F, U+007F) is dropped",
         "no-fulltext",
         "database-changed",
         "python3 -m research_vault compile",
