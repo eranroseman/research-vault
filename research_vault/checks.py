@@ -560,6 +560,13 @@ def _datacite_version_outcome(
     return Outcome("update-notice", target, Result.MATCHED, "matched")
 
 
+def _arxiv_local_version(value) -> str | None:
+    """The CSL version in arXiv's own `vN` form, or None when it is neither
+    `N` nor `vN`. BBT and DataCite write the bare digit, arXiv the `v` (#186)."""
+    match = re.fullmatch(r"v?([1-9][0-9]*)", value)
+    return f"v{match.group(1)}" if match else None
+
+
 def _arxiv_identifier(doi: str) -> str | None:
     prefix = "10.48550/arxiv."
     if not doi.startswith(prefix):
@@ -619,7 +626,8 @@ def _arxiv_version_outcome(
     local_version = _nonempty_version(entry.get("version"))
     if local_version is None:
         return _provider_skipped(target)
-    if re.fullmatch(r"v[1-9]\d*", local_version) is None:
+    local_version = _arxiv_local_version(local_version)
+    if local_version is None:
         return _provider_unreachable(target, "arXiv")
     status, text = webapi.get_text(
         "https://export.arxiv.org/api/query",
@@ -647,8 +655,6 @@ def _arxiv_version_outcome(
         return _provider_unreachable(target, "arXiv")
     remote = entries[0]
     base_identity = _arxiv_base_identity(remote.findtext(f"{atom}id"))
-    if base_identity != identifier.casefold():
-        return _provider_unreachable(target, "arXiv")
     alternate_identities = [
         _arxiv_identity(link.get("href"), "abs")
         for link in remote.findall(f"{atom}link")
@@ -660,6 +666,9 @@ def _arxiv_version_outcome(
     if identity[0] != identifier.casefold():
         return _provider_unreachable(target, "arXiv")
     remote_version = identity[1]
+    # The live API's `<id>` carries the version the query left out (#186).
+    if base_identity not in {identity[0], identity[0] + remote_version}:
+        return _provider_unreachable(target, "arXiv")
     comment = remote.findtext(f"{arxiv}comment")
     withdrawn = _explicit_arxiv_withdrawal(comment)
     pdf_identities = [

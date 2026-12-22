@@ -1128,10 +1128,12 @@ def test_update_notice_arxiv_skips_when_local_version_is_absent(net_vault, monke
     assert seen == []
 
 
+@pytest.mark.parametrize("version", ["0", "v0", "02", "2.0", "v2 (preprint)", "latest"])
 def test_update_notice_arxiv_malformed_local_version_stays_unreachable(
-    net_vault, monkeypatch
+    net_vault, monkeypatch, version
 ):
-    """A present-but-malformed local version is not absent — still an outage."""
+    """A present version that is neither `N` nor `vN` is not absent — still an
+    outage (#186 moved the bare digit out of this case)."""
 
     def fake_text(url, vault_root, params=None, headers=None, timeout=10.0):
         raise AssertionError("no arXiv feed request should be made")
@@ -1151,7 +1153,7 @@ def test_update_notice_arxiv_malformed_local_version_stays_unreachable(
             "id": "preprint",
             "DOI": "10.48550/arxiv.2401.12345",
             "URL": "https://arxiv.org/abs/2401.12345v2",
-            "version": "2",
+            "version": version,
         },
         "2026-08-16",
     )
@@ -1716,6 +1718,47 @@ def test_update_notice_arxiv_version_mismatch_and_match_are_full_rows(
         Result.MATCHED,
         "matched",
     )
+
+
+# arXiv's API names the version in the entry's own `<id>` too, whether or not
+# the query did (read 2026-12-22 for 1706.03762 and cs/9901001).
+ARXIV_LIVE_FEED = ARXIV_FEED.replace(
+    "<id>http://arxiv.org/abs/2401.12345</id>",
+    "<id>http://arxiv.org/abs/2401.12345v2</id>",
+)
+
+
+@pytest.mark.parametrize(
+    "feed", [ARXIV_FEED, ARXIV_LIVE_FEED], ids=["bare-id", "versioned-id"]
+)
+@pytest.mark.parametrize(
+    ("version", "result", "reason"),
+    [
+        ("2", Result.MATCHED, "matched"),
+        ("v2", Result.MATCHED, "matched"),
+        (" 2 ", Result.MATCHED, "matched"),
+        ("1", Result.UNMATCHED, "mismatch — arXiv version differs"),
+        ("v1", Result.UNMATCHED, "mismatch — arXiv version differs"),
+        ("12", Result.UNMATCHED, "mismatch — arXiv version differs"),
+    ],
+)
+def test_update_notice_arxiv_reads_a_bare_digit_as_the_same_version(
+    net_vault, monkeypatch, feed, version, result, reason
+):
+    """BBT and DataCite write `N`, arXiv writes `vN`: one version (#186)."""
+    entry = dict(_ARXIV_ENTRY, version=version)
+    outcome = _arxiv(monkeypatch, net_vault, 200, feed, entry=entry)
+    assert (outcome.result, outcome.reason) == (result, reason)
+
+
+def test_update_notice_arxiv_id_version_must_agree_with_the_page_link(
+    net_vault, monkeypatch
+):
+    """An `<id>` naming another version than the page link is a feed that
+    contradicts itself: no version is established from it."""
+    feed = ARXIV_LIVE_FEED.replace("2401.12345v2</id>", "2401.12345v3</id>")
+    outcome = _arxiv(monkeypatch, net_vault, 200, feed)
+    assert outcome.result is Result.UNREACHABLE
 
 
 def test_update_notice_arxiv_link_filters_need_both_rel_and_type(
