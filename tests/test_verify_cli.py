@@ -9230,7 +9230,7 @@ def _verify_verb(vault, surface, *args):
     )
 
 
-def _open_finding(vault, check):
+def _the_open_finding(vault, check):
     (finding,) = [f for f in inbox.open_entries(vault) if f.check == check]
     return finding
 
@@ -9258,7 +9258,7 @@ def test_a_bypassed_log_rewrite_holds_publish_until_it_is_acknowledged(
     assert rewritten[:7] in row
     inbox.append_ack(
         net_vault,
-        _open_finding(net_vault, "append-only").id,
+        _the_open_finding(net_vault, "append-only").id,
         "manual — accepted",
         "human:eran",
     )
@@ -9304,7 +9304,7 @@ def test_a_mutated_claim_is_reported_and_closes_nothing(net_vault, capsys):
         ]
         assert len(rows) == 1
         assert rows[0].startswith("UNMATCHED claim-immutability")
-    assert _open_finding(net_vault, "claim-immutability")
+    assert _the_open_finding(net_vault, "claim-immutability")
 
 
 def test_the_tools_own_appends_raise_no_append_only_row(net_vault):

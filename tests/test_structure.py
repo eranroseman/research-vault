@@ -485,7 +485,7 @@ def test_every_walker_in_the_package_uses_the_one_predicate():
 # Functions that read a snapshot's or a revision's whole path set and keep the
 # dot-paths and litter in it, keyed as `_NOT_NOTE_WALKS` is; each says why.
 _UNFILTERED_SNAPSHOT_READS = {
-    "compiled.py::_names_operation": "filters through `is_record_file`, which calls the predicate",
+    "compiled.py::vouches": "asks only whether the base is the empty tree",
     "verify.py::_compiled_layer": "asks only whether the tree is worth materialising for the lint",
     "verify.py::_on_live_queue": "rebuilds the candidate it was given, with one file replaced",
     "verify.py::_tracked_texts": "every tracked path under fulltext/ is licensed text, a dot-named one too",
