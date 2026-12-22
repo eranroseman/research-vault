@@ -1180,6 +1180,8 @@ def test_titles_match_their_plain_form(field, plain):
         "DOI: 10.1/X1",
         "https://doi.org/10.1/x1",
         "http://dx.doi.org/10.1/x1",
+        "https://www.doi.org/10.1/x1",
+        "doi.org/10.1/x1",
     ],
 )
 def test_dois_match_however_written(doi):
@@ -1196,6 +1198,57 @@ def test_a_doi_with_an_escaped_underscore_is_read_and_a_non_doi_is_reported():
     assert [record["doi"] for record in records] == ["10.1007/978-1_2", None]
     assert records[0]["unread"] is None
     assert records[1]["unread"] == "b: unreadable doi"
+
+
+def test_a_doi_s_latex_characters_are_decoded_or_the_doi_is_reported():
+    """Issue #414: a command left in would be written as part of a wrong DOI."""
+    escaped = "10.1002/(SICI)1{\\textless}2::AID3\\textgreater 3.0\\textunderscore{}X"
+    records, _ = wrapper.read_bib(
+        f"@article{{a, doi = {{{escaped}}}}}\n"
+        "@article{b, title = {B}, doi = {10.1/x\\textbar y}}"
+    )
+    assert records[0]["doi"] == "10.1002/(sici)1<2::aid3>3.0_x"
+    assert (records[1]["doi"], records[1]["unread"]) == (None, "b: unreadable doi")
+
+
+def test_a_subtitle_is_part_of_the_title():
+    """Issue #414: the short title alone would exclude another work, so an
+    unreadable subtitle costs the entry its title line."""
+    records, skipped = wrapper.read_bib(
+        "@article{a, title = {Swipe}, subtitle = {A {S}tudy}}\n"
+        "@article{b, title = {Tap}, subtitle = {}}\n"
+        "@article{c, title = {Type}, subtitle = macro}\n"
+        "@article{d, title = {Type}, subtitle = macro, doi = {10.1/d}}\n"
+    )
+    assert [r["title"] for r in records] == ["Swipe: A Study", "Tap", None]
+    assert records[2]["unread"] == "d: unreadable title"
+    assert skipped == ["c: unreadable title"]
+
+
+def test_free_text_that_reads_like_a_field_does_not_cost_the_entry_before_it():
+    """Issue #414: BibTeX allows text between entries."""
+    records, skipped = wrapper.read_bib(
+        "@article{a, title = {A} }\nnote = foo\n@article{b, title = {B}}\n"
+    )
+    assert skipped == []
+    assert [record["title"] for record in records] == ["A", "B"]
+
+
+def test_a_long_whitespace_run_after_the_brace_is_read_in_linear_time():
+    """Issue #414. In a process of its own, which a timeout can stop."""
+    code = (
+        f"import sys; sys.path.insert(0, {str(Path(wrapper.__file__).parent)!r}); "
+        "import litsearch; "
+        "print(litsearch.read_bib('@article{' + ' ' * 5000))"
+    )
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", code],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=30,
+    )
+    assert result.stdout == "([], ['line 1: unbalanced or malformed'])\n"
 
 
 def test_comment_preamble_and_string_yield_no_records():
@@ -1336,6 +1389,8 @@ def test_malformed_entries_are_reported_and_the_rest_is_read(seed):
         ('@misc{k, title = "No end, year = {2020}}', "k: unbalanced or malformed"),
         ("@misc{k, title = {A}, year = 2020", "k: unbalanced or malformed"),
         ("@misc{k, title = {A}}, doi = {10.1/x}}", "k: unbalanced or malformed"),
+        ("@misc{k, title = {A}},\n doi = {10.1/x}}", "k: unbalanced or malformed"),
+        ("@misc{k, title = {A}} doi = {10.1/x}}", "k: unbalanced or malformed"),
         ("@misc{k, year = 2020}", "k: no DOI and no title"),
         ("@misc{title = {{}}}", "line 2: no DOI and no title"),
     ],

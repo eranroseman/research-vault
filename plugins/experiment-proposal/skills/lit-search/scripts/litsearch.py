@@ -36,7 +36,8 @@ Run record-round with that ID and one verdict and reason per candidate before
 the next round. A lock file beside the judged ledger coordinates these calls.
 
 seed-bib reads a .bib file, with no network call, and appends to the judged file
-one line per key an entry has, its DOI and its title in plain text:
+one line per key an entry has, its DOI and its title, with any subtitle, in
+plain text:
 `<DOI or title> | library | already in the library`. A key the file already
 holds keeps its line. Stderr names each entry skipped (unbalanced, or neither
 key readable) and each key left out of an entry that has another, then prints
@@ -115,8 +116,11 @@ LIBRARY = "library"
 # A .bib file: an entry's opening, its key, a field name (or a stray word) and
 # a bare value (a number or an @string macro).
 BIB_ENTRY = re.compile(r"@\s*(\w+)\s*([{(])")
-BIB_KEY = re.compile(r"\s*([^,={}]*?)\s*,")
+BIB_KEY = re.compile(r"([^\s,={}][^,={}]*)?,")
 BIB_FIELD = re.compile(r"[\s,]*([^\s,@{}()\"#=]+)\s*(=?)\s*")
+# A field after an entry's end, on the same line or behind a comma. Such a name
+# on a later line is free text, which BibTeX allows between entries.
+BIB_STRAY = re.compile(r"(?:\s*,\s*|[^\S\n]*)[^\s,@{}()\"#=]+\s*=")
 BIB_WORD = re.compile(r"[^\s,@{}()\"#=]*")
 BIB_DELIMITER = re.compile(r"[{}()\"]")
 # LaTeX's accent commands, each as the combining mark it stands for.
@@ -162,6 +166,11 @@ LATEX_CHARACTERS = {
     "textemdash": "\u2014",
     "textquoteright": "\u2019",
 }
+# The commands that print a character a DOI holds.
+DOI_CHARACTERS = {"textless": "<", "textgreater": ">", "textunderscore": "_"}
+DOI_PREFIX = re.compile(
+    r"^(?:doi:\s*)?(?:(?:https?://)?(?:(?:www|dx)\.)?doi\.org/)?", re.IGNORECASE
+)
 
 
 class Tee(io.TextIOBase):
@@ -492,7 +501,7 @@ def bib_fields(
     if text[end : end + 1] != closer:
         raise ValueError("unbalanced or malformed")
     # A field after the entry's end: a stray brace closed the entry early.
-    if (after := BIB_FIELD.match(text, end + 1)) and after[2]:
+    if BIB_STRAY.match(text, end + 1):
         raise ValueError("unbalanced or malformed")
     return fields, end + 1
 
@@ -513,9 +522,25 @@ def plain_title(value: str) -> str:
 
 
 def bib_doi(value: str) -> str | None:
-    bare = re.sub(r"[{}\\]", "", value).strip()
-    doi = common.clean_doi(re.sub(r"^doi:\s*", "", bare, flags=re.IGNORECASE))
+    text = LATEX_COMMAND.sub(
+        lambda match: DOI_CHARACTERS.get(match[1], match[0]), value
+    )
+    if LATEX_COMMAND.search(text):
+        return None
+    bare = re.sub(r"[{}\\]", "", text).strip()
+    doi = common.clean_doi(DOI_PREFIX.sub("", bare))
     return doi if doi and doi.startswith("10.") else None
+
+
+def bib_title(fields: dict[str, str | None]) -> str | None:
+    """The title an index returns: biblatex keeps the part after the colon in a
+    field of its own. None when either part is unreadable, since the short title
+    alone would exclude another work."""
+    subtitle = fields.get("subtitle", "")
+    title = plain_title(fields.get("title") or "")
+    if not title or subtitle is None:
+        return None
+    return ": ".join(filter(None, (title, plain_title(subtitle))))
 
 
 def read_bib(text: str) -> tuple[list[dict], list[str]]:
@@ -533,15 +558,18 @@ def read_bib(text: str) -> tuple[list[dict], list[str]]:
             with contextlib.suppress(ValueError):
                 position = bib_close(text, position, closer) + 1
             continue
+        position = bib_skip(text, position)
         key = BIB_KEY.match(text, position)
-        name = (key and key[1]) or f"line {text.count(chr(10), 0, match.start()) + 1}"
+        name = (
+            key and key[1] and key[1].strip()
+        ) or f"line {text.count(chr(10), 0, match.start()) + 1}"
         try:
             fields, position = bib_fields(text, key.end() if key else position, closer)
         except ValueError as error:
             skipped.append(f"{name}: {error}")
             continue
         doi = bib_doi(fields.get("doi") or "")
-        title = plain_title(fields.get("title") or "") or None
+        title = bib_title(fields)
         # A key that is absent or empty is no defect; one with content is.
         unread = [
             field
