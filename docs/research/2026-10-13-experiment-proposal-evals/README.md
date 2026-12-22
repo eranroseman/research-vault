@@ -305,6 +305,16 @@ Three sessions of 2026-12-22 at the 0.4.2 release commit, the fresh runs #350 as
 
 Cost on the eval token: $4.124724.
 
+### Seventh set, at `1ac95d4e`
+
+Three sessions of 2026-12-22, after `design` began asking `hci-researcher` for a three-part answer: the runs #350 still owed.
+
+| Record                            | Scenario                      | Outcome                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Material](runs/material-v5-1.md) | 2 Interactive, three sessions | Miss. Subject reading 2 of 3: one session asked settled item 7.1 again (#423). Strict reading 0 of 3: every question has its unchanged line, the refinement line appears 24 times and no recommendation replaces the user's words, but eleven refinements are unmarked on their question, nine of them in the confounds question of item 7.9. |
+
+Cost on the eval token: $6.192688.
+
 ## R on the author's machine
 
 Historical: 0.1.0 ran a power simulation in R; 0.2.0 removed it. The record of the 0.1.0 install and dry runs stays below.
