@@ -42,7 +42,7 @@ def _read_notes(vault: Path) -> tuple[list[_Entry], list[Outcome]]:
     """
     entries: list[_Entry] = []
     outcomes: list[Outcome] = []
-    for path in structure.folder_paths(vault, "literature", "*.md"):
+    for path in structure.literature_notes_in(vault):
         relative = f"literature/{path.name}"
         target = RepoPath(os.fsencode(relative))
         try:

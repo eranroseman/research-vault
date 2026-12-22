@@ -124,6 +124,26 @@ def folder_paths(vault: Path, folder: str, pattern: str) -> list[Path]:
     ]
 
 
+def literature_notes_in(vault: Path) -> list[Path]:
+    """Every `literature/*.md` a walker reads, in name order.
+
+    `Path.glob` answers a directory it may not list with nothing, the same
+    value as an empty one (#176). This one raises the `OSError`, so a caller
+    cannot take a vault it could not read for a vault with no notes; a vault
+    without the folder has none, and neither has one whose folder is a symlink
+    (#299)."""
+    if not is_real_folder(vault, "literature"):
+        return []
+    try:
+        return sorted(
+            path
+            for path in (vault / "literature").iterdir()
+            if path.name.endswith(".md") and not is_excluded(path, vault)
+        )
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+
+
 def is_fleeting(relative: str) -> bool:
     return relative.startswith("inbox/") and relative != "inbox/review-queue.md"
 

@@ -463,9 +463,9 @@ def cmd_compile(args):
     if args.approved_plan_sha256:
         outcome = compile_mod.apply(args.vault, args.bundle, args.approved_plan_sha256)
         return _print_and_hold(args.vault, [outcome], compile_mod.CHECK)
-    # The parser refused an empty selection already: no keys means --all.
-    keys = list(args.keys) or sorted(captured.captured_set(args.vault))
     try:
+        # The parser refused an empty selection already: no keys means --all.
+        keys = list(args.keys) or sorted(captured.captured_set(args.vault))
         records, rows = compile_mod.select(args.vault, keys)
         worst = _print_and_hold(args.vault, rows, compile_mod.CHECK)
         if not records:

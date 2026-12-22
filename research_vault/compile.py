@@ -90,7 +90,7 @@ def tool_script(vault_root) -> Path:
 
 def _selected_notes(vault: Path, keys):
     wanted = set(keys)
-    for path in structure.folder_paths(vault, "literature", "*.md"):
+    for path in structure.literature_notes_in(vault):
         try:
             # bytes.decode()'s default codec already is utf-8, so this carries
             # no literal codec name a mutation gate could flip with no effect.

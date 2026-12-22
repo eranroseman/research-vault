@@ -285,7 +285,12 @@ def _sources(
     """
     by_key: dict[str, list[tuple[Path, literature_notes.Provenance]]] = {}
     by_name: dict[str, literature_notes.Provenance] = {}
-    for path, provenance in lifecycle._provenances(vault):
+    try:
+        provenances = lifecycle._provenances(vault)
+    except OSError as error:
+        target = RepoPath(b"literature")
+        return {}, [lifecycle.unlisted(CHECK, target, error)]
+    for path, provenance in provenances:
         by_key.setdefault(provenance.citation_key, []).append((path, provenance))
         by_name[path.name] = provenance
     found: dict[str, tuple[Path, literature_notes.Provenance]] = {}

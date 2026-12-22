@@ -154,8 +154,10 @@ def _drift_detail(
 
 
 def _provenances(vault: Path) -> list[tuple[Path, literature_notes.Provenance]]:
+    """Every literature note's provenance tuple. One unreadable note is passed
+    over (the captured set reports it); an unlistable `literature/` raises."""
     found: list[tuple[Path, literature_notes.Provenance]] = []
-    for path in structure.folder_paths(vault, "literature", "*.md"):
+    for path in structure.literature_notes_in(vault):
         try:
             provenance = literature_notes.read_provenance(
                 path.read_text(encoding="utf-8")
@@ -165,6 +167,17 @@ def _provenances(vault: Path) -> list[tuple[Path, literature_notes.Provenance]]:
         if provenance is not None:
             found.append((path, provenance))
     return found
+
+
+def unlisted(check: str, target, error: OSError) -> Outcome:
+    """The row of a verb that could not list `literature/`: which notes stand
+    is unknown, so nothing that turns on them may go on."""
+    return Outcome(
+        check,
+        target,
+        Result.UNREACHABLE,
+        f"outage — literature/ cannot be listed: {error.strerror or error}",
+    )
 
 
 def blocked(check: str, target, error: ZoteroError) -> Outcome:
@@ -196,7 +209,10 @@ def lint_lifecycle(vault_root, client: ZoteroClient, provenances=None) -> list[O
     the id Zotero accepted and records it in every tuple it writes.
     """
     vault = Path(vault_root)
-    pairs = provenances if provenances is not None else _provenances(vault)
+    try:
+        pairs = provenances if provenances is not None else _provenances(vault)
+    except OSError as error:
+        return [unlisted(CHECK, "vault", error)]
     if not pairs:
         # Nothing depends on Zotero yet, so the check does not
         # apply; say so rather than vanish.

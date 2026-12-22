@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -866,6 +867,94 @@ def test_a_re_keyed_note_recording_an_unsafe_key_is_refused_by_identity(
         "re-keyed — ../escape → new2020; run propagate",
     )
     assert sorted(p.name for p in (tmp_vault / "literature").glob("*.md")) == ["odd.md"]
+
+
+@pytest.fixture
+def unlistable_literature(tmp_vault):
+    """`literature/` holds a note, and its directory can be entered and
+    written to but not listed (#176)."""
+    if os.geteuid() == 0:
+        pytest.skip("root lists everything")
+    folder = tmp_vault / "literature"
+    (folder / "old2020.md").write_text(
+        '---\ntype: "literature"\nzotero-server-id: "6LpvURP2E933"\n'
+        'zotero-item-key: "E352DFS8"\nzotero-item-version: 544\n'
+        'citationKey: "old2020"\nattachments:\nfulltext:\n---\n'
+    )
+    mode = folder.stat().st_mode
+    folder.chmod(0o311)
+    yield tmp_vault
+    folder.chmod(mode)
+
+
+_UNLISTED = "outage — literature/ cannot be listed: Permission denied"
+
+
+def test_capture_stops_on_a_literature_directory_it_cannot_list(
+    unlistable_literature, monkeypatch
+):
+    """#176: the empty answer disarmed the re-key refusal and the
+    database-changed guard; now the run ends on one outage and writes nothing."""
+    vault = unlistable_literature
+    fake, client, new = _re_keyed_fake(monkeypatch)
+    _re_key(fake, new)
+    outcomes = capture.capture(vault, client, ["E352DFS8"])
+    assert [(o.target, o.result, o.reason) for o in outcomes if o.check == "capture"][
+        :1
+    ] == [("vault", Result.UNREACHABLE, _UNLISTED)]
+    assert not (vault / "literature" / "new2020.md").exists()
+    assert not [o for o in outcomes if o.target == "E352DFS8"]
+
+
+def test_add_creates_nothing_beside_a_literature_directory_it_cannot_list(
+    unlistable_literature, monkeypatch
+):
+    fake = canned_item(FakeZotero())
+    client = _client(monkeypatch, fake)
+    (row,) = capture.add(
+        unlistable_literature, client, [{"itemType": "journalArticle", "title": "T"}]
+    )
+    assert (row.target, row.result, row.reason) == (
+        "add",
+        Result.UNREACHABLE,
+        _UNLISTED,
+    )
+    assert not [c for c in fake.calls if c[0] == "POST"]
+
+
+def test_every_reader_of_an_unlistable_literature_directory_says_so(
+    unlistable_literature, monkeypatch, capsys
+):
+    """The linter and propagate file the outage; the CSL keep-set and compile
+    refuse rather than read the vault as empty."""
+    import research_vault.__main__ as cli
+    from research_vault import lifecycle, propagate
+
+    vault = unlistable_literature
+    (row,) = lifecycle.lint_lifecycle(vault, _client(monkeypatch, FakeZotero()))
+    assert (row.check, row.target, row.result, row.reason) == (
+        "lifecycle",
+        "vault",
+        Result.UNREACHABLE,
+        _UNLISTED,
+    )
+    found, (refusal,) = propagate._sources(vault, {"old2020": "new2020"})
+    assert found == {}
+    assert (refusal.target, refusal.result, refusal.reason) == (
+        "path-bytes:literature",
+        Result.UNREACHABLE,
+        _UNLISTED,
+    )
+    with pytest.raises(PermissionError):
+        capture._captured_keys(vault)
+    assert cli.main(["compile", "--all", "--vault", str(vault)]) == 2
+    assert capsys.readouterr().err.startswith("compile unavailable: [Errno 13]")
+
+
+def test_a_vault_without_a_literature_directory_has_no_notes(tmp_path):
+    from research_vault import lifecycle
+
+    assert lifecycle._provenances(tmp_path) == []
 
 
 def test_cli_capture_with_neither_keys_nor_all_is_a_usage_error(tmp_vault, capsys):

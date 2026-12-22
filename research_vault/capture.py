@@ -365,9 +365,7 @@ def _captured_keys(vault: Path) -> set[str]:
     `literature/<key>.md` that is still a file, so a note that cannot be read
     or parsed this run keeps its entry. Only a key whose note is gone drops."""
     files = {
-        path.stem
-        for path in structure.folder_paths(vault, "literature", "*.md")
-        if path.is_file()
+        path.stem for path in structure.literature_notes_in(vault) if path.is_file()
     }
     return set(captured.captured_set(vault)) | files
 
@@ -380,7 +378,7 @@ def _every_note(vault: Path) -> tuple[list[str], list[Outcome]]:
     """
     keys: list[str] = []
     outcomes: list[Outcome] = []
-    for path in structure.folder_paths(vault, "literature", "*.md"):
+    for path in structure.literature_notes_in(vault):
         target = RepoPath(os.fsencode(f"literature/{path.name}"))
         try:
             data, _body = frontmatter.parse(path.read_text(encoding="utf-8"))
@@ -451,8 +449,8 @@ def _refused(vault: Path, prior, requested_key: str, existing, new: str | None):
     key would leave a second note beside it, and ``propagate.plan`` refuses to
     rename over an existing file; the propagation task set performs the rename,
     and its own recapture finds the note already at ``<new>.md``.
-    No file is probed here: a directory the process cannot read surfaces in
-    the per-item try, not as a vault-wide exit (residual 2).
+    No file is probed here: `existing` is the whole answer, and `capture()`
+    stops on an outage row before this when `literature/` cannot be listed.
     """
     if prior is None or prior.result is not Result.UNMATCHED:
         return None
@@ -545,7 +543,12 @@ def capture(
         # #188: without the fold the snapshot would carry unfolded names, which
         # the monitor reads as a removed venue on the next run; refuse instead.
         return [lifecycle.blocked(CHECK, "vault", error), *tail()]
-    existing = lifecycle._provenances(vault)
+    try:
+        existing = lifecycle._provenances(vault)
+    except OSError as error:
+        # Not an empty vault: the re-key refusal and the database-changed
+        # guard both read `existing`, so without it neither can stand.
+        return [lifecycle.unlisted(CHECK, "vault", error), *tail()]
     client.server_id = existing[0][1].server_id if existing else info["server_id"]
     all_keys, unrequestable = _every_note(vault) if refresh_all else ([], [])
     requested = list(keys) + all_keys
@@ -879,7 +882,10 @@ def add(
         return [
             lifecycle.blocked(CHECK, "add", error)
         ]  # 412 database-changed, 403 not-admitted, else outage
-    existing = lifecycle._provenances(vault)
+    try:
+        existing = lifecycle._provenances(vault)
+    except OSError as error:
+        return [lifecycle.unlisted(CHECK, "add", error)]
     client.server_id = existing[0][1].server_id if existing else info["server_id"]
     if client.server_id != info["server_id"]:
         return [
