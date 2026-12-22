@@ -220,6 +220,49 @@ def test_an_unknown_runner_is_an_error(tree, capsys):
         ("cd /w && set -o pipefail && grep -o x y", [("cd", "/w")]),
         ("cd /w; if [[ a > b ]]; then ls > c; fi", [("cd", "/w"), ("WRITE", "/w/c")]),
         ("cd /w && curl 'u#f' -o b", [("cd", "/w"), ("WRITE", "/w/b")]),
+        # The output option glued, bundled, long, or behind a wrapper.
+        ("cd /w; curl -o/x/a u", [("cd", "/w"), ("WRITE", "/x/a")]),
+        ("cd /w; curl -sSLoa u", [("cd", "/w"), ("WRITE", "/w/a")]),
+        ("cd /w; timeout 60 curl -sSLo /x/a u", [("cd", "/w"), ("WRITE", "/x/a")]),
+        ("cd /w; env A=1 /bin/wget -qO /x/a u", [("cd", "/w"), ("WRITE", "/x/a")]),
+        ("cd /w; wget -qO/x/a u", [("cd", "/w"), ("WRITE", "/x/a")]),
+        ("cd /w; wget -o /x/log u", [("cd", "/w"), ("WRITE", "/x/log")]),
+        (
+            "cd /w; wget --output-document=/x/a u",
+            [("cd", "/w"), ("WRITE", "/x/a")],
+        ),
+        ("cd /w; sort -o/x/a b", [("cd", "/w"), ("WRITE", "/x/a")]),
+        ("cd /w; wget h/curl -O /x/a", [("cd", "/w"), ("WRITE", "/x/a")]),
+        # Not output files: stdout, an option's value, another option's bundle.
+        ("cd /w; wget -qO- u; curl -o - u", [("cd", "/w")]),
+        ("cd /w; curl -HFoo:1 -bco=1 u; wget -UOmega u", [("cd", "/w")]),
+        ("cd /w; ls | xargs grep -oE x; grep curl -oh y", [("cd", "/w")]),
+        # A subshell's folder, variables and pushd stack end with it.
+        (
+            "cd /w; (cd /r && ls); ls > a",
+            [("cd", "/w"), ("cd", "/r"), ("WRITE", "/w/a")],
+        ),
+        (
+            "cd /r; ((cd /w; ls > b); ls > c)",
+            [("cd", "/r"), ("cd", "/w"), ("WRITE", "/w/b"), ("WRITE", "/r/c")],
+        ),
+        (
+            "cd /w; W=/x; (W=/r; ls); ls > $W/a",
+            [("cd", "/w"), ("WRITE", "/x/a")],
+        ),
+        (
+            "cd /w; case x in x) ls > a;; esac",
+            [("cd", "/w"), ("WRITE", "/w/a")],
+        ),
+        ("pushd /w && ls > a", [("cd", "/w"), ("WRITE", "/w/a")]),
+        (
+            "pushd /w; popd; ls > a",
+            [("cd", "/w"), ("cd", "/r"), ("WRITE", "/r/a")],
+        ),
+        (
+            "cd /w; popd; ls > a",
+            [("cd", "/w"), ("unresolved", "$OLDPWD"), ("unresolved", "a")],
+        ),
     ],
 )
 def test_the_shell_reading(command, expected):

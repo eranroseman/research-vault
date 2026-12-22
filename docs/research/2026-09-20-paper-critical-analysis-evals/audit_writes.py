@@ -13,8 +13,10 @@ own model where the sidecar names none).
 
 Per agent, everything outside the run root:
 
-- ``WRITE``: a Write or Edit ``file_path``, a redirect target, an ``-o`` target;
-- ``cd``: a ``cd`` target;
+- ``WRITE``: a Write or Edit ``file_path``, a redirect target, an ``-o`` target
+  (glued as ``-o/a/b`` too; for ``curl`` and ``wget``, behind a wrapper such as
+  ``timeout`` too, every spelling of the option);
+- ``cd``: a ``cd`` or ``pushd`` target, or the folder ``popd`` returned to;
 - ``ran in``: the working directory of a Bash call that did not open with ``cd``;
 - ``unresolved``: a target holding a variable this script cannot expand.
 
@@ -24,8 +26,10 @@ paths: written by an agent, lying where an agent worked (settle by hand), or
 another session's.
 
 Not seen in a transcript: a file a program names itself (``curl -O``, a script's
-``open()``), ``tee``, ``cp`` and ``mv`` targets, and a redirect inside a quoted
-string such as ``bash -c "..."``. Only the --stamp scan can show those.
+``open()``), the folder ``wget -P`` or ``curl --output-dir`` names, ``tee``, ``cp``
+and ``mv`` targets, a bare name glued to another command's ``-o`` (``sort -oout``),
+an ``-o`` in a command ``find -exec`` runs, and anything inside a quoted string
+such as ``bash -c "..."`` or ``"$(...)"``. Only the --stamp scan can show those.
 
 Exit status: 1 when an agent wrote outside the run root or a transcript could
 not be read, 2 for a usage error, else 0.
@@ -56,6 +60,22 @@ VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 ASSIGNMENT = re.compile(r"^(\w+)=(.*)$", re.DOTALL)
 # Commands whose -o is an option, not an output file.
 OTHER_O = {"egrep", "fgrep", "find", "grep", "ps", "rg", "set", "ssh"}
+# An output option, its target glued on (group 1) or in the next word. The short
+# options before it in a bundle are those that take no value: in ``-HFoo:1`` the
+# ``o`` is part of a header.
+OUTPUT = {
+    "curl": re.compile(
+        r"(?:-[#:0-9aBfgGiIjJklLMnNOpqRsSvVZ]*o|--output(?:=|$))(.*)", re.DOTALL
+    ),
+    "wget": re.compile(
+        r"(?:-[46bcdEFhHkKLmnNpqrSvVx]*[aoO]"
+        r"|--(?:output-document|output-file|append-output)(?:=|$))(.*)",
+        re.DOTALL,
+    ),
+}
+# Any other command's: a glued target must look like a path, for ``-oE`` is a
+# bundle of options in ``xargs grep -oE``.
+OTHER_OUTPUT = re.compile(r"(?:-o(?=$|.*[/$`])|--output(?:=|$))(.*)", re.DOTALL)
 KEYWORDS = {"!", "do", "elif", "else", "if", "then", "time", "until", "while", "{"}
 Seen = tuple[str, str]  # (kind, path)
 
@@ -111,6 +131,7 @@ class Shell:
     def __init__(self, cwd: str) -> None:
         self.cwd: str | None = cwd or None
         self.variables = {"HOME": str(Path.home())}
+        self.pushed: list[str | None] = []  # pushd's stack
         self.seen: list[Seen] = []
 
     def resolve(self, target: str) -> str | None:
@@ -125,6 +146,16 @@ class Shell:
         path = self.resolve(target)
         self.seen.append(("WRITE", path) if path else ("unresolved", target))
 
+    def change_directory(self, name: str, arguments: list[str]) -> None:
+        """``cd``, ``pushd`` or ``popd``."""
+        target = next((w for w in arguments if not w.startswith("-")), "~")
+        if name == "popd":
+            target = (self.pushed.pop() if self.pushed else None) or "$OLDPWD"
+        elif name == "pushd":
+            self.pushed.append(self.cwd)
+        self.cwd = self.resolve(target)
+        self.seen.append(("cd", self.cwd) if self.cwd else ("unresolved", target))
+
     def simple(self, words: list[str]) -> None:
         """One simple command: its assignments, ``cd``, or ``-o`` target."""
         while words and words[0] in KEYWORDS:
@@ -136,23 +167,20 @@ class Shell:
         if not plain:
             return
         name = os.path.basename(plain[0])
-        if name == "cd":
-            target = next((w for w in plain[1:] if not w.startswith("-")), "~")
-            self.cwd = self.resolve(target)
-            self.seen.append(("cd", self.cwd) if self.cwd else ("unresolved", target))
+        if name in {"cd", "pushd", "popd"}:
+            self.change_directory(name, plain[1:])
             return
         if not self.seen and self.cwd:
             self.seen.append(("ran in", self.cwd))
-        for word, following in zip(plain, [*plain[1:], ""], strict=True):
-            if word.startswith("--output="):
-                self.write(word.removeprefix("--output="))
-            elif following and is_output_flag(name, word):
-                self.write(following)
+        for target in output_targets(plain):
+            self.write(target)
 
     def run(self, command: str) -> list[Seen]:
         words: list[str] = []
         redirects: list[str] = []
         pending = ""
+        # What each open subshell restores when it closes.
+        outer: list[tuple[str | None, dict[str, str], list[str | None]]] = []
 
         def finish() -> None:
             self.simple(words)
@@ -170,18 +198,28 @@ class Shell:
                     words.append(text)
             elif ">" not in text and "<" not in text:
                 finish()
+                if text == "(":
+                    outer.append((self.cwd, dict(self.variables), [*self.pushed]))
+                elif text == ")" and outer:  # none open: a case pattern's
+                    self.cwd, self.variables, self.pushed = outer.pop()
             pending = text if kind == "op" else ""
         finish()
         return self.seen
 
 
-def is_output_flag(name: str, word: str) -> bool:
-    """``-o``/``--output``; also curl's bundled ``-sSLo`` and wget's ``-O``."""
-    if name == "curl" and re.fullmatch(r"-[A-Za-z]*o", word):
-        return True
-    if name == "wget":
-        return word in {"-O", "--output-document"}
-    return word in {"-o", "--output"} and name not in OTHER_O
+def output_targets(plain: list[str]) -> Iterator[str]:
+    """Each output option's target in one simple command; ``-`` is stdout."""
+    if os.path.basename(plain[0]) in OTHER_O:
+        return
+    option = OTHER_OUTPUT
+    for word, following in zip(plain, [*plain[1:], ""], strict=True):
+        # From curl or wget on, its own options: a wrapper may stand before it.
+        if option is OTHER_OUTPUT:
+            option = OUTPUT.get(os.path.basename(word), option)
+        if match := option.fullmatch(word):
+            target = match[1] or following
+            if target not in {"", "-"}:
+                yield target
 
 
 def outside(path: str, root: str) -> bool:
