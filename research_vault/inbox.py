@@ -93,7 +93,7 @@ CHECK_IDS = frozenset(
         "dead-link",
         # Every attested change to a literature note's snapshot.
         "capture-monitor",
-        # Component findings capture files from doctor's cold rows.
+        # Component findings, from doctor's cold rows.
         "plugins",
         "bbt-git",
         "advisory",
@@ -103,7 +103,7 @@ CHECK_IDS = frozenset(
         "compiled-layer",
     }
 )
-# The cold-row probe ids capture files as component findings. All
+# The cold-row probe ids capture and verify file as component findings. All
 # five are filed; `advisory` is warn-only and closes no surface.
 COMPONENT_CHECKS = frozenset(
     {"plugins", "bbt-git", "advisory", "compile-tool", "obsidian"}
@@ -787,11 +787,11 @@ def open_entries(vault) -> list[Finding]:
 
 def component_standing(vault, check, target, target_hash) -> bool:
     """Whether a component finding with this check, target and hash already
-    stands — open, or closed by an in-scope acknowledgment (the
-    one predicate capture's skip and verify's replay share). The scope is
+    stands — open, or closed by an in-scope acknowledgment
+    (capture's skip). The scope is
     `scope_id`'s, so a row from any earlier day counts and a changed hash
-    does not. Only an UNMATCHED row stands: capture files nothing else, and a
-    hand-filed UNREACHABLE row must not block the real finding."""
+    does not. Only an UNMATCHED row stands: capture files nothing else, and an
+    UNREACHABLE row verify filed must not block the real finding."""
     wanted = scope_id(check, target, target_hash)
     return any(
         entry.ack_of is None
@@ -800,20 +800,6 @@ def component_standing(vault, check, target, target_hash) -> bool:
         and scope_id(entry.check, entry.target, entry.target_hash) == wanted
         for entry in load(vault)
     )
-
-
-def component_rows(vault) -> list[Finding]:
-    """The open UNMATCHED component findings verify replays as UNMATCHED, one
-    per standing scope (the newest), by the same rule as `component_standing`."""
-    rows: dict[str, Finding] = {}
-    for entry in open_entries(vault):
-        if (
-            entry.check in COMPONENT_CHECKS
-            and entry.result == "UNMATCHED"
-            and entry.target_kind == "identifier"
-        ):
-            rows[scope_id(entry.check, entry.target, entry.target_hash)] = entry
-    return list(rows.values())
 
 
 def summary(vault, as_of: str | None = None) -> dict:

@@ -4,6 +4,7 @@ Scaffolding (`scaffold.py`) creates and commits; this module observes. It
 calls only `scaffold_vault`, `VAULT_DIRS` and `_git` from the other side.
 """
 
+import hashlib
 import json
 import re
 import subprocess
@@ -12,7 +13,8 @@ from importlib import resources
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
-from . import Result, addons, obsidian_plugins, paths, roster, structure
+from . import Result, addons, inbox, obsidian_plugins, paths, roster, structure
+from .outcome import Outcome
 from .scaffold import OBSIDIAN_SEED_RECORD, VAULT_DIRS, _git, scaffold_vault
 from .zotero import LocalApiDisabledError, ZoteroClient, ZoteroError, header
 
@@ -21,13 +23,16 @@ class Probe(NamedTuple):
     """One doctor row, in the Outcome vocabulary (check/result/reason).
 
     `facts` are the per-component failing facts, one entry per component id:
-    hashable, so they never carry an installed version.
+    hashable, so they never carry an installed version. `unread` names the
+    values an UNMATCHED row could not read beside its failures: the row prints
+    the failure, and `component_outcomes` keeps the outage its own row.
     """
 
     check: str
     result: Result
     reason: str
     facts: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    unread: tuple[str, ...] = ()
 
 
 _MACHINE_UNREAD = "machine config unreadable"
@@ -530,7 +535,13 @@ def _plugins_probe(profile: _ProfileFacts | _ProfileHold, vault: Path) -> Probe:
         shown = "; ".join(
             f"{declaration.by_id[addon_id].name} {text}" for addon_id, _f, text in found
         )
-        return Probe("plugins", Result.UNMATCHED, shown, facts=_grouped(found))
+        return Probe(
+            "plugins",
+            Result.UNMATCHED,
+            shown,
+            facts=_grouped(found),
+            unread=tuple(unreachable),
+        )
     if unreachable:
         return Probe("plugins", Result.UNREACHABLE, "; ".join(unreachable))
     return Probe("plugins", Result.MATCHED, "; ".join(notes_out))
@@ -1105,8 +1116,8 @@ def _deny_rules_probe(vault: Path) -> Probe:
     return Probe("deny-rules", Result.UNMATCHED, "; ".join(parts))
 
 
-# The network-free, repair-free probes capture runs after every successful run:
-# the component rows. `tree` repairs, the Zotero rows need
+# The network-free, repair-free probes capture runs after every successful run
+# and verify runs on the worktree: the component rows. `tree` repairs, the Zotero rows need
 # the app; `pyyaml`, `deny-rules`, `machine-config`, `remote` and `backup`
 # are setup facts, not components.
 COMPONENT_PROBES = (
@@ -1137,7 +1148,7 @@ def cold_rows(vault_root) -> list[Probe]:
 
 
 def _guarded(check: str, probe) -> Probe:
-    """One cold row that cannot end the capture that runs it: a probe that
+    """One cold row that cannot end the capture or verify that runs it: a probe that
     raises is that probe's UNMATCHED row, its fact the exception's type alone
     (stable across messages), its message in the reason."""
     try:
@@ -1148,8 +1159,83 @@ def _guarded(check: str, probe) -> Probe:
         # reads literal ids off `Probe(` calls, and this row's id is each
         # guarded probe's own; its result is UNMATCHED, never UNREACHABLE.
         return Probe._make(
-            (check, Result.UNMATCHED, f"{fact}: {error}", ((check, (fact,)),))
+            (check, Result.UNMATCHED, f"{fact}: {error}", ((check, (fact,)),), ())
         )
+
+
+def _line(text: str) -> str:
+    """Text as one UTF-8 line, as a finding's reason must be: an exception's
+    message may hold line breaks, a NUL or a lone surrogate."""
+    joined = " ".join(text.replace("\0", " ").splitlines())
+    return joined.encode("utf-8", "backslashreplace").decode()
+
+
+def _component_outcome(check, target, result, facts, detail) -> Outcome:
+    """One component row, hashed on `facts` alone."""
+    code = "mismatch" if result is Result.UNMATCHED else "outage"
+    text = "\n".join(facts).encode("utf-8", "backslashreplace")
+    return Outcome(
+        check,
+        target,
+        result,
+        _line(f"{code} — {target}: {detail}"),
+        extra={
+            "component": True,
+            "target_hash": hashlib.sha256(text).hexdigest()[:16],
+        },
+    )
+
+
+def component_outcomes(vault_root) -> list[Outcome]:
+    """The cold rows as component rows, the one builder capture files from and
+    verify judges by, so an ack or an open row of either is the other's.
+
+    One UNMATCHED row per failing component under the probe's id, hashed on
+    the failing facts alone. A failing probe with no facts (a malformed
+    `extensions.json` or declaration, a profile hold) is one row whose target
+    is the probe id and whose fact is its reason. A value nobody could read is
+    one UNREACHABLE row, targeted and hashed the same way. MATCHED and SKIPPED
+    probes raise nothing: a machine with no profile has no component fault."""
+    try:
+        probes = cold_rows(vault_root)
+    except Exception as error:
+        # cold_rows guards each probe; this is the read before them. One
+        # stable row, hashed on the exception's type alone.
+        fact = f"cold rows raised {type(error).__name__}"
+        return [
+            _component_outcome(
+                "plugins",
+                "cold-rows",
+                Result.UNMATCHED,
+                (fact,),
+                f"{fact}: {error}",
+            )
+        ]
+    rows: list[Outcome] = []
+    for probe in probes:
+        if probe.check not in inbox.COMPONENT_CHECKS:
+            continue
+        unread = probe.unread
+        if probe.result is Result.UNMATCHED:
+            rows.extend(
+                _component_outcome(
+                    probe.check, component, Result.UNMATCHED, facts, "; ".join(facts)
+                )
+                for component, facts in probe.facts or ((probe.check, (probe.reason,)),)
+            )
+        elif probe.result is Result.UNREACHABLE:
+            unread = (probe.reason,)
+        if unread:
+            rows.append(
+                _component_outcome(
+                    probe.check,
+                    probe.check,
+                    Result.UNREACHABLE,
+                    unread,
+                    "; ".join(unread),
+                )
+            )
+    return rows
 
 
 def doctor(vault_root, client=None) -> list[Probe]:

@@ -2684,9 +2684,9 @@ def test_a_malformed_queue_refuses_a_component_row_with_the_warning(tmp_vault, c
     )
 
 
-def test_a_non_unmatched_component_row_neither_stands_nor_replays(tmp_vault):
-    """Fix round 1: a hand-filed UNREACHABLE `plugins` row does not block
-    capture's real UNMATCHED filing and is not one of the replayed rows."""
+def test_a_non_unmatched_component_row_does_not_stand(tmp_vault):
+    """An UNREACHABLE `plugins` row, filed by verify or by hand, does not
+    block capture's real UNMATCHED filing."""
     from research_vault import inbox
 
     inbox.append_entry(
@@ -2700,7 +2700,6 @@ def test_a_non_unmatched_component_row_neither_stands_nor_replays(tmp_vault):
     assert not inbox.component_standing(
         tmp_vault, "plugins", "zoplicate@chenglongma.com", "abcdef0123456789"
     )
-    assert inbox.component_rows(tmp_vault) == []
 
 
 def test_capture_files_the_real_cold_rows_once(tmp_vault, tmp_path, monkeypatch):
@@ -3233,33 +3232,6 @@ def test_a_component_with_two_failing_facts_is_one_row_naming_both(
         row.extra["target_hash"]
         == (hashlib.sha256("\n".join(facts).encode()).hexdigest()[:16])
     )
-
-
-def test_component_rows_keep_one_row_per_target_and_per_hash(tmp_vault):
-    """verify replays one row per standing scope: two targets under one check,
-    or one target under two hashes, are two scopes."""
-    from research_vault import inbox
-
-    for target, target_hash in (
-        ("zoplicate@chenglongma.com", "abcdef0123456789"),
-        ("doi-fix@zotero.org", "abcdef0123456789"),
-        ("doi-fix@zotero.org", "0123456789abcdef"),
-    ):
-        inbox.append_entry(
-            tmp_vault,
-            "advisory",
-            target,
-            Result.UNMATCHED,
-            f"mismatch — {target}: active (excluded on harm grounds)",
-            target_hash=target_hash,
-        )
-    assert sorted(
-        (row.target, row.target_hash) for row in inbox.component_rows(tmp_vault)
-    ) == [
-        ("doi-fix@zotero.org", "0123456789abcdef"),
-        ("doi-fix@zotero.org", "abcdef0123456789"),
-        ("zoplicate@chenglongma.com", "abcdef0123456789"),
-    ]
 
 
 def test_an_aborted_run_runs_no_cold_rows(tmp_vault, monkeypatch):

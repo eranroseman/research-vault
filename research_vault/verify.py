@@ -21,6 +21,7 @@ from . import (
     checks,
     clock,
     compiled,
+    doctor,
     events,
     frontmatter,
     gitstate,
@@ -84,7 +85,7 @@ CLOSING_BY_SURFACE = {
             "dead-link",
             "capture-monitor",
             "compiled-layer",
-            # Open component findings capture filed; `advisory`
+            # Doctor's cold rows, re-run (`_component_rows`); `advisory`
             # is warn-only and closes nothing.
             "plugins",
             "bbt-git",
@@ -1314,6 +1315,17 @@ def _note_files(vault: Path) -> list[Path]:
     ]
 
 
+def _component_rows(repository, snapshots) -> list:
+    """Doctor's cold rows, run afresh on the worktree candidate: a fault
+    fixed at its source clears, an unread value is UNREACHABLE, and a
+    queued row decides nothing. They read the live vault, whose machine.json
+    and tool state git ignores, so the index and HEAD candidates (the commit
+    hook, CI) cannot show them, as with `text-layer`."""
+    if snapshots.candidate_name != "worktree":
+        return []
+    return doctor.component_outcomes(repository)
+
+
 def _plan_state(
     vault_root,
     network=True,
@@ -1430,18 +1442,7 @@ def _plan_state(
     raw = [_vault_relative(outcome, vault) for outcome in raw]
     # Every read of the queue from here on is of verify's own state.
     _seed_live_queue(vault, snapshots)
-    # The open component findings capture filed, replayed with
-    # their stored hash (`_hashed`) from the live queue.
-    raw.extend(
-        checks.Outcome(
-            entry.check,
-            entry.target,
-            Result.UNMATCHED,
-            entry.reason,
-            {"component": True, "target_hash": entry.target_hash},
-        )
-        for entry in inbox.component_rows(vault)
-    )
+    raw.extend(_component_rows(repository, snapshots))
     raw.extend(outcome for outcome, _base, _candidate in history)
     raw, authoritative, hashes = _hashed(
         vault, raw, history, bibliography_universe, snapshots
@@ -1469,8 +1470,8 @@ def _hashed(vault, raw, history, bibliography_universe, snapshots):
 
     A re-check row hashes on its own commit's snapshots, so an ack filed when
     that commit was verified (the hook's index against HEAD) is the same ack;
-    every other row on the run's base and candidate. A replayed component
-    finding carries the hash capture filed it under: its target is an
+    every other row on the run's base and candidate. A component row carries
+    its facts' hash, the one capture files it under: its target is an
     add-on id, which no snapshot hashes."""
     planes = {id(outcome): (base, candidate) for outcome, base, candidate in history}
     authoritative = [
@@ -1625,7 +1626,12 @@ def surface_decision(surface, effective, warning_effective):
         return 1, tuple(blockers)
     if surface == "audit":
         return 0, ()
+    # A machine's component outage holds only where component checks close:
+    # publish, never commit, and never through warn-only `advisory`.
     unreachable = [
-        row_line(outcome) for outcome in genuine if outcome.result is Result.UNREACHABLE
+        row_line(outcome)
+        for outcome in genuine
+        if outcome.result is Result.UNREACHABLE
+        and (outcome.check in closing or outcome.extra.get("component") is not True)
     ]
     return (3, tuple(unreachable)) if unreachable else (0, ())

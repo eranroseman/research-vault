@@ -86,7 +86,7 @@ def _hermetic_host(monkeypatch):
 
 
 def _probes(**states):
-    """Real four-field Probe rows: cmd_doctor reads them by field name."""
+    """Real Probe rows: cmd_doctor reads them by field name."""
     return [
         doctor.Probe(
             name,
@@ -424,7 +424,7 @@ def test_doctor_returns_thirteen_tuple_probes_and_repairs_tree(tmp_vault, monkey
     probes = doctor.doctor(vault, client=_ready_client(monkeypatch))
 
     assert [probe.check for probe in probes] == PROBE_NAMES
-    assert all(isinstance(probe, tuple) and len(probe) == 4 for probe in probes)
+    assert all(isinstance(probe, tuple) and len(probe) == 5 for probe in probes)
     assert (vault / "projects").is_dir()
     assert probes[0].result is Result.MATCHED
     by = {p.check: p for p in probes}
@@ -2736,6 +2736,12 @@ def test_a_setting_out_of_reach_does_not_end_the_add_ons_other_settings(tmp_path
         Result.UNMATCHED,
         "DOI Manager extensions.shortdoi.monthly_verify=true (accepted false)",
         facts=((doi, ("extensions.shortdoi.monthly_verify not accepted (false)",)),),
+        unread=(
+            (
+                "DOI Manager: prefs.js line naming "
+                "extensions.shortdoi.autoretrieve unreadable"
+            ),
+        ),
     )
     pmcid = "zotero-pmcid-fetcher@iris-advies.com"
     profile = _profile_with(

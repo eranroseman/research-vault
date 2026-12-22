@@ -23,7 +23,6 @@ from . import (
     doctor,
     frontmatter,
     fulltext,
-    inbox,
     keystore,
     lifecycle,
     lints,
@@ -739,48 +738,14 @@ def capture(
 
 
 def _component_findings(vault: Path) -> list[Outcome]:
-    """Doctor's cold rows after a run that reached its end:
-    one UNMATCHED row per failing component under the probe's id, hashed on
-    the failing facts alone. A failing probe with no facts (a malformed
-    `extensions.json` or declaration, a profile hold) is one row whose target
-    is the probe id and whose fact is its reason."""
-    try:
-        probes = doctor.cold_rows(vault)
-    except Exception as error:
-        # cold_rows guards each probe; this is the read before them. One
-        # stable row, hashed on the exception's type alone.
-        fact = f"cold rows raised {type(error).__name__}"
-        return [
-            Outcome(
-                "plugins",
-                "cold-rows",
-                Result.UNMATCHED,
-                f"mismatch — cold-rows: {fact}: {error}",
-                extra={
-                    "component": True,
-                    "target_hash": hashlib.sha256(fact.encode()).hexdigest()[:16],
-                },
-            )
-        ]
-    rows = []
-    for probe in probes:
-        if (
-            probe.result is not Result.UNMATCHED
-            or probe.check not in inbox.COMPONENT_CHECKS
-        ):
-            continue
-        for component, facts in probe.facts or ((probe.check, (probe.reason,)),):
-            digest = hashlib.sha256("\n".join(facts).encode("utf-8")).hexdigest()[:16]
-            rows.append(
-                Outcome(
-                    probe.check,
-                    component,
-                    Result.UNMATCHED,
-                    f"mismatch — {component}: {'; '.join(facts)}",
-                    extra={"component": True, "target_hash": digest},
-                )
-            )
-    return rows
+    """The failing components after a run that reached its end. Verify re-runs
+    the same rows and files what could not be read (#313, #363), so a capture
+    names the faults alone."""
+    return [
+        row
+        for row in doctor.component_outcomes(vault)
+        if row.result is Result.UNMATCHED
+    ]
 
 
 _SEAL_REMEDY = (
@@ -869,7 +834,7 @@ def _sealed(vault: Path) -> list[Outcome]:
     which seals once its record names the rewrite.
 
     The folded row is hashed on the failing facts alone, each refused
-    path with its current state, as `_component_findings` hashes a
+    path with its current state, as `doctor.component_outcomes` hashes a
     component's, and marked ``standing``: a page left unsealed is filed once
     and skipped while it stands, and a changed page files again."""
     rows = compiled.seal(vault)

@@ -7449,69 +7449,241 @@ def test_a_non_utf8_name_under_fulltext_does_not_crash_verify(net_vault):
     ]
 
 
-def test_open_component_rows_close_publish_until_acknowledged(net_vault):
-    """Verify replays the open component rows with their stored hash;
-    `plugins`, `bbt-git` and `compile-tool` close publish, never commit, and
-    `advisory` closes nothing. An ack closes the row and the replay
-    never re-files it."""
-    _ack_standing_citation_key(net_vault)
+_COMPILE_PLUGIN = "claude-obsidian@agricidaniel-claude-obsidian"
+_COMPILE_PINNED = "32ac5a02c4e0"
+
+
+def _install_compile_tool(sha):
+    registry = Path.home() / ".claude" / "plugins" / "installed_plugins.json"
+    registry.parent.mkdir(parents=True, exist_ok=True)
+    registry.write_text(
+        json.dumps({"plugins": {_COMPILE_PLUGIN: [{"gitCommitSha": sha}]}})
+    )
+
+
+def _component_profile(vault, tmp_path, **kwargs):
+    """A Zotero profile whose declared values hold unless `kwargs` say
+    otherwise, named by the vault's machine.json."""
+    from tests.test_doctor import _profile
+
+    profile = _profile(tmp_path, **kwargs)
+    (vault / ".research-vault" / "machine.json").write_text(
+        json.dumps({"mailto": "eran@example.edu", "zotero_profile": str(profile)})
+    )
+    return profile
+
+
+def _component_run(vault, **kwargs):
+    """(component rows, publish decision, commit decision) of one offline run."""
+    _report, effective, _hashes, warning = verify.verify_state(
+        vault, network=False, **kwargs
+    )
+    return (
+        [
+            (o.result, o.check, o.target)
+            for o in effective
+            if o.check in inbox.COMPONENT_CHECKS
+        ],
+        verify.surface_decision("publish", effective, warning)[0],
+        verify.surface_decision("commit", effective, warning)[0],
+    )
+
+
+def _component_findings(vault):
+    return [
+        f
+        for f in inbox.load(vault)
+        if f.check in inbox.COMPONENT_CHECKS and f.ack_of is None
+    ]
+
+
+def test_component_checks_close_publish_alone_and_advisory_closes_nothing():
+    closing = {"plugins", "bbt-git", "compile-tool", "obsidian"}
     assert inbox.COMPONENT_CHECKS <= inbox.CHECK_IDS
-    closing = {"plugins", "bbt-git", "compile-tool"}
-    assert closing <= verify.CLOSING_BY_SURFACE["publish"]
+    assert closing == inbox.COMPONENT_CHECKS & verify.CLOSING_BY_SURFACE["publish"]
     assert not (inbox.COMPONENT_CHECKS & verify.CLOSING_BY_SURFACE["commit"])
-    assert "advisory" in inbox.COMPONENT_CHECKS
-    assert "advisory" not in verify.CLOSING_CHECKS
-    inbox.append_entry(
-        net_vault,
-        "advisory",
-        "zoplicate@chenglongma.com",
-        Result.UNMATCHED,
-        "mismatch — zoplicate@chenglongma.com: active (excluded on harm grounds)",
-        target_hash="0123456789abcdef",
-    )
-    _report, effective, _hashes, warning = verify.verify_state(net_vault, network=False)
-    (row,) = [o for o in effective if o.check == "advisory"]
-    assert row.extra.get("component") is True
-    assert verify.surface_decision("publish", effective, warning)[0] == 0
-    inbox.append_entry(
-        net_vault,
-        "plugins",
-        "zoplicate@chenglongma.com",
-        Result.UNMATCHED,
-        "mismatch — zoplicate@chenglongma.com: active (excluded on harm grounds)",
-        target_hash="abcdef0123456789",
-    )
-    _report, effective, _hashes, warning = verify.verify_state(net_vault, network=False)
-    (row,) = [o for o in effective if o.check == "plugins"]
-    assert row.extra.get("component") is True
-    assert verify.surface_decision("publish", effective, warning)[0] == 1
-    assert verify.surface_decision("commit", effective, warning)[0] == 0
-    finding = next(f for f in inbox.open_entries(net_vault) if f.check == "plugins")
-    inbox.append_ack(
-        net_vault,
-        finding.id,
-        "manual — accepted until the fetcher is reconfigured",
-        "human:eran",
-    )
-    _report, effective, _hashes, warning = verify.verify_state(net_vault, network=False)
-    assert verify.surface_decision("publish", effective, warning)[0] == 0
-    for check in ("plugins", "advisory"):  # replay never re-files
-        assert (
-            len(
-                [
-                    f
-                    for f in inbox.load(net_vault)
-                    if f.check == check and f.ack_of is None
-                ]
-            )
-            == 1
-        )
+    assert inbox.COMPONENT_CHECKS - closing == {"advisory"}
 
 
-def test_a_hashless_component_row_replays_without_crashing_verify(net_vault):
-    """A component row filed with no hash (the `finding` verb allows it)
-    replays with its hash unchanged, None, so it matches its own open key and
-    verify files nothing new."""
+def test_a_component_fault_fixed_at_its_source_clears_without_an_ack(
+    net_vault,
+):
+    """Verify re-runs the cold rows, so restoring the pin clears the hold; the
+    queued row stays for a person and holds nothing."""
+    _ack_standing_citation_key(net_vault)
+    _install_compile_tool("deadbeef0000")
+    off_pin = (Result.UNMATCHED, "compile-tool", _COMPILE_PLUGIN)
+    assert _component_run(net_vault) == ([off_pin], 1, 0)
+    assert _component_run(net_vault) == ([off_pin], 1, 0)
+    assert len(_component_findings(net_vault)) == 1  # a standing fault files once
+    _install_compile_tool(_COMPILE_PINNED)
+    assert _component_run(net_vault) == ([], 0, 0)
+    assert len(_component_findings(net_vault)) == 1
+
+
+def test_an_acknowledged_component_fact_that_recurs_stays_acknowledged(
+    net_vault,
+):
+    """The hash covers the fact, never the value: the same fact after a fix,
+    even at another wrong commit, re-fires nothing."""
+    _ack_standing_citation_key(net_vault)
+    _install_compile_tool("deadbeef0000")
+    assert _component_run(net_vault)[1] == 1
+    (finding,) = _component_findings(net_vault)
+    inbox.append_ack(net_vault, finding.id, "manual — accepted", "human:eran")
+    assert _component_run(net_vault) == ([], 0, 0)
+    _install_compile_tool(_COMPILE_PINNED)
+    assert _component_run(net_vault) == ([], 0, 0)
+    _install_compile_tool("cafebabe0000")
+    assert _component_run(net_vault) == ([], 0, 0)
+    assert len(_component_findings(net_vault)) == 1
+
+
+def test_verify_and_capture_file_one_component_row_between_them(net_vault, tmp_path):
+    """One builder serves both, so the ack or open row of either is the
+    other's: the target and the facts' hash are the same."""
+    from research_vault import capture
+
+    _ack_standing_citation_key(net_vault)
+    _component_profile(net_vault, tmp_path, doi_retrieve='"long"')
+    (row,) = capture._component_findings(net_vault)
+    inbox.append_entry(
+        net_vault,
+        row.check,
+        row.target,
+        row.result,
+        row.reason,
+        target_hash=row.extra["target_hash"],
+    )
+    assert _component_run(net_vault) == (
+        [(Result.UNMATCHED, "plugins", "zoteroshortdoi@wiernik.org")],
+        1,
+        0,
+    )
+    assert len(_component_findings(net_vault)) == 1
+
+
+def test_an_unread_addon_value_holds_publish_until_it_is_read(net_vault, tmp_path):
+    """An unparseable prefs.js line naming a declared key is UNREACHABLE: exit
+    3 on publish, filed once, no commit effect, gone once the value reads."""
+    _ack_standing_citation_key(net_vault)
+    profile = _component_profile(net_vault, tmp_path)
+    prefs = profile / "prefs.js"
+    good = prefs.read_text()
+    prefs.write_text(must_replace(good, '"none");', '"none";'))
+    unread = (Result.UNREACHABLE, "plugins", "plugins")
+    assert _component_run(net_vault) == ([unread], 3, 0)
+    assert _component_run(net_vault) == ([unread], 3, 0)
+    (finding,) = _component_findings(net_vault)
+    assert (finding.result, finding.reason) == (
+        "UNREACHABLE",
+        (
+            "outage — plugins: DOI Manager: prefs.js line naming "
+            "extensions.shortdoi.autoretrieve unreadable"
+        ),
+    )
+    prefs.write_text(good)
+    assert _component_run(net_vault) == ([], 0, 0)
+
+
+def test_an_acknowledged_failure_does_not_hide_an_unread_value(net_vault, tmp_path):
+    """The plugins row prints a failure before an outage, so both are filed: an
+    ack of the failure alone must not pass the value nobody read."""
+    from tests.test_doctor import _addon
+
+    _ack_standing_citation_key(net_vault)
+    profile = _component_profile(
+        net_vault, tmp_path, addons=[_addon("zoteroshortdoi@wiernik.org", "2.2.0")]
+    )
+    prefs = profile / "prefs.js"
+    prefs.write_text(must_replace(prefs.read_text(), '"none");', '"none";'))
+    missing = (Result.UNMATCHED, "plugins", "better-bibtex@iris-advies.com")
+    unread = (Result.UNREACHABLE, "plugins", "plugins")
+    assert _component_run(net_vault) == ([missing, unread], 1, 0)
+    finding = next(f for f in _component_findings(net_vault) if f.result == "UNMATCHED")
+    inbox.append_ack(net_vault, finding.id, "manual — accepted", "human:eran")
+    assert _component_run(net_vault) == ([unread], 3, 0)
+
+
+@pytest.mark.parametrize("result", [Result.UNMATCHED, Result.UNREACHABLE])
+def test_an_advisory_row_holds_no_surface(net_vault, monkeypatch, result):
+    from research_vault import doctor
+
+    _ack_standing_citation_key(net_vault)
+    monkeypatch.setattr(
+        doctor, "cold_rows", lambda vault: [doctor.Probe("advisory", result, "x")]
+    )
+    assert _component_run(net_vault) == ([(result, "advisory", "advisory")], 0, 0)
+
+
+def test_a_component_probe_message_of_many_lines_does_not_end_verify(
+    net_vault, monkeypatch
+):
+    """An exception's own text reaches the reason, which is one line."""
+    from research_vault import doctor
+
+    def boom(vault):
+        raise ValueError("first\nsecond\0third \udcff")
+
+    _ack_standing_citation_key(net_vault)
+    monkeypatch.setattr(doctor, "cold_rows", boom)
+    assert _component_run(net_vault) == (
+        [(Result.UNMATCHED, "plugins", "cold-rows")],
+        1,
+        0,
+    )
+    (finding,) = _component_findings(net_vault)
+    assert finding.reason.endswith("first second third \\udcff")
+
+
+@pytest.mark.parametrize("candidate", ["index", "HEAD"])
+def test_a_committed_candidate_reads_no_component(net_vault, monkeypatch, candidate):
+    """The commit hook (index) and CI's verify (HEAD) judge committed bytes;
+    the machine's Zotero profile and tools are no part of those."""
+    from research_vault import doctor
+
+    _commit_all(net_vault, "base")
+
+    def boom(vault):
+        raise AssertionError("cold rows ran")
+
+    monkeypatch.setattr(doctor, "cold_rows", boom)
+    monkeypatch.setattr(doctor, "component_outcomes", boom)
+    assert _component_run(net_vault, git_candidate=candidate)[0] == []
+
+
+@pytest.mark.parametrize("machine", [None, '{"mailto": "eran@example.edu"}'])
+def test_a_runner_with_no_profile_and_no_tools_raises_no_component_row(
+    net_vault, machine
+):
+    """A CI runner: machine.json is ignored, so absent, no Zotero profile, no
+    plugin registry, and the seeded `.obsidian/` as committed. Every profile
+    probe is SKIPPED, which files nothing and holds nothing."""
+    from research_vault import doctor, scaffold
+
+    _ack_standing_citation_key(net_vault)
+    path = net_vault / ".research-vault" / "machine.json"
+    path.unlink()
+    if machine is not None:
+        path.write_text(machine)
+    created: list[str] = []
+    scaffold._copy_obsidian_seed(net_vault, created)
+    assert created
+    assert {p.check: p.result for p in doctor.cold_rows(net_vault)} == {
+        "fulltext-sync": Result.SKIPPED,
+        "bbt-git": Result.SKIPPED,
+        "plugins": Result.SKIPPED,
+        "advisory": Result.SKIPPED,
+        "compile-tool": Result.SKIPPED,
+        "obsidian": Result.MATCHED,
+    }
+    assert _component_run(net_vault) == ([], 0, 0)
+    assert _component_findings(net_vault) == []
+
+
+def test_an_open_component_row_is_not_replayed(net_vault):
+    """A queued row, whoever filed it, holds nothing by itself: the cold row
+    decides, and one that is SKIPPED on this machine observed nothing."""
     _ack_standing_citation_key(net_vault)
     inbox.append_entry(
         net_vault,
@@ -7520,28 +7692,8 @@ def test_a_hashless_component_row_replays_without_crashing_verify(net_vault):
         Result.UNMATCHED,
         "mismatch — compile-tool: off pin",
     )
-    _report, effective, _hashes, warning = verify.verify_state(net_vault, network=False)
-    assert verify.surface_decision("publish", effective, warning)[0] == 1
-    assert len([f for f in inbox.load(net_vault) if f.check == "compile-tool"]) == 1
-
-
-def test_a_non_unmatched_component_row_is_not_replayed_or_twinned(net_vault):
-    """Fix round 1: a hand-filed UNREACHABLE `plugins` row is not replayed as
-    UNMATCHED, so verify files no unacknowledgeable same-day twin."""
-    _ack_standing_citation_key(net_vault)
-    inbox.append_entry(
-        net_vault,
-        "plugins",
-        "zoplicate@chenglongma.com",
-        Result.UNREACHABLE,
-        "outage — profile unreadable",
-        target_hash="abcdef0123456789",
-    )
-    _report, effective, _hashes, _warning = verify.verify_state(
-        net_vault, network=False
-    )
-    assert not [o for o in effective if o.check == "plugins"]
-    assert len([f for f in inbox.load(net_vault) if f.check == "plugins"]) == 1
+    assert _component_run(net_vault) == ([], 0, 0)
+    assert len(_component_findings(net_vault)) == 1
 
 
 def test_compiled_layer_closes_commit_and_publish_and_the_seal_verb_runs(

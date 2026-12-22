@@ -215,3 +215,6 @@ def test_setup_vault_says_the_compile_tool_off_pin_or_mode_holds_publish():
     assert "A different commit holds publish" in text
     assert "a mode other than generic holds publish" in text
     assert "doctor's own exit stays non-fatal" in text
+    # Verify re-runs the probe, so either act clears the hold (#313).
+    assert "until the pin is restored or the person acknowledges" in text
+    assert "until the mode is generic again or the finding is acknowledged" in text

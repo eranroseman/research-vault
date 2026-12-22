@@ -397,6 +397,8 @@ Capture runs doctor's cold rows — those with no network and no repair, includi
 
 *Amended 2026-11-27 (Plan D, rulings R39 and R40):* (a) A component row capture files this run sets capture's exit 1 like any record. A row the shared `inbox` function skips, already open or acknowledged, files nothing and sets nothing. (b) **`advisory` is warn-only everywhere.** Capture files its rows, but it joins no closing set. Of Plan D's rows, publish closes on `plugins`, `bbt-git` and `compile-tool`, and Plan E's `obsidian` row (§6.3) closes it too, so §6.4's "open component findings" means those four (`verify.CLOSING_BY_SURFACE`; corrected 2026-12-18). `extensions.json`'s write timing, owed above, is measured in assembly §9's 2026-11-27 amendment: within a second of a change while Zotero runs.
 
+*Amended 2026-12-22 (#313 and #363, rulings R71 and R73):* verify no longer replays the queue's open component rows. On the worktree candidate it re-runs the cold rows (`doctor.component_outcomes`, the builder capture files from too), so a fault fixed at its source clears with no acknowledgment, and an acknowledged fact that recurs stays acknowledged. A value nobody could read is an UNREACHABLE component row, filed by verify, and publish holds on it; an outage beside a failure is a row of its own, so acknowledging the failure does not pass it. The closing set is unchanged: publish closes on `plugins`, `bbt-git`, `compile-tool` and `obsidian`, and a component outage holds no other surface. The index and HEAD candidates (the commit hook, CI) run no cold row, and a machine with no Zotero profile raises none.
+
 ______________________________________________________________________
 
 ## 7. New names
