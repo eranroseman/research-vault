@@ -287,7 +287,12 @@ def _normalize_doi(value) -> str | None:
     doi = value.strip()
     if doi.casefold().startswith("doi:"):
         doi = doi[4:].strip()
-    for prefix in ("https://doi.org/", "http://doi.org/", "http://dx.doi.org/"):
+    for prefix in (
+        "https://doi.org/",
+        "http://doi.org/",
+        "https://dx.doi.org/",
+        "http://dx.doi.org/",
+    ):
         if doi.casefold().startswith(prefix):
             doi = doi[len(prefix) :]
             break

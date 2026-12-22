@@ -1908,6 +1908,8 @@ def _swapped(**fields):
         ({"URL": "http://arxiv.org/abs/2401.12345v3"}, "10.48550/ARXIV.2401.12345"),
         ({"URL": "https://arxiv.org/pdf/2401.12345v3.pdf"}, _ARXIV_DOI),
         ({"URL": "https://arxiv.org/pdf/2401.12345"}, "https://doi.org/" + _ARXIV_DOI),
+        ({"publisher": "arXiv"}, "https://dx.doi.org/" + _ARXIV_DOI),
+        ({"publisher": "arXiv"}, "HTTP://DX.DOI.ORG/" + _ARXIV_DOI),
         ({"URL": "https://www.arxiv.org/html/2401.12345v1"}, _ARXIV_DOI),
         ({"URL": "HTTPS://ArXiv.org/abs/2401.12345/"}, _ARXIV_DOI),
         ({"URL": "https://arxiv.org/abs/cs/9901001v1"}, "10.48550/arXiv.cs/9901001"),
