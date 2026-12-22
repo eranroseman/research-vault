@@ -272,6 +272,17 @@ These runs are of 2026-12-22, after `80120949` gave `design` and `review` fixed 
 
 Cost on the eval token: $24.285339. The Codex sessions are billed to the operator's Codex account.
 
+### Fourth set, at `b1af814d`
+
+Two replays of 2026-12-22, after `b1af814d` narrowed the Extract sentence on sources and scoped checklist item 2.5.
+
+| Record                                        | Scenario                         | Outcome                                                                                                                                                     |
+| --------------------------------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Material fidelity](runs/fidelity-v4-4.md)    | 9 Material fidelity, interactive | Pass, on every check. All 21 statuses matched; 2.5 and 6.2 are settled with entries.                                                                        |
+| [Material agent](runs/material-agent-v4-4.md) | 2 Agent run                      | Miss, on one row. 6.2 stayed weak, but 2.2 got a `pilot settles` entry from the material where the bar wants `provisional` or none. Partial gaps as before. |
+
+Cost on the eval token: $3.606440.
+
 ## R on the author's machine
 
 Historical: 0.1.0 ran a power simulation in R; 0.2.0 removed it. The record of the 0.1.0 install and dry runs stays below.
