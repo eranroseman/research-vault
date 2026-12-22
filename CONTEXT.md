@@ -12,7 +12,7 @@ Trust-first academic research on a personal knowledge vault: every claim traceab
 
 **Evidence layer**: The vault's machine-projected record of captured sources (`literature/`); never free-written.
 
-**Text layer**: The extracted full text of every indexed attachment, one file per attachment at `fulltext/<attachment key>.md`, gitignored and regenerable from Zotero. Obsidian indexes it; git never carries it. Its sha256 is machine-local: two machines indexing one PDF do not produce identical text.
+**Text layer**: The extracted full text of every indexed attachment, one file per attachment at `fulltext/<attachment key>.md`, gitignored and regenerable from Zotero. Obsidian indexes it; git never carries it. Each file carries `managed-sha256`, the hash of the file without that line, so any edit reads as stale. Its sha256 is machine-local: two machines indexing one PDF do not produce identical text.
 
 **Compiled layer**: The adopted compile tool's pages under `wiki/`: one per-source page under `wiki/sources/` and cross-source pages under `wiki/concepts/`. Nothing under `wiki/` passes an evidence gate; it asserts arrangement, not evidence, and is written only by the tool's transaction engine.
 _Avoid_: synthesis layer, synthesis note (the layer moved under `wiki/` and took the tool's page names)
@@ -99,7 +99,7 @@ _Avoid_: "source" for an outlet — that is a **venue**, which is what OpenAlex'
 
 **Review queue**: The append-only findings file (`inbox/review-queue.md`) every warn, hold, and alert writes to.
 
-**Acknowledgment**: A human's standing acceptance of a finding, identified by the derived scope `sha256(check \0 target \0 target content hash)`; for a note-targeted finding the content hash is the note's `managed-sha256`. If the target's body changes, the scope no longer matches and the finding re-fires. Some rows add their reason or another basis to the content hash (`verify._HASH_BASES`), so each such row is acknowledged separately. An ack lets a check stand down; it never erases the finding.
+**Acknowledgment**: A human's standing acceptance of a finding, identified by the derived scope `sha256(check \0 target \0 target content hash)`; for a note-targeted finding the content hash is the literature note's `managed-sha256` (its body hash). If the target's body changes, the scope no longer matches and the finding re-fires. Some rows add their reason or another basis to the content hash (`verify._HASH_BASES`), so each such row is acknowledged separately. An ack lets a check stand down; it never erases the finding.
 
 **Publish gate**: The fail-closed verification boundary every publication crosses.
 

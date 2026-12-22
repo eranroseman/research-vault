@@ -94,18 +94,18 @@ citation key is its name) and the bibliography authority (the capture verb is
 the sole writer of both the literature note's frontmatter and the CSL file),
 which supersede the two suspended decision records that previously held them.
 
-| Spelling                                 | Source or rule                                                                                                                                                                     |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `citationKey`                            | Zotero's own native field name (Zotero 8+), filled by Better BibTeX                                                                                                                |
-| `zotero-server-id`                       | Prefixed to Zotero's own `Zotero-Server-ID` response header; qualifies the item key to one instance                                                                                |
-| `zotero-item-key`                        | Prefixed to Zotero's own item `key`, to disambiguate the frontmatter namespace                                                                                                     |
-| `zotero-item-version`                    | Prefixed to Zotero's own item `version`, to disambiguate the frontmatter namespace                                                                                                 |
-| `zotero-tags`                            | Prefixed to Zotero's own `tags` list, copied exactly as frontmatter writes strings; `tags` is its slug                                                                             |
-| `csl-sha256`                             | sha256 over the note's own `system/bibliography.json` entry as canonical JSON (sorted keys, no whitespace); the entry moves only with its note; csl-sha256 is attested, never held |
-| `compile-input-sha256`                   | sha256 over the text-layer file capture wrote; the compile wrapper's input attestation                                                                                             |
-| `managed-sha256`                         | sha256 over the note body below the frontmatter                                                                                                                                    |
-| `[failed-verification:: <check>/<date>]` | Exact machine-written failure marker                                                                                                                                               |
-| `human:<identity>`                       | Human actor form; §4.5 defines the machine actor                                                                                                                                   |
+| Spelling                                 | Source or rule                                                                                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `citationKey`                            | Zotero's own native field name (Zotero 8+), filled by Better BibTeX                                                                                                                                                 |
+| `zotero-server-id`                       | Prefixed to Zotero's own `Zotero-Server-ID` response header; qualifies the item key to one instance                                                                                                                 |
+| `zotero-item-key`                        | Prefixed to Zotero's own item `key`, to disambiguate the frontmatter namespace                                                                                                                                      |
+| `zotero-item-version`                    | Prefixed to Zotero's own item `version`, to disambiguate the frontmatter namespace                                                                                                                                  |
+| `zotero-tags`                            | Prefixed to Zotero's own `tags` list, copied exactly as frontmatter writes strings; `tags` is its slug                                                                                                              |
+| `csl-sha256`                             | sha256 over the note's own `system/bibliography.json` entry as canonical JSON (sorted keys, no whitespace); the entry moves only with its note; csl-sha256 is attested, never held                                  |
+| `compile-input-sha256`                   | sha256 over the text-layer file capture wrote; the compile wrapper's input attestation                                                                                                                              |
+| `managed-sha256`                         | Capture's self-witness: sha256 over the bytes capture vouches for in the file carrying it. A literature note: the body below the frontmatter. A text-layer file: the whole file minus its own `managed-sha256` line |
+| `[failed-verification:: <check>/<date>]` | Exact machine-written failure marker                                                                                                                                                                                |
+| `human:<identity>`                       | Human actor form; §4.5 defines the machine actor                                                                                                                                                                    |
 
 ### 4.3 Commands and skill names
 
