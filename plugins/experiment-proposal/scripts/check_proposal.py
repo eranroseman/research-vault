@@ -45,7 +45,7 @@ plugin's name for a plugin; an install without the stage gets the update first
 --references bounds the citations in the section --review-section names
 (default "Literature review"): a [n] list by the numbers cited there, any
 other list by each entry's first surname and year; the list's total is a
-stderr line.
+stderr line. A Pandoc citeproc list is read one entry per csl-entry block.
 
 The review header may carry a fifth line, Checker: draft <options>, the
 option set the pass ran, checked as such; an optional ## Judged section
@@ -205,6 +205,33 @@ THEMATIC_BREAK = re.compile(
 BULLET = re.compile(r"^ {0,3}[-*+][ \t]+")
 LIST_ITEM = re.compile(r"^(?:[-*+] |\d+[.)] |\[\d+\] )")
 NUMBERED_ENTRY = re.compile(r"^\[(\d+)\] ")
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+# what follows a tag's name, over any number of lines
+TAG_TAIL = r"""(?=[\s/>])(?:"[^"]*"|'[^']*'|[^<>"'])*>"""
+HTML_TAG = re.compile(rf"(?<!\\)</?[a-z][\w-]*{TAG_TAIL}", re.IGNORECASE)
+BLOCK_TAG_LINE = re.compile(
+    rf"^[ \t]*(?:</?(?:div|table|ul|ol|p|section){TAG_TAIL}[ \t]*)+$",
+    re.IGNORECASE | re.MULTILINE,
+)
+# the edges of a div: an HTML tag, or a line that opens or closes a Pandoc fenced div
+DIV_EDGE = re.compile(
+    rf"(?P<close></div\s*>|^[ \t]*:{{3,}}[ \t]*$)|<div{TAG_TAIL}|^[ \t]*:{{3,}}.*$",
+    re.IGNORECASE | re.MULTILINE,
+)
+CLASS_ATTRIBUTE = re.compile(
+    r"""[\s{]class\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>}]+))""", re.IGNORECASE
+)
+# a citeproc entry's label: an HTML span, or a Pandoc bracketed span
+CSL_LABEL = re.compile(
+    r"""<span\s[^>]*\bcsl-left-margin\b[^>]*>(.*?)</span>"""
+    r"""|\A\s*\[(.*?)\]\{[^{}]*\.csl-left-margin\b[^{}]*\}""",
+    re.DOTALL,
+)
+LABEL_NUMBER = re.compile(r"\W*(\d+)\W*")
+LEADING_NUMBER = re.compile(r"\A\[(\d+)\](?!\()\s*")
+BRACKETED_SPAN = re.compile(r"\[([^\[\]]*)\]\{[^{}]*\}")
+CSL_SPAN = re.compile(r"\[(.*?)\]\{\.csl-[^{}]*\}", re.DOTALL)
+ESCAPE = re.compile(r"\\([^\w\s])")
 CITATION = re.compile(r"\[(\d+(?:\s*[,\u2013-]\s*\d+)*)\]")
 RANGE = re.compile(r"^(\d+)\s*[\u2013-]\s*(\d+)$")
 RANGE_MAX = 200  # `[1-999]` is a typo, not nine hundred entries
@@ -1884,6 +1911,78 @@ def _listed_entries(entry_lines: Sequence[str]) -> list[str]:
     return listed
 
 
+def _without_comments(lines: Sequence[str]) -> str:
+    """The lines as one text, HTML comments dropped and their newlines kept."""
+    return HTML_COMMENT.sub(lambda m: "\n" * m[0].count("\n"), "\n".join(lines))
+
+
+def _is_csl_entry(edge: str) -> bool:
+    """The opening tag or fence of a div has `csl-entry` in its class list."""
+    names = [
+        name
+        for match in CLASS_ATTRIBUTE.finditer(edge)
+        for name in (match[1] or match[2] or match[3] or "").split()
+    ]
+    if edge.lstrip().startswith(":"):
+        names += [token.lstrip(".") for token in edge.strip(": \t{}").split()]
+    return "csl-entry" in names
+
+
+def _citeproc_text(body: str) -> tuple[str, int | None]:
+    """One entry's text on one line, and the offset of its number in `body`
+    (None without one); a numbered entry's text starts `[n] `."""
+    label = CSL_LABEL.search(body)
+    group = label.lastindex or 0 if label else 0
+    number = LABEL_NUMBER.fullmatch(HTML_TAG.sub("", label[group])) if label else None
+    text = body[label.end() :] if label and number else body
+    text = HTML_TAG.sub("", DIV_EDGE.sub(" ", text))
+    text = CSL_SPAN.sub(r"\1", BRACKETED_SPAN.sub(r"\1", text))
+    text = " ".join(ESCAPE.sub(r"\1", text).split())
+    if label and number:
+        return f"[{number[1]}] {text}", label.start(group)
+    if leading := LEADING_NUMBER.match(text):
+        return (
+            f"[{leading[1]}] {text[leading.end() :]}",
+            body.find(f"[{leading[1]}]"),
+        )
+    return text, None
+
+
+def _citeproc_entries(lines: Sequence[str], first: int) -> list[tuple[int, str]] | None:
+    """The entries of a reference list Pandoc's citeproc wrote, one per
+    `csl-entry` div, HTML or fenced, as (line of its label or opening tag,
+    text); None when there is none. `first` is the line number of `lines[0]`.
+
+    An entry ends at its own closing edge, or where the next entry opens."""
+    text = _without_comments(lines)
+    spans: list[tuple[int, int, int]] = []
+    opened: tuple[int, int] | None = None
+    depth = 0
+    for edge in DIV_EDGE.finditer(text):
+        if edge["close"] is None and _is_csl_entry(edge[0]):
+            if opened:
+                spans.append((*opened, edge.start()))
+            opened, depth = edge.span(), 1
+        elif opened:
+            depth += 1 if edge["close"] is None else -1
+            if depth == 0:
+                spans.append((*opened, edge.start()))
+                opened = None
+    if opened:
+        spans.append((*opened, len(text)))
+    entries = []
+    for tag, start, end in spans:
+        entry, offset = _citeproc_text(text[start:end])
+        at = tag if offset is None else start + offset
+        entries.append((first + text.count("\n", 0, at), entry))
+    return entries or None
+
+
+def _block_html(lines: Sequence[str]) -> bool:
+    """A line is only block-level tags; comments and inline tags do not count."""
+    return BLOCK_TAG_LINE.search(_without_comments(lines)) is not None
+
+
 def _citation_text(lines: Sequence[str]) -> str:
     """Mask inline code, keep line offsets and prevent cross-paragraph citations."""
     return "\n".join(_blank(line, INLINE_CODE) if line else "\0" for line in lines)
@@ -2065,12 +2164,27 @@ def check_draft(
         )
     else:
         start, end = block(references_index)
-        entry_lines = [clean(lines[n - 1]) for n in range(start + 1, end + 1)]
-        listed = _listed_entries(entry_lines)
+        numbered = [(n, clean(lines[n - 1])) for n in range(start + 1, end + 1)]
+        entry_lines = [text for _, text in numbered]
+        if citeproc := _citeproc_entries(entry_lines, start + 1):
+            numbered = citeproc
+            listed = [text for _, text in citeproc]
+        else:
+            listed = _listed_entries(entry_lines)
+        unreadable = not listed and _block_html(entry_lines)
         entries = listed or [
             para for para in "\n".join(entry_lines).split("\n\n") if para.strip()
         ]
-        print(f"references: {len(entries)} entries in the list", file=sys.stderr)
+        if unreadable:
+            add(
+                start,
+                "references: the list holds HTML blocks the checker cannot read as entries; "
+                "write one entry per paragraph or [n] line, or keep citeproc's csl-entry blocks",
+                "references-unreadable",
+                "5.1",
+            )
+        else:
+            print(f"references: {len(entries)} entries in the list", file=sys.stderr)
         review_index = find(review_section)
         if review_index is None:
             add(
@@ -2079,14 +2193,11 @@ def check_draft(
                 "references-section",
                 "5.1",
             )
-        else:
+        elif not unreadable:
             r_start, r_end = block(review_index)
             section_lines = [clean(line) for line in lines[r_start:r_end]]
             if listed and all(NUMBERED_ENTRY.match(line) for line in listed):
-                _repeated_labels(
-                    add,
-                    [(n, clean(lines[n - 1])) for n in range(start + 1, end + 1)],
-                )
+                _repeated_labels(add, numbered)
                 cited = _count_numbered(add, body_lines, listed, section_lines)
             else:
                 cited = _count_author_year(entries, " ".join(section_lines), body)

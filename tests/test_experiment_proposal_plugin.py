@@ -919,6 +919,16 @@ def test_lit_search_names_the_wrapper_the_judged_file_the_indexes_and_the_target
     assert waits == {1: True, 2: False, 3: True, 4: False}
 
 
+def test_readme_states_how_a_citeproc_or_unreadable_html_list_is_counted():
+    """Issue #407: the citeproc shape and the defect for a list with no count."""
+    text = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for sentence in (
+        "A list written by Pandoc's citeproc is counted one entry per `csl-entry` block, HTML or fenced.",
+        "An HTML list the checker cannot read is the defect `references-unreadable`, with no count.",
+    ):
+        assert sentence in text
+
+
 def test_readme_states_the_lens_the_mechanics_the_prerequisites_and_the_vendored_facts():
     text = (PLUGIN / "README.md").read_text(encoding="utf-8")
     assert "claude plugin marketplace add eranroseman/research-vault" in text

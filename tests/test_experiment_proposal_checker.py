@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -2901,6 +2902,289 @@ def test_a_long_citation_range_is_capped():
     assert checker.cited_numbers("[1-999]") == set(range(1, 202))
 
 
+def _run_draft(tmp_path, text: str, *options: str) -> subprocess.CompletedProcess[str]:
+    path = tmp_path / "draft.md"
+    path.write_text(text, encoding="utf-8", newline="")
+    return run("draft", str(path), *(options or ("--references", "5-5")))
+
+
+def _reference_rules(result: subprocess.CompletedProcess[str]) -> list[str]:
+    """The rules a run broke in reference order, less the mechanics a stub lacks."""
+    rules = [m["rule"] for m in map(SUFFIX.search, result.stdout.splitlines()) if m]
+    return [rule for rule in rules if rule.startswith(("reference", "citation"))]
+
+
+def _reference_stub(references: str, cites: str = "Text [1].") -> str:
+    return f"## Literature review\n\n{cites}\n\n## References\n\n{references}\n"
+
+
+def _citeproc_draft(
+    n: int,
+    *,
+    numeric: bool = True,
+    fenced: bool = False,
+    escaped: bool = False,
+    wrap_at: Sequence[int] = (),
+    cite: str = "",
+) -> str:
+    """A draft whose reference list has the shape Pandoc 3.5's citeproc writes:
+    HTML divs (`-t gfm`) or, with `fenced`, fenced divs around bracketed spans
+    (`-t markdown-citations`, `-t commonmark_x`)."""
+    blocks = []
+    for k in range(1, n + 1):
+        label = rf"\[{k}\]" if escaped or fenced else f"[{k}]"
+        author = f"Author {k} 2020." if numeric else f"Writer{k}, Ann. {2000 + k}."
+        wrap = "\n3. " if k in wrap_at else " "
+        entry = (
+            f"{author}\nA title of work {k}. *Venue*.{wrap}1, 2 (Jan. 2020), 1–9.\n"
+            f"[https://doi.org/10.1/x{k}](https://doi.org/10.1/x{k})."
+        )
+        if fenced:
+            if numeric:
+                entry = f"[{label} ]{{.csl-left-margin}}[{entry}]{{.csl-right-inline}}"
+            blocks.append(f"::: {{#ref-a{k} .csl-entry}}\n{entry}\n:::")
+        else:
+            if numeric:
+                entry = (
+                    f'<span class="csl-left-margin">{label}\n'
+                    f'</span><span class="csl-right-inline">{entry}</span>'
+                )
+            blocks.append(f'<div id="ref-a{k}" class="csl-entry">\n\n{entry}\n\n</div>')
+    listed = "\n\n".join(blocks)
+    references = (
+        f"::::: {{#refs .references .csl-bib-body}}\n{listed}\n:::::"
+        if fenced
+        else f'<div id="refs" class="references csl-bib-body">\n\n{listed}\n\n</div>'
+    )
+    cites = ", ".join(
+        f"[{k}]" if numeric else f"Writer{k} ({2000 + k})" for k in range(1, n + 1)
+    )
+    return _reference_stub(references, f"Prior work: {cites}{cite}.")
+
+
+@pytest.mark.parametrize("escaped", [False, True])
+def test_a_citeproc_list_counts_one_entry_per_csl_entry(tmp_path, escaped):
+    """Issue #407: the five-entry block printed 17 entries."""
+    result = _run_draft(tmp_path, _citeproc_draft(5, escaped=escaped))
+    assert "references: 5 entries in the list" in result.stderr
+    assert "cites 5 of the list's 5 entries" in result.stderr
+    assert _reference_rules(result) == []
+
+
+def test_wrapped_lines_inside_a_citeproc_entry_do_not_change_the_count(tmp_path):
+    """Issue #407: 16 of 128 entries wrapped onto a line starting `3. `, and
+    the checker printed 16."""
+    draft = _citeproc_draft(128, wrap_at=range(3, 128, 8))
+    assert draft.count("\n3. ") == 16
+    result = _run_draft(tmp_path, draft, "--references", "0-200")
+    assert "references: 128 entries in the list" in result.stderr
+
+
+def test_a_numbered_citeproc_list_cross_checks_like_plain_n_lines(tmp_path):
+    """Issue #407: the same defects and notes as the list written `[n] ...`,
+    a repeated label at the second entry's label line."""
+    cite = ", [9999], [5-3]"
+    draft = _citeproc_draft(6, cite=cite).replace("[4], ", "", 1)
+    draft = draft.replace(">[6]\n", ">[2]\n")
+    plain = _reference_stub(
+        "\n".join(f"[{k}] Author {k} 2020. A title." for k in (1, 2, 3, 4, 5, 2)),
+        f"Prior work: [1], [2], [3], [5], [6]{cite}.",
+    )
+    result, expected = _run_draft(tmp_path, draft), _run_draft(tmp_path, plain)
+    assert "references: [9999] is cited but has no entry in the list" in result.stdout
+    assert "references: entry [4] is not cited" in result.stderr
+
+    def messages(run_result):
+        return [line.split(":", 2)[2] for line in run_result.stdout.splitlines()]
+
+    assert messages(result) == messages(expected)
+    assert result.stderr == expected.stderr
+    label = [
+        n for n, line in enumerate(draft.splitlines(), 1) if line.endswith(">[2]")
+    ][1]
+    assert (
+        f"{tmp_path / 'draft.md'}:{label}: references: [2] labels more than one entry [reference-label; item 3.3]"
+        in result.stdout.splitlines()
+    )
+
+
+def test_an_author_date_citeproc_list_is_counted_by_surname_and_year(tmp_path):
+    """Issue #407: counted per entry, with no note about an HTML tag."""
+    draft = _citeproc_draft(5, numeric=False).replace("Writer5 (2005)", "others", 1)
+    result = _run_draft(tmp_path, draft, "--references", "4-4")
+    assert "references: 5 entries in the list" in result.stderr
+    assert "cites 4 of the list's 5 entries" in result.stderr
+    assert "references: entry Writer5 (2005) is not cited" in result.stderr
+    assert "<" not in result.stderr
+    assert _reference_rules(result) == []
+
+
+@pytest.mark.parametrize("numeric", [True, False])
+def test_the_refs_div_may_open_over_two_lines(tmp_path, numeric):
+    """Issue #407: Pandoc wraps the tag before `entry-spacing`."""
+    draft = _citeproc_draft(5, numeric=numeric)
+    wrapped = mutate(
+        draft, 'csl-bib-body">', 'csl-bib-body hanging-indent"\nentry-spacing="0">'
+    )
+    assert _run_draft(tmp_path, wrapped).stderr == _run_draft(tmp_path, draft).stderr
+
+
+@pytest.mark.parametrize("numeric", [True, False])
+@pytest.mark.parametrize("n", [2, 5])
+def test_the_fenced_form_counts_the_same(tmp_path, n, numeric):
+    """Issue #407: `-t markdown-citations` and `-t commonmark_x` write fenced
+    divs whose label and text are bracketed spans."""
+    fenced = _citeproc_draft(n, numeric=numeric, fenced=True)
+    html = _citeproc_draft(n, numeric=numeric, escaped=True)
+    result = _run_draft(tmp_path, fenced)
+    assert f"references: {n} entries in the list" in result.stderr
+    assert f"cites {n} of the list's {n} entries" in result.stderr
+    assert result.stderr == _run_draft(tmp_path, html).stderr
+
+    def entries(draft):
+        lines = [checker.clean(line) for line in draft.splitlines()]
+        return [text for _, text in checker._citeproc_entries(lines, 1)]
+
+    assert entries(fenced) == entries(html)
+    if numeric:
+        assert [text.split(" ")[0] for text in entries(fenced)] == [
+            f"[{k}]" for k in range(1, n + 1)
+        ]
+
+
+@pytest.mark.parametrize(
+    ("ending", "tag"),
+    [
+        ("\r\n", 'class="csl-entry"'),
+        ("\n", 'class="hanging csl-entry"'),
+        ("\n", "class='csl-entry'"),
+    ],
+)
+def test_citeproc_entries_survive_crlf_and_other_class_lists(tmp_path, ending, tag):
+    """Issue #407: line endings and the way the class list is written do not
+    change the reading."""
+    draft = _citeproc_draft(5).replace('class="csl-entry"', tag)
+    result = _run_draft(tmp_path, draft.replace("\n", ending))
+    assert "references: 5 entries in the list" in result.stderr
+    assert _reference_rules(result) == []
+
+
+@pytest.mark.parametrize(
+    ("block", "expected"),
+    [
+        # a style that labels its entries `1.`
+        (
+            '<div class="csl-entry">\n\n<span class="csl-left-margin">1.\n</span><span class="csl-right-inline">Ann 2020.</span>\n\n</div>',
+            [(9, "[1] Ann 2020.")],
+        ),
+        # no margin span: a leading `[n]`
+        ('<div class="csl-entry">\n\n[7] Ann 2020.\n\n</div>', [(9, "[7] Ann 2020.")]),
+        # a nested div does not end its entry
+        (
+            '<div class="csl-entry">\nAnn 2020.\n<div class="csl-block">\nNote.\n</div>\nEnd.\n</div>\n<div class="csl-entry">\nBob 2021.\n</div>',
+            [(7, "Ann 2020. Note. End."), (14, "Bob 2021.")],
+        ),
+        # an entry left open ends where the next one starts
+        (
+            '<div class="csl-entry">\nAnn 2020.\n<div class="csl-entry">\nBob 2021.\n</div>',
+            [(7, "Ann 2020."), (9, "Bob 2021.")],
+        ),
+        # an entry in a comment is not in the list
+        (
+            '<!--\n<div class="csl-entry">\nAnn 2020.\n</div>\n-->\n<div class="csl-entry">\nBob 2021.\n</div>',
+            [(12, "Bob 2021.")],
+        ),
+        # small capitals and an escape inside an entry; an autolink is no tag
+        (
+            "::: {#ref-x .csl-entry}\n[Ann]{.smallcaps}, B. 2020. R\\&D. <https://doi.org/10.1/x>.\n:::",
+            [(7, "Ann, B. 2020. R&D. <https://doi.org/10.1/x>.")],
+        ),
+        # another class or an id that only contains the name
+        ('<div id="csl-entry" class="csl-entry-x">\nAnn 2020.\n</div>', None),
+        ("::: {#csl-entry .csl-entry-x}\nAnn 2020.\n:::", None),
+    ],
+)
+def test_a_citeproc_entry_gives_its_line_and_its_text(block, expected):
+    """Issue #407: the label's line, or the opening tag's when there is none."""
+    assert checker._citeproc_entries(block.splitlines(), 7) == expected
+
+
+@pytest.mark.parametrize(
+    "references",
+    [
+        "<table>\n<tr><td>Author 2020</td></tr>\n</table>",
+        "<ol>\n<li>Author 2020</li>\n</ol>",
+        '<div id="refs" class="references"\nentry-spacing="0">\n\nAuthor 2020.\n\n</div>',
+    ],
+)
+def test_block_html_with_no_recognisable_entries_is_one_defect_and_no_count(
+    tmp_path, references
+):
+    """Issue #407: a list the checker cannot read is a defect, not a number."""
+    draft = _reference_stub(references)
+    result = _run_draft(tmp_path, draft)
+    assert result.returncode == 1
+    assert _reference_rules(result) == ["references-unreadable"]
+    line = draft.splitlines().index("## References") + 1
+    assert (
+        f"{tmp_path / 'draft.md'}:{line}: references: the list holds HTML blocks the checker cannot read as entries; "
+        "write one entry per paragraph or [n] line, or keep citeproc's csl-entry blocks "
+        "[references-unreadable; item 5.1]" in result.stdout.splitlines()
+    )
+    assert "entries" not in result.stderr
+    assert "is not cited" not in result.stderr
+    listed = json.loads(run("--json", "draft", str(tmp_path / "draft.md")).stdout)
+    assert ("references-unreadable", "5.1", line) in [
+        (d["rule"], d["item"], d["line"]) for d in listed
+    ]
+
+
+@pytest.mark.parametrize(
+    ("references", "cites", "notes"),
+    [
+        (
+            '<a id="a"></a>Fitts, P. 1954. <i>Info</i>.\n\nCard, S. 1978. <span>Mouse</span>.',
+            "Card (1978).",
+            (2, 1, ['entry <a id="a"></a>Fitts (1954) is not cited']),
+        ),
+        (
+            "<!-- from the .bib\n<div>\n-->\n\nFitts, P. 1954. Info.\n\nCard, S. 1978. Mouse.",
+            "Fitts (1954); Card (1978).",
+            (
+                3,
+                2,
+                ["entry without a surname and year: \n<!-- from the .bib\n<div>\n-->"],
+            ),
+        ),
+        (
+            "<div>\n\n- Fitts, P. 1954. Info.\n- Card, S. 1978. Mouse.\n\n</div>",
+            "Fitts (1954).",
+            (2, 1, ["entry Card (1978) is not cited"]),
+        ),
+        (
+            "<div>\n\n[1] Fitts, P. 1954. Info.\n[2] Card, S. 1978. Mouse.\n\n</div>",
+            "Text [1].",
+            (2, 1, ["entry [2] is not cited"]),
+        ),
+    ],
+)
+def test_inline_tags_comments_and_lists_inside_a_plain_div_read_as_before(
+    tmp_path, references, cites, notes
+):
+    """Issue #407: only the citeproc shape and an unreadable HTML list change;
+    the literal lines are what the checker printed before."""
+    entries, cited, uncited = notes
+    result = _run_draft(
+        tmp_path, _reference_stub(references, cites), "--references", "0-9"
+    )
+    assert _reference_rules(result) == []
+    assert result.stderr.split("references: ")[1:] == [
+        f"{entries} entries in the list\n",
+        *(f"{note}\n" for note in uncited),
+        f"the Literature review cites {cited} of the list's {entries} entries\n",
+    ]
+
+
 def test_a_mixed_numbered_and_unnumbered_list_uses_author_year(tmp_path):
     path = tmp_path / "draft.md"
     text = valid_draft().replace("- Author 1 (2001).", "[1] Author 1 (2001).")
@@ -3666,6 +3950,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "references-count": frozenset(["5.1"]),
     "references-heading": frozenset(["5.1"]),
     "references-section": frozenset(["5.1"]),
+    "references-unreadable": frozenset(["5.1"]),
     "row-attested": frozenset(["7.5"]),
     "row-confirmed": frozenset(["5.2"]),
     "row-defend": frozenset(["13.2"]),
@@ -3710,6 +3995,7 @@ def test_every_rule_names_its_item(tmp_path):
         ("review", evidence, ("--draft", str(draft_path))),
         ("draft", "## Introduction\n\nToo short.", ()),
         ("draft", numbered, ()),
+        ("draft", _reference_stub("<table>\n</table>"), ()),
         (
             "draft",
             numbered,
