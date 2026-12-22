@@ -234,15 +234,13 @@ class Undecoded(str):
 class _Statement(NamedTuple):
     """A piece of a preference file: a `pref(` or `user_pref(` statement
     `_PREF` reads, with its key and value token, or text it refuses, with
-    neither. `call` is whether the text opened as a statement, or, when
-    `ambiguous` (behind a quote its line does not close), whether it holds
-    the opening of one."""
+    neither. `call` is whether the text opened as a statement, or, behind a
+    quote its line does not close, whether it holds the opening of one."""
 
     text: str
     name: str | None = None
     value: str = ""
     call: bool = False
-    ambiguous: bool = False
 
 
 def _piece(parts: list[str], *, call: bool, whole: bool) -> list[_Statement]:
@@ -266,7 +264,7 @@ def _statements(text: str) -> list[_Statement]:
     after it. A `/*` nothing closes is refused with the rest of its line.
     Behind a quote its line does not close, nothing is read: the text may be
     the string's, code or a comment, so the rest of the line, and of any
-    `/* ... */` opened there, is refused as `ambiguous`."""
+    `/* ... */` opened there, is refused."""
     found: list[_Statement] = []
     parts: list[str] = []
     depth = 0  # open parentheses of the statement being read; 0 is outside one
@@ -292,7 +290,7 @@ def _statements(text: str) -> list[_Statement]:
             parts.append(piece[0])
             cut()
             found.extend(
-                _Statement(line.strip(), call="pref" in line, ambiguous=True)
+                _Statement(line.strip(), call="pref" in line)
                 for line in token["behind"].split("\n")
                 if line.strip()
             )
@@ -357,7 +355,8 @@ def _string_pref(raw: str) -> str:
 
 def unreadable_pref_lines(profile_dir: Path) -> tuple[str, ...]:
     """The prefs.js text that is neither blank, a closed comment, nor a
-    statement `_PREF` reads. A declared key named in one is UNREACHABLE, never unset."""
+    statement `_PREF` reads. A declared key named in one and set by no
+    statement is UNREACHABLE, never unset."""
     return tuple(
         statement.text
         for statement in _profile_statements(profile_dir)
@@ -406,14 +405,13 @@ def xpi_defaults(
     `DefaultsUnreadableError`; so does a `pref(` statement the grammar cannot
     read, when `keys` is None or it names one of `keys` (in full, or minus
     `key_prefix`), and any other text that names one of `keys` — broken text
-    about another key costs nothing. Ambiguous text (`_statements`) counts
-    only for a key no statement sets.
+    about another key costs nothing. A statement that sets the key as well does
+    not clear it, since which of the two wins is unknown.
     """
     xpi = Path(profile_dir) / "extensions" / f"{addon_id}.xpi"
     if not xpi.is_file():
         return {}
     defaults: dict[str, str] = {}
-    ambiguous: list[_Statement] = []
     try:
         with zipfile.ZipFile(xpi) as archive:
             names = [
@@ -429,8 +427,6 @@ def xpi_defaults(
                         defaults.setdefault(
                             statement.name, _literal_token(statement.value)
                         )
-                    elif statement.ambiguous:
-                        ambiguous.append(statement)
                     elif (statement.call or keys is not None) and line_names_key(
                         statement.text, keys, key_prefix
                     ):
@@ -451,16 +447,6 @@ def xpi_defaults(
         EOFError,
     ) as error:
         raise DefaultsUnreadableError(f"{xpi.name}: {error}") from error
-    unset = keys and [
-        key for key in keys if effective_value({}, defaults, key, key_prefix) == "unset"
-    ]
-    for statement in ambiguous:
-        if (statement.call or keys is not None) and line_names_key(
-            statement.text, unset, key_prefix
-        ):
-            raise DefaultsUnreadableError(
-                f"{xpi.name}: unreadable preference line {statement.text!r}"
-            )
     return defaults
 
 

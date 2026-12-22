@@ -963,21 +963,34 @@ def test_a_key_only_behind_a_torn_quote_is_unreadable(tmp_path, text):
 
 @pytest.mark.parametrize("text", _BEHIND_A_TORN_QUOTE)
 @pytest.mark.parametrize("first", [True, False])
-def test_a_key_a_sound_statement_sets_keeps_its_value_past_a_torn_quote(
-    tmp_path, text, first
-):
+def test_a_key_set_beside_unread_text_that_names_it(tmp_path, text, first):
+    """prefs.js keeps the value it read. An add-on's shipped default is
+    unreadable: the first statement wins there, and which came first is not known."""
     live = f'pref("{_CITATIONS}", "yes");\n'
     text = live + text if first else text + live
     (tmp_path / "prefs.js").write_text(text)
     assert addons.read_prefs(tmp_path) == {_CITATIONS: "yes"}
     _xpi(tmp_path, "counts@x", {"prefs.js": text})
-    assert addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,)) == {
-        _CITATIONS: '"yes"'
-    }
+    with pytest.raises(addons.DefaultsUnreadableError, match=re.escape(_CITATIONS)):
+        addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,))
     _xpi(tmp_path, "counts@x", {"prefs.js": text.replace(_CITATIONS, "autoretrieve")})
-    assert addons.xpi_defaults(
-        tmp_path,
-        "counts@x",
-        keys=(_CITATIONS,),
-        key_prefix="extensions.citationcounts.",
-    ) == {"autoretrieve": '"yes"'}
+    with pytest.raises(addons.DefaultsUnreadableError, match="autoretrieve"):
+        addons.xpi_defaults(
+            tmp_path,
+            "counts@x",
+            keys=(_CITATIONS,),
+            key_prefix="extensions.citationcounts.",
+        )
+
+
+@pytest.mark.parametrize(
+    "torn",
+    [
+        f'pref(\'{_CITATIONS}", "yes");',
+        f'var r = /\'/; pref("{_CITATIONS}", "yes");',
+    ],
+)
+def test_a_torn_default_is_not_replaced_by_a_later_sound_one(tmp_path, torn):
+    _xpi(tmp_path, "counts@x", {"prefs.js": f"{torn}\n{_NONE_PREF}\n"})
+    with pytest.raises(addons.DefaultsUnreadableError, match=re.escape(_CITATIONS)):
+        addons.xpi_defaults(tmp_path, "counts@x", keys=(_CITATIONS,))
