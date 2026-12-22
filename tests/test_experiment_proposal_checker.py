@@ -1589,6 +1589,20 @@ def test_with_a_supervisor_a_missing_sentence_or_another_name_is_item_12_3s(
     ]
 
 
+@pytest.mark.parametrize("name", ["", " "])
+def test_an_empty_supervisor_is_an_argument_error(tmp_path, name):
+    """Issue #416: an unset shell variable must not turn the check off."""
+    path = tmp_path / "draft.md"
+    path.write_text(valid_draft(), encoding="utf-8")
+    result = run("draft", str(path), "--supervisor", name)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "--supervisor needs a name" in result.stderr
+    # every `Checker:` line valid before stays valid
+    line = f"Checker: draft --words 1-2 --references 1-2 --supervisor '{name}'"
+    assert checker.checker_line_defect(line) is None
+
+
 def test_the_usage_text_says_when_supervision_is_checked():
     """Issue #416."""
     usage = " ".join((checker.__doc__ or "").split())
@@ -2322,6 +2336,8 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
         by_kind.setdefault(ITEMS[item_id].kind, set()).add(evidence)
     assert all(len(evidence) == 1 for evidence in by_kind.values()), by_kind
     assert by_kind["draft-checked"].pop().startswith("fail: not judged")
+    key = (FIXTURES / "proposal-with-defects.key.md").read_text(encoding="utf-8")
+    assert "Its other rows of the same kind read alike" in key
     assert len(set(re.findall(r"^- (?:pass|fail).*$", text, re.MULTILINE))) == 1
 
 
@@ -2897,6 +2913,26 @@ def test_the_style_option_reaches_the_line(home, project):
     ]
 
 
+def test_a_style_without_the_defend_stage_is_an_argument_error(project):
+    """Issue #418: only the defend hand-off names a style."""
+    result = handoff(project, "idea", "--style", "APA 7")
+    assert result.returncode == 2
+    assert "--style needs the defend stage" in result.stderr
+
+
+def test_scenario_6_gives_the_command_a_review_with_its_style_runs():
+    """Issue #418: the bar is verbatim, so it names scenario 5's style."""
+    evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
+    (row,) = [x for x in evals.splitlines() if x.startswith("| 6 Hand-off")]
+    key = (FIXTURES / "proposal-with-defects.key.md").read_text(encoding="utf-8")
+    assert 'the citation style "author-year, as the draft uses"' in key
+    assert (
+        "`check_proposal.py handoff defend proposal/draft.md --style "
+        '"author-year, as the draft uses"`' in row
+    )
+    assert "Where citation-check is installed, its line follows" in row
+
+
 def test_without_a_draft_path_the_citation_check_line_omits_it(home, project):
     """Issue #418: as the research-wayfinder command omits its tail."""
     command = _install_citation_check(home, project, "claude", "single")
@@ -3427,6 +3463,11 @@ def test_citeproc_entries_survive_crlf_and_other_class_lists(tmp_path, ending, t
             '<div class="csl-entry">\n\n<span class="csl-left-margin">1.\n</span><span class="csl-right-inline">Ann 2020.</span>\n\n</div>',
             [(9, "[1] Ann 2020.")],
         ),
+        # a style whose label is no number
+        (
+            '<div class="csl-entry">\n<span class="csl-left-margin">[Kno84]</span><span class="csl-right-inline">Knuth, D. 1984.</span>\n</div>',
+            [(7, "Knuth, D. 1984.")],
+        ),
         # no margin span: a leading `[n]`
         ('<div class="csl-entry">\n\n[7] Ann 2020.\n\n</div>', [(9, "[7] Ann 2020.")]),
         # a nested div does not end its entry
@@ -3464,7 +3505,18 @@ def test_a_citeproc_entry_gives_its_line_and_its_text(block, expected):
     [
         "<table>\n<tr><td>Author 2020</td></tr>\n</table>",
         "<ol>\n<li>Author 2020</li>\n</ol>",
-        '<div id="refs" class="references"\nentry-spacing="0">\n\nAuthor 2020.\n\n</div>',
+        '<table class="refs"\nborder="0">\n\nAuthor 2020</table>',
+        "<table>\n<tr>\n<td>\n\nAuthor 2020\n\n</td>\n</tr>\n</table>",
+        # the text shares its line with the tags
+        "<p>Card, S. 1978. Mouse.</p>\n<p>Fitts, P. 1954. Info.</p>",
+        "<p>Card, S. 1978. Mouse.</p>\n\n<p>Fitts, P. 1954. Info.</p>",
+        "<div>Card, S. 1978. Mouse.</div>\n<div>Fitts, P. 1954. Info.</div>",
+        "<ol><li>Card, S. 1978. Mouse.</li><li>Fitts, P. 1954. Info.</li></ol>",
+        # a wrapped line that starts like a list item
+        "<ol>\n<li>Fitts, P. M.\n1954. Info.</li>\n<li>Card, S. K. 1978. Mouse.</li>\n</ol>",
+        "<ol>\n<li>Fitts, P. M. 1954. Info, 47,\n1. pp. 381-391.</li>\n</ol>",
+        "<table>\n<tr><td>Fitts, P. M.\n1954. Info.</td></tr>\n</table>",
+        "<p>Fitts, P. M.\n1954. Info.</p>\n<p>Card, S. K. 1978. Mouse.</p>",
     ],
 )
 def test_block_html_with_no_recognisable_entries_is_one_defect_and_no_count(
@@ -3533,6 +3585,100 @@ def test_inline_tags_comments_and_lists_inside_a_plain_div_read_as_before(
         *(f"{note}\n" for note in uncited),
         f"the Literature review cites {cited} of the list's {entries} entries\n",
     ]
+
+
+FITTS, CARD = "Fitts, P. M. 1954. Info.", "Card, S. K. 1978. Mouse."
+PAGE_BREAK = '<div style="page-break-after: always;"></div>'
+
+
+@pytest.mark.parametrize(
+    ("references", "notes"),
+    [
+        (f"{FITTS}\n\n{CARD}\n\n{PAGE_BREAK}", []),
+        (f"{FITTS}\n\n{CARD}\n{PAGE_BREAK}", []),
+        (f'<div class="hanging-indent">\n\n{FITTS}\n\n{CARD}\n\n</div>', []),
+        (f'<div class="refs"\nid="refs">\n{FITTS}\n\n{CARD}\n</div>', []),
+        (f"<p>\n{FITTS}\n</p>\n<p>\n{CARD}\n</p>", []),
+        (f"<ol>\n<li>\n{FITTS}\n</li>\n<li>\n{CARD}\n</li>\n</ol>", []),
+        # a line wrapped before the year is no list item
+        (f"<div>\n\nFitts, P. M.\n1954. Info.\n\n{CARD}\n\n</div>", []),
+        (f"[1] {FITTS}\n[2] {CARD}\n\n{PAGE_BREAK}", []),
+        (f"<div>\n1. {FITTS}\n2. {CARD}\n</div>", []),
+        # HTML text beside entries that read as such is named, not counted
+        (
+            f'{FITTS}\n\n{CARD}\n\n<p class="break">&nbsp;</p>',
+            ["text inside HTML blocks is not counted"],
+        ),
+    ],
+)
+def test_entries_beside_or_inside_tag_only_lines_are_counted(
+    tmp_path, references, notes
+):
+    """Issue #407: a page break or a wrapper around a readable list is no defect."""
+    cites = "Text [1, 2]." if references[0] == "[" else "Fitts (1954), Card (1978)."
+    result = _run_draft(
+        tmp_path, _reference_stub(references, cites), "--references", "2-2"
+    )
+    assert _reference_rules(result) == []
+    assert result.stderr.split("references: ")[1:] == [
+        *(f"{note}\n" for note in notes),
+        "2 entries in the list\n",
+        "the Literature review cites 2 of the list's 2 entries\n",
+    ]
+
+
+def test_a_code_fence_with_html_is_not_an_html_list(tmp_path):
+    """Issue #407: the fence reads as one paragraph, as it did before."""
+    references = f"{FITTS}\n\n{CARD}\n\n```html\n<div>\n```"
+    result = _run_draft(
+        tmp_path,
+        _reference_stub(references, "Fitts (1954), Card (1978)."),
+        "--references",
+        "2-2",
+    )
+    assert _reference_rules(result) == []
+    assert "references: 3 entries in the list" in result.stderr
+
+
+@pytest.mark.parametrize("fenced", [False, True])
+def test_text_outside_the_csl_entry_blocks_is_named(tmp_path, fenced):
+    """Issue #407: an entry typed after a citeproc list is not counted, and the
+    checker says so once."""
+    note = "references: text outside the csl-entry blocks is not counted\n"
+    draft = _citeproc_draft(2, fenced=fenced)
+    for quiet in ("", f"\n{PAGE_BREAK}\n\n### Books\n\n<!-- a note -->\n&nbsp;\n"):
+        result = _run_draft(tmp_path, draft + quiet, "--references", "2-2")
+        assert _reference_rules(result) == []
+        assert note not in result.stderr
+    result = _run_draft(tmp_path, f"{draft}\n[3] Zhai, S. 2004. By hand.\n")
+    assert result.stderr.count(note) == 1
+    assert "references: 2 entries in the list" in result.stderr
+
+
+def test_a_fenced_draft_with_pandoc_ranges_counts_every_cited_entry(tmp_path):
+    """Issue #407: `-t markdown-citations` writes the range's en dash as `--`."""
+    draft = _citeproc_draft(5, fenced=True)
+    cites = ", ".join(f"[{k}]" for k in range(1, 6))
+    result = _run_draft(tmp_path, mutate(draft, cites, r"First \[1--3\] then \[4, 5\]"))
+    assert "cites 5 of the list's 5 entries" in result.stderr
+    assert "is not cited" not in result.stderr
+    assert _reference_rules(result) == []
+    backward = _run_draft(tmp_path, mutate(draft, "[1]", "[1], [5--3]"))
+    assert "references: [5--3] is a reversed range" in backward.stdout
+
+
+def test_the_other_reports_read_a_citeproc_draft_as_before(tmp_path):
+    """Issue #407: neither report reads the reference list."""
+    draft = _citeproc_draft(5, cite=" with 24 participants")
+    counted = _run_draft(tmp_path, draft, "--word-count")
+    assert counted.stdout == "Body word count: 13\n"
+    numbers = _run_draft(tmp_path, draft, "--numbers")
+    assert numbers.stdout.splitlines() == [
+        "Covered: Literature review (1); left out: none",
+        "24: 1 occurrence",
+        "  Literature review (line 3): [1], [2], [3], [4], [5] with 24 participants.",
+    ]
+    assert counted.stderr == numbers.stderr == ""
 
 
 def test_a_mixed_numbered_and_unnumbered_list_uses_author_year(tmp_path):
@@ -5005,6 +5151,15 @@ def test_an_appendix_under_references_is_left_out_until_the_scope_asks(tmp_path)
         ]
 
 
+def test_the_usage_text_says_a_nested_appendix_is_left_out_by_default():
+    """Issue #417."""
+    usage = " ".join((checker.__doc__ or "").split())
+    assert (
+        "default all: the whole draft except References and any appendix nested "
+        "under it, which `appendices` or its name reads" in usage
+    )
+
+
 def test_a_heading_with_a_comma_is_named_as_the_report_prints_it():
     text = (
         "## Design, analysis\n\n35 minutes.\n\n## Design notes\n\n45 minutes.\n\n"
@@ -5013,6 +5168,14 @@ def test_a_heading_with_a_comma_is_named_as_the_report_prints_it():
     assert _coverage(text, "Design, analysis") == (
         [("Design, analysis", 1)],
         ["Design notes", "Aims"],
+    )
+    # a longer heading that only starts so is no match: a list names both
+    longer = (
+        "## Design, analysis and power\n\n35 minutes.\n\n## Analysis\n\n45 minutes.\n"
+    )
+    assert _coverage(longer, "Design, Analysis") == (
+        [("Design, analysis and power", 1), ("Analysis", 1)],
+        [],
     )
     # no heading reads so as a whole: a list, as before
     assert _coverage(text, "Aims, Design notes")[0] == [

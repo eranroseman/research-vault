@@ -30,9 +30,9 @@ list. With --json,
 
 --scope limits the number report to the body as the word count reads it, the
 appendices or the named sections (default all: the whole draft except
-References, an appendix nested under it included); a scope that matches no
-section is an argument error. A scope with a comma is tried as one heading
-before it is read as a list. The first line of a non-empty number report names
+References and any appendix nested under it, which `appendices` or its name
+reads); a scope that matches no section is an argument error. A scope with a
+comma is tried as one whole heading before it is read as a list. The first line of a non-empty number report names
 the sections covered, each with its number of listed occurrences, and those
 left out.
 
@@ -61,6 +61,8 @@ it finds none, nothing is printed about it.
 (default "Literature review"): a [n] list by the numbers cited there, any
 other list by each entry's first surname and year; the list's total is a
 stderr line. A Pandoc citeproc list is read one entry per csl-entry block.
+Text outside those blocks, or inside another HTML block, is not counted, and a
+stderr line says so.
 
 --supervisor names the person the consent form must say supervises the study;
 without it the checker looks for no supervision sentence.
@@ -231,9 +233,23 @@ HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 # what follows a tag's name, over any number of lines
 TAG_TAIL = r"""(?=[\s/>])(?:"[^"]*"|'[^']*'|[^<>"'])*>"""
 HTML_TAG = re.compile(rf"(?<!\\)</?[a-z][\w-]*{TAG_TAIL}", re.IGNORECASE)
-BLOCK_TAG_LINE = re.compile(
-    rf"^[ \t]*(?:</?(?:div|table|ul|ol|p|section){TAG_TAIL}[ \t]*)+$",
+# lines of nothing but tags that only wrap or part the entries
+WRAPPER_LINE = re.compile(
+    rf"^[ \t]*(?:</?(?:div|section|p|ul|ol|li){TAG_TAIL}[ \t]*)+$",
     re.IGNORECASE | re.MULTILINE,
+)
+# a line that begins with a block-level tag, whatever follows it
+BLOCK_LINE = re.compile(
+    r"^[ \t]*</?(?:div|section|p|ul|ol|li|dl|dt|dd|table|thead|tbody|tfoot|tr|th|td)"
+    + TAG_TAIL,
+    re.IGNORECASE | re.MULTILINE,
+)
+# a table or definition list with its cells, blank lines between them or not
+TABLE = re.compile(
+    rf"<(table|dl){TAG_TAIL}.*?(?:</\1\s*>|\Z)", re.IGNORECASE | re.DOTALL
+)
+FENCED_CODE = re.compile(
+    r"^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[`~]*[ \t]*$", re.DOTALL | re.MULTILINE
 )
 # the edges of a div: an HTML tag, or a line that opens or closes a Pandoc fenced div
 DIV_EDGE = re.compile(
@@ -254,8 +270,9 @@ LEADING_NUMBER = re.compile(r"\A\[(\d+)\](?!\()\s*")
 BRACKETED_SPAN = re.compile(r"\[([^\[\]]*)\]\{[^{}]*\}")
 CSL_SPAN = re.compile(r"\[(.*?)\]\{\.csl-[^{}]*\}", re.DOTALL)
 ESCAPE = re.compile(r"\\([^\w\s])")
-CITATION = re.compile(r"\[(\d+(?:\s*[,\u2013-]\s*\d+)*)\]")
-RANGE = re.compile(r"^(\d+)\s*[\u2013-]\s*(\d+)$")
+# Pandoc writes an en dash as `--` in Markdown without the smart extension
+CITATION = re.compile(r"\[(\d+(?:\s*(?:--|[,\u2013-])\s*\d+)*)\]")
+RANGE = re.compile(r"^(\d+)\s*(?:--|[\u2013-])\s*(\d+)$")
 RANGE_MAX = 200  # `[1-999]` is a typo, not nine hundred entries
 YEAR = re.compile(r"\b(?:19|20)\d{2}[a-rt-z]?\b")
 DEFAULT_REVIEW_SECTION = "Literature review"
@@ -1765,6 +1782,13 @@ def codex_wayfinder_installs(
     return notes, installs
 
 
+def skill_command(skill: str, where: str, install_to: str, *, host: str) -> str:
+    """How the host invokes an installed skill: a plugin's by its name, its key
+    before the `@`; a single skill's (one with an `install_to`) alone."""
+    plugin = "" if install_to else f"{where.split('@')[0]}:"
+    return f"{'$' if host == 'codex' else '/'}{plugin}{skill}"
+
+
 def citation_check_line(
     target: str | None,
     config: Path,
@@ -1787,8 +1811,7 @@ def citation_check_line(
         return None
     for where, install_to, path in candidates:
         if os.path.isfile(path):  # noqa: PTH113 - Path.is_file raises on a locked directory
-            plugin = "" if install_to else f"{where.split('@')[0]}:"
-            command = f"{'$' if host == 'codex' else '/'}{plugin}{CITATION_CHECK}"
+            command = skill_command(CITATION_CHECK, where, install_to, host=host)
             tail = f" {target}" if target else ""
             return (
                 "Then check that each listed work exists and its DOI points to it: "
@@ -1837,14 +1860,10 @@ def wayfinder_lines(
     """The hand-off to research-wayfinder's interview stage."""
     tail = f" {target}" if target else ""
     codex = host == "codex"
-    prefix = "$" if codex else "/"
-    single = f"{prefix}{WAYFINDER} interview {stage}{tail}"
 
     def command(where: str, install_to: str) -> str:
-        """A plugin's command is namespaced by its name, its key before the `@`."""
-        if install_to:
-            return single
-        return f"{prefix}{where.split('@')[0]}:{WAYFINDER} interview {stage}{tail}"
+        name = skill_command(WAYFINDER, where, install_to, host=host)
+        return f"{name} interview {stage}{tail}"
 
     if codex:
         try:
@@ -1886,14 +1905,14 @@ def wayfinder_lines(
             *notes,
             f"{WAYFINDER} in {where} is installed without the {stage} stage. Update it, {CLONE}, with:",
             SINGLE_INSTALL + install_to,
-            f"Then run, in a new session: {single}",
+            f"Then run, in a new session: {command(where, install_to)}",
         ]
     return [
         *notes,
         f"{WAYFINDER} is not installed. Install it with:",
         *install_commands,
         f"Then run, in a new session: {command(PLUGIN_KEY, '')}",
-        f"Or install the skill alone, {CLONE}: {SINGLE_INSTALL}{user_target}, then run, in a new session: {single}",
+        f"Or install the skill alone, {CLONE}: {SINGLE_INSTALL}{user_target}, then run, in a new session: {command(user_target, user_target)}",
     ]
 
 
@@ -1985,9 +2004,14 @@ def _listed_entries(entry_lines: Sequence[str]) -> list[str]:
     return listed
 
 
+def _blank_lines(text: str, pattern: re.Pattern[str]) -> str:
+    """The text with every match dropped and its newlines kept."""
+    return pattern.sub(lambda m: "\n" * m[0].count("\n"), text)
+
+
 def _without_comments(lines: Sequence[str]) -> str:
     """The lines as one text, HTML comments dropped and their newlines kept."""
-    return HTML_COMMENT.sub(lambda m: "\n" * m[0].count("\n"), "\n".join(lines))
+    return _blank_lines("\n".join(lines), HTML_COMMENT)
 
 
 def _is_csl_entry(edge: str) -> bool:
@@ -2008,7 +2032,7 @@ def _citeproc_text(body: str) -> tuple[str, int | None]:
     label = CSL_LABEL.search(body)
     group = label.lastindex or 0 if label else 0
     number = LABEL_NUMBER.fullmatch(HTML_TAG.sub("", label[group])) if label else None
-    text = body[label.end() :] if label and number else body
+    text = body[label.end() :] if label else body
     text = HTML_TAG.sub("", DIV_EDGE.sub(" ", text))
     text = CSL_SPAN.sub(r"\1", BRACKETED_SPAN.sub(r"\1", text))
     text = " ".join(ESCAPE.sub(r"\1", text).split())
@@ -2022,13 +2046,10 @@ def _citeproc_text(body: str) -> tuple[str, int | None]:
     return text, None
 
 
-def _citeproc_entries(lines: Sequence[str], first: int) -> list[tuple[int, str]] | None:
-    """The entries of a reference list Pandoc's citeproc wrote, one per
-    `csl-entry` div, HTML or fenced, as (line of its label or opening tag,
-    text); None when there is none. `first` is the line number of `lines[0]`.
-
-    An entry ends at its own closing edge, or where the next entry opens."""
-    text = _without_comments(lines)
+def _csl_spans(text: str) -> list[tuple[int, int, int]]:
+    """(start of the opening edge, its end, end of the content) of each
+    `csl-entry` div. An entry ends at its own closing edge, or where the next
+    entry opens."""
     spans: list[tuple[int, int, int]] = []
     opened: tuple[int, int] | None = None
     depth = 0
@@ -2044,17 +2065,92 @@ def _citeproc_entries(lines: Sequence[str], first: int) -> list[tuple[int, str]]
                 opened = None
     if opened:
         spans.append((*opened, len(text)))
+    return spans
+
+
+def _citeproc_entries(lines: Sequence[str], first: int) -> list[tuple[int, str]] | None:
+    """The entries of a reference list Pandoc's citeproc wrote, one per
+    `csl-entry` div, HTML or fenced, as (line of its label or opening tag,
+    text); None when there is none. `first` is the line number of `lines[0]`."""
+    text = _without_comments(lines)
     entries = []
-    for tag, start, end in spans:
+    for tag, start, end in _csl_spans(text):
         entry, offset = _citeproc_text(text[start:end])
         at = tag if offset is None else start + offset
         entries.append((first + text.count("\n", 0, at), entry))
     return entries or None
 
 
-def _block_html(lines: Sequence[str]) -> bool:
-    """A line is only block-level tags; comments and inline tags do not count."""
-    return BLOCK_TAG_LINE.search(_without_comments(lines)) is not None
+def _text_outside_csl_entries(lines: Sequence[str]) -> bool:
+    """Words stand outside the `csl-entry` blocks, headings and tags aside."""
+    text = _without_comments(lines)
+    for tag, _, end in reversed(_csl_spans(text)):
+        text = f"{text[:tag]}\n{text[end:]}"
+    text = HTML_TAG.sub("", DIV_EDGE.sub("", text))
+    return any(
+        re.search(r"\w", re.sub(r"&#?\w+;", "", line)) and not HEADING.match(line)
+        for line in text.splitlines()
+    )
+
+
+def _wrapped_marker(lines: Sequence[str]) -> bool:
+    """The first list marker is a wrapped line of an entry, as `1954. Title` is.
+
+    As in Markdown, only `1.` can start a numbered list right below text, and
+    nothing can below text that shares its line with a block tag."""
+    above: list[str] = []
+    for line in lines:
+        if LIST_ITEM.match(line):
+            number = re.match(r"\d+", line)
+            return any(BLOCK_LINE.match(text) for text in above) or bool(
+                above and number and number[0] != "1"
+            )
+        above = [*above, line] if line.strip() and not HEADING.match(line) else []
+    return True  # it stands in a comment or in code
+
+
+def _html_paragraphs(text: str) -> list[str] | None:
+    """The entries of a paragraph list with block tags in it; None when no
+    paragraph clear of them reads as an entry."""
+    text = TABLE.sub("\n\n<table>\n\n", text)
+    paragraphs = [para for para in re.split(r"\n\s*\n", text) if para.strip()]
+    plain = [para for para in paragraphs if not BLOCK_LINE.search(para)]
+    if not any(first_surname(para) and year_of(para) for para in plain):
+        return None
+    if len(plain) < len(paragraphs):
+        print("references: text inside HTML blocks is not counted", file=sys.stderr)
+    return plain
+
+
+class ReferenceList(NamedTuple):
+    numbered: Sequence[tuple[int, str]]  # each line or entry, with its draft line
+    listed: Sequence[str]  # the entries a marker or a csl-entry block opens
+    entries: Sequence[str]  # `listed`, else one per paragraph
+
+
+def _reference_list(lines: Sequence[str], first: int) -> ReferenceList | None:
+    """The References section's list, `first` the line number of `lines[0]`;
+    None when it holds HTML blocks the checker cannot read as entries."""
+    if citeproc := _citeproc_entries(lines, first):
+        if _text_outside_csl_entries(lines):
+            print(
+                "references: text outside the csl-entry blocks is not counted",
+                file=sys.stderr,
+            )
+        listed = [text for _, text in citeproc]
+        return ReferenceList(citeproc, listed, listed)
+    numbered = list(enumerate(lines, first))
+    listed = _listed_entries(lines)
+    text = _blank_lines(_without_comments(lines), FENCED_CODE)
+    if BLOCK_LINE.search(text):
+        text = _blank_lines(text, WRAPPER_LINE)
+        if not listed or _wrapped_marker(text.splitlines()):
+            paragraphs = _html_paragraphs(text)
+            if paragraphs is None:
+                return None
+            return ReferenceList(numbered, [], paragraphs)
+    paragraphs = [para for para in "\n".join(lines).split("\n\n") if para.strip()]
+    return ReferenceList(numbered, listed, listed or paragraphs)
 
 
 def _citation_text(lines: Sequence[str]) -> str:
@@ -2241,18 +2337,10 @@ def check_draft(
         )
     else:
         start, end = block(references_index)
-        numbered = [(n, clean(lines[n - 1])) for n in range(start + 1, end + 1)]
-        entry_lines = [text for _, text in numbered]
-        if citeproc := _citeproc_entries(entry_lines, start + 1):
-            numbered = citeproc
-            listed = [text for _, text in citeproc]
-        else:
-            listed = _listed_entries(entry_lines)
-        unreadable = not listed and _block_html(entry_lines)
-        entries = listed or [
-            para for para in "\n".join(entry_lines).split("\n\n") if para.strip()
-        ]
-        if unreadable:
+        reference_list = _reference_list(
+            [clean(line) for line in lines[start:end]], start + 1
+        )
+        if reference_list is None:
             add(
                 start,
                 "references: the list holds HTML blocks the checker cannot read as entries; "
@@ -2261,7 +2349,10 @@ def check_draft(
                 "5.1",
             )
         else:
-            print(f"references: {len(entries)} entries in the list", file=sys.stderr)
+            print(
+                f"references: {len(reference_list.entries)} entries in the list",
+                file=sys.stderr,
+            )
         review_index = find(review_section)
         if review_index is None:
             add(
@@ -2270,7 +2361,8 @@ def check_draft(
                 "references-section",
                 "5.1",
             )
-        elif not unreadable:
+        elif reference_list is not None:
+            numbered, listed, entries = reference_list
             r_start, r_end = block(review_index)
             section_lines = [clean(line) for line in lines[r_start:r_end]]
             if listed and all(NUMBERED_ENTRY.match(line) for line in listed):
@@ -2517,14 +2609,12 @@ def _number_sections(
 
 
 def _named_whole(sections: Sequence[NumberSection], scope: str) -> set[int]:
-    """The sections whose heading holds a comma and starts with the whole scope."""
-    target = _singular(_norm(scope)).split()
+    """The sections whose heading holds a comma and is the whole scope."""
+    target = _singular(_norm(scope))
     return {
         index
         for index, section in enumerate(sections)
-        if target
-        and "," in section.heading
-        and _singular(_norm(section.heading)).split()[: len(target)] == target
+        if "," in section.heading and _singular(_norm(section.heading)) == target
     }
 
 
@@ -2900,8 +2990,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     hand_off.add_argument(
         "--style",
-        default=DEFAULT_STYLE,
-        help="the citation style for citation-check, for defend (default: %(default)s)",
+        help=f"the citation style for citation-check, for defend (default: {DEFAULT_STYLE})",
     )
     args = parser.parse_args(argv)
     if (
@@ -2912,7 +3001,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--placeholder-list needs --placeholders")
     if args.command == "draft" and args.scope is not None and not args.numbers:
         parser.error("--scope needs --numbers")
+    if (
+        args.command == "draft"
+        and args.supervisor is not None
+        and not args.supervisor.strip()
+    ):
+        parser.error("--supervisor needs a name; leave it out without a supervisor")
     if args.command == "handoff":
+        if args.style is not None and args.stage != "defend":
+            parser.error("--style needs the defend stage")
         in_codex = os.environ.get("CODEX_THREAD_ID") and not os.environ.get(
             "CLAUDECODE"
         )
@@ -2923,7 +3020,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             *claude_config(),
             Path.cwd(),
             host=host,
-            style=args.style,
+            style=DEFAULT_STYLE if args.style is None else args.style,
         )
         print(
             json.dumps({"handoff": lines}, indent=2) if args.json else "\n".join(lines)
