@@ -2705,6 +2705,8 @@ def test_two_applies_without_a_commit_between_reseal_both_times(tmp_vault, monke
         compiled.load_record(tmp_vault)["wiki/sources/A.md"]
         == hashlib.sha256(page.read_bytes()).hexdigest()
     )
+    # The hook's custody of the record: no journal names either reseal.
+    assert compiled.lint_record_custody(tmp_vault, None) == []
 
 
 def test_apply_still_refuses_a_page_hand_edited_before_it(tmp_vault, monkeypatch):

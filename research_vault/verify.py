@@ -1201,8 +1201,9 @@ def _once_each(outcomes, hashes, history_ids):
     return [o for o in outcomes if first.get(key(o), id(o)) == id(o)]
 
 
-# The refs an in-progress merge, cherry-pick or revert names.
-_CARRYING_REFS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD")
+# The commits whose content an in-progress merge, cherry-pick or revert brings
+# in: a revert puts back what the reverted commit's parents held.
+_CARRYING_REFS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD^@")
 
 
 def _carried_records(repository) -> list[bytes | None]:
@@ -1212,12 +1213,14 @@ def _carried_records(repository) -> list[bytes | None]:
     records: list[bytes | None] = []
     for ref in _CARRYING_REFS:
         resolved = gitstate._git(
-            repository, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}", check=False
+            repository, "rev-list", "--no-walk", ref, "--", check=False
         )
         if resolved.returncode:
             continue
-        commit = resolved.stdout.decode("ascii", errors="replace").strip()
-        records.append(gitstate.blob_bytes(repository, commit, compiled.RECORD_PATH))
+        records.extend(
+            gitstate.blob_bytes(repository, commit, compiled.RECORD_PATH)
+            for commit in resolved.stdout.decode("ascii").split()
+        )
     return records
 
 

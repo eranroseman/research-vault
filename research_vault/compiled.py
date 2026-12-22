@@ -357,6 +357,9 @@ def propagated_by(
 # untracked and local, under the compile tool's own ignored `.vault-meta/`
 # (the seeded `.gitignore` ignores it).
 SEALED_STORE = ".vault-meta/research-vault/sealed"
+# Beside it, each path's latest sealed hash (null: a sealed delete), which ties
+# a stored copy to a path and says whether a later seal superseded it.
+LATEST_SEALS = ".vault-meta/research-vault/latest-seals.json"
 # How many commits touching a path the history search reads for the sealed
 # bytes when neither the store nor the base holds them.
 HISTORY_BOUND = 50
@@ -751,6 +754,70 @@ def _store(repository: Path, data: bytes) -> None:
     temporary.replace(target)
 
 
+def _latest_seals(repository: Path) -> dict[str, str | None]:
+    """Path → the hash seal last recorded for it here (None: it dropped the
+    entry of a page the tool deleted). A path is missing when no seal has
+    touched it since this file was kept: a vault sealed by an older release, a
+    fresh clone, or a file that does not read, which counts as empty."""
+    try:
+        document = json.loads((repository / LATEST_SEALS).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return {}
+    return document if isinstance(document, dict) else {}
+
+
+def _write_latest_seals(repository: Path, latest: Mapping[str, str | None]) -> None:
+    target = repository / LATEST_SEALS
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.parent / f".{target.name}.{os.getpid()}"
+    temporary.write_text(
+        json.dumps(latest, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(target)
+
+
+def _ever_recorded(repository: Path, sha: str) -> bool:
+    """Whether a commit HEAD reaches held ``sha`` in its record, for any path.
+    A read that fails counts as yes, so the caller fails closed; a repository
+    with no commit recorded nothing."""
+    head = gitstate._git(repository, "rev-parse", "--verify", "-q", "HEAD", check=False)
+    if head.returncode:
+        return False
+    log = gitstate._git(
+        repository,
+        "log",
+        "-n1",
+        "-m",
+        f"-S{json.dumps(sha)}",
+        "--format=%H",
+        "HEAD",
+        "--",
+        RECORD_PATH,
+        check=False,
+    )
+    return log.returncode != 0 or bool(log.stdout.strip())
+
+
+def _store_vouches(
+    repository: Path, latest: Mapping[str, str | None], relative: str, sha: str
+) -> bool:
+    """Whether the store's copy of ``sha`` is ``relative``'s latest sealed
+    write. The store keeps every write ever sealed, so holding the bytes is
+    not enough: an older one was superseded.
+
+    For a path with no latest seal the copy may predate that file, so it
+    vouches only when nothing shows it superseded or another path's: it is no
+    path's latest seal and no commit ever recorded it. That keeps a seal made
+    by an older release and not yet committed, and refuses the restore of any
+    committed one."""
+    if stored_bytes(repository, sha) is None:
+        return False
+    if relative in latest:
+        return latest[relative] == sha
+    return sha not in latest.values() and not _ever_recorded(repository, sha)
+
+
 def _shown(relative: str) -> str:
     """`relative` as a reason may carry it: a name that is not one line of
     UTF-8 text would end the run at the row, and the target names it."""
@@ -939,7 +1006,8 @@ def lint_record_custody(
     every entry that changed against HEAD's record has a writer behind it.
 
     A changed or added entry is justified by a complete journal write of
-    that hash for that path, by the seal store's hash-verified copy, or by
+    that hash for that path, by the seal store's hash-verified copy when it is
+    the path's latest sealed write (`_store_vouches`), or by
     the page's bytes hashing to it with a rename's link change or a named key
     rewrite from HEAD's entry (`_Witness.reseal_note`, judged as the index
     leg judges, without the store). A removed entry is justified by the journal's
@@ -951,13 +1019,14 @@ def lint_record_custody(
     The store counts here because some seals have no other evidence:
     seal records the hash of the normalised bytes, which no journal names,
     and a reseal chain before a commit (compile and seal, then a rename's or
-    a propagation's reseal) starts from bytes only the store holds. Like the
-    journal, it is local evidence an interpreter can plant; the vault guide
+    a propagation's reseal) starts from bytes only the store holds. An older
+    sealed write put back with its entry has the store's copy too, but a later
+    seal superseded it, so it is a row. Like the journal, it is local evidence an interpreter can plant; the vault guide
     names that gap. An unreadable record files its row in
     `lint_compiled_layer`; an unreadable HEAD record counts as empty.
 
-    ``carried`` holds the records of the commits an in-progress merge,
-    cherry-pick or revert brings in: an entry equal to that path's
+    ``carried`` holds the records an in-progress merge, cherry-pick or
+    revert brings in: an entry equal to that path's
     entry there, or an entry removed where that record also lacks it, was
     judged at the commit that made it."""
     vault = Path(vault_root)
@@ -979,6 +1048,7 @@ def lint_record_custody(
             continue  # an unreadable record carries nothing
     repository = Path(repository_root) if repository_root is not None else vault
     journal = journal_hashes(repository)
+    latest = _latest_seals(repository)
     files = wiki_files(vault)
     witness = _Witness(vault, _Local(repository, store=False))
     rows: list[Outcome] = []
@@ -988,7 +1058,7 @@ def lint_record_custody(
             continue
         if any(other.get(relative) == sha for other in others):
             continue
-        if stored_bytes(repository, sha) is not None:
+        if _store_vouches(repository, latest, relative, sha):
             continue
         data = files.get(relative)
         if (
@@ -1058,6 +1128,7 @@ def seal(
         else {p.strip("/") for p in paths}
     )
     witness = _Witness(vault, _Local(repository))
+    latest = _latest_seals(repository)
     refusals: list[Outcome] = []
     rewrites: dict[str, str] = {}
     sealed = 0
@@ -1074,6 +1145,7 @@ def seal(
         if relative not in files:
             if relative in record and journal.get(relative, "") is None:
                 del record[relative]
+                latest[relative] = None
                 sealed += 1
             elif relative in record:
                 refusals.append(_absent(relative))
@@ -1085,8 +1157,11 @@ def seal(
             continue
         current = _sha(files[relative])
         if record.get(relative) == current:
+            # The store's back-fill, for a page sealed before it existed. Not
+            # its latest seal: an older write put back by hand with its entry
+            # reaches here too, and sealing is no evidence of a compile.
             if relative.endswith(".md"):
-                _store(repository, files[relative])  # sealed before the store existed
+                _store(repository, files[relative])
             continue
         accepted = journal.get(relative) == current or (
             relative in record
@@ -1125,10 +1200,14 @@ def seal(
         if relative.endswith(".md"):
             _store(repository, files[relative])
         record[relative] = current
+        latest[relative] = current
         sealed += 1
     # The record before the pages: a run interrupted between the two
     # leaves pages whose bytes the journal still names, so a rerun seals them.
+    # The latest seals before the record: a run interrupted between those
+    # two is refused by the hook until the rerun, never waved through.
     if sealed:
+        _write_latest_seals(repository, latest)
         write_record(vault, record)
     for relative, normalised in rewrites.items():
         (vault / relative).write_text(

@@ -2528,3 +2528,155 @@ def test_the_seal_verb_reports_a_malformed_record_whatever_is_named(wiki_vault, 
     out, err = capsys.readouterr()
     assert "schema-violation — compiled-page record unreadable" in out
     assert "names no page" not in err
+
+
+# A store copy vouches only for the path's latest sealed write.
+
+
+def _recompiled(vault, body, *, later):
+    """wiki/concepts/A.md written by a later complete compile, then sealed."""
+    page = _page(vault, "wiki/concepts/A.md", _CONCEPT.format("A", body))
+    _journal(
+        vault,
+        f"op-{later}",
+        {"wiki/concepts/A.md": _sha(page.read_bytes())},
+        epoch=time.time() + later,
+    )
+    (row,) = compiled.seal(vault, ["wiki/concepts/A.md"])
+    assert row.result is Result.MATCHED
+    return page.read_bytes()
+
+
+def _restore(vault, data, relative="wiki/concepts/A.md"):
+    """The page and its entry both put back by hand to ``data``."""
+    path = vault / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    record = compiled.load_record(vault)
+    record[relative] = _sha(data)
+    compiled.write_record(vault, record)
+
+
+def _forget_latest(vault):
+    """The vault as a release before the latest-seal file left it."""
+    (vault / compiled.LATEST_SEALS).unlink()
+
+
+@pytest.mark.parametrize("sealed_before", [False, True], ids=["latest", "no-latest"])
+@pytest.mark.parametrize("resealed", [False, True], ids=["by-hand", "then-seal"])
+def test_restoring_an_older_committed_seal_holds_the_hook(
+    wiki_vault, capsys, sealed_before, resealed
+):
+    """The store still holds v1, but v2 was sealed for the path since. With no
+    latest seal recorded (a vault sealed before it was kept), the committed
+    history that held v1 refuses it; running `seal` over the restored pair
+    launders nothing."""
+    v1 = _committed_page(wiki_vault, "v1").read_bytes()
+    _recompiled(wiki_vault, "v2", later=10)
+    _commit(wiki_vault, "v2")
+    if sealed_before:
+        _forget_latest(wiki_vault)
+    _restore(wiki_vault, v1)
+    if resealed:
+        compiled.seal(wiki_vault)
+    assert compiled.stored_bytes(wiki_vault, _sha(v1)) == v1
+    assert _hook(wiki_vault) == 1
+    assert (
+        "drift — wiki/concepts/A.md's record entry changed with no compile, "
+        "rename or seal behind it"
+    ) in capsys.readouterr().out
+
+
+def test_restoring_an_older_uncommitted_seal_holds_the_hook(wiki_vault):
+    _committed_page(wiki_vault, "v1")
+    v2 = _recompiled(wiki_vault, "v2", later=10)
+    _recompiled(wiki_vault, "v3", later=20)
+    _restore(wiki_vault, v2)
+    assert _hook(wiki_vault) == 1
+
+
+def test_recompiling_the_older_bytes_is_a_new_seal(wiki_vault):
+    """Not a restore: a compile wrote v1 again, normalised, so it is the
+    path's latest sealed write."""
+    (wiki_vault / "inbox" / "B.md").write_text("B\n")
+    v1 = _recompiled(wiki_vault, "See [[B]].", later=0)
+    _commit(wiki_vault, "v1")
+    _recompiled(wiki_vault, "v2", later=10)
+    _commit(wiki_vault, "v2")
+    assert _recompiled(wiki_vault, "See [[B]].", later=20) == v1
+    assert _hook(wiki_vault) == 0
+
+
+@pytest.mark.parametrize("committed", [True, False])
+def test_restoring_a_page_the_tool_deleted_holds_the_hook(wiki_vault, committed):
+    """A sealed delete is the path's latest seal, so its last bytes no longer
+    vouch for an entry added back by hand."""
+    page = _page(wiki_vault, "wiki/concepts/B.md", _CONCEPT.format("B", "b"))
+    _journal(wiki_vault, "op0", {"wiki/concepts/B.md": _sha(page.read_bytes())})
+    compiled.seal(wiki_vault)
+    if committed:
+        _commit(wiki_vault, "B sealed")
+    data = page.read_bytes()
+    page.unlink()
+    _journal(wiki_vault, "op2", {"wiki/concepts/B.md": None}, epoch=time.time() + 10)
+    compiled.seal(wiki_vault)
+    _commit(wiki_vault, "deleted")
+    _restore(wiki_vault, data, "wiki/concepts/B.md")
+    assert _hook(wiki_vault) == 1
+
+
+def test_another_path_s_sealed_bytes_vouch_for_no_entry(wiki_vault):
+    data = _committed_page(wiki_vault).read_bytes()
+    _restore(wiki_vault, data, "wiki/concepts/copy.md")
+    assert _hook(wiki_vault) == 1
+
+
+@pytest.mark.parametrize("text", [None, "{not json", "[]"], ids=["none", "torn", "[]"])
+def test_an_uncommitted_seal_from_before_the_latest_was_kept_passes_the_hook(
+    wiki_vault, text
+):
+    """Upgrading with a normalised seal not yet committed holds nothing: no
+    commit ever recorded its hash, so nothing superseded it."""
+    (wiki_vault / "inbox" / "B.md").write_text("B\n")
+    _committed_page(wiki_vault, "v1")
+    _recompiled(wiki_vault, "See [[B]].", later=10)
+    if text is None:
+        _forget_latest(wiki_vault)
+    else:
+        (wiki_vault / compiled.LATEST_SEALS).write_text(text)
+    assert _hook(wiki_vault) == 0
+
+
+def test_a_failing_history_read_never_lets_the_store_vouch(wiki_vault, monkeypatch):
+    (wiki_vault / "inbox" / "B.md").write_text("B\n")
+    _committed_page(wiki_vault, "v1")
+    _recompiled(wiki_vault, "See [[B]].", later=10)
+    _forget_latest(wiki_vault)
+    _failing(monkeypatch, lambda args: any(b"-S" in os.fsencode(a) for a in args))
+    assert _hook(wiki_vault) == 1
+
+
+def test_two_propagations_without_a_commit_pass_the_hook(wiki_vault):
+    """The second's reseal starts from the first's, which only the store
+    holds, and is the path's latest seal."""
+    page = _committed_page(wiki_vault, "As [@old2020] shows.")
+    for number, (old, new) in enumerate(
+        (("old2020", "mid2020"), ("mid2020", "new2020"))
+    ):
+        page.write_text(page.read_text().replace(old, new))
+        _propagation_record(wiki_vault, f"2026112{number}T000000Z", {old: new})
+        (row,) = compiled.seal(wiki_vault, ["wiki/concepts/A.md"])
+        assert row.result is Result.MATCHED
+    head = _git(wiki_vault, "show", f"HEAD:{compiled.RECORD_PATH}").encode()
+    assert compiled.lint_record_custody(wiki_vault, head) == []
+
+
+def test_reverting_a_seal_before_committing_passes_the_hook(wiki_vault):
+    """`git revert -n` puts back the entry of the reverted commit's parent,
+    judged where it was made; it is a recorded act, not a restore by hand."""
+    _committed_page(wiki_vault, "v1")
+    _recompiled(wiki_vault, "v2", later=10)
+    _commit(wiki_vault, "v2")
+    _git(wiki_vault, "revert", "-n", "HEAD")
+    assert _git(wiki_vault, "rev-parse", "REVERT_HEAD")
+    assert _hook(wiki_vault) == 0
