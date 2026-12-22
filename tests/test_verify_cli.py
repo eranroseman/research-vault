@@ -7611,6 +7611,23 @@ def test_an_acknowledged_failure_does_not_hide_an_unread_value(net_vault, tmp_pa
     assert _component_run(net_vault) == ([unread], 3, 0)
 
 
+def test_an_acknowledged_obsidian_outage_does_not_hide_a_standing_failure(tmp_path):
+    """The failure filed before the file broke still holds publish."""
+    from tests.test_doctor import _seeded_vault, _with_a_core_failure
+
+    vault = _seeded_vault(tmp_path)
+    _with_a_core_failure(vault)
+    failure = (Result.UNMATCHED, "obsidian", "core")
+    unread = (Result.UNREACHABLE, "obsidian", "obsidian")
+    assert _component_run(vault) == ([failure], 1, 0)
+    data = vault / ".obsidian" / "plugins" / "obsidian-footnotes" / "data.json"
+    data.write_text('{"lintOnSave":')
+    assert _component_run(vault) == ([failure, unread], 1, 0)
+    outage = next(f for f in _component_findings(vault) if f.result == "UNREACHABLE")
+    inbox.append_ack(vault, outage.id, "manual — accepted", "human:eran")
+    assert _component_run(vault) == ([failure], 1, 0)
+
+
 @pytest.mark.parametrize("result", [Result.UNMATCHED, Result.UNREACHABLE])
 def test_an_advisory_row_holds_no_surface(net_vault, monkeypatch, result):
     from research_vault import doctor

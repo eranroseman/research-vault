@@ -931,9 +931,10 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
     packaged declaration. UNMATCHED only for a declared key off its values on
     an enabled plugin (or Core); an unparseable file is UNREACHABLE (Obsidian
     rewrites them non-atomically), one of the wrong JSON type UNMATCHED (no
-    re-read clears it); drift from the seed is a note; an absent
-    folder is SKIPPED. An enabled excluded plugin is a note here and an
-    `advisory` fact. A seeded plugin that is off is not
+    re-read clears it), and either costs only what that file holds: a failure
+    outranks an outage and keeps it as `unread`; drift from the seed is a
+    note; an absent folder is SKIPPED. An enabled excluded plugin is a note
+    here and an `advisory` fact. A seeded plugin that is off is not
     read, manifest included, nor is a core plugin's settings file while
     that core plugin is off. Core rows and core drift are judged only
     when scaffold recorded copying the seed (`OBSIDIAN_SEED_RECORD`): in
@@ -954,83 +955,112 @@ def _obsidian_probe(vault: Path, config: dict) -> Probe:
     found: list[tuple[str, str, str]] = []  # (component, hashable fact, shown)
     notes_out: list[str] = []
     judged = seeded  # whether the row read anything it could match
-    try:
-        enabled = _enabled_obsidian_plugins(folder)
-        core = (_config_json(folder, "core-plugins.json", dict) or {}) if seeded else {}
-        for core_id, value in sorted(core.items()):
-            if core_id in seed_core and seed_core[core_id] != value:
-                notes_out.append(
-                    f"core-plugins.json drifts: {core_id}={json.dumps(value)}"
-                )
-        for plugin in declaration.plugins:
-            manifest = f"plugins/{plugin.plugin_id}/manifest.json"
-            if plugin.need == "excluded":
-                if plugin.plugin_id in enabled:
-                    notes_out.append(f"excluded plugin {plugin.plugin_id} enabled")
+    broken: set[str] = set()  # the files that gave nothing to judge
+    unread: list[str] = []
+
+    def attempt(relative: str, read, *args):
+        """`read(*args)`, or None once the file it reads is found broken: an
+        unreadable one is an outage, a misshapen one a finding. Either costs
+        only itself, never what the other files show."""
+        try:
+            return read(*args)
+        except obsidian_plugins.ConfigUnreadableError as error:
+            # read_key names the file's basename; name it from the folder
+            unread.append(f"{relative}: {error.__cause__}")
+        except _ConfigMisshapenError as error:
+            found.append((error.component, str(error), str(error)))
+        broken.add(relative)
+        return None
+
+    enabled = (
+        attempt("community-plugins.json", _enabled_obsidian_plugins, folder) or set()
+    )
+    core: dict = {}
+    if seeded:
+        core_file = "core-plugins.json"
+        core = attempt(core_file, _config_json, folder, core_file, dict) or {}
+    for core_id, value in sorted(core.items()):
+        if core_id in seed_core and seed_core[core_id] != value:
+            notes_out.append(f"core-plugins.json drifts: {core_id}={json.dumps(value)}")
+    for plugin in declaration.plugins:
+        manifest = f"plugins/{plugin.plugin_id}/manifest.json"
+        if plugin.need == "excluded":
+            if plugin.plugin_id in enabled:
+                notes_out.append(f"excluded plugin {plugin.plugin_id} enabled")
+            continue
+        if plugin.need == "recommended":
+            # presence only: no declared key reads a recommended manifest
+            if (folder / manifest).is_file():
+                notes_out.append(f"recommended plugin {plugin.plugin_id} installed")
+            continue
+        if plugin.plugin_id not in enabled:
+            continue  # a seeded plugin that is off is not read at all
+        installed = attempt(manifest, _config_json, folder, manifest, dict)
+        if installed is None:
+            continue
+        judged = True
+        if installed.get("version") != plugin.pin:
+            notes_out.append(
+                f"{plugin.plugin_id} pinned {plugin.pin}, "
+                f"installed {installed.get('version')}"
+            )
+    for setting in declaration.settings:
+        if setting.plugin == obsidian_plugins.CORE:
+            if not seeded:
+                continue  # Obsidian's own Core settings are not ours
+            if (
+                "core-plugins.json" in broken
+                and setting.file.removesuffix(".json") in seed_core
+            ):
+                continue  # whether its core plugin is on is unread
+            if _core_plugin_off(setting.file, seed_core, core):
+                # An explicit off is named by the drift note
+                # (`core-plugins.json drifts: <id>=false`); an id missing
+                # whose default is off is named by nothing
                 continue
-            if plugin.need == "recommended":
-                # presence only: no declared key reads a recommended manifest
-                if (folder / manifest).is_file():
-                    notes_out.append(f"recommended plugin {plugin.plugin_id} installed")
+            component, relative = "core", setting.file
+        else:
+            plugin_id = declaration.by_name[setting.plugin].plugin_id
+            if plugin_id not in enabled:
                 continue
-            if plugin.plugin_id not in enabled:
-                continue  # a seeded plugin that is off is not read at all
-            installed = _config_json(folder, manifest, dict)
-            if installed is None:
-                continue
+            component, relative = plugin_id, f"plugins/{plugin_id}/{setting.file}"
             judged = True
-            if installed.get("version") != plugin.pin:
-                notes_out.append(
-                    f"{plugin.plugin_id} pinned {plugin.pin}, "
-                    f"installed {installed.get('version')}"
-                )
-        for setting in declaration.settings:
-            if setting.plugin == obsidian_plugins.CORE:
-                if not seeded:
-                    continue  # Obsidian's own Core settings are not ours
-                if _core_plugin_off(setting.file, seed_core, core):
-                    # An explicit off is named by the drift note
-                    # (`core-plugins.json drifts: <id>=false`); an id missing
-                    # whose default is off is named by nothing
-                    continue
-                component, relative = "core", setting.file
-            else:
-                plugin_id = declaration.by_name[setting.plugin].plugin_id
-                if plugin_id not in enabled:
-                    continue
-                component, relative = plugin_id, f"plugins/{plugin_id}/{setting.file}"
-                judged = True
-            try:
-                value = obsidian_plugins.read_key(folder / relative, setting.key)
-            except obsidian_plugins.ConfigUnreadableError as error:
-                # read_key names the file's basename; name it from the folder
-                raise obsidian_plugins.ConfigUnreadableError(
-                    f"{relative}: {error.__cause__}"
-                ) from error
-            if value not in setting.accepted:
-                accepted = ", ".join(setting.accepted)
-                # the hashed fact keys off the setting, never its value
-                found.append(
-                    (
-                        component,
-                        f"{setting.file} {setting.key} not accepted ({accepted})",
-                        f"{setting.file} {setting.key}={value} (accepted {accepted})",
-                    )
-                )
-    except obsidian_plugins.ConfigUnreadableError as error:
-        return Probe(
-            "obsidian",
-            Result.UNREACHABLE,
-            f"{name}: config unreadable, read again: {error}",
+        if relative in broken:
+            continue
+        value = attempt(
+            relative, obsidian_plugins.read_key, folder / relative, setting.key
         )
-    except _ConfigMisshapenError as error:
-        found = [(error.component, str(error), str(error))]
-    if found:
-        names = {"core": obsidian_plugins.CORE}
-        names.update((p.plugin_id, p.name) for p in declaration.plugins)
-        shown = "; ".join(f"{names[c]} {text}" for c, _fact, text in found)
-        return Probe("obsidian", Result.UNMATCHED, shown, facts=_grouped(found))
+        if value is not None and value not in setting.accepted:
+            accepted = ", ".join(setting.accepted)
+            # the hashed fact keys off the setting, never its value
+            found.append(
+                (
+                    component,
+                    f"{setting.file} {setting.key} not accepted ({accepted})",
+                    f"{setting.file} {setting.key}={value} (accepted {accepted})",
+                )
+            )
+    if found or unread:
+        outage = f"{name}: config unreadable, read again: {'; '.join(unread)}"
+        return _obsidian_fault(declaration, found, (outage,) if unread else ())
     return _obsidian_held(name, notes_out, seeded=seeded, judged=judged)
+
+
+def _obsidian_fault(
+    declaration: obsidian_plugins.Declaration,
+    found: list[tuple[str, str, str]],
+    outage: tuple[str, ...],
+) -> Probe:
+    """The `obsidian` row when something failed or was not read: the failures
+    with the outage beside them, or the outage alone."""
+    if not found:
+        return Probe("obsidian", Result.UNREACHABLE, outage[0])
+    names = {"core": obsidian_plugins.CORE}
+    names.update((p.plugin_id, p.name) for p in declaration.plugins)
+    shown = "; ".join(f"{names[c]} {text}" for c, _fact, text in found)
+    return Probe(
+        "obsidian", Result.UNMATCHED, shown, facts=_grouped(found), unread=outage
+    )
 
 
 def _obsidian_held(name: str, notes: list[str], *, seeded: bool, judged: bool) -> Probe:

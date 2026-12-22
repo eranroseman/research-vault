@@ -2225,6 +2225,89 @@ def test_obsidian_probe_fails_a_config_file_of_the_wrong_json_type(tmp_path):
     )
 
 
+_LINK_FACT = 'app.json newLinkFormat not accepted ("absolute")'
+_LINK_SHOWN = 'app.json newLinkFormat="shortest" (accepted "absolute")'
+
+
+def _with_a_core_failure(vault):
+    app = vault / ".obsidian" / "app.json"
+    app.write_text(
+        json.dumps({**json.loads(app.read_text()), "newLinkFormat": "shortest"})
+    )
+
+
+@pytest.mark.parametrize(
+    "relative",
+    [
+        "community-plugins.json",
+        "core-plugins.json",
+        "plugins/dataview/manifest.json",
+        "plugins/dataview/data.json",
+    ],
+)
+def test_obsidian_probe_keeps_a_failure_beside_an_unreadable_file(tmp_path, relative):
+    """The outage is `unread`, its text what the UNREACHABLE row alone would
+    say, so an ack of it is the same ack with or without the failure."""
+    vault = _seeded_vault(tmp_path)
+    (vault / ".obsidian" / relative).write_text('{"a":')
+    alone = doctor._obsidian_probe(vault, {})
+    assert alone.result is Result.UNREACHABLE
+    assert alone.reason.count(relative) == 1
+    _with_a_core_failure(vault)
+    assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
+        "obsidian",
+        Result.UNMATCHED,
+        f"Core {_LINK_SHOWN}",
+        facts=(("core", (_LINK_FACT,)),),
+        unread=(alone.reason,),
+    )
+
+
+def test_obsidian_probe_names_every_file_it_could_not_read(tmp_path):
+    vault = _seeded_vault(tmp_path)
+    plugins = vault / ".obsidian" / "plugins"
+    (plugins / "calendar" / "manifest.json").write_text("")
+    (plugins / "dataview" / "data.json").write_text("")
+    fault = "Expecting value: line 1 column 1 (char 0)"
+    assert doctor._obsidian_probe(vault, {}) == doctor.Probe(
+        "obsidian",
+        Result.UNREACHABLE,
+        (
+            ".obsidian: config unreadable, read again: "
+            f"plugins/calendar/manifest.json: {fault}; "
+            f"plugins/dataview/data.json: {fault}"
+        ),
+    )
+
+
+def test_obsidian_probe_keeps_a_failure_beside_a_misshapen_file(tmp_path):
+    vault = _seeded_vault(tmp_path)
+    _with_a_core_failure(vault)
+    (vault / ".obsidian" / "plugins" / "dataview" / "manifest.json").write_text("[]")
+    fact = "plugins/dataview/manifest.json malformed (expected a JSON dict)"
+    assert doctor._obsidian_probe(vault, {}).facts == (
+        ("dataview", (fact,)),
+        ("core", (_LINK_FACT,)),
+    )
+
+
+@pytest.mark.parametrize("broken", ["", "[]"])
+def test_obsidian_probe_judges_no_core_plugin_whose_state_it_could_not_read(
+    tmp_path, broken
+):
+    """With `core-plugins.json` unread, whether daily notes is on is unknown:
+    neither its settings file nor a key of the broken file is a finding."""
+    vault = _seeded_vault(tmp_path)
+    folder = vault / ".obsidian"
+    (folder / "daily-notes.json").write_text("{}")
+    assert doctor._obsidian_probe(vault, {}).facts[0][1][0].startswith("daily-notes")
+    (folder / "core-plugins.json").write_text(broken)
+    fact = "core-plugins.json malformed (expected a JSON dict)"
+    assert doctor._obsidian_probe(vault, {}).facts == (
+        (("core", (fact,)),) if broken else ()
+    )
+
+
 def test_obsidian_probe_reads_a_recommended_manifest_for_presence_only(tmp_path):
     vault = _seeded_vault(tmp_path)
     manifest = vault / ".obsidian" / "plugins" / "omnisearch" / "manifest.json"
