@@ -331,6 +331,7 @@ def test_an_unknown_runner_is_an_error(tree, capsys):
             )
             for form in ("pushd +1", "pushd -0", "popd +1")
         ),
+        ("cd /w; scp -oA=/x a h:b; sftp -oA=/x h", [("cd", "/w")]),
     ],
 )
 def test_the_shell_reading(command, expected):

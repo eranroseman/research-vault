@@ -62,7 +62,7 @@ QUOTED = re.compile(r"""'([^']*)'|"((?:\\.|[^"\\])*)"|\\(.)""", re.DOTALL)
 VARIABLE = re.compile(r"\$(?:\{(\w+)\}|(\w+))")
 ASSIGNMENT = re.compile(r"^(\w+)=(.*)$", re.DOTALL)
 # Commands whose -o is an option, not an output file.
-OTHER_O = {"egrep", "fgrep", "find", "grep", "ps", "rg", "set", "ssh"}
+OTHER_O = {"egrep", "fgrep", "find", "grep", "ps", "rg", "scp", "set", "sftp", "ssh"}
 # An output option, its target glued on (group 1) or in the next word. The short
 # options before it in a bundle are those that take no value: in ``-HFoo:1`` the
 # ``o`` is part of a header.
