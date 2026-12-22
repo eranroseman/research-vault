@@ -383,7 +383,7 @@ ______________________________________________________________________
 - The declaration becomes two tables in `templates/zotero-addons.md`, embedded whole in the README: **add-ons** (name, id, need — required, recommended, optional or excluded — minimum version, key prefix) and **declared settings** (add-on, preference, accepted literals or `unset`, any of several). Every `|` line under either header must parse, or loading the declaration raises. This replaces `auto_pref` (`addons.py:9-22`, `doctor.py:275-280`).
 - **#191:** a minimum version per row (DOI Manager 2.2.0), compared by each segment's leading integer with no new dependency. An `appDisabled` add-on that §3 recommends is reported by a new warn-only check, **`advisory`**.
 - **Excluded add-ons:** every add-on §3.3 excludes on harm grounds is listed with need `excluded`, and one found active is reported. Only DOI Manager 1.6.0 (whose id the 2.2.0 floor owns), load-failure-only rows and Zotero MCP are omitted.
-- Better BibTeX's `git` preference stays out of the settings table and in `bbt-git`, which passes `off`, or `config` only when the vault's `.git/config` holds no Better BibTeX opt-in.
+- Better BibTeX's `git` preference stays out of the settings table and in `bbt-git`, which passes `off`, or `config` only when the vault's `.git/config` (its common directory's config when `.git` is a file) holds no Better BibTeX opt-in.
 - **Behaviour change:** `plugins` fails when an active add-on's effective value is not accepted. Production fails until §3's values are set (§10).
 
 ### 6.2 Doctor rows

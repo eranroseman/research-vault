@@ -279,7 +279,7 @@ _PUSH_TRUE = re.compile(
 
 
 def _bbt_opts_in(config: str) -> bool:
-    """Whether a .git/config text holds Better BibTeX's git opt-in."""
+    """Whether a git config text holds Better BibTeX's git opt-in."""
     inside = False
     for line in config.splitlines():
         section = _SECTION.match(line)
@@ -309,9 +309,37 @@ def _names_key(lines: tuple[str, ...], key: str, key_prefix: str | None) -> bool
     return any(addons.line_names_key(line, (key,), key_prefix) for line in lines)
 
 
+def _git_config(vault: Path) -> tuple[str, str]:
+    """(shown path, text) of the vault's git config, empty when there is none.
+    A `.git` that is a file (a linked worktree, a submodule, a separate git
+    directory) sends git to its common directory's config. Raises `OSError`
+    or `UnicodeError` when it cannot be read."""
+    path, shown = vault / ".git" / "config", ".git/config"
+    if (vault / ".git").is_file():
+        try:
+            result = _git(
+                vault,
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-common-dir",
+                check=False,
+            )
+        except FileNotFoundError as error:  # no git, never "no config"
+            raise OSError(str(error)) from error
+        if result.returncode != 0:
+            raise OSError(result.stderr.strip())
+        path = Path(result.stdout.removesuffix("\n")) / "config"
+        shown = str(path)
+    try:
+        return shown, path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return shown, ""
+
+
 def _bbt_git_probe(profile: _ProfileFacts | _ProfileHold, vault: Path) -> Probe:
-    """`git` resolved through the key prefix: `off` passes, `config`
-    passes only when the vault's .git/config holds no Better BibTeX opt-in."""
+    """`git` resolved through the key prefix: `off` passes, `config` passes
+    only when the vault's git config (`_git_config`) holds no Better BibTeX
+    opt-in."""
     if isinstance(profile, _ProfileHold):
         return Probe("bbt-git", profile.result, profile.reason)
     if _BBT_GIT not in profile.prefs and _names_key(
@@ -342,9 +370,7 @@ def _bbt_git_probe(profile: _ProfileFacts | _ProfileHold, vault: Path) -> Probe:
         return Probe("bbt-git", Result.MATCHED, "git=off")
     if value == '"config"':
         try:
-            config = (vault / ".git" / "config").read_text(encoding="utf-8")
-        except FileNotFoundError:
-            config = ""
+            shown, config = _git_config(vault)
         except (OSError, UnicodeError) as error:
             return Probe(
                 "bbt-git", Result.UNREACHABLE, f".git/config unreadable: {error}"
@@ -353,7 +379,7 @@ def _bbt_git_probe(profile: _ProfileFacts | _ProfileHold, vault: Path) -> Probe:
             return Probe(
                 "bbt-git",
                 Result.MATCHED,
-                "git=config, no Better BibTeX opt-in in .git/config",
+                f"git=config, no Better BibTeX opt-in in {shown}",
             )
     return Probe(
         "bbt-git",

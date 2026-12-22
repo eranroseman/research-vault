@@ -2640,6 +2640,72 @@ def test_bbt_git_names_a_git_config_it_cannot_read(tmp_path):
     )
 
 
+def _gitfile_vault(tmp_path, kind):
+    """A vault whose `.git` is a file, and the config git reads there."""
+
+    def git(cwd, *args):
+        subprocess.run(
+            ["git", "-c", "protocol.file.allow=always", *args], cwd=cwd, check=True
+        )
+
+    main = tmp_path / "main"
+    scaffold.scaffold_vault(main)
+    if kind == "separate":
+        git(main, "init", "-q", "--separate-git-dir", str(tmp_path / "gitdir"))
+        return main, tmp_path / "gitdir" / "config"
+    if kind == "linked":
+        git(main, "worktree", "add", "-q", "-b", "side", str(tmp_path / "linked"))
+        return tmp_path / "linked", main / ".git" / "config"
+    parent = tmp_path / "parent"
+    parent.mkdir()
+    git(parent, "init", "-q")
+    git(parent, "submodule", "--quiet", "add", str(main), "v")
+    return parent / "v", parent / ".git" / "modules" / "v" / "config"
+
+
+@pytest.mark.parametrize("kind", ["linked", "submodule", "separate"])
+def test_bbt_git_judges_the_config_git_uses_when_dot_git_is_a_file(tmp_path, kind):
+    """A linked worktree, a submodule and a separate git directory hold no
+    `.git/config`; git reads the common directory's."""
+    facts = _bbt_profile(tmp_path, [(BBT_GIT, '"config"')])
+    vault, config = _gitfile_vault(tmp_path, kind)
+    assert (vault / ".git").is_file()
+    assert doctor._bbt_git_probe(facts, vault) == doctor.Probe(
+        "bbt-git",
+        Result.MATCHED,
+        f"git=config, no Better BibTeX opt-in in {config}",
+    )
+    with config.open("a") as opened:
+        opened.write(BBT_OPT_IN)
+    assert doctor._bbt_git_probe(facts, vault) == doctor.Probe(
+        "bbt-git",
+        Result.UNMATCHED,
+        "git=config — Better BibTeX may run git inside an export target",
+        facts=((BBT, ("git not accepted",)),),
+    )
+
+
+def test_bbt_git_is_an_outage_when_git_cannot_follow_the_git_file(
+    tmp_path, monkeypatch
+):
+    """Neither a dangling `.git` file nor a missing git reads as no opt-in."""
+    facts = _bbt_profile(tmp_path, [(BBT_GIT, '"config"')])
+    vault = tmp_path / "v"
+    vault.mkdir()
+    (vault / ".git").write_text(f"gitdir: {tmp_path / 'gone'}\n")
+    probe = doctor._bbt_git_probe(facts, vault)
+    assert probe.result is Result.UNREACHABLE
+    assert probe.reason.startswith(".git/config unreadable: fatal: not a git repo")
+
+    def no_git(*args, **kwargs):
+        raise FileNotFoundError("git")
+
+    monkeypatch.setattr(doctor, "_git", no_git)
+    assert doctor._bbt_git_probe(facts, vault) == doctor.Probe(
+        "bbt-git", Result.UNREACHABLE, ".git/config unreadable: git"
+    )
+
+
 def _ascii_locale(monkeypatch):
     """A host whose locale codec is ASCII, in process: pathlib resolves an
     omitted encoding through io.text_encoding, so a reader that names none
