@@ -67,3 +67,6 @@ def test_synthesis_conventions_names_the_tool_and_the_seam():
         assert needle in text, needle
     assert "synthesis/" not in text
     assert "block its checkpoint" not in text
+    # The co-edit gap (#317): the check is no catch-all.
+    assert "any byte that reaches a page another way" not in text
+    assert "page and its record entry co-edited through an interpreter" in text
