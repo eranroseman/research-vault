@@ -1797,7 +1797,7 @@ def test_review_offers_chi_based_defaults():
     for default in (
         "Abstract, Introduction, Related Work, Method, References, Appendix",
         "3,000 to 6,000, excluding references, appendices and captions",
-        "150 words or fewer",
+        "the abstract (150 words or fewer, or `off` when the template sets no limit)",
         "no reference bounds",
         "ACM reference format",
         "a main text understandable without the appendix",
@@ -1826,7 +1826,8 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     defaults, as those written before 0.5.0 did."""
     assert (
         'Write out every applied value, defaults included: `--sections "..."`, '
-        "`--words A-B` or `--words off`, `--abstract-words N` and `--review-section "
+        "`--words A-B` or `--words off`, `--abstract-words N`, or `--abstract-words off` "
+        "when the template sets no abstract limit, and `--review-section "
         '"<the literature review\'s heading>"`, with `--references A-B` only when the '
         "template sets reference bounds." in _review_step(2)
     )
@@ -1836,15 +1837,16 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     header, carrying = reference.split("## Carrying an earlier review forward", 1)
     assert (
         "`Checker:` stores `draft` and every value applied, defaults included, without "
-        "the path: `--words off` when the user turned the length check off, and "
+        "the path: `--words off` when the user turned the length check off, "
+        "`--abstract-words off` when the template sets no abstract limit, and "
         "`--references` only when the template sets reference bounds." in header
     )
     assert (
         "On a `Checker:` line from a review under a Checklist version before 0.5.0, a "
         "missing `--sections` means the course's list (`Introduction, Literature "
         "review, Research questions or Hypotheses, Participants, Materials, "
-        "Procedure, Design, Appendix`) and a missing `--review-section` means "
-        "`Literature review`." in carrying
+        "Procedure, Design, Appendix`), a missing `--review-section` means "
+        "`Literature review`, and a missing `--abstract-words` means `off`." in carrying
     )
     assert "course defaults" not in reference
     (example,) = [x for x in header.splitlines() if x.startswith("Checker: ")]
@@ -1862,14 +1864,20 @@ def test_review_applies_a_built_drafts_fixes_to_its_sources():
         (
             "When the user says the draft is built, or the checker prints `draft: "
             "marked as generated`, apply a picked fix to the source file that holds "
-            "the passage, asking for the source files when they are not known; then "
-            "rebuild, or ask the user to, running only a build command the user gave "
+            "the passage, asking for the source files when they are not known; "
+            "record the source files the user names in the header's `Sources:` "
+            "line; then rebuild, or ask the user to, running only a build command the user gave "
             "or confirmed; and re-check the rebuilt draft before marking the fix "
             "applied. Never edit the built file."
         ),
+        "A marked draft is not built when the user says the file is written by hand.",
+        "After asking the user to rebuild, wait; until the rebuilt draft is re-checked, the fix's row stays unmarked.",
+        "Rewrite the header's `Sources:` line when it changed, the Summary, Waivers and Hand-off,",
     ):
         assert sentence in step_6, sentence
-    assert "a built draft's `Sources:` line" in _review_step(5)
+    assert "a built draft's `Sources:` line when its sources are known" in _review_step(
+        5
+    )
     assert (
         "Write only the review and, for picked fixes, the draft or a built draft's "
         "source files" in review
@@ -1880,7 +1888,8 @@ def test_the_review_reference_documents_the_sources_line():
     """Issue #409."""
     reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     for sentence in (
-        "Four header lines, plus `Checker:` when mechanics ran and `Sources:` when the draft is built:",
+        "Four header lines, plus `Checker:` when mechanics ran and `Sources:` when the draft is built and its sources are known:",
+        "An agent run that does not know them leaves the line out.",
         "`Sources: <path>[, <path>]` names the source files a built draft is made from, where picked fixes go.",
         "Keep the `Sources:` line while the draft is built.",
     ):
@@ -1901,26 +1910,32 @@ def test_the_checklist_reads_as_a_chi_based_default_template():
         "participants, materials, design, procedure, measures, ethics, data analysis",
         "3,000 to 6,000 words, excluding references, appendices and captions; the user can turn the check off",
         "ACM reference format, numbered `[n]` recommended",
-        f"no bound; reported beside the typical rate, {_checker.TYPICAL_REFERENCE_RATE} per 1,000 words in method papers",
+        f"no bound; reported beside the typical rate, {_checker.TYPICAL_REFERENCE_RATE} per 1,000 words in whole method papers",
         "understandable without the appendix",
-        "The length bounds are the plugin's default, not CHI's. The section list and the typical rate describe what authors do in 190 ACM papers (`docs/research/ACM_structure_templates.md` in the research-vault repository); they are not CHI rules.",
+        "The length bounds are the plugin's default, not CHI's. Abstract, Introduction, Related Work, Method and References are what authors use in a study of 190 ACM papers (`docs/research/ACM_structure_templates.md` in the research-vault repository); the Appendix is the plugin's addition. The typical rate is the median of that study's 84 method papers, counted over whole papers; a paper's first half cites more, so a proposal may well be above it. The section list and the rate are not CHI rules. The 150-word abstract and a main text understandable without the appendix are CHI 2027's own ([Papers instructions](https://chi2027.acm.org/authors/papers/), read 2026-12-22).",
     ):
         assert sentence in template, sentence
     assert (ROOT / "docs" / "research" / "ACM_structure_templates.md").is_file()
     items = _checklist_items()
     for item_id, phrase in (
-        ("3.1", "or that the user turned the length check off, its abstract limit"),
+        (
+            "3.1",
+            "or that the user turned the length check off, its abstract limit, when it sets one",
+        ),
         ("3.1", "its reference bounds, when it sets any"),
         (
             "3.1",
-            "the default template's values apply when the template leaves one unsaid",
+            "the default template's values apply when the template leaves one unsaid, except that a section list without an Abstract has no abstract limit",
         ),
         ("3.2", "its place in the template, a subsection of Method included"),
         (
             "3.2",
             "hypotheses and research questions need a heading of their own only when the template lists one",
         ),
-        ("3.3", "of 150 words or fewer, or within the template's own limit"),
+        (
+            "3.3",
+            "an abstract within the template's limit, when it sets one (150 words or fewer in the default template)",
+        ),
         (
             "3.3",
             "in the default template, a main text understandable without the Appendix",
@@ -1970,11 +1985,13 @@ def test_the_readme_names_chi_2027_and_claims_no_compliance():
     for sentence in (
         "The default is CHI-based, and a proposal in it is written as the front half of a CHI paper",
         "3,000 to 6,000 words excluding references, appendices and captions; an abstract of 150 words or fewer;",
-        "Hypotheses and research questions need no heading of their own. No reference count is required: the checker reports yours beside 8.4 per 1,000 words, a rate typical of published method papers.",
+        "Hypotheses and research questions need no heading of their own. No reference count is required: the checker reports yours beside 8.4 per 1,000 words, the typical rate of whole published method papers.",
         "At checklist item 3.1 `review` asks you to confirm or replace these values, or reads them from a template file you name; there are no other presets. You can turn the length check off (`--words off`): the words are still counted, and nothing fails on length.",
         "run without values it applies the defaults and names them on stderr",
-        "CHI 2027 is the newest year with published [Papers instructions](https://chi2027.acm.org/authors/papers/) (read 2026-12-22). They fix no section headings and no reference count. The length bounds are the plugin's own,",
-        "which describes what authors do. The plugin does not check layout or full CHI compliance.",
+        "CHI 2027 is the newest year with published [Papers instructions](https://chi2027.acm.org/authors/papers/) (read 2026-12-22). They fix no section headings and no reference count; the 150-word abstract and a main text understandable without the appendix are their own rules.",
+        "The length bounds are the plugin's own. Abstract, Introduction, Related Work, Method and References are what authors use in [a study of 190 ACM papers](https://github.com/eranroseman/research-vault/blob/main/docs/research/ACM_structure_templates.md); the Appendix is the plugin's addition. The typical rate is the median of that study's 84 method papers, counted over whole papers; a paper's first half cites more, so a proposal may well be above it. The plugin does not check layout or full CHI compliance.",
+        "The abstract limit applies by default only when the section list names Abstract, and `--abstract-words off` drops it; HTML comments and a paragraph of keywords are not abstract words.",
+        "unless you say the file is written by hand",
         "and bounds them only when you give `--references`:",
         "references, appendices and captions do not",
         "A caption is a paragraph that is one image, or one opening with a label and its stop, such as `Figure 1.`, `Table 2:` or `Table:`; its citations still count.",

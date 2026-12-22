@@ -13,10 +13,10 @@ The default template is CHI-based: a proposal is written as the front half of a 
 | Length             | 3,000 to 6,000 words, excluding references, appendices and captions; the user can turn the check off |
 | Abstract           | 150 words or fewer                                                                                   |
 | Citations          | ACM reference format, numbered `[n]` recommended                                                     |
-| Reference count    | no bound; reported beside the typical rate, 8.4 per 1,000 words in method papers                     |
+| Reference count    | no bound; reported beside the typical rate, 8.4 per 1,000 words in whole method papers               |
 | Main text          | understandable without the appendix                                                                  |
 
-The length bounds are the plugin's default, not CHI's. The section list and the typical rate describe what authors do in 190 ACM papers (`docs/research/ACM_structure_templates.md` in the research-vault repository); they are not CHI rules.
+The length bounds are the plugin's default, not CHI's. Abstract, Introduction, Related Work, Method and References are what authors use in a study of 190 ACM papers (`docs/research/ACM_structure_templates.md` in the research-vault repository); the Appendix is the plugin's addition. The typical rate is the median of that study's 84 method papers, counted over whole papers; a paper's first half cites more, so a proposal may well be above it. The section list and the rate are not CHI rules. The 150-word abstract and a main text understandable without the appendix are CHI 2027's own ([Papers instructions](https://chi2027.acm.org/authors/papers/), read 2026-12-22).
 
 ## How to read an item
 
@@ -56,9 +56,9 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 
 ## Step 3: document
 
-- **3.1** (attested; review-only; depends on none) The template's requirements are identified and recorded: its section list and order, its word bounds and whether references, appendices and captions count toward them, or that the user turned the length check off, its abstract limit, its reference bounds, when it sets any, its citation style, and the supervisor's name, when the study has one; the default template's values apply when the template leaves one unsaid.
+- **3.1** (attested; review-only; depends on none) The template's requirements are identified and recorded: its section list and order, its word bounds and whether references, appendices and captions count toward them, or that the user turned the length check off, its abstract limit, when it sets one, its reference bounds, when it sets any, its citation style, and the supervisor's name, when the study has one; the default template's values apply when the template leaves one unsaid, except that a section list without an Abstract has no abstract limit.
 - **3.2** (draft-checked; review-only; depends on 3.1) The draft has a heading for every section the template lists, in the template's order, with Design separate from Procedure, each in its place in the template, a subsection of Method included; hypotheses and research questions need a heading of their own only when the template lists one.
-- **3.3** (draft-checked; review-only; depends on 3.2) The draft follows the conventions throughout: a short, to-the-point title; an abstract, if there is one, of 150 words or fewer, or within the template's own limit; the future tense; every borrowed idea cited and every cited work listed under References in the required style; "statistically significant" written in full; every Method section replicable from its own text; and, in the default template, a main text understandable without the Appendix.
+- **3.3** (draft-checked; review-only; depends on 3.2) The draft follows the conventions throughout: a short, to-the-point title; an abstract within the template's limit, when it sets one (150 words or fewer in the default template); the future tense; every borrowed idea cited and every cited work listed under References in the required style; "statistically significant" written in full; every Method section replicable from its own text; and, in the default template, a main text understandable without the Appendix.
 
 ## Step 4: introduction
 

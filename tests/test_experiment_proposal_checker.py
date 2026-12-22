@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import textwrap
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -3002,11 +3003,9 @@ def test_with_no_values_the_chi_defaults_apply_and_are_printed(tmp_path):
 def test_only_the_options_left_out_are_named_as_defaults(tmp_path):
     """Issue #409."""
     some = _draft_run(tmp_path, chi_draft(), "--words=3000-6000", *COURSE[:2])
-    assert (
-        "defaults applied: --review-section Related Work; --abstract-words 150"
-        in some.stderr.splitlines()
-    )
-    every = _draft_run(tmp_path, chi_draft(), *COURSE, "--abstract-words", "150")
+    assert "defaults applied: --review-section Related Work" in some.stderr.splitlines()
+    # COURSE names no Abstract, so no abstract limit is left to apply
+    every = _draft_run(tmp_path, chi_draft(), *COURSE)
     assert "defaults applied" not in every.stderr
     report = _draft_run(tmp_path, chi_draft(), "--word-count")
     assert report.stderr == ""
@@ -3088,6 +3087,119 @@ def test_an_abstract_of_exactly_150_words_passes(tmp_path, count, defect):
     assert _draft_run(tmp_path, text, "--abstract-words", "151").returncode == 0
 
 
+def test_the_courses_values_put_no_limit_on_an_abstract(tmp_path):
+    """Issue #409: explicit course values give the results they gave before the
+    default template; the limit applies when the option is given."""
+    abstract = f"## Abstract\n\n{'word ' * 200}\n\n## Introduction\n"
+    text = mutate(valid_draft(), "## Introduction\n", abstract)
+    result = _draft_run(tmp_path, text, *COURSE)
+    assert (result.returncode, result.stdout) == (0, "")
+    assert "defaults applied" not in result.stderr
+    for limit, rules in (("150", ["abstract-words"]), ("200", []), ("off", [])):
+        given = _draft_run(tmp_path, text, *COURSE, "--abstract-words", limit)
+        assert rules_of(given) == rules, limit
+
+
+@pytest.mark.parametrize(
+    ("options", "applied", "rules"),
+    [
+        ((), "--abstract-words 150", ["abstract-words"]),
+        (
+            ("--sections", "abstract, Method"),
+            "--abstract-words 150",
+            ["abstract-words"],
+        ),
+        (("--sections", "Introduction, Method"), None, []),
+        (("--abstract-words", "off"), None, []),
+        (("--abstract-words", "150"), None, ["abstract-words"]),
+    ],
+)
+def test_the_abstract_limit_is_a_default_only_beside_an_abstract_section(
+    tmp_path, options, applied, rules
+):
+    """Issue #409: `defaults applied` names the limit exactly when it applies."""
+    result = _draft_run(tmp_path, chi_draft(abstract_words=151), *options)
+    assert rules_of(result) == rules
+    (line,) = [x for x in result.stderr.splitlines() if x.startswith("defaults")]
+    assert ("--abstract-words" in line) == (applied is not None)
+    assert applied is None or line.endswith(f"; {applied}")
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "few", "1.5", "1_000", "", "Off"])
+def test_the_abstract_limit_is_a_whole_number_from_1_or_off(tmp_path, value):
+    """Issue #409: on the command line and on a `Checker:` line."""
+    message = "--abstract-words takes a whole number of 1 or more, or off"
+    result = _draft_run(tmp_path, chi_draft(), f"--abstract-words={value}")
+    assert result.returncode == 2
+    assert message in " ".join(result.stderr.split())
+    line = f"Checker: draft --words off '--abstract-words={value}'"
+    assert checker.checker_line_defect(line) == message
+
+
+@pytest.mark.parametrize(
+    "title", ["Abstract reasoning and sleep", "Introduction to sleep"]
+)
+def test_the_title_is_not_the_abstract(tmp_path, title):
+    """Issue #409: the heading is `Abstract` and nothing else; a title that
+    starts with another section's name does not hide it."""
+    for count, rules in ((10, []), (151, ["abstract-words"])):
+        text = mutate(
+            chi_draft(abstract_words=count),
+            "# A controlled experiment\n",
+            f"# {title}: a proposal\n",
+        )
+        result = _draft_run(tmp_path, text, "--sections", "Abstract, Method")
+        assert [r for r in rules_of(result) if r != "contributions"] == rules
+
+
+def test_the_abstract_ends_at_the_introduction_whatever_its_level(tmp_path):
+    """Issue #409."""
+    text = mutate(chi_draft(abstract_words=1), "## Abstract\n", "# Abstract\n")
+    assert _draft_run(tmp_path, text).returncode == 0
+    long = mutate(chi_draft(abstract_words=151), "## Abstract\n", "# Abstract\n")
+    result = _draft_run(tmp_path, long)
+    assert rules_of(result) == ["abstract-words"]
+    assert "abstract: 151 words" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "<!-- a note to self\n\nof two paragraphs -->",
+        "Keywords: pointing, mouse",
+        "**Keywords:** pointing,\nmouse",
+        "**Key words**: pointing",
+    ],
+)
+def test_comments_and_keywords_are_not_abstract_words(tmp_path, extra):
+    """Issue #409: the body counts both, as before."""
+    text = chi_draft(abstract_words=150)
+    more = mutate(text, "\n\n## Introduction", f"\n\n{extra}\n\n## Introduction")
+    assert _draft_run(tmp_path, more).returncode == 0
+    counts = [checker.draft_word_count(t.splitlines()) for t in (text, more)]
+    assert counts[1] == counts[0] + len(extra.split())
+
+
+def test_a_keywords_line_inside_the_abstracts_paragraph_counts(tmp_path):
+    """Issue #409: only a paragraph of its own is left out."""
+    text = mutate(
+        chi_draft(abstract_words=150),
+        "word\n\n## Intro",
+        "word\nKeywords: one\n\n## Intro",
+    )
+    assert "abstract: 152 words" in _draft_run(tmp_path, text).stdout
+
+
+@pytest.mark.parametrize("name", ["References", "References or Bibliography"])
+def test_one_missing_references_heading_is_one_defect(tmp_path, name):
+    """Issue #409: a list without References leaves it to `references-heading`."""
+    text = mutate(chi_draft(), "## References\n", "## Sources\n")
+    listed = _draft_run(tmp_path, text, "--sections", f"Introduction, {name}")
+    assert rules_of(listed) == ["sections"]
+    unlisted = _draft_run(tmp_path, text, "--sections", "Introduction, Method")
+    assert rules_of(unlisted) == ["references-heading"]
+
+
 def test_a_later_heading_that_starts_with_abstract_is_not_the_abstract(tmp_path):
     """Issue #409: a draft with no Abstract block breaks `sections` only."""
     text = mutate(chi_draft(), "## Abstract\n", "## Overview\n")
@@ -3138,6 +3250,13 @@ def test_captions_are_outside_the_word_count_and_their_citations_are_not(
         ("The trials are in\nTable 2. We then count them.", 10),
         ("Table 1. Trials.\n| a | b |\n| - | - |", 10),
         ("See ![one](a.png) here.", 3),
+        # a caption ends where Markdown ends its paragraph
+        ("Figure 1. Setup.\n## Related Work\nWe ask.", 5),
+        ("Figure 1. Setup.\n```text\nrun it\n```", 4),
+        ("Figure 1. Setup.\n* * *\nWe ask.", 5),
+        ("Figure 1. Setup.\n- one step", 3),
+        ("Figure 1. Setup.\n1. one step", 3),
+        ("### Setup\nFigure 1. The room.", 2),
     ],
 )
 def test_prose_and_tables_beside_a_caption_still_count(prose, words):
@@ -3151,17 +3270,12 @@ def test_prose_and_tables_beside_a_caption_still_count(prose, words):
         'Checker: draft --words 2000-4000 --references 15-20 --supervisor "Dr. Example"',
         "Checker: draft --words off",
         "Checker: draft --words 3000-6000 --abstract-words 150",
+        "Checker: draft --words 3000-6000 --abstract-words off",
     ],
 )
 def test_checker_lines_old_and_new_pass(line):
     """Issue #409: earlier reviews stay valid."""
     assert checker.checker_line_defect(line) is None
-
-
-def test_a_checker_line_needs_a_whole_number_of_abstract_words():
-    """Issue #409."""
-    line = "Checker: draft --words off --abstract-words few"
-    assert "--abstract-words" in checker.checker_line_defect(line)
 
 
 @pytest.mark.parametrize(
@@ -3173,6 +3287,9 @@ def test_a_checker_line_needs_a_whole_number_of_abstract_words():
         ("<!-- Do not edit -->\n\n", 1),
         ("<!--\nAuto-generated\n-->\n\n", 2),
         ("\n" * 14 + "<!-- generated from parts/ -->\n\n", 15),
+        ("\ufeff---\ngenerator: pandoc\n---\n\n", 2),
+        ("---\ngenerator: pandoc\n" + "key: value\n" * 20 + "...\n\n", 2),
+        ("\n" * 14 + "<!-- do not edit\nthis file -->\n\n", 15),
     ],
 )
 def test_a_generated_draft_is_named_on_stderr(tmp_path, head, line):
@@ -3190,12 +3307,26 @@ def test_a_generated_draft_is_named_on_stderr(tmp_path, head, line):
         "<!-- a note to self -->\n\n",
         "Trials are generated by the program.\n\n",
         "\n" * 15 + "<!-- Do not edit -->\n\n",
+        # no closing line, so no front matter
+        "---\ngenerator: pandoc\n\n",
+        "---\n# Do not edit\n\n",
+        "---\ngenerated: false\ngenerator:\n---\n\n",
+        '---\ngenerated: No  # by hand\ngenerator: ""\n---\n\n',
+        "<!-- Do not edit, never closed\n\n",
     ],
 )
 def test_an_ordinary_draft_is_not_named_as_generated(tmp_path, head):
     """Issue #409."""
     result = _draft_run(tmp_path, head + chi_draft())
     assert "marked as generated" not in result.stderr
+
+
+def test_a_draft_of_unclosed_comments_is_searched_in_its_first_lines_only():
+    """Issue #409: only a mark that can be reported is looked for."""
+    lines = ["<!-- open"] * 20_000
+    started = time.perf_counter()
+    assert checker._generated_line(lines) is None
+    assert time.perf_counter() - started < 0.5
 
 
 def test_the_usage_text_names_the_default_template():
@@ -3207,6 +3338,10 @@ def test_the_usage_text_names_the_default_template():
         "abstract of 150 words or fewer; stderr names each default applied." in usage
     )
     assert "--words off turns the length check off and still prints the count." in usage
+    assert (
+        "The abstract limit is a default only when the section list names Abstract; "
+        "--abstract-words off drops it." in usage
+    )
 
 
 # --------------------------------------------------------------------------
@@ -3281,6 +3416,7 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     assert len(set(re.findall(r"^- (?:pass|fail).*$", text, re.MULTILINE))) == 1
     evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
     assert key.count(line.removeprefix("Checker: draft ")) == 3
+    assert key.count("The options may come in any order.") == 1
     assert (
         f"`check_proposal.py draft proposal/draft.md {line[len('Checker: draft ') :]}`"
         in evals
@@ -5503,6 +5639,7 @@ def test_every_rule_names_its_item(tmp_path):
             ("--supervisor", "Dr. Example"),
         ),
         ("draft", numbered, COURSE),
+        ("draft", "## Introduction\n\nToo short.", COURSE),
         ("draft", _reference_stub("<table>\n</table>"), ()),
         (
             "draft",

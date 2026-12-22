@@ -8,12 +8,13 @@ Usage:
     check_proposal.py [--json] brief proposal/design-brief.md --current
     check_proposal.py [--json] review proposal/review.md [--draft proposal/draft.md]
     check_proposal.py [--json] draft proposal/draft.md [--sections "A, B, ..."]
-        [--words 3000-6000|off] [--abstract-words 150] [--references LOW-HIGH]
+        [--words 3000-6000|off] [--abstract-words 150|off] [--references LOW-HIGH]
         [--review-section "<heading>"] [--supervisor "<name>"]
     check_proposal.py [--json] draft proposal/draft.md --numbers
         [--scope all|body|appendices|"<Section>, <Section>"]
     check_proposal.py [--json] draft proposal/draft.md --word-count
-    check_proposal.py [--json] draft proposal/draft.md --placeholders [--placeholder-list "<heading>"]
+    check_proposal.py [--json] draft proposal/draft.md --placeholders
+        [--placeholder-list "<heading>"]
     check_proposal.py [--json] handoff {idea,defend} [proposal/draft.md] [--host {claude,codex}]
         [--style "<citation style>"]
 
@@ -92,7 +93,9 @@ it finds none, nothing is printed about it.
 Without values the default template applies: Abstract, Introduction, Related
 Work, Method, References and Appendix, 3000 to 6000 body words and an abstract
 of 150 words or fewer; stderr names each default applied. --words off turns the
-length check off and still prints the count. The word count leaves out
+length check off and still prints the count. The abstract limit is a default
+only when the section list names Abstract; --abstract-words off drops it. HTML
+comments and a paragraph of keywords are no abstract words. The word count leaves out
 references, appendices and captions. A draft whose first 15 lines mark it as
 generated is named on stderr.
 
@@ -312,7 +315,7 @@ DEFENDS = (
 DEFEND = re.compile(rf"[/$](?:[\w.-]+:)?{WAYFINDER} interview defend")
 STAGES = ("idea", "defend")
 CITATION_CHECK = "citation-check"
-# the course's; citation-check assumes APA 7 unless told otherwise (#418)
+# the default template's; citation-check assumes APA 7 unless told otherwise (#418)
 DEFAULT_STYLE = "ACM reference format, numbered [n] citations"
 PLUGIN_KEY = "oss@open-science-skills"
 INSTALL = (
@@ -402,8 +405,10 @@ CAPTION = re.compile(
     r" {0,3}(?:[*_]{0,3}(?:figure|fig\.?|table) [a-z]?\d+(?:\.\d+)*[a-z]?[*_]{0,3}[.:](?=[\s*_]|$)|table:)",
     re.IGNORECASE,
 )
+KEYWORDS = re.compile(r" {0,3}[*_]{0,3}key ?words[*_]{0,3}\s*:", re.IGNORECASE)
 GENERATED_WITHIN = 15  # the lines a generator's mark is looked for in
-GENERATED_KEY = re.compile(r"(?:generated|generator)\s*:")
+GENERATED_KEY = re.compile(r"(?:generated|generator)\s*:(?P<value>.*)")
+NOT_GENERATED = ("", "false", "no", "null", "~")
 GENERATED_NOTE = re.compile(r"(?i)do not edit|auto-?generated|generated (by|from)")
 TASK_BOX = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]")
 # Both delimiters must be complete backtick runs of the same length.
@@ -1383,6 +1388,11 @@ def checker_line_defect(line: str) -> str | None:
             parse_range(args.references)
     except ValueError:
         return "--words takes LOW-HIGH or off, and --references takes LOW-HIGH"
+    try:
+        if args.abstract_words is not None:
+            parse_abstract_words(args.abstract_words)
+    except ValueError as exc:
+        return str(exc)
     return None
 
 
@@ -2539,7 +2549,8 @@ def _references_index(heads: Sequence[tuple[str, int, int]]) -> int | None:
 def _without_captions(lines: Sequence[str]) -> list[str]:
     """The lines with each caption blanked: a paragraph that is one image, whose
     text is its caption, and a `Figure N.`, `Table N:` or `Table:` label that opens
-    a paragraph or follows an image or a table row, to the end of its lines."""
+    a paragraph or follows an image, a table row, a heading or a thematic break. A
+    caption ends at a blank line, at any of those, at a fence or at a list marker."""
     kept = list(lines)
     start = 0
     while start < len(lines):
@@ -2554,8 +2565,15 @@ def _without_captions(lines: Sequence[str]) -> list[str]:
         for index in block:
             line = lines[index]
             image = IMAGE.fullmatch(line) is not None
-            if image or line.lstrip().startswith("|"):
+            if (
+                image
+                or line.lstrip().startswith("|")
+                or HEADING.match(line)
+                or THEMATIC_BREAK.fullmatch(line)
+            ):
                 opens, inside = True, False
+            elif FENCE.match(line) or BULLET.match(line) or LIST_MARKER.match(line):
+                opens, inside = False, False
             else:
                 inside = inside or (opens and CAPTION.match(line) is not None)
                 opens = False
@@ -2579,22 +2597,33 @@ def draft_word_count(lines: Sequence[str]) -> int:
 def _generated_line(lines: Sequence[str]) -> int | None:
     """The first line that marks the draft as generated: a front-matter key or
     a comment, in the front matter or in HTML."""
-    marks = []
-    if lines and lines[0].rstrip() == "---":
-        for number, line in enumerate(lines[1:], 2):
+    head = [line.removeprefix("\ufeff") for line in lines[:GENERATED_WITHIN]]
+    closed = any(line.rstrip() in ("---", "...") for line in lines[1:])
+    if head and head[0].rstrip() == "---" and closed:
+        for number, line in enumerate(head[1:], 2):
             if line.rstrip() in ("---", "..."):
                 break
-            if GENERATED_KEY.match(line) or (
-                line.lstrip().startswith("#") and GENERATED_NOTE.search(line)
-            ):
-                marks.append(number)
+            if (key := GENERATED_KEY.match(line)) is not None:
+                value = re.sub(r"(?:^|\s)#.*", "", key["value"]).strip().strip("\"'")
+                marked = value.lower() not in NOT_GENERATED
+            else:
+                marked = line.lstrip().startswith("#") and bool(
+                    GENERATED_NOTE.search(line)
+                )
+            if marked:
+                return number
+    text = "\n".join(head)
+    start = 0
+    while (start := text.find("<!--", start)) >= 0:
+        end = text.find("-->", start)
+        if end < 0:
+            if not any("-->" in line for line in lines[GENERATED_WITHIN:]):
                 break
-    text = "\n".join(lines)
-    for comment in HTML_COMMENT.finditer(text):
-        if note := GENERATED_NOTE.search(comment.group(0)):
-            marks.append(text.count("\n", 0, comment.start() + note.start()) + 1)
-            break
-    return min((mark for mark in marks if mark <= GENERATED_WITHIN), default=None)
+            end = len(text)
+        if note := GENERATED_NOTE.search(text, start, end):
+            return text.count("\n", 0, note.start()) + 1
+        start = end
+    return None
 
 
 def _check_abstract(
@@ -2603,22 +2632,31 @@ def _check_abstract(
     heads: Sequence[tuple[str, int, int]],
     abstract_words: int,
 ) -> None:
-    """An abstract comes before the introduction, so a later heading such as
-    `Abstract reasoning test` is none."""
+    """The block under the heading `Abstract`, ending no later than the
+    Introduction; HTML comments and a paragraph of keywords are not its words."""
     for index, (text, start, _) in enumerate(heads):
-        if _matches(text, "Introduction"):
-            return
-        if _matches(text, "Abstract"):
-            _, end = _block_of(heads, index, len(lines))
-            count = _word_count([clean(line) for line in lines[start:end]])
-            if count > abstract_words:
-                add(
-                    start,
-                    f"abstract: {count} words; the template asks for {abstract_words} or fewer",
-                    "abstract-words",
-                    "3.3",
-                )
-            return
+        if _norm(text) != "abstract":
+            continue
+        _, end = _block_of(heads, index, len(lines))
+        for later, number, _ in heads[index + 1 :]:
+            if _matches(later, "Introduction"):
+                end = min(end, number - 1)
+                break
+        prose = _without_comments([clean(line) for line in lines[start:end]])
+        paragraphs = [
+            paragraph
+            for paragraph in re.split(r"\n(?:[ \t]*\n)+", prose.strip("\n"))
+            if not KEYWORDS.match(paragraph)
+        ]
+        count = _word_count("\n\n".join(paragraphs).splitlines())
+        if count > abstract_words:
+            add(
+                start,
+                f"abstract: {count} words; the template asks for {abstract_words} or fewer",
+                "abstract-words",
+                "3.3",
+            )
+        return
 
 
 def _check_references(
@@ -2701,7 +2739,7 @@ def check_draft(
     references: tuple[int, int] | None,
     supervisor: str | None,
     review_section: str,
-    abstract_words: int = 150,
+    abstract_words: int | None = 150,
 ) -> list[Defect]:
     lines = path.read_text(encoding="utf-8").splitlines()
     defects: list[Defect] = []
@@ -2754,14 +2792,17 @@ def check_draft(
             "words",
             "13.5",
         )
-    _check_abstract(add, lines, heads, abstract_words)
+    if abstract_words is not None:
+        _check_abstract(add, lines, heads, abstract_words)
     if references_index is None:
-        add(
-            appendix_ranges[0][0] if appendix_ranges else 1,
-            "references: no `References` heading",
-            "references-heading",
-            "5.1",
-        )
+        # a section list that names References has reported it already
+        if not any(_matches("References", name) for name in sections):
+            add(
+                appendix_ranges[0][0] if appendix_ranges else 1,
+                "references: no `References` heading",
+                "references-heading",
+                "5.1",
+            )
     else:
         _check_references(
             add,
@@ -3201,11 +3242,11 @@ DEFAULT_SECTIONS = (
     "Appendix",
 )
 DEFAULT_REVIEW_SECTION = "Related Work"
-DRAFT_DEFAULTS: dict[str, str | int] = {
+DRAFT_DEFAULTS = {
     "--sections": ", ".join(DEFAULT_SECTIONS),
     "--words": "3000-6000",
     "--review-section": DEFAULT_REVIEW_SECTION,
-    "--abstract-words": 150,
+    "--abstract-words": "150",
 }
 
 
@@ -3219,6 +3260,19 @@ def parse_words(text: str) -> tuple[int, int] | None:
     return None if text == "off" else parse_range(text)
 
 
+def parse_abstract_words(text: str) -> int | None:
+    """The abstract's limit, or None for `off`."""
+    if text == "off":
+        return None
+    if re.fullmatch(r"0*[1-9][0-9]*", text) is None:
+        raise ValueError("--abstract-words takes a whole number of 1 or more, or off")
+    return int(text)
+
+
+def section_names(text: str) -> tuple[str, ...]:
+    return tuple(name.strip() for name in text.split(",") if name.strip())
+
+
 def add_draft_options(parser: argparse.ArgumentParser) -> None:
     """The `draft` options a review's `Checker:` line may carry. None is an
     option not given; `apply_draft_defaults` fills it in."""
@@ -3227,15 +3281,22 @@ def add_draft_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--references", help="LOW-HIGH; no bound without it")
     parser.add_argument("--review-section")
     parser.add_argument("--supervisor")
-    parser.add_argument("--abstract-words", type=int, metavar="N")
+    parser.add_argument("--abstract-words", help="the most words, or off")
 
 
 def apply_draft_defaults(args: argparse.Namespace) -> None:
-    """Fill in each option not given and name it on stderr."""
+    """Fill in each option not given and name it on stderr. The abstract's limit
+    is a default only for a section list that names Abstract, else `off`."""
     applied = []
     for option, value in DRAFT_DEFAULTS.items():
         name = option.removeprefix("--").replace("-", "_")
-        if getattr(args, name) is None:
+        if getattr(args, name) is not None:
+            continue
+        if option == "--abstract-words" and not any(
+            _matches("Abstract", section) for section in section_names(args.sections)
+        ):
+            args.abstract_words = "off"
+        else:
             setattr(args, name, value)
             applied.append(f"{option} {value}")
     if applied:
@@ -3888,14 +3949,18 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "--words and --references take two integers as LOW-HIGH, for example "
                 "3000-6000, and --words also takes off"
             )
+        try:
+            abstract_words = parse_abstract_words(args.abstract_words)
+        except ValueError as error:
+            parser.error(str(error))
         defects = check_draft(
             path,
-            tuple(s.strip() for s in args.sections.split(",") if s.strip()),
+            section_names(args.sections),
             words,
             references,
             args.supervisor,
             args.review_section,
-            args.abstract_words,
+            abstract_words,
         )
     if args.json:
         print(json.dumps([asdict(d) for d in defects], indent=2))
