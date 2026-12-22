@@ -144,7 +144,8 @@ def test_the_usage_text_names_every_exit_2_cause():
     out = " ".join(run("--help").stdout.split())
     assert (
         "Exit 2: a file could not be read, the arguments were malformed, "
-        "or the interpreter is older than 3.11." in out
+        "no brief exists at the path locate was given, or the interpreter is "
+        "older than 3.11." in out
     )
 
 
@@ -6110,3 +6111,295 @@ def test_a_heading_with_a_comma_is_named_as_the_report_prints_it():
         ("Design notes", 1),
         ("Aims", 1),
     ]
+
+
+# --------------------------------------------------------------------------
+# locate: a study's folder is its brief's folder (issue #406)
+# --------------------------------------------------------------------------
+
+PROPOSAL_DEFAULTS = [
+    "brief: proposal/design-brief.md (new)",
+    "review: proposal/review.md",
+    "ethics-review: proposal/ethics-review.md",
+    "notes: proposal/notes",
+    "draft: proposal/draft.md",
+]
+
+
+@pytest.fixture
+def studies(tmp_path):
+    """An empty project under git, with a space in its path."""
+    root = tmp_path / "course project"
+    root.mkdir()
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    return root
+
+
+def locate(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(CHECKER), "locate", *args],
+        cwd=cwd,
+        capture_output=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def write_brief(root: Path, folder: str, draft: str | None = None) -> Path:
+    path = root / folder / "design-brief.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = mutate(
+        valid_brief(),
+        "Draft: proposal/draft.md\n",
+        f"Draft: {draft or folder + '/draft.md'}\n",
+    )
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def lines_for(folder: str, *, new: bool = False) -> list[str]:
+    return [
+        f"brief: {folder}/design-brief.md" + (" (new)" if new else ""),
+        f"review: {folder}/review.md",
+        f"ethics-review: {folder}/ethics-review.md",
+        f"notes: {folder}/notes",
+        f"draft: {folder}/draft.md",
+    ]
+
+
+def test_no_brief_gives_the_proposal_defaults_marked_new(studies):
+    result = locate(studies)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == PROPOSAL_DEFAULTS
+    assert not list(studies.rglob("proposal"))  # it prints paths and makes none
+
+
+def test_a_project_with_only_proposal_keeps_its_paths(studies):
+    write_brief(studies, "proposal")
+    assert locate(studies).stdout.splitlines() == lines_for("proposal")
+
+
+def test_the_only_brief_is_used_wherever_it_is(studies):
+    """Never committed: the search takes untracked files."""
+    write_brief(studies, "docs/study-a")
+    result = locate(studies)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == lines_for("docs/study-a")
+
+
+def test_a_brief_at_the_top_of_the_project_has_paths_without_a_folder(studies):
+    write_brief(studies, ".", draft="draft.md")
+    assert locate(studies).stdout.splitlines() == [
+        "brief: design-brief.md",
+        "review: review.md",
+        "ethics-review: ethics-review.md",
+        "notes: notes",
+        "draft: draft.md",
+    ]
+
+
+def test_an_ignored_brief_is_skipped(studies):
+    (studies / ".gitignore").write_text("old/\n")
+    write_brief(studies, "old")
+    assert locate(studies).stdout.splitlines() == PROPOSAL_DEFAULTS
+    write_brief(studies, "docs")
+    assert locate(studies).stdout.splitlines() == lines_for("docs")
+
+
+def test_an_ignored_proposal_folder_still_holds_its_brief(studies):
+    """The default path is not marked new when a file is there."""
+    (studies / ".gitignore").write_text("proposal/\n")
+    write_brief(studies, "proposal")
+    assert locate(studies).stdout.splitlines() == lines_for("proposal")
+
+
+def test_several_briefs_and_none_named_list_them_and_exit_3(studies):
+    write_brief(studies, "proposal")
+    write_brief(studies, "followup")
+    result = locate(studies)
+    assert result.returncode == 3
+    assert result.stdout.splitlines() == [
+        "several design briefs; name one:",
+        "followup/design-brief.md",
+        "proposal/design-brief.md",
+    ]
+    as_json = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate"],
+        cwd=studies,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert as_json.returncode == 3
+    assert json.loads(as_json.stdout) == {
+        "several": ["followup/design-brief.md", "proposal/design-brief.md"]
+    }
+
+
+def test_a_named_brief_selects_the_study(studies):
+    write_brief(studies, "proposal")
+    write_brief(studies, "followup")
+    for named in ("followup/design-brief.md", "./followup/design-brief.md"):
+        result = locate(studies, named)
+        assert result.returncode == 0, result.stderr
+        assert result.stdout.splitlines() == lines_for("followup")
+
+
+def test_a_named_brief_that_does_not_exist_exits_2_or_starts_new(studies):
+    write_brief(studies, "proposal")
+    missing = locate(studies, "followup/design-brief.md")
+    assert missing.returncode == 2
+    assert missing.stdout == ""
+    assert missing.stderr == "No design brief at followup/design-brief.md.\n"
+    started = locate(studies, "followup/design-brief.md", "--new")
+    assert started.returncode == 0, started.stderr
+    assert started.stdout.splitlines() == lines_for("followup", new=True)
+    # --new on a brief that exists is that brief
+    existing = locate(studies, "proposal/design-brief.md", "--new")
+    assert existing.stdout.splitlines() == lines_for("proposal")
+
+
+def test_a_named_path_that_is_no_brief_exits_2(studies):
+    write_brief(studies, "proposal")
+    for args in (("proposal/draft.md",), ("proposal/draft.md", "--new")):
+        result = locate(studies, *args)
+        assert result.returncode == 2
+        assert result.stderr == "a brief's path ends in design-brief.md\n"
+
+
+def test_a_file_named_design_brief_without_the_header_is_no_brief(studies):
+    other = studies / "marketing" / "design-brief.md"
+    other.parent.mkdir()
+    other.write_text("# Design brief\n\nA new logo.\n")
+    binary = studies / "scan" / "design-brief.md"
+    binary.parent.mkdir()
+    binary.write_bytes(b"\xff\xfe\x00")
+    assert locate(studies).stdout.splitlines() == PROPOSAL_DEFAULTS
+    write_brief(studies, "docs")
+    assert locate(studies).stdout.splitlines() == lines_for("docs")
+    # the line in the text of a file, past its header, does not make it one
+    other.write_text("# Notes\n\n## A\n\nChecklist: experiment-proposal 0.4.2\n")
+    assert locate(studies).stdout.splitlines() == lines_for("docs")
+
+
+def test_a_tracked_brief_that_was_deleted_is_no_brief(studies):
+    """`git ls-files --cached` still lists it."""
+    gone = write_brief(studies, "docs/a")
+    subprocess.run(["git", "-C", str(studies), "add", "."], check=True)
+    gone.unlink()
+    assert locate(studies).stdout.splitlines() == PROPOSAL_DEFAULTS
+    write_brief(studies, "docs/b")
+    assert locate(studies).stdout.splitlines() == lines_for("docs/b")
+
+
+def test_a_brief_in_a_folder_with_a_non_ascii_name_is_found(studies):
+    """Without -z git prints such a path quoted and escaped."""
+    write_brief(studies, "étude")
+    assert locate(studies).stdout.splitlines() == lines_for("étude")
+
+
+def test_an_existing_brief_gives_the_draft_its_header_names(studies):
+    write_brief(studies, "docs/study-a", draft="./paper/main draft.md")
+    lines = locate(studies).stdout.splitlines()
+    assert lines[:4] == lines_for("docs/study-a")[:4]
+    assert lines[4] == "draft: paper/main draft.md"
+    # a brief without the line gets the default, and the brief check reports it
+    path = studies / "docs/study-a/design-brief.md"
+    path.write_text(
+        mutate(path.read_text(encoding="utf-8"), "Draft: ./paper/main draft.md\n", ""),
+        encoding="utf-8",
+    )
+    assert locate(studies).stdout.splitlines() == lines_for("docs/study-a")
+
+
+def test_locate_from_a_subdirectory_searches_the_whole_project(studies):
+    """The one brief is outside the working directory, and the default folder is
+    the project's, not the working directory's."""
+    below = studies / "code" / "app"
+    below.mkdir(parents=True)
+    assert locate(below).stdout.splitlines() == [
+        line.replace("proposal/", "../../proposal/") for line in PROPOSAL_DEFAULTS
+    ]
+    write_brief(studies, "docs/study-a", draft="paper/draft.md")
+    assert locate(below).stdout.splitlines() == [
+        *lines_for("../../docs/study-a")[:4],
+        "draft: ../../paper/draft.md",
+    ]
+    # a named path is relative to the working directory too
+    named = locate(below, "../../docs/study-a/design-brief.md")
+    assert named.stdout.splitlines()[0] == "brief: ../../docs/study-a/design-brief.md"
+    missing = locate(below, "design-brief.md")
+    assert missing.stderr == "No design brief at design-brief.md.\n"
+    write_brief(studies, "code/app/b")
+    assert locate(below).stdout.splitlines()[1:] == [
+        "b/design-brief.md",
+        "../../docs/study-a/design-brief.md",
+    ]
+
+
+def test_locate_without_git_and_from_a_subdirectory(tmp_path, monkeypatch):
+    """Outside a repository the working directory is the project, and the walk
+    skips dot-directories and node_modules."""
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    write_brief(tmp_path, "docs/study-a")
+    write_brief(tmp_path, ".trash/old")
+    write_brief(tmp_path, "node_modules/pkg")
+    assert locate(tmp_path).stdout.splitlines() == lines_for("docs/study-a")
+    assert locate(tmp_path / "docs").stdout.splitlines()[:4] == lines_for("study-a")[:4]
+    # the same without git installed
+    monkeypatch.setenv("PATH", str(tmp_path / "nowhere"))
+    assert locate(tmp_path).stdout.splitlines() == lines_for("docs/study-a")
+
+
+def test_locate_prints_no_absolute_path(studies):
+    brief = write_brief(studies, "docs", draft=str(studies / "paper" / "draft.md"))
+    result = locate(studies, str(brief))
+    assert result.stdout.splitlines() == [
+        *lines_for("docs")[:4],
+        "draft: paper/draft.md",
+    ]
+    missing = locate(studies, str(studies / "followup" / "design-brief.md"))
+    assert missing.stderr == "No design brief at followup/design-brief.md.\n"
+    write_brief(studies, "followup")
+    several = locate(studies)
+    for printed in (result.stdout, missing.stderr, several.stdout):
+        assert str(studies) not in printed
+
+
+def test_locate_as_json_prints_the_mapping(studies):
+    write_brief(studies, "étude")
+    result = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate"],
+        cwd=studies,
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
+    assert json.loads(result.stdout) == {
+        "brief": "étude/design-brief.md",
+        "review": "étude/review.md",
+        "ethics-review": "étude/ethics-review.md",
+        "notes": "étude/notes",
+        "draft": "étude/draft.md",
+    }
+
+
+def test_the_lookup_functions_carry_what_they_could_not_settle(studies):
+    write_brief(studies, "b")
+    write_brief(studies, "a")
+    assert checker.find_briefs(studies) == [
+        Path("a/design-brief.md"),
+        Path("b/design-brief.md"),
+    ]
+    with pytest.raises(checker.SeveralBriefs) as several:
+        checker.study_paths(studies, None)
+    assert several.value.briefs == ["a/design-brief.md", "b/design-brief.md"]
+    with pytest.raises(checker.NoBrief) as missing:
+        checker.study_paths(studies, "c/design-brief.md")
+    assert missing.value.path == "c/design-brief.md"
+
+
+def test_the_usage_text_describes_locate():
+    usage = " ".join((checker.__doc__ or "").split())
+    assert "check_proposal.py [--json] locate [<path>] [--new]" in usage
+    assert "Exit 3: several design briefs and none named" in usage

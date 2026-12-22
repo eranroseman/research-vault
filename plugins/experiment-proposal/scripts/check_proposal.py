@@ -2,6 +2,7 @@
 """Check the shapes of the experiment-proposal plugin's files.
 
 Usage:
+    check_proposal.py [--json] locate [<path>] [--new]
     check_proposal.py [--json] frontier proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md --current
@@ -18,7 +19,19 @@ Usage:
 
 Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 (a JSON list with --json). Exit 2: a file could not be read, the arguments
-were malformed, or the interpreter is older than 3.11.
+were malformed, no brief exists at the path locate was given, or the
+interpreter is older than 3.11. Exit 3: several design briefs and none named.
+
+locate prints the paths of one study's files, relative to the working
+directory, as `<key>: <path>`: brief, review, ethics-review, notes and draft.
+They share the folder of the study's design-brief.md, except a draft that the
+brief's `Draft:` line puts elsewhere. With no path it takes the only file of
+that name in the project whose header has the `Checklist:` line, committed or
+not; git-ignored files are not searched. The project is the git repository or,
+outside one, the working directory, without its dot-directories and
+node_modules. With no such file it gives proposal/, and with several it lists
+them. The brief line ends ` (new)` when the file does not exist; for a path
+given, that takes --new. With --json it gives the mapping, or {"several": [...]}.
 
 The frontier report lists open questions, their gaps and unchanged items.
 
@@ -108,6 +121,7 @@ import posixpath
 import re
 import shlex
 import stat
+import subprocess
 import sys
 from collections import Counter
 from dataclasses import asdict, dataclass
@@ -156,6 +170,8 @@ DATA_VALUES = (
 )
 DECISION_MAX = 400
 BRIEF_SECTIONS = ("Decisions", "Looked up", "Open items")
+BRIEF_NAME = "design-brief.md"
+DEFAULT_FOLDER = "proposal"
 HEADER_DRAFT = re.compile(r"^Draft: \S")
 HEADER_STATUS = re.compile(r"^Status: (open|frozen (\d{4}-\d{2}-\d{2}))$")
 HEADER_VERSION = re.compile(r"^Checklist: experiment-proposal \d+\.\d+\.\d+$")
@@ -3287,6 +3303,144 @@ def render_current(report: dict) -> list[str]:
     return out
 
 
+class SeveralBriefs(ValueError):  # noqa: N818 - an outcome locate reports
+    """The project holds several briefs and none was named."""
+
+    def __init__(self, briefs: Sequence[str]) -> None:
+        super().__init__("\n".join(["several design briefs; name one:", *briefs]))
+        self.briefs = list(briefs)
+
+
+class NoBrief(ValueError):  # noqa: N818 - an outcome locate reports
+    """No file exists at the brief's path that was named."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__(f"No design brief at {path}.")
+        self.path = path
+
+
+def _git(directory: Path, *args: str) -> bytes | None:
+    """git's output, or None outside a work tree or without git."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(directory), *args], capture_output=True, check=False
+        )
+    except OSError:
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def project_root(cwd: Path) -> Path:
+    top = _git(cwd, "rev-parse", "--show-toplevel")
+    return Path(os.fsdecode(top.rstrip(b"\r\n"))) if top else cwd
+
+
+def _relative(path: Path, start: Path) -> str:
+    return Path(os.path.relpath(path, start)).as_posix()
+
+
+def _brief_header(path: Path) -> list[str]:
+    """The lines before the first section; none when the file cannot be read."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError):
+        return []
+    return header_of(lines, sections_of(lines))
+
+
+def find_briefs(root: Path) -> list[Path]:
+    """Every brief under `root`, relative to it and sorted."""
+    # -z: git quotes and escapes a non-ASCII path without it
+    listed = _git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    if listed is not None:
+        names = {Path(os.fsdecode(name)) for name in listed.split(b"\0") if name}
+    else:
+        names = set()
+        for folder, folders, files in os.walk(root):
+            folders[:] = [
+                name
+                for name in folders
+                if not name.startswith(".") and name != "node_modules"
+            ]
+            if BRIEF_NAME in files:
+                names.add((Path(folder) / BRIEF_NAME).relative_to(root))
+    return sorted(
+        name
+        for name in names
+        if name.name == BRIEF_NAME
+        # empty for a tracked file deleted from the work tree
+        and _checklist_version(_brief_header(root / name)) is not None
+    )
+
+
+def study_paths(root: Path, named: str | None, *, new: bool = False) -> dict[str, str]:
+    """The paths of one study's files, relative to `root`, as `named` is."""
+    if named is None:
+        briefs = [path.as_posix() for path in find_briefs(root)]
+        if len(briefs) > 1:
+            raise SeveralBriefs(briefs)
+        brief = briefs[0] if briefs else f"{DEFAULT_FOLDER}/{BRIEF_NAME}"
+    else:
+        brief = posixpath.normpath(named)
+        if posixpath.basename(brief) != BRIEF_NAME:
+            raise ValueError(f"a brief's path ends in {BRIEF_NAME}")
+        if not new and not (root / brief).is_file():
+            raise NoBrief(brief)
+    folder = posixpath.dirname(brief)
+    draft = next(
+        (
+            _relative(root / _same_path(line.partition(":")[2]), root)
+            for line in _brief_header(root / brief)
+            if HEADER_DRAFT.match(line)
+        ),
+        posixpath.join(folder, "draft.md"),
+    )
+    return {
+        "brief": brief,
+        "review": posixpath.join(folder, "review.md"),
+        "ethics-review": posixpath.join(folder, "ethics-review.md"),
+        "notes": posixpath.join(folder, "notes"),
+        "draft": draft,
+    }
+
+
+def locate(cwd: Path, named: str | None = None, *, new: bool = False) -> dict[str, str]:
+    """`study_paths` for the project `cwd` is in, every path relative to `cwd`."""
+    root = project_root(cwd)
+
+    def here(path: str) -> str:
+        return _relative(root / path, cwd)
+
+    try:
+        paths = study_paths(
+            root, None if named is None else _relative(cwd / named, root), new=new
+        )
+    except SeveralBriefs as error:
+        raise SeveralBriefs([here(path) for path in error.briefs]) from None
+    except NoBrief as error:
+        raise NoBrief(here(error.path)) from None
+    return {key: here(path) for key, path in paths.items()}
+
+
+def run_locate(named: str | None, *, new: bool, as_json: bool) -> int:
+    try:
+        paths = locate(Path.cwd(), named, new=new)
+    except SeveralBriefs as error:
+        several = {"several": error.briefs}
+        print(json.dumps(several, indent=2, ensure_ascii=False) if as_json else error)
+        return 3
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
+    if as_json:
+        print(json.dumps(paths, indent=2, ensure_ascii=False))
+        return 0
+    for key, path in paths.items():
+        missing = key == "brief" and not Path(path).is_file()
+        print(f"{key}: {path}{' (new)' if missing else ''}")
+    return 0
+
+
 def utf8_output() -> None:
     """Print UTF-8 whatever the platform chose: a Windows pipe is cp1252, which
     cannot encode every character a brief or a draft holds."""
@@ -3309,6 +3463,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--json", action="store_true", help="print the defects as a JSON list"
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    finder = commands.add_parser("locate")
+    finder.add_argument(
+        "path", nargs="?", help=f"a brief's path, ending in {BRIEF_NAME}"
+    )
+    finder.add_argument(
+        "--new", action="store_true", help="accept a path with no brief yet"
+    )
     commands.add_parser("frontier").add_argument("path")
     brief = commands.add_parser("brief")
     brief.add_argument("path")
@@ -3374,6 +3535,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         and not args.supervisor.strip()
     ):
         parser.error("--supervisor needs a name; leave it out without a supervisor")
+    if args.command == "locate":
+        return run_locate(args.path, new=args.new, as_json=args.json)
     if args.command == "handoff":
         if args.style is not None and args.stage != "defend":
             parser.error("--style needs the defend stage")

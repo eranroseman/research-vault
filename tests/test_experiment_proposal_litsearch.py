@@ -820,6 +820,90 @@ def test_judge_needs_a_judged_file(judged_project, capsys):
     ) in capsys.readouterr().err
 
 
+def _brief(folder: str) -> None:
+    path = Path(folder) / "design-brief.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("Checklist: experiment-proposal 0.4.2\n\n## Decisions\n")
+
+
+def test_the_default_judged_file_is_beside_the_only_brief(judged_project, capsys):
+    """Issue #406: not in proposal/, which here holds a judged file of its own."""
+    _brief("docs/study-a")
+    judged = Path("docs/study-a/notes/lit-search-judged.txt")
+    assert wrapper.main(["search", "q", "--judge"]) == 2
+    assert f"create {judged} or pass --exclude FILE" in capsys.readouterr().err
+    Path("library.bib").write_text("@misc{n, title = {New}}")
+    assert wrapper.main(["seed-bib", "library.bib"]) == 2
+    assert f"cannot seed: create {judged} or pass" in capsys.readouterr().err
+    judged.parent.mkdir()
+    judged.write_text(f"{RECORD['DOI']} | kept | seed\n")
+    assert wrapper.main(["search", "q"]) == 0
+    captured = capsys.readouterr()
+    assert captured.err.splitlines()[0] == f"exclude: {judged}"
+    assert [record["title"] for record in yaml.safe_load(captured.out)] == [
+        SECOND["title"]
+    ]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["search", "q"],
+        ["search", "q", "--judge"],
+        ["snowball", "10.1145/1"],
+        ["record-round", "--round", "id", "[]"],
+        ["seed-bib", "library.bib"],
+    ],
+)
+def test_several_briefs_stop_every_command_with_the_list(
+    judged_project, capsys, federate, command
+):
+    """Issue #406: the judged file in proposal/ is not preferred."""
+    _brief("proposal")
+    _brief("followup")
+    before = judged_project.read_text()
+    assert wrapper.main(command) == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert captured.err.splitlines() == [
+        "several design briefs; name one:",
+        "followup/design-brief.md",
+        "proposal/design-brief.md",
+    ]
+    assert not federate
+    assert judged_project.read_text() == before
+
+
+def test_exclude_and_no_exclude_skip_the_lookup(judged_project, capsys, monkeypatch):
+    """Issue #406: with two briefs either option runs."""
+    _brief("proposal")
+    _brief("followup")
+    named = ["search", "q", "--exclude", str(judged_project)]
+    assert wrapper.main(named) == 1
+    assert capsys.readouterr().err.splitlines()[0] == f"exclude: {judged_project}"
+    assert wrapper.main(["search", "q", "--no-exclude"]) == 0
+    assert capsys.readouterr().err.splitlines()[0] == "exclude: none"
+    assert wrapper.main(["search", "q", "--no-exclude", "--judge"]) == 2
+    assert (
+        "--judge requires the judged file: pass --exclude FILE"
+        in capsys.readouterr().err
+    )
+
+
+def test_the_default_judged_file_is_found_from_a_subdirectory(
+    judged_project, capsys, monkeypatch
+):
+    """Issue #406: through git's top level, as `locate` finds it."""
+    subprocess.run(["git", "init", "-q", "."], check=True)
+    Path("code").mkdir()
+    monkeypatch.chdir("code")
+    assert wrapper.main(["search", "q"]) == 1
+    assert (
+        capsys.readouterr().err.splitlines()[0]
+        == f"exclude: {Path('..') / judged_project}"
+    )
+
+
 def test_a_title_lookup_still_returns_its_target_by_default(judged_project, capsys):
     assert wrapper.main(["search", " second  title "]) == 0
     captured = capsys.readouterr()

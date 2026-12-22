@@ -18,8 +18,10 @@ U+2028 and U+2029 and directional controls escaped. Lone surrogates become
 U+FFFD. The default is compact (title, author surnames, year, venue, DOI,
 abstract cut to 300 characters), --full adds id, given names, URL, type and source
 and cuts the abstract at 1,500. The wrapper uses
-proposal/notes/lit-search-judged.txt in the working directory when it exists.
---exclude FILE selects another file; --no-exclude disables filtering. The
+lit-search-judged.txt in the study's notes folder when it exists: the folder
+`check_proposal.py locate` prints, proposal/notes when the project has no brief.
+--exclude FILE selects another file; --no-exclude disables filtering; either
+skips that lookup. The
 judged file may start with # target: N to cap managed keeps. It has
 one record per line `<DOI or title> | <kept or rejected> | <reason>`. The
 exclusion reads only the first field: every record whose DOI or title it holds
@@ -54,8 +56,9 @@ the title searched for` for each record the exception keeps, and
 Exit 0: records printed or written, or the .bib read, skipped entries
 included. Exit 1: no record left, the round added
 nothing. Exit 2: a file could not be read or written, the arguments were
-malformed, a pending round or another call blocks this one, or the interpreter
-is older than 3.11. Exit 3: the target
+malformed, a pending round or another call blocks this one, the project has
+several design briefs (listed on stderr) and --exclude names no file, or the
+interpreter is older than 3.11. Exit 3: the target
 is filled and no managed round was started.
 """
 
@@ -64,6 +67,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import errno
+import importlib.util
 import io
 import json
 import re
@@ -92,7 +96,13 @@ import search  # noqa: E402
 import snowball  # noqa: E402
 
 TARGET = re.compile(r"^# target: (\d+)$")
-DEFAULT_JUDGED = Path("proposal/notes/lit-search-judged.txt")
+JUDGED_NAME = "lit-search-judged.txt"
+DEFAULT_JUDGED = Path("proposal/notes") / JUDGED_NAME
+JUDGED_HELP = (
+    f"the judged file (default: {JUDGED_NAME} in the study's notes folder, "
+    f"{DEFAULT_JUDGED} when the project has no brief"
+)
+CHECKER = Path(__file__).resolve().parents[3] / "scripts" / "check_proposal.py"
 ABSTRACT_COMPACT = 300
 ABSTRACT_FULL = 1500
 DEGRADED_429 = "note: source degraded — semantic_scholar: HTTP 429"
@@ -729,9 +739,7 @@ def build_parser() -> argparse.ArgumentParser:
     seeder = commands.add_parser("seed-bib")
     seeder.add_argument("bib", type=Path, help="the .bib file to read")
     for sub in (recorder, seeder):
-        sub.add_argument(
-            "--exclude", type=Path, help=f"the judged file (default {DEFAULT_JUDGED})"
-        )
+        sub.add_argument("--exclude", type=Path, help=f"{JUDGED_HELP})")
     recorder.add_argument("--round", required=True, help="the printed pending-round ID")
     recorder.add_argument(
         "judgments", help="a JSON array of [verdict, reason] pairs in candidate order"
@@ -745,7 +753,7 @@ def build_parser() -> argparse.ArgumentParser:
             "--exclude",
             type=Path,
             help=(
-                f"the judged file (default {DEFAULT_JUDGED} when it exists); "
+                f"{JUDGED_HELP}; none when the file does not exist); "
                 "a record whose DOI or title it holds is dropped, except the normalized title "
                 "a search asks for (reported on stderr as kept despite the exclude)"
             ),
@@ -770,17 +778,32 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def judged_file(args: argparse.Namespace) -> Path | None:
+def default_judged() -> Path:
+    """The judged file of the project's one study. The checker owns the lookup;
+    it is loaded here, by path, so that `--exclude` and `--help` run without it."""
+    spec = importlib.util.spec_from_file_location("_check_proposal", CHECKER)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"{CHECKER}: cannot load")
+    checker = importlib.util.module_from_spec(spec)
+    # a dataclass resolves its module through sys.modules while the class is built
+    sys.modules[spec.name] = checker
+    spec.loader.exec_module(checker)
+    return Path(checker.locate(Path.cwd())["notes"]) / JUDGED_NAME
+
+
+def judged_file(args: argparse.Namespace) -> tuple[Path | None, Path | None]:
+    """The judged file this call uses, if any, and the default when it was looked up."""
     explicit: Path | None = args.exclude
-    if explicit is not None:
-        return explicit
-    if getattr(args, "no_exclude", False):
-        return None
+    if explicit is not None or getattr(args, "no_exclude", False):
+        return explicit, None
+    default = default_judged()
     try:
-        mode = DEFAULT_JUDGED.stat().st_mode
+        mode = default.stat().st_mode
     except (FileNotFoundError, NotADirectoryError):
-        return None
-    return DEFAULT_JUDGED if stat.S_ISREG(mode) else None
+        return None, default
+    except OSError as error:
+        raise OSError(f"{default}: cannot read: {error}") from error
+    return (default if stat.S_ISREG(mode) else None), default
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -791,18 +814,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     common.utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
-    selected: Path | None = args.exclude
     try:
-        selected = judged_file(args)
+        selected, default = judged_file(args)
+    except (OSError, ValueError) as error:  # ValueError: several design briefs
+        print(error, file=sys.stderr)
+        return 2
+    try:
         exclude = selected.resolve(strict=True) if selected is not None else None
     except (OSError, RuntimeError, ValueError) as error:
-        print(f"{selected or DEFAULT_JUDGED}: cannot read: {error}", file=sys.stderr)
+        print(f"{selected}: cannot read: {error}", file=sys.stderr)
         return 2
+    remedy = f"{f'create {default} or ' if default else ''}pass --exclude FILE"
     if args.command in ("record-round", "seed-bib"):
         if exclude is None:
             action = "seed" if args.command == "seed-bib" else "record round"
             print(
-                f"cannot {action}: create {DEFAULT_JUDGED} or pass --exclude FILE",
+                f"cannot {action}: {remedy}",
                 file=sys.stderr,
             )
             return 2
@@ -827,7 +854,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.judge:
         if exclude is None:
             print(
-                f"--judge requires the judged file: create {DEFAULT_JUDGED} or pass --exclude FILE",
+                f"--judge requires the judged file: {remedy}",
                 file=sys.stderr,
             )
             return 2

@@ -27,7 +27,7 @@ Every skill runs only when invoked explicitly (a slash command in Claude Code, a
 
 | Command                                 | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Writes                                                                                                |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| `/experiment-proposal:design`           | Takes one material path or several, a path with spaces quoted; a file path means that file only, a folder path means the files in it, and it reads nothing else in the project. Extracts the decisions your material already makes, asks the rest in numbered rounds with recommendations where supported, consults the HCI-researcher subagent on counterbalancing and validity when available, writes the brief, runs the checker, freezes by commit.                                                                                                                                                | `proposal/design-brief.md`, committed with your OK                                                    |
+| `/experiment-proposal:design`           | Takes one material path or several, a path with spaces quoted; a file path means that file only, a folder path means the files in it, and it reads nothing else in the project. When the first path ends in `design-brief.md`, it is the brief to work on. Extracts the decisions your material already makes, asks the rest in numbered rounds with recommendations where supported, consults the HCI-researcher subagent on counterbalancing and validity when available, writes the brief, runs the checker, freezes by commit.                                                                     | `proposal/design-brief.md`, committed with your OK                                                    |
 | `/experiment-proposal:review`           | Confirms the template's mechanics and runs the draft checker, carries an earlier review's draft-checked waivers and `Checker:` values forward (an attested row stays `not confirmed` until you confirm it again), checks every checklist item (a quoted passage per pass), cross-section consistency, the brief and six substance tests; proposes a fix per failure; applies only the fixes you pick; hands off to the defend stage.                                                                                                                                                                   | `proposal/review.md`, and the draft for the fixes picked                                              |
 | `/experiment-proposal:lit-search`       | Through one script, keyword-searches Crossref, OpenAlex, arXiv and Semantic Scholar (DBLP on a short query of its own), snowballs one seed at a time through Semantic Scholar, OpenAlex, Crossref and OpenCitations, skips judged records except an exact-title lookup, marks the records of a `.bib` file you name `library` in the judged file, so they are not offered again and count toward no target, keeps a source only with the claim it supports, stops when the kept sources fill the reference target or when a snowball round adds nothing, after every kept seed has been expanded once. | `proposal/notes/lit-search-judged.txt`, and a round's records through `--out` under `proposal/notes/` |
 | `/experiment-proposal:the-ethics-board` | Rehearses an ethics-committee review of the study: transcript, vulnerability map, revision list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `proposal/ethics-review.md` (its review)                                                              |
@@ -35,6 +35,30 @@ Every skill runs only when invoked explicitly (a slash command in Claude Code, a
 The order is `design` first, then your draft at the path the brief records (`proposal/draft.md` by default), then `review`; run `lit-search` and `the-ethics-board` whenever the brief's Open items ask for them.
 
 The subagent `hci-researcher` ships with the plugin and works from excerpts supplied by `design`; `design` consults it on counterbalancing, control variables, validity threats and confounds. In the [installed-copy probe](https://github.com/eranroseman/research-vault/blob/main/docs/research/2026-10-13-experiment-proposal-evals/runs/delegation-v2-1.md#installed-copy-collision-probe-2026-10-15), a fresh `claude -p` session recited the description verbatim without delegating (Claude Code 2.1.273, 2026-10-15).
+
+## One folder per study
+
+A study's folder is the folder its `design-brief.md` is in. The review, the ethics review and the notes go beside the brief under fixed names, and a new draft defaults to `draft.md` there; only the draft can live elsewhere. Without a brief the folder is `proposal/`, the one this README names.
+
+Every skill finds the files with one lookup, `check_proposal.py [--json] locate [<path>] [--new]`, which prints their paths relative to the working directory. It takes the only brief in the project, wherever it is, committed or not, and skips files git ignores. With several briefs and none named, an interactive run lists them and asks, an agent run lists them and stops, and `litsearch.py` stops with the same list unless it gets `--exclude` or `--no-exclude`. In `review`, `lit-search` and `the-ethics-board` a named brief selects the study, and one that does not exist stops the run.
+
+For a second study, such as a follow-up, name its brief first and then its material, here the first study's brief:
+
+```text
+/experiment-proposal:design followup/design-brief.md proposal/design-brief.md
+/experiment-proposal:review followup/design-brief.md
+```
+
+The new brief is an ordinary one. The old brief is material and is not changed. The project then holds two studies:
+
+```text
+proposal/design-brief.md
+proposal/review.md
+proposal/draft.md
+followup/design-brief.md
+followup/review.md
+followup/draft.md
+```
 
 ## Agent use
 

@@ -1,6 +1,6 @@
 # The brief
 
-`proposal/design-brief.md` is the record of the design decisions `design` settles with the user. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" brief proposal/design-brief.md` (on a host that leaves the variable unexpanded, `../scripts/check_proposal.py` relative to this file) checks the shape below, except the wording of each value, and prints one line per defect; a brief that passes it has the shape, and the wording rules are yours to keep.
+The brief is the record of the design decisions `design` settles with the user: the file `design-brief.md` in the study's folder, at the path `check_proposal.py locate` prints. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" brief "<the brief's path>"` (on a host that leaves the variable unexpanded, `../scripts/check_proposal.py` relative to this file) checks the shape below, except the wording of each value, and prints one line per defect; a brief that passes it has the shape, and the wording rules are yours to keep.
 
 ## Header
 
@@ -14,7 +14,7 @@ Material: body.md
 Material: appendices/consent form.md
 ```
 
-`Draft:` is the path the proposal draft will have. `Status:` is `open` while the rounds run and `frozen YYYY-MM-DD` once the user has approved the brief and it is committed. `Checklist:` carries the plugin's version, read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
+`Draft:` is the path the proposal draft will have, relative to the project root, the top of the git repository. `Status:` is `open` while the rounds run and `frozen YYYY-MM-DD` once the user has approved the brief and it is committed. `Checklist:` carries the plugin's version, read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
 
 `Material:` names one file `design` read, relative to the project root: one line per file, a folder as the files read from it. `Material: none`, alone, says that the design came only from the arguments or the conversation. On a brief whose `Checklist:` version is 0.5.0 or later the checker requires these lines and compares the file named in every `extracted from <file>`, in an entry or a partial answer, with them. It compares names only: it does not prove a file was read or that a quote is accurate.
 

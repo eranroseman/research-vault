@@ -120,10 +120,10 @@ OWN_SKILLS = {"design", "review", "lit-search"}
 # skill through a headless `claude -p "/experiment-proposal:<skill> agent ..."`,
 # and each description says what the skill does for the slash-command menu.
 DESCRIPTIONS = {
-    "design": "Settles a controlled experiment's design decisions in numbered rounds and freezes them in proposal/design-brief.md.",
-    "review": "Checks a written experiment proposal against its frozen design brief and the checklist and writes proposal/review.md.",
-    "lit-search": "Searches scholarly indexes and snowballs from seed DOIs for a literature review's sources, appending judged records to proposal/notes/lit-search-judged.txt.",
-    "the-ethics-board": "Rehearses an ethics-committee review of the study and writes proposal/ethics-review.md.",
+    "design": "Settles a controlled experiment's design decisions in numbered rounds and freezes them in the study's design brief.",
+    "review": "Checks a written experiment proposal against its frozen design brief and the checklist and writes review.md beside the brief.",
+    "lit-search": "Searches scholarly indexes and snowballs from seed DOIs for a literature review's sources, appending judged records to lit-search-judged.txt in the study's notes folder.",
+    "the-ethics-board": "Rehearses an ethics-committee review of the study and writes ethics-review.md in the study's folder.",
 }
 ARGUMENT_HINTS: dict[str, str] = {
     "design": "[agent] [path ...] or [need]",
@@ -196,7 +196,19 @@ def test_ethics_board_codex_prompt_names_the_file_it_writes():
             encoding="utf-8"
         )
     )
-    assert "proposal/ethics-review.md" in meta["interface"]["default_prompt"]
+    prompt = meta["interface"]["default_prompt"]
+    assert "ethics-review.md in the study's folder" in prompt
+
+
+@pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
+def test_each_codex_prompt_runs_locate_and_names_no_fixed_folder(skill_dir):
+    """Issue #406."""
+    meta = yaml.safe_load(
+        (skill_dir / "agents" / "openai.yaml").read_text(encoding="utf-8")
+    )
+    prompt = meta["interface"]["default_prompt"]
+    assert "check_proposal.py locate" in prompt
+    assert "proposal/" not in prompt
 
 
 # --------------------------------------------------------------------------
@@ -299,7 +311,11 @@ def test_the_subagent_is_renamed_with_a_marked_local_edit():
 
 ETHICS_BOARD = PLUGIN / "skills" / "the-ethics-board" / "SKILL.md"
 ETHICS_BODY_EDIT = (
-    "Write this document to proposal/ethics-review.md.",
+    # Issue #406: the study's folder, found by the lookup the other skills use.
+    "Write this document to `ethics-review.md` in the study's folder: the `ethics-review:` line `check_proposal.py locate` prints, `proposal/ethics-review.md` when there is no brief.",
+    'Run it as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate` (on a host that leaves the variable unexpanded, `../../scripts/check_proposal.py` relative to this file), followed by the brief\'s path when one is named.',
+    "With several briefs and none named, list them and ask; an agent run, one whose first argument is `agent` or whose invoking message says no human will answer, lists them and stops.",
+    "If a named brief does not exist, stop with the script's sentence.",
     "When an input is missing and the first argument is `agent` or the invoking message says no human will answer, name it and proceed with the study as described.",
 )
 # Issue #229: the board voiced researcher answers the user never gave.
@@ -308,7 +324,7 @@ ETHICS_ANSWER_EDIT = "In the transcript, every researcher answer quotes or parap
 
 def test_the_ethics_board_carries_exactly_three_marked_edits():
     """The frontmatter edit (the description replaced, model invocation
-    disabled), the two-sentence body edit and the researcher-answer sentence, each
+    disabled), the paragraph that writes the review and the researcher-answer sentence, each
     marked, each named in the header with the upstream's state: unreachable
     on 2026-10-24, reachable again on 2026-12-15, archived at Software
     Heritage."""
@@ -320,8 +336,8 @@ def test_the_ethics_board_carries_exactly_three_marked_edits():
     assert raw.count("# local edit") == 1
     body = text.split("-->", 1)[1]
     assert body.count("<!-- local edit (experiment-proposal)") == 2
-    for sentence in ETHICS_BODY_EDIT:
-        assert sentence in body, sentence
+    marker = "<!-- local edit (experiment-proposal): the paragraph below is ours -->"
+    assert f"{marker}\n\n{' '.join(ETHICS_BODY_EDIT)}\n" in body
     produces = body.index("## What This Skill Produces")
     inputs = body.index("## Required Inputs")
     assert produces < body.index(ETHICS_BODY_EDIT[0]) < inputs
@@ -333,7 +349,7 @@ def test_the_ethics_board_carries_exactly_three_marked_edits():
         "reachable again on 2026-12-15",
         "[no answer supplied]",
         "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f",
-        "proposal/ethics-review.md",
+        "a paragraph under What This Skill Produces that writes the review to ethics-review.md in the study's folder, found by check_proposal.py locate,",
         "model invocation disabled",
         HEADER_CLOSE,
     ):
@@ -426,6 +442,13 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
     assert "model invocation disabled" in pm_credit
     assert "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f" in pm_row
     assert "model invocation disabled" in pm_row
+    # Issue #406: both accounts of the edit say where the review goes.
+    for credit in (pm_row, pm_credit):
+        assert (
+            "a paragraph under What This Skill Produces that writes the review to "
+            "`ethics-review.md` in the study's folder, found by "
+            "`check_proposal.py locate`, and lets an agent run proceed" in credit
+        )
 
 
 # SHA-256 of each vendored file as shipped (provenance header and marked edits
@@ -434,7 +457,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "a9569b99e78ca37aa28aff1da201523f4724df248e9d55a3029b4975b44d3cbd",
-    "skills/the-ethics-board/SKILL.md": "8ccc9e21b3664856e524a7dbfccc35593f79d792b9ab11d0d10af1f3163b632a",
+    "skills/the-ethics-board/SKILL.md": "d239d541e191a440b60cf37cfd31e0132498de71dd2b1c5d52f006d46149e972",
     "skills/lit-search/scripts/arxiv.py": "fc7671aff193c6e390f425874f9d938af9fcdc9f6c3ebfb99901354a3853e7fe",
     "skills/lit-search/scripts/common.py": "1aca34ed3c5e8aa0de3b2ccdd1a44303ccfe50b4f7b3b6a00f4fd01f7202c5b9",
     "skills/lit-search/scripts/crossref.py": "873cb036ec66201eb0bc4bc5f2e696536d4bbf79ed467c349f42ceb9e0b61aa2",
@@ -861,8 +884,6 @@ def test_every_plugin_root_path_a_skill_names_exists(skill_dir):
     """`${CLAUDE_PLUGIN_ROOT}/<path>` in skill text must resolve inside the
     plugin folder; the Codex fallback moves files, and this is what keeps the
     skill text honest when it does."""
-    if skill_dir.name == "the-ethics-board":
-        pytest.skip("vendored upstream text; it names no plugin path")
     text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
     named = {m.group(1).rstrip(".,;:)") for m in PLUGIN_ROOT_PATH.finditer(text)}
     assert named, f"{skill_dir.name} names no plugin path (did the path shape change?)"
@@ -925,7 +946,7 @@ def test_lit_search_names_the_wrapper_the_judged_file_the_indexes_and_the_target
     assert "${CLAUDE_PLUGIN_ROOT}/skills/lit-search/scripts/litsearch.py" in text
     assert "scripts/search.py" not in text
     assert "scripts/snowball.py" not in text
-    assert "proposal/notes/lit-search-judged.txt" in text
+    assert "`<notes>/lit-search-judged.txt`" in text
     assert "--exclude" in text
     assert "--out" in text
     assert "--dblp-query" in text
@@ -1290,7 +1311,7 @@ def test_designs_unpinned_rules_are_pinned():
             (
                 "Run `git rev-parse --show-toplevel` in the project: the brief freezes by commit, so without a repository say so now and work toward an open brief.",
                 "Read the checklist whole.",
-                "Default a new draft to `proposal/draft.md` unless the user names another path.",
+                "Default a new draft to the printed `draft:` path unless the user names another.",
                 "For a frozen brief go to step 8.",
                 "Resume an open brief with its path, statuses and Open items intact.",
                 "Otherwise resume at step 3.",
@@ -1348,7 +1369,7 @@ def test_designs_unpinned_rules_are_pinned():
         (
             _design_step(6),
             (
-                "Write `proposal/design-brief.md` in the shape `references/brief.md` gives: the three header lines and the `Material:` lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
+                "Write the brief in the shape `references/brief.md` gives: the three header lines and the `Material:` lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
                 "`/experiment-proposal:lit-search` for each gap or hypothesis direction that needs a source",
                 "`/experiment-proposal:the-ethics-board` once items 1.2, 1.3 and 12.3 can be told as a consent story",
                 "Run the checker and fix every line it reports.",
@@ -1398,7 +1419,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
         "../../.claude-plugin/plugin.json",
     ):
         assert pointer in text, f"design does not point at {pointer}"
-    assert "Write only `proposal/design-brief.md`" in text
+    assert "Write only the brief." in text
     assert "Steps 4 and 5 run inside these rounds" in text
     assert "A settled item stays settled" in text
     assert "List the frontier's item IDs above Q1" in text
@@ -1449,7 +1470,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "If 1.1 has no entry, follow step 2" in numbered[1]
     assert "an agent run prints the handoff and stops before rounds" in numbered[1]
     for phrase in (
-        "check_proposal.py frontier proposal/design-brief.md",
+        'check_proposal.py frontier "<the brief\'s path>"',
         "`Unchanged by this answer:`",
         "Ask only:",
         "states a usable part",
@@ -1578,7 +1599,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "wait for the answers before writing review.md" in text
     assert "each time you print the hand-off" in text
     assert "check_proposal.py draft <draft>" in text
-    assert "review proposal/review.md" in text
+    assert 'review "<the review\'s path>" --draft' in text
     assert '--supervisor "<name>"' in text
     for note in (
         "sections to item 3.2",
@@ -1926,7 +1947,7 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
     ) in script
     step = text.split("2. **The judged file.**", 1)[1].split("\n3. **", 1)[0]
     sentences = (
-        "Create `proposal/notes/lit-search-judged.txt` if missing",
+        "Create `<notes>/lit-search-judged.txt` if missing",
         "By hand, seed one record a line",
         (
             "A source the draft cites gets its `kept` line even when a `library` "
@@ -2229,3 +2250,228 @@ def test_the_readme_describes_the_material_check():
         ),
     ):
         assert sentence in text, sentence
+
+
+SEVERAL_BRIEFS = (
+    "With several briefs and none named, list them and ask; an agent run lists them "
+    "and stops."
+)
+
+
+@pytest.mark.parametrize("name", sorted(OWN_SKILLS))
+def test_each_skill_takes_its_files_from_locate(name):
+    """Issue #406: the lookup has one copy, in the checker."""
+    text = _skill_text(name)
+    assert 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate`' in text
+    assert "../../scripts/check_proposal.py" in text
+    assert SEVERAL_BRIEFS in text
+    # no skill tells the model how the brief is found
+    for rule in ("ls-files", "node_modules", "gitignore", "ignored", "wherever it is"):
+        assert rule not in text, rule
+
+
+@pytest.mark.parametrize("skill_dir", SKILL_DIRS, ids=lambda p: p.name)
+def test_no_skill_text_names_the_default_folder_outside_the_vendored_default(
+    skill_dir,
+):
+    """Issue #406: the script prints `proposal/`; the ethics board names it once,
+    as the default without a brief."""
+    text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+    text = text.replace("~/.config/thesis-proposal/", "")
+    if skill_dir.name == "the-ethics-board":
+        assert text.count(ETHICS_BODY_EDIT[0]) == 1
+        text = text.replace(ETHICS_BODY_EDIT[0], "")
+    assert not re.search(r"(?<![\w-])proposal/", text)
+
+
+def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material():
+    """Issue #406: this replaces #415's "positional paths are always material"."""
+    agent_run = (
+        _skill_text("design").split("## Agent run", 1)[1].split("## Steps", 1)[0]
+    )
+    first = (
+        "When the first path ends in `design-brief.md`, it is the brief to work on and "
+        "any later paths are material, even when one is another brief."
+    )
+    assert f"{first} Every other argument names the material." in agent_run
+    start = _design_step(1)
+    sentences = (
+        (
+            "Run `check_proposal.py locate`, followed by `<path> --new` when the "
+            "arguments or the message name the brief, and take the paths from the "
+            "printed lines."
+        ),
+        "If it does not exist, a new brief starts there.",
+        SEVERAL_BRIEFS,
+        "Check every material path",
+        (
+            "This stop covers the material paths only, not a first path ending in "
+            "`design-brief.md`."
+        ),
+        (
+            "Default a new draft to the printed `draft:` path unless the user names "
+            "another."
+        ),
+    )
+    places = [start.find(sentence) for sentence in sentences]
+    assert -1 not in places, places
+    assert places == sorted(places)
+
+
+def test_design_commits_and_writes_only_the_located_brief():
+    """Issue #406: the freeze and the amendment name the brief's path."""
+    assert (
+        'git add "<the brief\'s path>" && git commit -m "Freeze the design brief" -- '
+        '"<the brief\'s path>"' in _design_step(7)
+    )
+    assert (
+        'git commit -m "Amend the design brief: item 7.1" -- "<the brief\'s path>"'
+        in _design_step(8)
+    )
+    design = _skill_text("design")
+    assert "Write only the brief." in design.split("\n8. **Amend.**", 1)[1]
+    files = design.split("## Files", 1)[1].split("## Agent run", 1)[0]
+    assert 'check_proposal.py" brief "<the brief\'s path>"`' in files
+    # Issue #406 rules out a procedure of its own for a follow-up study.
+    for word in ("follow-up study", "followup", "carry over", "carry-over", "reopen"):
+        assert word not in design.lower(), word
+
+
+def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_path():
+    """Issue #406."""
+    review = _skill_text("review")
+    agent_run = review.split("## Agent run", 1)[1].split("## Steps", 1)[0]
+    assert (
+        "a named path that is a brief selects the study; any other path is the draft."
+        in agent_run
+    )
+    inputs = review.split("1. **Inputs.**", 1)[1].split("\n2. **", 1)[0]
+    sentences = (
+        (
+            "Run `check_proposal.py locate`, followed by the named path when it ends in "
+            "`design-brief.md`, and take the paths from the printed lines."
+        ),
+        SEVERAL_BRIEFS,
+        "If a named brief does not exist, stop with the script's sentence.",
+        (
+            "If the `brief:` line ends ` (new)`, the brief is missing: stop and say: "
+            '"No design brief at <path>; run /experiment-proposal:design first."'
+        ),
+    )
+    places = [inputs.find(sentence) for sentence in sentences]
+    assert -1 not in places, places
+    assert places == sorted(places)
+    files = review.split("## Files", 1)[1].split("## Agent run", 1)[0]
+    assert (
+        "The draft is at the `draft:` path, or at the path the user names, which wins; "
+        "note it in the review." in files
+    )
+    assert "Write only the review and, for picked fixes, the draft." in review
+
+
+def test_lit_search_passes_a_named_studys_judged_file_to_every_call():
+    """Issue #406: litsearch.py has no argument for a brief."""
+    text = _skill_text("lit-search")
+    opening = text.split("## The script", 1)[0]
+    assert (
+        "The judged file, round state and `--out` files go in the study's notes "
+        "folder, `<notes>` below" in opening
+    )
+    agent_run = text.split("## Agent run", 1)[1].split("## Steps", 1)[0]
+    assert (
+        "a named path that is a brief selects the study, and the remaining arguments "
+        "give the need" in agent_run
+    )
+    need = text.split("1. **The need.**", 1)[1].split("\n2. **", 1)[0]
+    sentences = (
+        (
+            "Run `check_proposal.py locate`, followed by the named path when it ends in "
+            "`design-brief.md`, and take the paths from the printed lines."
+        ),
+        SEVERAL_BRIEFS,
+        "If a named brief does not exist, stop with the script's sentence.",
+        (
+            "Once a brief is named, every `litsearch.py` call carries "
+            '`--exclude "<notes>/lit-search-judged.txt"`.'
+        ),
+    )
+    places = [need.find(sentence) for sentence in sentences]
+    assert -1 not in places, places
+    assert places == sorted(places)
+    assert "Keep round output only through `--out <notes>/<file>`" in text
+    assert "only for references in the draft at the `draft:` path" in text
+
+
+def test_the_references_name_the_study_s_folder():
+    """Issue #406."""
+    brief = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    for sentence in (
+        (
+            "The brief is the record of the design decisions `design` settles with the "
+            "user: the file `design-brief.md` in the study's folder, at the path "
+            "`check_proposal.py locate` prints."
+        ),
+        'check_proposal.py" brief "<the brief\'s path>"`',
+        (
+            "`Draft:` is the path the proposal draft will have, relative to the project "
+            "root, the top of the git repository."
+        ),
+    ):
+        assert sentence in brief, sentence
+    review = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    for sentence in (
+        (
+            "The review, `review.md` beside the brief, records one pass. Run "
+            '`check_proposal.py review "<the review\'s path>" --draft <draft path>`'
+        ),
+        "`Brief:` keeps the path of the brief the draft was checked against.",
+    ):
+        assert sentence in review, sentence
+
+
+def test_the_readme_shows_a_second_study():
+    """Issue #406."""
+    text = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    section = text.split("\n## One folder per study\n", 1)[1].split("\n## ", 1)[0]
+    for sentence in (
+        (
+            "A study's folder is the folder its `design-brief.md` is in. The review, the "
+            "ethics review and the notes go beside the brief under fixed names, and a "
+            "new draft defaults to `draft.md` there; only the draft can live elsewhere."
+        ),
+        "Without a brief the folder is `proposal/`, the one this README names.",
+        (
+            "Every skill finds the files with one lookup, "
+            "`check_proposal.py [--json] locate [<path>] [--new]`"
+        ),
+        (
+            "It takes the only brief in the project, wherever it is, committed or not, "
+            "and skips files git ignores."
+        ),
+        (
+            "With several briefs and none named, an interactive run lists them and asks, "
+            "an agent run lists them and stops, and `litsearch.py` stops with the same "
+            "list unless it gets `--exclude` or `--no-exclude`."
+        ),
+        (
+            "In `review`, `lit-search` and `the-ethics-board` a named brief selects the "
+            "study, and one that does not exist stops the run."
+        ),
+        "/experiment-proposal:design followup/design-brief.md proposal/design-brief.md\n",
+        "/experiment-proposal:review followup/design-brief.md\n",
+        "followup/design-brief.md\nfollowup/review.md\n",
+        (
+            "The new brief is an ordinary one. The old brief is material and is not "
+            "changed."
+        ),
+    ):
+        assert sentence in section, sentence
+    row = next(
+        line
+        for line in text.splitlines()
+        if line.startswith("| `/experiment-proposal:design`")
+    )
+    assert (
+        "When the first path ends in `design-brief.md`, it is the brief to work on."
+        in row
+    )

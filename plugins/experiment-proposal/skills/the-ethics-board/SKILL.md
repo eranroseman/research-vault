@@ -1,14 +1,14 @@
 ---
 name: the-ethics-board
 # local edit (experiment-proposal): description replaced by a one-line summary of what this copy writes, with model invocation disabled; the upstream text is at the archived revision named below
-description: "Rehearses an ethics-committee review of the study and writes proposal/ethics-review.md."
+description: "Rehearses an ethics-committee review of the study and writes ethics-review.md in the study's folder."
 disable-model-invocation: true
 ---
 
 <!--
 Vendored from https://github.com/mohitagw15856/pm-claude-skills @ f93fee7459e2bf452ec9bc43163004812efba51f
 (skills/the-ethics-board/SKILL.md), license MIT (© 2026 Mohit Aggarwal), licence and copyright as read at that commit when vendored; the repository and the user answered 404 on 2026-10-24 (`gh api`), so the upstream is recorded as unreachable and the revision is archived as swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f; it was reachable again on 2026-12-15 (`gh api repos/mohitagw15856/pm-claude-skills`).
-Renamed into the experiment-proposal plugin as skills/the-ethics-board/SKILL.md, with three marked local edits: the frontmatter description replaced by a one-line summary of what this copy writes, with model invocation disabled (`disable-model-invocation: true`, as at 0.2.0); two sentences under What This Skill Produces that write the review to proposal/ethics-review.md and let an agent run proceed on the inputs given when the first argument is agent or no human will answer; and a sentence under Required Inputs that has each researcher answer in the transcript quote or paraphrase the inputs, writing [no answer supplied] where they are silent.
+Renamed into the experiment-proposal plugin as skills/the-ethics-board/SKILL.md, with three marked local edits: the frontmatter description replaced by a one-line summary of what this copy writes, with model invocation disabled (`disable-model-invocation: true`, as at 0.2.0); a paragraph under What This Skill Produces that writes the review to ethics-review.md in the study's folder, found by check_proposal.py locate, and lets an agent run proceed on the inputs given when the first argument is agent or no human will answer; and a sentence under Required Inputs that has each researcher answer in the transcript quote or paraphrase the inputs, writing [no answer supplied] where they are silent.
 mdformat normalized this file (mdformat --number --wrap keep).
 Do not hand-edit this file; re-vendor from upstream to update it.
 -->
@@ -24,9 +24,9 @@ The board is not hostile — it is professionally unimpressed, and it has read a
 - **The revision list** — concrete edits in the board's own vocabulary: comprehension, proportionality, retention, withdrawal, coercion
 - **The debrief** — answers that satisfied versus answers that were promises, since boards accept only what the document says
 
-<!-- local edit (experiment-proposal): the two sentences below are ours -->
+<!-- local edit (experiment-proposal): the paragraph below is ours -->
 
-Write this document to proposal/ethics-review.md. When an input is missing and the first argument is `agent` or the invoking message says no human will answer, name it and proceed with the study as described.
+Write this document to `ethics-review.md` in the study's folder: the `ethics-review:` line `check_proposal.py locate` prints, `proposal/ethics-review.md` when there is no brief. Run it as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate` (on a host that leaves the variable unexpanded, `../../scripts/check_proposal.py` relative to this file), followed by the brief's path when one is named. With several briefs and none named, list them and ask; an agent run, one whose first argument is `agent` or whose invoking message says no human will answer, lists them and stops. If a named brief does not exist, stop with the script's sentence. When an input is missing and the first argument is `agent` or the invoking message says no human will answer, name it and proceed with the study as described.
 
 ## Required Inputs
 
