@@ -1573,3 +1573,47 @@ def test_a_publication_tag_is_annotated_and_unsigned_whatever_the_signing_config
     assert published.decision == 0
     assert _git(green_vault, "cat-file", "-t", published.tag).strip() == "tag"
     assert "BEGIN PGP" not in _git(green_vault, "cat-file", "-p", published.tag)
+
+
+# --- a missing PyYAML refuses before the first write (#271) ----------------
+
+
+def _vault_state(vault) -> dict[str, bytes]:
+    """Every file outside `.git`, plus the refs and HEAD."""
+    state = {
+        path.relative_to(vault).as_posix(): path.read_bytes()
+        for path in sorted(vault.rglob("*"))
+        if path.is_file() and ".git" not in path.relative_to(vault).parts
+    }
+    refs = subprocess.run(
+        ["git", "show-ref", "--head"], cwd=vault, check=True, capture_output=True
+    )
+    return state | {".git refs": refs.stdout}
+
+
+@pytest.mark.parametrize("verb", ["mark-published", "mark-corrected", "mark-withdrawn"])
+def test_a_verb_that_reads_okf_refuses_before_its_first_write_without_pyyaml(
+    green_vault, monkeypatch, request, capsys, verb
+):
+    """`mark-withdrawn` wrote the status and the day line, then met the
+    missing dependency in the fixer; the two gate verbs may not even reach
+    the gate, which writes."""
+    if verb != "mark-published":
+        publish.mark_published(green_vault, "brief", date="2026-08-01")
+    before = _vault_state(green_vault)
+    request.getfixturevalue("pyyaml_missing")
+    monkeypatch.setattr(
+        publish, "recheck_base", lambda _vault: pytest.fail("the gate was reached")
+    )
+    capsys.readouterr()
+    assert main([verb, "brief", "--vault", str(green_vault)]) == 4
+    assert "PyYAML is not installed" in capsys.readouterr().err
+    assert _vault_state(green_vault) == before
+
+
+def test_mark_parked_reads_no_okf_and_stands_without_pyyaml(
+    green_vault, pyyaml_missing
+):
+    assert main(["mark-parked", "brief", "--vault", str(green_vault)]) == 0
+    text = _note(green_vault).read_text()
+    assert frontmatter.parse(text)[0]["status"] == "parked"

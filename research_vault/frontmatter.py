@@ -270,6 +270,12 @@ def _loader():
     return _LOADER
 
 
+def require_okf_reader() -> None:
+    """Raise ``DependencyMissingError`` now if ``read_okf`` would: for a caller
+    that writes before it reads, so a missing PyYAML leaves nothing half done."""
+    _loader()
+
+
 def _yaml_fault(error, first_line: int) -> str:
     """One line naming a YAML fault's cause, at the file's line and column.
 

@@ -440,6 +440,7 @@ def _require_clean_project(snapshots, project, raw_note: bytes) -> None:
 
 def _publish(vault, project, status, *, base, date, message) -> Disposition:
     """Run the closed gate, then write status, event, commit, and tag as one act."""
+    frontmatter.require_okf_reader()
     root = Path(vault)
     note = project_note(root, project)
     date, time = _publication_stamp(date)
@@ -552,6 +553,9 @@ def mark_withdrawn(vault, project, *, date=None) -> Disposition:
 
     Post-publish only. No new tag, and the original tag is never deleted.
     """
+    # The log line goes through the fixer, which reads frontmatter with
+    # PyYAML: checked before the status write, not met after it (#271).
+    frontmatter.require_okf_reader()
     # Resolved first: exit 2 means the CLI carried none of this out, and
     # ``_append_log``'s own validation came after the status write — so a
     # refused withdrawal used to leave the note flipped to `withdrawn`, the
