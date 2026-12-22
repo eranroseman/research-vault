@@ -204,11 +204,16 @@ _WEB_URL_PATH = re.compile(r"https?://[^\s<>()`\"'?#]+", re.IGNORECASE)
 # Anchored to a drive letter or an `/mnt/<letter>` mount so a bare macOS
 # `/Users/<name>` — not a machine-local fact about this repository, and seen
 # only inside verbatim quotes of licensed third-party docs — is not scanned;
-# that gap is deliberate, not an oversight. The UNC spelling of the same home
-# (`\\wsl$\<distro>\home\<user>`) is not matched either: no drive letter, no
-# mount point, and a backslash separator the POSIX pattern below cannot read.
+# that gap is deliberate, not an oversight.
 _WINDOWS_HOME_LITERAL = re.compile(
     r"(?:[A-Za-z]:|/mnt/[a-z])[/\\](?i:Users)[/\\][A-Za-z][A-Za-z0-9._-]*"
+)
+# The WSL home seen from Windows, a UNC path (`\\wsl$\<distro>\home\<user>` or
+# `\\wsl.localhost\…`): what Windows-side tools print for a WSL file, and how
+# the author's home reached a tracked evidence file (2026-12 retro). The host
+# is matched in any case, as Windows reads it; `home` is a Linux directory.
+_UNC_HOME_LITERAL = re.compile(
+    r"\\\\(?i:wsl\$|wsl\.localhost)\\[^\\\s]+\\home\\[A-Za-z][A-Za-z0-9._-]*"
 )
 
 
@@ -233,10 +238,18 @@ def test_no_home_directory_literal():
             local_text = _WEB_URL_PATH.sub("", line)
             hits.extend(
                 f"{path.relative_to(ROOT)}:{number}: {pattern.pattern} — {line.strip()[:100]}"
-                for pattern in (_HOME_LITERAL, _WINDOWS_HOME_LITERAL)
+                for pattern in (_HOME_LITERAL, _WINDOWS_HOME_LITERAL, _UNC_HOME_LITERAL)
                 if pattern.search(local_text)
             )
     assert hits == [], "\n".join(hits)
+
+
+def test_unc_home_literal_matches_the_wsl_home_seen_from_windows():
+    name = "some" + "user"
+    for host in ("wsl$", "wsl.localhost", "WSL.LOCALHOST"):
+        assert _UNC_HOME_LITERAL.search(f"\\\\{host}\\Ubuntu\\home\\{name}\\vault")
+    assert not _UNC_HOME_LITERAL.search("\\\\wsl$\\<distro>\\home\\<user>")
+    assert not _UNC_HOME_LITERAL.search("\\\\server\\share\\home\\" + name)
 
 
 def test_home_literal_scan_recognizes_web_url_paths():
