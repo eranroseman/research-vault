@@ -1227,6 +1227,15 @@ def test_the_refines_line_never_marks_a_replacement():
     )
 
 
+def test_the_recorded_basis_leaves_out_a_change_the_user_never_accepted():
+    """Issue #350: `Would change:` items sit in the basis, and the Rationale records the basis."""
+    assert (
+        'Record a bare "yes" as `Rationale: accepted recommendation: <basis>`. '
+        "Any basis you record, an agent run's too, leaves out whatever would change "
+        "what the user wrote." in _design_step(3)
+    )
+
+
 def test_the_three_parts_hold_for_designs_own_recommendations():
     """Issue #350: also on Codex, and for an item the subagent did not label correctly."""
     assert (
