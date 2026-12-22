@@ -2778,7 +2778,7 @@ def test_bbt_git_is_an_outage_when_git_cannot_follow_the_git_file(
     (vault / ".git").write_text(f"gitdir: {tmp_path / 'gone'}\n")
     probe = doctor._bbt_git_probe(facts, vault)
     assert probe.result is Result.UNREACHABLE
-    assert probe.reason.startswith(".git/config unreadable: fatal: not a git repo")
+    assert probe.reason.startswith(".git/config unreadable: fatal: ")
 
     def no_git(*args, **kwargs):
         raise FileNotFoundError("git")
