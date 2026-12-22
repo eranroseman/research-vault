@@ -47,6 +47,16 @@ def scripted(monkeypatch, *states, before=None):
     calls = []
 
     def check_state(sha):
+        # GitHub answers 422 for a commit it has never received.
+        assert (
+            sha
+            in subprocess.run(
+                ["git", "ls-remote", "origin"],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        ), "check queried before the commit was pushed"
         calls.append(sha)
         if before:
             before(len(calls))

@@ -114,10 +114,10 @@ def publish(sha: str, branch: str) -> str:
 
 def wait_for_check(sha: str, branch: str, deadline: float) -> set[str]:
     pushed: set[str] = set()
-    state = check_state(sha)
-    on_remote = out("for-each-ref", f"--points-at={sha}", "refs/remotes/origin")
-    if state == "pending" and not on_remote:
+    # GitHub answers 422 for a commit it has never received, so publish first.
+    if not out("for-each-ref", f"--points-at={sha}", "refs/remotes/origin"):
         pushed.add(publish(sha, branch))
+    state = check_state(sha)
     if state == "pending":
         print(f"land: waiting for `{CHECK}` on {sha[:12]}", flush=True)
     while state == "pending":
