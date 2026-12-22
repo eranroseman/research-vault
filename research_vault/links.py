@@ -363,15 +363,14 @@ def render_markdown(link: Link, path: str) -> str:
 # Never normalised: the machine surfaces capture, publish and the verifier own,
 # and the compiled layer (normalised at seal) — plus the
 # text layer `fulltext/`, whose files carry a `managed-sha256` a rewrite
-# would break.
-# Everything else — projects/, inbox/, daily/, system/ outside the propagation
-# records, root files — is the person's and is kept in the markdown form.
+# would break. The append-only paths (the log's day files, the review queue,
+# the propagation records, each project's search log) are skipped too, by
+# `lints._is_append_only_path`, the definition the `append-only` check reads.
+# Everything else — the rest of projects/, inbox/ and system/, daily/, root
+# files — is the person's and is kept in the markdown form.
 NORMALISER_SKIPS: tuple[str, ...] = (
     "literature/",
-    "log/",
     "log.md",
-    "inbox/review-queue.md",
-    "system/propagations/",
     "wiki/",
     "fulltext/",
 )
@@ -433,7 +432,11 @@ class Problem:
 
 
 def is_normalised_surface(relative: str) -> bool:
-    return not any(
+    """Neither one of `NORMALISER_SKIPS` nor an append-only path, whose
+    rewrite the `append-only` check refuses (#276)."""
+    from . import lints  # as in `_protected_spans`
+
+    return not lints._is_append_only_path(os.fsencode(relative)) and not any(
         relative == skip or (skip.endswith("/") and relative.startswith(skip))
         for skip in NORMALISER_SKIPS
     )

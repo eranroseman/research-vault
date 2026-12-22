@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from research_vault import Result, fixer, gitstate, okf, structure
+from research_vault import Result, fixer, gitstate, lints, okf, searchlog, structure
 
 
 def _git(vault, *args, env=None):
@@ -59,8 +59,8 @@ def test_fix_with_paths_touches_only_those_paths_and_the_log(tmp_vault):
 
 
 def test_fix_leaves_the_skipped_surfaces_alone(tmp_vault):
-    """The literature/, log/, log.md, the review queue, the propagation
-    records, wiki/ and fulltext/ are never normalised."""
+    """The literature/, log.md, wiki/ and fulltext/, and every append-only
+    path, are never normalised."""
     _page(tmp_vault, "wiki/concepts/Only Here.md", "---\ntype: concept\n---\n")
     page = _page(
         tmp_vault, "wiki/sources/A.md", "---\ntype: source\n---\n[[Only Here]]\n"
@@ -74,6 +74,26 @@ def test_fix_leaves_the_skipped_surfaces_alone(tmp_vault):
     assert report.normalised == []
     assert "[[Only Here]]" in page.read_text()
     assert "[[Only Here]]" in note.read_text()
+
+
+def test_the_fixer_leaves_a_recorded_query_whose_link_later_resolves(tmp_vault):
+    """`append-only` refuses a rewritten search-log line, so the fixer asks for
+    none, on the listed files or on a staged blob (#276)."""
+    _page(tmp_vault, "projects/brief/brief.md", '---\ntype: "project"\n---\n')
+    query = "[[deep learning]] [t](x.md)"
+    searchlog.append_search(tmp_vault, "brief", query, "OpenAlex", 3)
+    _git(tmp_vault, "add", "-A")
+    _git(tmp_vault, "commit", "-qm", "the first search")
+    _page(tmp_vault, "projects/brief/x.md", "x\n")  # the link resolves from now on
+    searchlog.append_search(tmp_vault, "brief", "second", "OpenAlex", 3)
+    relative = "projects/brief/search-log.md"
+    _git(tmp_vault, "add", "-A")
+    recorded = (tmp_vault / relative).read_bytes()
+
+    assert fixer.unfixed_staged(tmp_vault, [relative]) == []
+    assert fixer.fix(tmp_vault, paths=[relative]).changed == []
+    assert (tmp_vault / relative).read_bytes() == recorded
+    assert lints.lint_append_only(tmp_vault) == []
 
 
 def test_fix_reports_an_unwritable_file_and_continues(tmp_vault, monkeypatch):

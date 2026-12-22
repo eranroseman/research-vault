@@ -389,6 +389,7 @@ def test_normalize_leaves_the_frontmatter_block_byte_for_byte(tmp_path, block):
         ("system/propagations/p.json", True),
         ("wiki/concepts/Foo.md", True),
         ("fulltext/ABCD1234.md", True),
+        ("projects/brief/search-log.md", True),
         ("projects/brief/draft.md", False),
         ("inbox/idea.md", False),
         ("daily/2026-10-24.md", False),
