@@ -355,11 +355,21 @@ def _export_entry(
 ) -> dict | Outcome:
     """One `item.export` for one key, before the render: the entry the
     note will hash, or the item's row. No entry for the key is a mismatch; a
-    refusal or an outage is `lifecycle.blocked`'s split."""
+    refusal or an outage is `lifecycle.blocked`'s split.
+
+    JSON-RPC carries no server id, so whichever database is open answers.
+    `server_info` sends it: after a switch it raises `DatabaseChangedError`,
+    which ends the run before this answer, entry or refusal, is used (#282)."""
+    exported: list[dict] | Outcome
     try:
         exported = client.export_csl([citation_key])
     except ZoteroError as error:
-        return lifecycle.blocked(CHECK, requested_key, error)
+        exported = lifecycle.blocked(CHECK, requested_key, error)
+        if exported.result is Result.UNREACHABLE:
+            return exported
+    client.server_info()
+    if isinstance(exported, Outcome):
+        return exported
     for entry in exported:
         if entry.get("id") == citation_key:
             return entry

@@ -2222,6 +2222,99 @@ def _two_captured(tmp_vault, monkeypatch):
     return client
 
 
+def _switch_during_export(client, monkeypatch, fake, key, answer=None):
+    """Another database is opened while `item.export` for ``key`` runs. It
+    answers with its own entry for the key, or with ``answer``."""
+    real_export = client.export_csl
+
+    def export(keys):
+        if keys != [key]:
+            return real_export(keys)
+        fake.server_id = "Tdoqsn2J4q4h"
+        if isinstance(answer, Exception):
+            raise answer
+        return (
+            [{"id": key, "title": "Another database's"}] if answer is None else answer
+        )
+
+    monkeypatch.setattr(client, "export_csl", export)
+
+
+_SWITCHED = (
+    "vault",
+    Result.UNMATCHED,
+    "database-changed — Zotero-Server-ID does not match this server",
+)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [None, [], zotero.ZoteroError("JSON-RPC error: not found", Result.UNMATCHED)],
+    ids=["its own entry", "no entry", "refused"],
+)
+def test_a_database_switch_during_the_last_items_export_aborts_the_run(
+    tmp_vault, monkeypatch, answer
+):
+    """#282: JSON-RPC carries no server id, so whichever database is open
+    answers, and after the last item no later read meets the 412. Whatever the
+    other database says, it is no verdict on this item."""
+    fake = _canned_run(canned_item(FakeZotero()))
+    client = _client(monkeypatch, fake)
+    _switch_during_export(client, monkeypatch, fake, "jakesch.etal2023a", answer)
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8"])
+    assert [(o.target, o.result, o.reason) for o in outcomes] == [_SWITCHED]
+    assert not list((tmp_vault / "literature").glob("*.md"))
+    assert not (tmp_vault / "system" / "bibliography.json").exists()
+
+
+@pytest.mark.parametrize("later", [[], ["THIRD001"]], ids=["last", "not last"])
+def test_a_database_switch_during_an_export_keeps_the_items_before_it(
+    tmp_vault, monkeypatch, later
+):
+    """#282: the item captured before the switch keeps its note and entry, and
+    the two agree; the item being exported gets neither."""
+    second = _second_item()
+    fake = _canned_run(canned_item(FakeZotero()), items=(ITEM, second))
+    canned_item(fake, item=second, children=())
+    client = _client(monkeypatch, fake)
+    _switch_during_export(client, monkeypatch, fake, "second2023")
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8", "F441KKD2", *later])
+    assert [(o.target, o.result, o.reason) for o in outcomes] == [
+        ("jakesch.etal2023a", Result.MATCHED, "matched"),
+        ("system/bibliography.json", Result.MATCHED, "matched"),
+        _SWITCHED,
+    ]
+    assert [p.name for p in (tmp_vault / "literature").glob("*.md")] == [
+        "jakesch.etal2023a.md"
+    ]
+    entries = bibliography.load(tmp_vault)
+    assert entries == {"jakesch.etal2023a": LIBRARY[0]}
+    note = tmp_vault / "literature" / "jakesch.etal2023a.md"
+    data, _ = frontmatter.parse(note.read_text())
+    assert data["csl-sha256"] == bibliography.entry_sha256(entries["jakesch.etal2023a"])
+
+
+def test_zotero_going_down_right_after_an_export_is_the_items_outage(
+    tmp_vault, monkeypatch
+):
+    """#282: with nobody to say which database answered, the entry is not used."""
+    fake = _canned_run(canned_item(FakeZotero()))
+    client = _client(monkeypatch, fake)
+    real_export = client.export_csl
+
+    def export(keys):
+        entries = real_export(keys)
+        fake.get("/api/", status=500, body=b"")
+        return entries
+
+    monkeypatch.setattr(client, "export_csl", export)
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8"])
+    assert [(o.target, o.result, o.reason) for o in outcomes] == [
+        ("E352DFS8", Result.UNREACHABLE, "outage — local API HTTP 500 for /api/")
+    ]
+    assert not list((tmp_vault / "literature").glob("*.md"))
+
+
 def test_a_note_that_does_not_parse_keeps_its_entry_through_another_items_capture(
     tmp_vault, monkeypatch
 ):
