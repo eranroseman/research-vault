@@ -99,11 +99,6 @@ def _surfaces(vault: Path) -> Iterator[tuple[Path, str]]:
         yield path, relative
 
 
-# lint_lifecycle's `merged — <survivor item key> (<survivor citation key>)`;
-# the item key is zotero.ITEM_KEY's shape.
-_MERGED = re.compile(r"^merged — (?P<item>[A-Z0-9]{8}) \((?P<key>[^)]+)\)$")
-
-
 def _mapping_from_linter(
     vault: Path, client
 ) -> tuple[dict[str, str], dict[str, str], list[Outcome]]:
@@ -115,20 +110,14 @@ def _mapping_from_linter(
             outcome.target == "vault" and outcome.result is Result.UNMATCHED
         ):
             blocking.append(outcome)
-        elif outcome.result is Result.UNMATCHED and outcome.reason.startswith(
-            "re-keyed — "
-        ):
-            old, new = outcome.reason[len("re-keyed — ") :].split(" → ", 1)
+        # Only a re-keyed or merged row carries `new_key`; a survivor not yet
+        # keyed has None, no name to map to, and the finding stands until
+        # Zotero gives it one.
+        elif isinstance(new := outcome.extra.get("new_key"), str):
+            old = str(outcome.target)
             mapping[old] = new
-        elif (
-            outcome.result is Result.UNMATCHED
-            and (match := _MERGED.match(outcome.reason))
-            # A survivor not yet keyed (`?`) has no name to map to; the
-            # finding stands until Zotero gives it one.
-            and match.group("key") != "?"
-        ):
-            mapping[str(outcome.target)] = match.group("key")
-            merges[str(outcome.target)] = match.group("item")
+            if isinstance(survivor := outcome.extra.get("survivor"), str):
+                merges[old] = survivor
     return mapping, merges, blocking
 
 

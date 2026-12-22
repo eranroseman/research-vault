@@ -736,6 +736,41 @@ def test_mapping_from_linter_takes_re_keys_and_blocks_only_on_vault_rows(
     )
 
 
+@pytest.mark.parametrize("new", ["a;b;c", "a → b", "a → b → c"])
+def test_a_re_key_maps_to_the_whole_live_key(tmp_vault, monkeypatch, new):
+    """#173: the new key is read as a value, whatever separators it holds."""
+    _seed(tmp_vault)
+    client = _lint_fake(
+        monkeypatch,
+        versions={"E352DFS8": 1},
+        trash={},
+        top=[{"key": "E352DFS8", "data": {"citationKey": new}}],
+    )
+    assert propagate._mapping_from_linter(tmp_vault, client) == (
+        {"old2020": new},
+        {},
+        [],
+    )
+
+
+def test_plan_names_an_unsafe_live_key_against_the_note_that_moved(
+    tmp_vault, monkeypatch
+):
+    """#173: `a → b` is refused as the unsafe key it is, on `old2020`."""
+    _seed(tmp_vault)
+    client = _lint_fake(
+        monkeypatch,
+        versions={"E352DFS8": 1},
+        trash={},
+        top=[{"key": "E352DFS8", "data": {"citationKey": "a → b"}}],
+    )
+    planned, outcomes = propagate.plan(tmp_vault, client, None)
+    assert planned is None
+    assert [(o.target, o.reason) for o in outcomes] == [
+        ("old2020", "schema-violation — unsafe citation key: 'a → b'")
+    ]
+
+
 def _second_item(citation_key):
     return {
         **ITEM,
@@ -1306,6 +1341,19 @@ def test_a_merge_into_a_survivor_without_a_citation_key_maps_nothing(
         ],
     )
     assert propagate._mapping_from_linter(tmp_vault, client) == ({}, {}, [])
+
+
+def test_a_merge_into_a_survivor_whose_key_holds_a_bracket_is_mapped(
+    tmp_vault, monkeypatch
+):
+    """#173: `)` closes the key in the merged reason, so such a survivor read
+    as nothing to propagate and the finding stood forever."""
+    _seed(tmp_vault)
+    client = _merge_fake(monkeypatch, survivor_has_note=False, citation_key="new(2020)")
+    planned, outcomes = propagate.plan(tmp_vault, client, None)
+    assert planned is not None, outcomes
+    assert planned.mapping == {"old2020": "new(2020)"}
+    assert planned.merges == {"old2020": "NEW00001"}
 
 
 def test_a_merge_is_verified_against_the_survivors_item(tmp_vault, monkeypatch):

@@ -778,6 +778,33 @@ def test_capture_refuses_a_re_keyed_item_while_the_old_note_exists_and_propagate
     assert data["zotero-item-version"] == 545
 
 
+def test_a_re_key_to_a_key_holding_a_semicolon_is_judged_on_the_whole_key(
+    tmp_vault, monkeypatch
+):
+    """#173: `;` is legal in a citation key. The note already sits at
+    `literature/a;b;c.md` (propagate's rename), so its recapture proceeds;
+    reading the new key only up to the first `;` refused it."""
+    fake, client, new = _re_keyed_fake(monkeypatch)
+    capture.capture(tmp_vault, client, ["E352DFS8"])
+    new["data"]["citationKey"] = "a;b;c"
+    _re_key(fake, new)
+    literature = tmp_vault / "literature"
+    refused = capture.capture(tmp_vault, client, ["E352DFS8"])
+    assert (refused[0].result, refused[0].reason) == (
+        Result.UNMATCHED,
+        "re-keyed — old2020 → a;b;c; run propagate",
+    )
+    (literature / "old2020.md").rename(literature / "a;b;c.md")
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8"])
+    assert (outcomes[0].target, outcomes[0].result, outcomes[0].reason) == (
+        "a;b;c",
+        Result.MATCHED,
+        "matched",
+    )
+    data, _ = frontmatter.parse((literature / "a;b;c.md").read_text())
+    assert data["citationKey"] == "a;b;c"
+
+
 def test_cli_capture_holds_a_per_item_outage_and_exits_3(
     tmp_vault, monkeypatch, capsys
 ):

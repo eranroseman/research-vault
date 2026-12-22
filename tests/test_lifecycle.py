@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import pytest
+
 from research_vault import Result, fulltext, lifecycle, literature_notes, zotero
 from tests.fakes import FakeZotero
 
@@ -222,6 +224,65 @@ def test_lint_reads_three_routes_with_the_recorded_server_id(tmp_vault, monkeypa
         "/api/users/0/items/trash?format=versions",
         "/api/users/0/items/top?format=json",
     ]
+
+
+@pytest.mark.parametrize(
+    ("top", "trash", "reason", "extra"),
+    [
+        (
+            {"key": "ALKT2NF7", "data": {"citationKey": "a; b → c)"}},
+            {},
+            "re-keyed — alkt2026 → a; b → c)",
+            {"new_key": "a; b → c)"},
+        ),
+        (
+            {
+                "key": "NEW00001",
+                "data": {
+                    "citationKey": "a; b → c)",
+                    "relations": {"dc:replaces": "http://x/items/ALKT2NF7"},
+                },
+            },
+            {"ALKT2NF7": 5},
+            "merged — NEW00001 (a; b → c))",
+            {"new_key": "a; b → c)", "survivor": "NEW00001"},
+        ),
+        (
+            {
+                "key": "NEW00001",
+                "data": {"relations": {"dc:replaces": "http://x/items/ALKT2NF7"}},
+            },
+            {"ALKT2NF7": 5},
+            "merged — NEW00001 (?)",
+            {"new_key": None, "survivor": "NEW00001"},
+        ),
+        ({"key": "OTHER001"}, {"ALKT2NF7": 5}, "trashed — ALKT2NF7", {}),
+    ],
+    ids=["re-keyed", "merged", "merged, unkeyed", "trashed"],
+)
+def test_a_row_carries_the_key_it_moves_to_beside_the_reason(
+    tmp_vault, monkeypatch, top, trash, reason, extra
+):
+    """#173: no separator in the reason is one a citation key cannot hold, so
+    the keys travel as values and nobody parses them out of the prose."""
+    fake = FakeZotero()
+    fake.get(
+        "/api/users/0/items?since=0&format=versions",
+        body={} if trash else {"ALKT2NF7": 0},
+    )
+    fake.get("/api/users/0/items/trash?format=versions", body=trash)
+    fake.get("/api/users/0/items/top?format=json", body=[top])
+    (tmp_vault / "literature" / "alkt2026.md").write_text(
+        '---\ntype: "literature"\nzotero-server-id: "6LpvURP2E933"\nzotero-item-key: "ALKT2NF7"\n'
+        'zotero-item-version: 0\ncitationKey: "alkt2026"\nattachments:\nfulltext:\n---\n'
+    )
+    client = fake.install(zotero.ZoteroClient(), monkeypatch)
+    (outcome,) = lifecycle.lint_lifecycle(tmp_vault, client)
+    assert (outcome.target, outcome.reason, outcome.extra) == (
+        "alkt2026",
+        reason,
+        extra,
+    )
 
 
 def test_database_changed_stops_and_reports_once(tmp_vault, monkeypatch):

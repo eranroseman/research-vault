@@ -110,6 +110,22 @@ def classify(provenance: literature_notes.Provenance, live: Live) -> tuple[str, 
     return "current", ""
 
 
+def _moved_to(
+    state: str, provenance: literature_notes.Provenance, live: Live
+) -> dict[str, object]:
+    """The keys a `re-keyed` or `merged` row moves its note to, as values
+    beside the reason that prints them. No separator is safe to parse back: a
+    citation key may hold any of the ones the reasons use (#173).
+    ``new_key`` is None for a survivor not yet keyed."""
+    if state == "re-keyed":
+        return {"new_key": live.top[provenance.item_key]["citationKey"]}
+    successor = _successor(provenance.item_key, live) if state == "merged" else None
+    if successor is None:
+        return {}
+    survivor, entry = successor
+    return {"new_key": entry["citationKey"] or None, "survivor": survivor}
+
+
 def _drift_detail(
     client: ZoteroClient,
     vault: Path,
@@ -203,6 +219,9 @@ def blocked(check: str, target, error: ZoteroError) -> Outcome:
 def lint_lifecycle(vault_root, client: ZoteroClient, provenances=None) -> list[Outcome]:
     """One outcome per captured note, or one ``vault`` row when the read fails.
 
+    A `re-keyed` or `merged` row carries the keys it moves to in `extra`
+    (``_moved_to``); its reason prints them for the person.
+
     Sets ``client.server_id`` to the lowest recorded id before the three reads,
     so every request carries the tuple's id and a different database is a 412.
     The caller's client keeps that id afterwards: ``capture`` reads it back as
@@ -262,7 +281,11 @@ def lint_lifecycle(vault_root, client: ZoteroClient, provenances=None) -> list[O
             detail = _drift_detail(client, vault, provenance, detail, live)
         outcomes.append(
             Outcome(
-                CHECK, provenance.citation_key, Result.UNMATCHED, f"{code} — {detail}"
+                CHECK,
+                provenance.citation_key,
+                Result.UNMATCHED,
+                f"{code} — {detail}",
+                extra=_moved_to(state, provenance, live),
             )
         )
     return outcomes

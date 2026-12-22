@@ -504,13 +504,13 @@ def _read_keyed(
     return read_item(client, item_key)
 
 
-def _refused(vault: Path, prior, requested_key: str, existing, new: str | None):
+def _refused(vault: Path, prior, requested_key: str, existing):
     """The linter's standing this item is not written over, or None to proceed.
 
     A ``_REFUSED`` transition is refused outright. ``re-keyed`` is refused by
     identity: while any note recording the old
     key — `existing`, the `(path, provenance)` pairs `capture()` already read
-    — sits anywhere but ``note_path(vault, new)``, rendering under the live
+    — sits anywhere but the new key's path, rendering under the live
     key would leave a second note beside it, and ``propagate.plan`` refuses to
     rename over an existing file; the propagation task set performs the rename,
     and its own recapture finds the note already at ``<new>.md``.
@@ -526,7 +526,7 @@ def _refused(vault: Path, prior, requested_key: str, existing, new: str | None):
         return None
     old = prior.target
     try:
-        target = literature_notes.note_path(vault, new) if new else None
+        target = literature_notes.note_path(vault, prior.extra["new_key"])
     except literature_notes.InvalidCitationKeyError:
         target = None
     if any(p.citation_key == old and path != target for path, p in existing):
@@ -534,13 +534,6 @@ def _refused(vault: Path, prior, requested_key: str, existing, new: str | None):
             CHECK, requested_key, Result.UNMATCHED, f"{prior.reason}; run propagate"
         )
     return None
-
-
-def _re_key_target(prior) -> str | None:
-    """The new key a `re-keyed — old → new` reason names."""
-    if prior is None or not prior.reason.startswith("re-keyed — "):
-        return None
-    return prior.reason[len("re-keyed — ") :].split(";", 1)[0].split(" → ", 1)[-1]
 
 
 def _tags_summary(outcomes: list[Outcome], now: datetime.datetime) -> list[Outcome]:
@@ -662,7 +655,7 @@ def capture(
             )
             continue
         prior = standing.get(item_key)
-        refusal = _refused(vault, prior, requested_key, existing, _re_key_target(prior))
+        refusal = _refused(vault, prior, requested_key, existing)
         if refusal is not None:
             outcomes.append(refusal)
             continue
