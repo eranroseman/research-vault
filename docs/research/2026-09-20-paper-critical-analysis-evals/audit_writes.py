@@ -16,10 +16,11 @@ Per agent, everything outside the run root:
 - ``WRITE``: a Write or Edit ``file_path``, a redirect target, an ``-o`` target
   (glued as ``-o/a/b`` too; for ``curl`` and ``wget``, behind a wrapper such as
   ``timeout`` too, every spelling of the option);
-- ``cd``: a ``cd`` or ``pushd`` target, or the folder ``popd`` returned to;
+- ``cd``: a ``cd`` or ``pushd`` target, or the folder ``popd`` or a bare
+  ``pushd`` returned to;
 - ``ran in``: the working directory of a Bash call that did not open with ``cd``;
 - ``unresolved``: a target holding a variable this script cannot expand, or a
-  relative one where the working folder is unknown. In a command whose
+  relative one where the working folder is unknown, as after ``pushd +1``. In a command whose
   parentheses this script cannot pair up, no folder or variable is trusted.
 
 With --stamp (a file or a directory, as ``mkdir dispatch.stamp`` makes), files
@@ -149,12 +150,27 @@ class Shell:
         self.seen.append(("WRITE", path) if path else ("unresolved", target))
 
     def change_directory(self, name: str, arguments: list[str]) -> None:
-        """``cd``, ``pushd`` or ``popd``."""
-        target = next((w for w in arguments if not w.startswith("-")), "~")
-        if name == "popd":
+        """``cd``, ``pushd`` or ``popd``.
+
+        A form that edits the stack in place (``-n``, ``+N``, ``-N``) empties
+        ``pushed``: what a later ``popd`` returns to is then unknown.
+        """
+        given = [word for word in arguments if word != "--"]
+        if name == "cd":
+            target = next((w for w in arguments if not w.startswith("-")), "~")
+        elif "-n" in given:  # changes the stack only
+            self.pushed.clear()
+            return
+        elif not given:
             target = (self.pushed.pop() if self.pushed else None) or "$OLDPWD"
-        elif name == "pushd":
+            if name == "pushd":  # swaps the top two
+                self.pushed.append(self.cwd)
+        elif name == "popd" or given[0].startswith(("+", "-")):
+            self.pushed.clear()
+            target = "$DIRSTACK"
+        else:
             self.pushed.append(self.cwd)
+            target = given[0]
         self.cwd = self.resolve(target)
         self.seen.append(("cd", self.cwd) if self.cwd else ("unresolved", target))
 

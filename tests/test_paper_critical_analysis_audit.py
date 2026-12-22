@@ -296,6 +296,41 @@ def test_an_unknown_runner_is_an_error(tree, capsys):
             "cd /w; (ls > a; ls > /x/b",
             [("cd", "/w"), ("unresolved", "a"), ("WRITE", "/x/b")],
         ),
+        # pushd's and popd's other forms.
+        ("cd /w; pushd -n /r; ls > a", [("cd", "/w"), ("WRITE", "/w/a")]),
+        (
+            "cd /w; pushd /r; pushd; ls > a; popd; ls > b",
+            [
+                ("cd", "/w"),
+                ("cd", "/r"),
+                ("cd", "/w"),
+                ("WRITE", "/w/a"),
+                ("cd", "/r"),
+                ("WRITE", "/r/b"),
+            ],
+        ),
+        (
+            "cd /w; pushd -- /r; popd -n; ls > a; popd; ls > b",
+            [
+                ("cd", "/w"),
+                ("cd", "/r"),
+                ("WRITE", "/r/a"),
+                ("unresolved", "$OLDPWD"),
+                ("unresolved", "b"),
+            ],
+        ),
+        *(
+            (
+                f"cd /w; pushd /r; {form}; ls > a",
+                [
+                    ("cd", "/w"),
+                    ("cd", "/r"),
+                    ("unresolved", "$DIRSTACK"),
+                    ("unresolved", "a"),
+                ],
+            )
+            for form in ("pushd +1", "pushd -0", "popd +1")
+        ),
     ],
 )
 def test_the_shell_reading(command, expected):
