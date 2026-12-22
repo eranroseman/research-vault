@@ -39,7 +39,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from . import captured, frontmatter, gitstate, links, structure
 from .outcome import Outcome, Result
@@ -343,7 +343,10 @@ def propagated_by(
             text = propagate.rewrite_text(text, before, after, source=source)
         # The replay first: the custody lookup reads git, and only a
         # record that reproduces the page needs it.
-        if text == new and base.vouches(record.operation_id, source, recorded):
+        held_at = os.fsencode(path.relative_to(vault).as_posix())
+        if text == new and base.vouches(
+            record.operation_id, source, recorded, held_at=held_at
+        ):
             return record.operation_id
     return None
 
@@ -414,18 +417,42 @@ class Base:
     def sealed(self, relative: str, sha: str) -> bytes | None:
         raise NotImplementedError
 
-    def vouches(self, operation: str, page: str, recorded: str) -> bool:
+    def vouches(
+        self, operation: str, page: str, recorded: str, *, held_at: bytes
+    ) -> bool:
         """Whether the propagation record of ``operation`` was applied after
         ``page``'s sealed entry ``recorded``: here, the change adds it.
         A record is known by its operation id, not its path, so an old
         record moved by `git mv` is still old: no file under
         `system/propagations/` in the base names that id. The replay's rule,
         which reads only the record."""
-        del page, recorded
+        del page, recorded, held_at
         return not self._names_operation(operation)
 
     def _names_operation(self, operation: str) -> bool:
         raise NotImplementedError
+
+
+class _Introductions(NamedTuple):
+    """Which commits introduced which propagation record, from history."""
+
+    # Operation id -> the commits that introduced a blob of it.
+    commits: dict[str, list[str]]
+    # Operation id -> every record path a blob of it was ever held at.
+    paths: dict[str, set[bytes]]
+    # Record path -> the commits that introduced a blob there that does not
+    # parse: it may be any record its path ever held, so it counts as
+    # introducing each of them, and says nothing about a record elsewhere.
+    doubts: dict[bytes, list[str]]
+
+    def of(self, operation: str, held_at: bytes | None) -> list[str]:
+        """The commits that introduced ``operation``, read now from the record
+        file at ``held_at``, a path no commit may have held it at yet."""
+        found = list(self.commits.get(operation, []))
+        held = self.paths.get(operation, set()) | ({held_at} if held_at else set())
+        for path in sorted(held):
+            found.extend(c for c in self.doubts.get(path, []) if c not in found)
+        return found
 
 
 class _UndecidedError(Exception):
@@ -435,8 +462,8 @@ class _UndecidedError(Exception):
 def _parsed_operation(data: bytes) -> str | None:
     """A record file's operation id, normalised as `plan_from_document`
     normalises it (``str()``); None for a JSON object without one. A file
-    that is not JSON is undecided (fail closed), since it may be a
-    record in any spelling."""
+    that is not JSON is undecided, since it may be a record in any
+    spelling."""
     try:
         document = json.loads(data.decode("utf-8"))
     except (UnicodeError, ValueError) as error:
@@ -471,9 +498,8 @@ class _Local(Base):
     def __init__(self, repository: Path, *, store: bool = True) -> None:
         super().__init__(repository)
         self._use_store = store
-        # operation id -> the commits that introduced a record of it, built
-        # once per judge; an _UndecidedError when that read failed.
-        self._introductions: dict[str, list[str]] | _UndecidedError | None = None
+        # Built once per judge; an _UndecidedError when that read failed.
+        self._introductions: _Introductions | _UndecidedError | None = None
 
     def sealed(self, relative: str, sha: str) -> bytes | None:
         data = stored_bytes(self._repository, sha) if self._use_store else None
@@ -485,7 +511,9 @@ class _Local(Base):
                 return head
         return _history_blob(self._repository, relative, sha)
 
-    def vouches(self, operation: str, page: str, recorded: str) -> bool:
+    def vouches(
+        self, operation: str, page: str, recorded: str, *, held_at: bytes
+    ) -> bool:
         """A record vouches only when no commit that introduced its
         operation id is an ancestor of the commit that introduced the page's
         sealed entry, so `seal <path>` still accepts a key rewrite
@@ -496,7 +524,7 @@ class _Local(Base):
         The record is known by its operation id: a `git mv` of an old
         record keeps the commit that first introduced it."""
         try:
-            introduced = self._introduced(operation)
+            introduced = self._introduced(operation, held_at)
         except _UndecidedError:
             return False  # a lookup that could not finish never vouches
         if not introduced:
@@ -547,7 +575,7 @@ class _Local(Base):
                 return commit
         return None
 
-    def _introduced(self, operation: str) -> list[str]:
+    def _introduced(self, operation: str, held_at: bytes | None = None) -> list[str]:
         if self._introductions is None:
             try:
                 self._introductions = self._read_introductions()
@@ -555,14 +583,53 @@ class _Local(Base):
                 self._introductions = error
         if isinstance(self._introductions, _UndecidedError):
             raise self._introductions
-        return self._introductions.get(operation, [])
+        return self._introductions.of(operation, held_at)
 
-    def _read_introductions(self) -> dict[str, list[str]]:
+    def _read_introductions(self) -> _Introductions:
         """Every operation id a record HEAD reaches ever carried, with the
         commits that introduced a blob of it (by parsed content, never
         by bytes), from one `git log --raw` and one `git cat-file --batch`.
-        Only record files count (`is_record_file`). Raises
-        `_UndecidedError` when git fails or a record blob does not parse."""
+        Only record files count (`is_record_file`). A blob that does not parse
+        is a doubt about its own path. Raises `_UndecidedError` when git
+        fails."""
+        introductions = _Introductions({}, {}, {})
+        blobs = self._record_blobs()
+        if not blobs:
+            return introductions
+        oids = list(blobs)
+        batch = gitstate._git(
+            self._repository,
+            "cat-file",
+            "--batch",
+            stdin=b"\n".join(oids) + b"\n",
+            check=False,
+        )
+        data = batch.stdout
+        for oid in oids:
+            line, _, data = data.partition(b"\n")
+            parts = line.split()
+            if len(parts) != 3 or parts[1] != b"blob":
+                raise _UndecidedError("git cat-file failed")
+            size = int(parts[2])
+            blob, data = data[:size], data[size + 1 :]
+            try:
+                operation = _parsed_operation(blob)
+            except _UndecidedError:
+                for commit, path in blobs[oid]:
+                    introductions.doubts.setdefault(path, []).append(commit)
+                continue
+            if operation is None:
+                continue
+            listed = introductions.commits.setdefault(operation, [])
+            for commit, path in blobs[oid]:
+                introductions.paths.setdefault(operation, set()).add(path)
+                if commit not in listed:
+                    listed.append(commit)
+        return introductions
+
+    def _record_blobs(self) -> dict[bytes, list[tuple[str, bytes]]]:
+        """Each record blob HEAD's history introduced, with the commits and
+        paths that introduced it, oldest first."""
         if not (self._repository / ".git").exists():
             return {}
         head = gitstate._git(
@@ -591,7 +658,7 @@ class _Local(Base):
         )
         if log.returncode:
             raise _UndecidedError("git log failed")
-        blobs: dict[bytes, list[str]] = {}
+        blobs: dict[bytes, list[tuple[str, bytes]]] = {}
         for chunk in log.stdout.split(b"\x01")[1:]:
             tokens = chunk.split(b"\0")
             commit = tokens[0].decode("ascii")
@@ -609,33 +676,10 @@ class _Local(Base):
                     continue
                 new = fields[3]
                 if new.strip(b"0"):
-                    commits = blobs.setdefault(new, [])
-                    if commit not in commits:
-                        commits.append(commit)
-        if not blobs:
-            return {}
-        oids = list(blobs)
-        batch = gitstate._git(
-            self._repository,
-            "cat-file",
-            "--batch",
-            stdin=b"\n".join(oids) + b"\n",
-            check=False,
-        )
-        data = batch.stdout
-        introductions: dict[str, list[str]] = {}
-        for oid in oids:
-            line, _, data = data.partition(b"\n")
-            parts = line.split()
-            if len(parts) != 3 or parts[1] != b"blob":
-                raise _UndecidedError("git cat-file failed")
-            size = int(parts[2])
-            operation = _parsed_operation(data[:size])
-            data = data[size + 1 :]
-            if operation is not None:
-                listed = introductions.setdefault(operation, [])
-                listed.extend(c for c in blobs[oid] if c not in listed)
-        return introductions
+                    introduced = blobs.setdefault(new, [])
+                    if (commit, token) not in introduced:
+                        introduced.append((commit, token))
+        return blobs
 
 
 class _Snapshot(Base):

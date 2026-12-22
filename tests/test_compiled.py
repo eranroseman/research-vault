@@ -843,19 +843,62 @@ def test_a_post_seal_record_in_any_spelling_still_vouches(
     assert (row.result, row.reason) == (Result.MATCHED, "matched — sealed 1")
 
 
-def test_an_unparseable_record_in_history_never_vouches(wiki_vault):
+def _broken_record(vault, name):
+    folder = vault / propagate.RECORD_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text("{not json")
+
+
+@pytest.mark.parametrize("committed", [True, False], ids=["committed", "worktree"])
+def test_an_unparseable_blob_before_the_seal_makes_its_path_s_record_old(
+    wiki_vault, committed
+):
     """A blob under system/propagations/ that does not parse may be any
-    record, so the lookup is undecided and nothing vouches."""
-    folder = wiki_vault / propagate.RECORD_DIR
-    folder.mkdir(parents=True)
-    (folder / "broken.json").write_text("{not json")
-    _commit(wiki_vault, "a broken record")
+    record its path ever held, the one repaired there in the worktree
+    included, so that record is as old as the blob and never vouches."""
+    _broken_record(wiki_vault, "new.json")
+    _commit(wiki_vault, "a truncated record")
     page = _sealed_citing_page(wiki_vault)
     page.write_text("---\ntype: source\n---\nAs [@new2020, p. 3] shows.\n")
     _raw_record(wiki_vault, "new.json", "20261127T000000Z")
-    _commit(wiki_vault, "the rewrite and its record, by hand")
+    if committed:
+        _commit(wiki_vault, "the rewrite and its repaired record, by hand")
     (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
     assert row.result is Result.UNMATCHED
+
+
+def test_an_unparseable_blob_dates_a_record_that_later_left_its_path(wiki_vault):
+    """The doubt follows every operation id the path ever held, wherever the
+    record sits now."""
+    _broken_record(wiki_vault, "20261127T000000Z.json")
+    _commit(wiki_vault, "a truncated record")
+    page = _sealed_citing_page(wiki_vault)
+    page.write_text(_REWRITTEN)
+    _propagation_record(wiki_vault, "20261127T000000Z", {"old2020": "new2020"})
+    _commit(wiki_vault, "the rewrite and its repaired record, by hand")
+    _git(
+        wiki_vault,
+        "mv",
+        "system/propagations/20261127T000000Z.json",
+        "system/propagations/moved.json",
+    )
+    _commit(wiki_vault, "the record moved")
+    (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
+    assert row.result is Result.UNMATCHED
+
+
+@pytest.mark.parametrize("deleted", [True, False], ids=["deleted", "still-there"])
+def test_an_unparseable_blob_blocks_no_record_at_another_path(wiki_vault, deleted):
+    """History is not rewritten and the folder is append-only, so a doubt that
+    covered every record would disable the remedy for good."""
+    _broken_record(wiki_vault, "bad.json")
+    _commit(wiki_vault, "a truncated record")
+    if deleted:
+        _git(wiki_vault, "rm", "-q", "system/propagations/bad.json")
+        _commit(wiki_vault, "the truncated record removed")
+    _hand_committed_control(wiki_vault)
+    (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
+    assert (row.result, row.reason) == (Result.MATCHED, "matched — sealed 1")
 
 
 def test_a_stray_file_beside_the_records_decides_nothing(wiki_vault):
