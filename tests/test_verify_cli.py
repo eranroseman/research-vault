@@ -8855,3 +8855,35 @@ def test_verifier_lists_bytes_moves_with_a_malformed_lists_content():
     assert basis(f"failed-verification:\n{unsorted}") != basis(
         f"failed-verification:\n{unsorted}{failures}"
     )
+
+
+# --- #293: an outage and a verdict on one file are two findings ---
+
+
+def test_an_outage_and_a_verdict_on_one_note_are_acked_apart(net_vault):
+    """A new note that is not UTF-8 is an outage (no witness to read) and a
+    write without attestation. One id for both, and `ack` refused either."""
+    note = net_vault / "literature" / "latin.md"
+    note.write_bytes(b"---\ntitle: caf\xe9\n---\nbody\n")
+
+    def standing():
+        _report, effective, _hashes, _warnings = verify_state(net_vault, network=False)
+        return {
+            outcome.result
+            for outcome in effective
+            if outcome.check == "evidence-layer"
+            and str(outcome.target) == "path-bytes:literature/latin.md"
+        }
+
+    assert standing() == {Result.UNREACHABLE, Result.UNMATCHED}
+    ids = {
+        finding.result: finding.id
+        for finding in inbox.load(net_vault)
+        if finding.check == "evidence-layer"
+        and str(finding.target) == "path-bytes:literature/latin.md"
+    }
+    assert len(set(ids.values())) == 2
+    assert _ack(net_vault, ids["UNREACHABLE"]) == 0
+    assert standing() == {Result.UNMATCHED}
+    assert _ack(net_vault, ids["UNMATCHED"]) == 0
+    assert standing() == set()

@@ -423,9 +423,17 @@ def _repo_path_hash(vault_root, outcome, *, base_snapshot, candidate_snapshot):
     if candidate_snapshot is None:
         raise TypeError("a repo-path target's hash needs candidate_snapshot")
     raw_target = decode_repo_path(outcome.target)
-    return _snapshot_path_hash(
+    identity = _snapshot_path_hash(
         vault_root, outcome, raw_target, base_snapshot, candidate_snapshot
     )
+    if identity is None or outcome.result is not Result.UNREACHABLE:
+        return identity
+    # A check may raise an outage and a verdict on one file. On one hash they
+    # would share a finding id, which `ack` refuses, and an ack of the outage
+    # would accept the verdict. The verdict keeps the plain hash (#293).
+    return hashlib.sha256(f"{identity}\0{outcome.result.value}".encode()).hexdigest()[
+        :16
+    ]
 
 
 def _identifier_hash(
