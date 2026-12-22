@@ -349,6 +349,9 @@ def plan(
                 "schema-violation — no Zotero client to verify the mapping against",
             )
         ]
+    refusal = lifecycle.symlinked(vault, CHECK, RepoPath(b"literature"))
+    if refusal is not None:
+        return None, [refusal]
     if mapping is None:
         mapping, merges, blocking = _mapping_from_linter(vault, client)
         if blocking:

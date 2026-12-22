@@ -591,9 +591,12 @@ def capture(
     """
     vault = Path(vault_root)
     now = now or datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+    refusal = lifecycle.symlinked(vault, CHECK, "vault")
+    if refusal is not None:
+        return [refusal]  # before any write, the seal's among them
 
     def tail() -> list[Outcome]:
-        # Every run seals, one a Zotero outage or a vault-level refusal
+        # Every other run seals, one a Zotero outage or a vault-level refusal
         # ends early too; the seal reads only the local journal, so
         # nothing it needs is behind the refusal.
         return _sealed(vault) if seal else []
@@ -908,6 +911,9 @@ def _create(
     problem = _validate_items(items)
     if problem:
         return Outcome(CHECK, "add", Result.UNMATCHED, f"schema-violation — {problem}")
+    refusal = lifecycle.symlinked(vault, CHECK, "add")
+    if refusal is not None:
+        return refusal
     try:
         info = client.server_info()
     except ZoteroError as error:

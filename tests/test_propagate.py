@@ -7,7 +7,16 @@ import time
 
 import pytest
 
-from research_vault import Result, capture, compiled, gitstate, lints, propagate, zotero
+from research_vault import (
+    Result,
+    bibliography,
+    capture,
+    compiled,
+    gitstate,
+    lints,
+    propagate,
+    zotero,
+)
 from research_vault.outcome import Outcome
 from tests.conftest import must_replace
 from tests.fakes import ITEM, FakeZotero, canned_item
@@ -1631,6 +1640,34 @@ def _two_loser_fake(monkeypatch):
     return _merge_fake(
         monkeypatch, survivor_has_note=False, losers=("E352DFS8", "LOSER002")
     )
+
+
+def test_propagate_refuses_a_symlinked_literature(tmp_vault, tmp_path, monkeypatch):
+    """#299: no note behind the link is read, so a plan from the linter said
+    there was nothing to propagate, and a removal's CSL clean-up would keep no
+    entry. An approved plan is refused at apply too."""
+    _seed(tmp_vault)
+    client = _merge_fake(monkeypatch, survivor_has_note=False)
+    _approved, path, digest = _planned(tmp_vault, client, mapping=None)
+    bibliography.write(tmp_vault, [{"id": "old2020"}, {"id": "other2020"}])
+    csl = (tmp_vault / "system" / "bibliography.json").read_bytes()
+    (tmp_vault / "literature").rename(tmp_path / "outside")
+    (tmp_vault / "literature").symlink_to(tmp_path / "outside")
+    refusal = (
+        "path-bytes:literature",
+        Result.UNMATCHED,
+        (
+            "schema-violation — literature/ is a symlink and nothing behind it is "
+            "read; make it a real folder"
+        ),
+    )
+    planned, (row,) = propagate.plan(tmp_vault, client, None)
+    assert planned is None
+    assert (row.target, row.result, row.reason) == refusal
+    (row,) = propagate.apply(tmp_vault, client, path, digest)
+    assert (row.target, row.result, row.reason) == refusal
+    assert (tmp_vault / "system" / "bibliography.json").read_bytes() == csl
+    assert [p.name for p in (tmp_path / "outside").glob("*.md")] == ["old2020.md"]
 
 
 def test_two_losers_into_a_note_less_survivor_plan_one_rename_and_one_removal(

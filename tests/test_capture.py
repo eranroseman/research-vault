@@ -978,6 +978,71 @@ def test_every_reader_of_an_unlistable_literature_directory_says_so(
     assert capsys.readouterr().err.startswith("compile unavailable: [Errno 13]")
 
 
+_SYMLINKED = (
+    "schema-violation — literature/ is a symlink and nothing behind it is read; "
+    "make it a real folder"
+)
+
+
+@pytest.fixture
+def symlinked_literature(tmp_vault, tmp_path):
+    """`literature/` holds two notes and is a symlink out of the vault; the
+    CSL file holds both notes' entries."""
+    outside = tmp_path / "outside"
+    (tmp_vault / "literature").rename(outside)
+    (tmp_vault / "literature").symlink_to(outside, target_is_directory=True)
+    for item_key, citation_key in (("E352DFS8", "old2020"), ("OTHER001", "other2020")):
+        (outside / f"{citation_key}.md").write_text(
+            _held_note("6LpvURP2E933", item_key, citation_key=citation_key)
+        )
+    bibliography.write(
+        tmp_vault, [{"id": "old2020", "title": "O"}, {"id": "other2020", "title": "T"}]
+    )
+    return tmp_vault
+
+
+def _bytes_of(vault):
+    return {
+        path: path.read_bytes()
+        for root in (vault, (vault / "literature").resolve())
+        for path in root.rglob("*")
+        if path.is_file()
+    }
+
+
+@pytest.mark.parametrize(
+    ("keys", "refresh_all"), [(["E352DFS8"], False), ([], True)], ids=["key", "all"]
+)
+def test_capture_refuses_a_symlinked_literature_before_any_write(
+    symlinked_literature, monkeypatch, keys, refresh_all
+):
+    """#299: no note behind the link is read, so the run saw an empty vault
+    and dropped every other note's CSL entry; --all did nothing in silence."""
+    vault = symlinked_literature
+    fake = _canned_run(canned_item(FakeZotero()))
+    before = _bytes_of(vault)
+    outcomes = capture.capture(
+        vault, _client(monkeypatch, fake), keys, refresh_all=refresh_all
+    )
+    assert [(o.check, o.target, o.result, o.reason) for o in outcomes] == [
+        ("capture", "vault", Result.UNMATCHED, _SYMLINKED)
+    ]
+    assert _bytes_of(vault) == before
+
+
+def test_add_creates_nothing_beside_a_symlinked_literature(
+    symlinked_literature, monkeypatch
+):
+    fake = canned_item(FakeZotero())
+    (row,) = capture.add(
+        symlinked_literature,
+        _client(monkeypatch, fake),
+        [{"itemType": "journalArticle", "title": "T"}],
+    )
+    assert (row.target, row.result, row.reason) == ("add", Result.UNMATCHED, _SYMLINKED)
+    assert not [c for c in fake.calls if c[0] == "POST"]
+
+
 def test_a_vault_without_a_literature_directory_has_no_notes(tmp_path):
     from research_vault import lifecycle
 

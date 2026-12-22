@@ -196,6 +196,21 @@ def unlisted(check: str, target, error: OSError) -> Outcome:
     )
 
 
+def symlinked(vault: Path, check: str, target) -> Outcome | None:
+    """The refusal of a verb that would write beside a symlinked `literature/`,
+    or None. No walk reads behind the link (#299), so the vault would look like
+    one with no notes, and the verb would drop or repeat what those notes hold."""
+    if not (vault / "literature").is_symlink():
+        return None
+    return Outcome(
+        check,
+        target,
+        Result.UNMATCHED,
+        "schema-violation — literature/ is a symlink and nothing behind it is read; "
+        "make it a real folder",
+    )
+
+
 def blocked(check: str, target, error: ZoteroError) -> Outcome:
     """A typed refusal is a verdict, an outage is not (ADR 0002).
 
