@@ -574,7 +574,9 @@ class RecordHistory:
                 if len(fields) < 5 or not is_record_file(token):
                     continue
                 new = fields[3]
-                if new.strip(b"0"):
+                # A gitlink names another repository's commit: no blob to
+                # read here, and no record.
+                if new.strip(b"0") and fields[1] != b"160000":
                     introduced = blobs.setdefault(new, [])
                     if (commit, token) not in introduced:
                         introduced.append((commit, token))

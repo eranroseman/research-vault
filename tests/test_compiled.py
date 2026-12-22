@@ -901,6 +901,25 @@ def test_an_unparseable_blob_blocks_no_record_at_another_path(wiki_vault, delete
     assert (row.result, row.reason) == (Result.MATCHED, "matched — sealed 1")
 
 
+@pytest.mark.parametrize("deleted", [True, False], ids=["deleted", "still-there"])
+def test_a_gitlink_at_a_record_path_blocks_no_record(wiki_vault, deleted):
+    """A submodule's commit is no object of this repository, so asking
+    `git cat-file` for it leaves every record undecided; it holds no record."""
+    path = "system/propagations/sub.json"
+    _git(
+        wiki_vault, "update-index", "--add", "--cacheinfo", f"160000,{'a' * 40},{path}"
+    )
+    _git(wiki_vault, "commit", "-qm", "a gitlink among the records", "--no-verify")
+    if deleted:
+        _git(wiki_vault, "update-index", "--force-remove", path)
+        _git(wiki_vault, "commit", "-qm", "the gitlink removed", "--no-verify")
+    else:
+        (wiki_vault / path).mkdir(parents=True)  # as a clone checks it out
+    _hand_committed_control(wiki_vault)
+    (row,) = compiled.seal(wiki_vault, ["wiki/sources/A.md"])
+    assert (row.result, row.reason) == (Result.MATCHED, "matched — sealed 1")
+
+
 def test_a_stray_file_beside_the_records_decides_nothing(wiki_vault):
     """Only the files `propagated_by` reads are records; a committed
     `notes.txt` beside them leaves the hand-committed control vouched for."""
