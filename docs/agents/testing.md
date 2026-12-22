@@ -15,6 +15,28 @@ RV_LIVE=1 RV_LIVE_WRITE_BASE=http://localhost:23129 python -m pytest tests -q -s
 
 The write legs create, edit, trash and delete items on the test instance; `tests/test_capture_live.py`'s docstring lists them. The capture live legs print one `LIVE-FACT` JSON line each on stderr, naming the base the fact came from; pytest captures a passing test's stderr, so run them with `-s` to read the facts.
 
+**Live legs no flag unlocks.** pytest does not run or skip these two, so no suite result, offline or live, says anything about them. Run them by hand.
+
+*The Obsidian cold open* checks a seeded vault in a real Obsidian: the trust prompt appears, every seeded plugin loads, and the seed's link and embed forms render. Run it after a change to the `.obsidian/` seed (`research_vault/templates/obsidian/`), to a pin or the Load demotions table in `research_vault/templates/obsidian-plugins.md`, or after an Obsidian major update. A person clicks in Obsidian while a Claude session drives the Obsidian CLI:
+
+1. Scaffold a scratch vault outside the repository: `python -m research_vault scaffold --vault <scratch> --with-obsidian`.
+2. Start Obsidian with `LANG` unset or `C`. Under `LANG=C.UTF-8` Novel word count throws in its constructor (`RangeError: Invalid language tag: c`), a fault of the host and not of the seed.
+3. Open the folder through Manage vaults → Open folder as vault; `obsidian://open?path=` does not register an unknown folder. Expect **Do you trust the author of this vault?** and answer **Trust author and enable plugins**.
+4. Compare `obsidian eval "[...app.plugins.enabledPlugins]"` with `obsidian eval "Object.keys(app.plugins.plugins)"`: an id only in the first failed in its constructor.
+5. Reload once and ask the person whether Obsidian showed **Failed to load plugin “<id>”**: a plugin whose `onload` throws still counts as loaded in step 4, and the notice is its only sign. An empty `obsidian dev:errors` is not evidence of loading; it stays empty for both failures.
+6. Check the rendering. `index.md` already holds `/`-led links and the `.base` embed; add a note with a size embed of an image in the vault, `![|480](/<path>.png)`. The links resolve inside the vault, the image is 480 px wide, and the embed shows the base's table.
+
+Steps 2 to 5 describe what the last cold open showed: 2026-11-27, on Obsidian 1.15.1 under WSLg, by this method. A later version may differ; that is what the leg is for.
+
+*The vendoring script's network run* fetches a plugin's release assets, licence and npm metadata. Run it when adding or bumping a vendored plugin, or when clearing a load demotion (remove the plugin's Load demotions row first):
+
+```bash
+python scripts/vendor_obsidian_plugin.py <plugin_id> <tag>       # network; GITHUB_TOKEN lifts GitHub's hourly request limit
+python scripts/vendor_obsidian_plugin.py <plugin_id> --reapply   # offline: applies the Load demotions table to the committed record
+```
+
+The network run rewrites the committed folder `research_vault/templates/obsidian/plugins/<plugin_id>/`, `SOURCE.json` included, so review the diff before committing. `--reapply` only demotes; it never fetches or seeds again. `tests/test_vendor_obsidian_plugin.py` fakes every network read, so a green suite says nothing about the live fetch.
+
 The offline suite is hermetic through four mechanisms in `tests/conftest.py`: three autouse fixtures the markers gate — a marked test keeps the real thing (the marker each honours is named below), and every unmarked test gets the block in every run, live flags or not — and one opt-in fixture for subprocess tests.
 
 - **The Zotero client patch** (`_no_zotero_socket`; `live` keeps the real transport): every `ZoteroClient` read outside the `live` markers is an outage, so the offline suite gives the same answer on a machine with no Zotero and on one where a production instance is running; a test that needs a Zotero answer registers it on `tests/fakes.py::FakeZotero`.
