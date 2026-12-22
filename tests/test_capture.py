@@ -1584,6 +1584,22 @@ def test_capture_refuses_when_the_schema_cannot_be_read(tmp_vault, monkeypatch):
     assert not (tmp_vault / "literature" / "jakesch.etal2023a.md").exists()
 
 
+def test_an_item_type_whose_fields_is_null_refuses_the_run(tmp_vault, monkeypatch):
+    """#279: the malformed schema's own vault row, not a traceback."""
+    fake = _canned_run(canned_item(FakeZotero()))
+    fake.get("/api/schema", body={"itemTypes": [{"itemType": "x", "fields": None}]})
+    client = _client(monkeypatch, fake)
+    outcomes = capture.capture(tmp_vault, client, ["E352DFS8"])
+    assert [(o.target, o.result, o.reason) for o in outcomes] == [
+        (
+            "vault",
+            Result.UNREACHABLE,
+            "outage — malformed schema: fields of item type 'x' is not a list",
+        )
+    ]
+    assert not list((tmp_vault / "literature").glob("*.md"))
+
+
 def test_capture_writes_both_tag_fields(tmp_vault, monkeypatch):
     fake = _canned_run(canned_item(FakeZotero()))
     client = _client(monkeypatch, fake)

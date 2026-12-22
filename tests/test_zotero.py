@@ -663,3 +663,28 @@ def test_schema_reads_the_local_api_schema_route(monkeypatch):
     fake.get("/api/schema", body={"version": 1})
     with pytest.raises(zotero.ZoteroError, match="malformed schema"):
         client.schema()
+
+
+@pytest.mark.parametrize("fields", [None, {}, "title"], ids=repr)
+def test_schema_refuses_an_item_type_whose_fields_is_not_a_list(monkeypatch, fields):
+    """#279: `fields: null` passed the route check and raised a TypeError in
+    the fold, past every handler of a malformed schema."""
+    fake = FakeZotero()
+    client = fake.install(zotero.ZoteroClient(), monkeypatch)
+    fake.get(
+        "/api/schema",
+        body={"itemTypes": ["junk", {"itemType": "x", "fields": fields}]},
+    )
+    with pytest.raises(zotero.ZoteroError) as refused:
+        client.schema()
+    assert (
+        str(refused.value) == "malformed schema: fields of item type 'x' is not a list"
+    )
+
+
+def test_schema_accepts_an_item_type_without_fields(monkeypatch):
+    fake = FakeZotero()
+    client = fake.install(zotero.ZoteroClient(), monkeypatch)
+    schema = {"itemTypes": [{"itemType": "note"}]}
+    fake.get("/api/schema", body=schema)
+    assert client.schema() == schema

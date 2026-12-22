@@ -1144,8 +1144,9 @@ def test_snapshot_drops_an_empty_field_and_a_tags_value_that_is_not_a_list():
 
 def test_base_field_map_skips_a_malformed_item_type_and_folds_the_rest():
     """#188: the map is read from Zotero's schema as it comes; an entry that
-    is not an item type is skipped, one without fields maps to nothing, and
-    a schema without item types is an empty map."""
+    is not an item type is skipped, one without fields maps to nothing, a
+    field row that names no field and base field is skipped (#279), and a
+    schema without item types is an empty map."""
     schema = {
         "itemTypes": [
             "junk",
@@ -1154,7 +1155,10 @@ def test_base_field_map_skips_a_malformed_item_type_and_folds_the_rest():
             {
                 "itemType": "conferencePaper",
                 "fields": [
-                    {"field": "proceedingsTitle", "baseField": "publicationTitle"}
+                    "junk",
+                    {"field": "pages", "baseField": 1},
+                    {"field": None, "baseField": "publisher"},
+                    {"field": "proceedingsTitle", "baseField": "publicationTitle"},
                 ],
             },
         ]

@@ -255,6 +255,16 @@ class ZoteroClient:
             payload.get("itemTypes"), list
         ):
             raise ZoteroError("malformed schema: expected an object with itemTypes")
+        for item_type in payload["itemTypes"]:
+            # Absent is an item type with no fields; present, it is what
+            # `base_field_map` loops over (#279).
+            if isinstance(item_type, Mapping) and not isinstance(
+                item_type.get("fields", []), list
+            ):
+                raise ZoteroError(
+                    "malformed schema: fields of item type "
+                    f"{item_type.get('itemType')!r} is not a list"
+                )
         return dict(payload)
 
     def server_info(self) -> dict:
