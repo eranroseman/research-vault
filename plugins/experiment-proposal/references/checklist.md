@@ -34,7 +34,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
 - **2.2** (draft-checked; design-tree; depends on 7.3) The conditions each participant sees are counted, with the number of trials per condition, and the session estimate, from welcome to debriefing with consent, questionnaires and moving between tasks included, is as short as the design allows and fits the time available.
 - **2.3** (draft-checked; design-tree; depends on 2.2) The pilot plan says how many people take part, what the pilot will refine, and whether its data will be reported; pilot data stay out of the main sample unless the pilot runs exactly as the proposal describes.
 - **2.4** (draft-checked; design-tree; depends on 2.3) A timeline names what each later phase delivers (pilot, data collection, analysis, write-up) and when, within the time available; the proposal includes it when the template asks for one.
-- **2.5** (draft-checked; design-tree; depends on 2.4) Each expected challenge, such as too few sign-ups, a manipulation that fails in the pilot, or running short of time, has a planned response stated in the section it affects.
+- **2.5** (draft-checked; design-tree; depends on 2.4) Each expected challenge, such as too few sign-ups, a manipulation that fails in the pilot, or running short of time, has a planned response stated in the section it affects; a confound or validity threat is item 7.9's and is not a challenge here.
 
 ## Step 3: document
 

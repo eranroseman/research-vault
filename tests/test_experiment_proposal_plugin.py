@@ -1073,7 +1073,7 @@ def test_the_second_replay_set_misses_are_ruled_in_the_text():
     # Scenario 2 agent: the rounds' rule on sources was applied at extraction.
     extract = design.split("2. **Extract.**", 1)[1].split("3. **Rounds.**", 1)[0]
     assert (
-        "Material that leaves an item's required sources to be found leaves it `weak`"
+        "Where the material itself says a required source is still to be added, the item is `weak`"
         in extract
     )
     # Scenario 10: the marker followed answers given in the user's own words.
@@ -1081,6 +1081,10 @@ def test_the_second_replay_set_misses_are_ruled_in_the_text():
     # Scenario 9 interactive: item 2.5's examples were read as required parts.
     checklist = CHECKLIST.read_text(encoding="utf-8")
     assert "none of them is a required part of the item" in checklist
+    # Scenario 9 interactive at 80120949: 7.9's open prevention plans were
+    # read as challenges without a response, and the Extract sentence on
+    # sources was applied to a hypothesis citing an internal report.
+    assert "is item 7.9's and is not a challenge here" in checklist
 
 
 def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
