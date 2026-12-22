@@ -956,7 +956,7 @@ def test_readme_states_how_a_citeproc_or_unreadable_html_list_is_counted():
     for sentence in (
         "A list written by Pandoc's citeproc is counted one entry per `csl-entry` block, HTML or fenced.",
         "An HTML list the checker cannot read is the defect `references-unreadable`, with no count.",
-        "Text outside the `csl-entry` blocks, or inside another HTML block, is not counted, and a stderr line says so.",
+        "Text outside the `csl-entry` blocks, or inside another HTML block, is not counted, and a stderr line says so; outside the `csl-entry` blocks, only when that text has a year or a `[n]` marker.",
     ):
         assert sentence in text
 
@@ -1499,7 +1499,7 @@ def test_the_readme_and_the_review_reference_say_when_supervision_is_checked():
     for sentence in (
         "`--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence.",
         "Item 12.3's supervision clause does not apply when the study has no supervisor; a missing option alone does not say so.",
-        "An agent run without a carried name says in row 3.1 that the supervisor was not asked about.",
+        "An agent run without a carried `Checker:` line says in row 3.1 that the supervisor was not asked about.",
         "Interactively, offer the carried `Checker:` values or course defaults and ask whether the study has a supervisor; in agent runs, use the values as given, with `--supervisor` only from `Checker:`.",
     ):
         assert sentence in reference

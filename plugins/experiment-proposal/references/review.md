@@ -14,7 +14,7 @@ Checklist: experiment-proposal 0.4.2
 Checker: draft --words 2000-4000 --references 15-20 --supervisor "Dr. Example"
 ```
 
-`Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores `draft` and its options, without the path. `--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence. Item 12.3's supervision clause does not apply when the study has no supervisor; a missing option alone does not say so. An agent run without a carried name says in row 3.1 that the supervisor was not asked about.
+`Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores `draft` and its options, without the path. `--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence. Item 12.3's supervision clause does not apply when the study has no supervisor; a missing option alone does not say so. An agent run without a carried `Checker:` line says in row 3.1 that the supervisor was not asked about.
 
 ## Sections
 

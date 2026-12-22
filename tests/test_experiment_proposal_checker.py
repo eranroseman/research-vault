@@ -3521,6 +3521,10 @@ def test_a_citeproc_entry_gives_its_line_and_its_text(block, expected):
         "All links were accessed in May 2024.\n\n<ol>\n<li>Card, S. 1978. Mouse.</li>\n<li>Fitts, P. 1954. Info.</li>\n</ol>",
         "All links were accessed in May 2024.\n\n<table>\n<tr><td>Card, S.</td><td>1978</td></tr>\n</table>",
         "All links were accessed in May 2024.\n\n<table>\n<tr><td>1978</td><td>Card, S.</td></tr>\n</table>",
+        # `[n]` entries parted by <br>: the first shares its line with the tag
+        "<p>[1] Fitts, P. 1954. Info.<br>\n[2] Card, S. 1978. Mouse.<br>\n[3] Norman, D. 1983. Rules.</p>",
+        "<div>[1] Fitts, P. 1954. Info.<br>\n[2] Card, S. 1978. Mouse.<br>\n[3] Norman, D. 1983. Rules.</div>",
+        "<p>[1] Fitts, P. 1954. Info.<br>\n<br>\n[2] Card, S. 1978. Mouse.</p>",
     ],
 )
 def test_block_html_with_no_recognisable_entries_is_one_defect_and_no_count(
@@ -3658,16 +3662,24 @@ def test_a_code_fence_with_html_is_not_an_html_list(tmp_path):
 @pytest.mark.parametrize("fenced", [False, True])
 def test_text_outside_the_csl_entry_blocks_is_named(tmp_path, fenced):
     """Issue #407: an entry typed after a citeproc list is not counted, and the
-    checker says so once."""
+    checker says so once. An entry has a year or a `[n]` marker."""
     note = "references: text outside the csl-entry blocks is not counted\n"
     draft = _citeproc_draft(2, fenced=fenced)
-    for quiet in ("", f"\n{PAGE_BREAK}\n\n### Books\n\n<!-- a note -->\n&nbsp;\n"):
+    for quiet in (
+        "",
+        f"\n{PAGE_BREAK}\n\n### Books\n\n<!-- a note -->\n&nbsp;\n\n\\newpage\n",
+    ):
         result = _run_draft(tmp_path, draft + quiet, "--references", "2-2")
         assert _reference_rules(result) == []
         assert note not in result.stderr
-    result = _run_draft(tmp_path, f"{draft}\n[3] Zhai, S. 2004. By hand.\n")
-    assert result.stderr.count(note) == 1
-    assert "references: 2 entries in the list" in result.stderr
+    for entry in (
+        "[3] Zhai, S. 2004. By hand.",
+        r"\[3\] Zhai, S. By hand.",
+        "Zhai, S. 2004. By hand.",
+    ):
+        result = _run_draft(tmp_path, f"{draft}\n{entry}\n")
+        assert result.stderr.count(note) == 1
+        assert "references: 2 entries in the list" in result.stderr
 
 
 def test_a_fenced_draft_with_pandoc_ranges_counts_every_cited_entry(tmp_path):

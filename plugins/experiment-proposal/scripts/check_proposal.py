@@ -62,7 +62,8 @@ it finds none, nothing is printed about it.
 other list by each entry's first surname and year; the list's total is a
 stderr line. A Pandoc citeproc list is read one entry per csl-entry block.
 Text outside those blocks, or inside another HTML block, is not counted, and a
-stderr line says so.
+stderr line says so; outside those blocks, only when that text has a year or a
+[n] marker.
 
 --supervisor names the person the consent form must say supervises the study;
 without it the checker looks for no supervision sentence.
@@ -2083,13 +2084,14 @@ def _citeproc_entries(lines: Sequence[str], first: int) -> list[tuple[int, str]]
 
 
 def _text_outside_csl_entries(lines: Sequence[str]) -> bool:
-    """Words stand outside the `csl-entry` blocks, headings and tags aside."""
+    """A year or a `[n]` marker, as an entry has, stands outside the
+    `csl-entry` blocks, headings and tags aside."""
     text = _without_comments(lines)
     for tag, _, end in reversed(_csl_spans(text)):
         text = f"{text[:tag]}\n{text[end:]}"
     text = HTML_TAG.sub("", DIV_EDGE.sub("", text))
     return any(
-        re.search(r"\w", re.sub(ENTITY, "", line)) and not HEADING.match(line)
+        (YEAR.search(line) or CITATION.search(line)) and not HEADING.match(line)
         for line in text.splitlines()
     )
 
@@ -2099,11 +2101,15 @@ def _wrapped_marker(lines: Sequence[str]) -> bool:
 
     As in Markdown, only `1.` can start a numbered list right below text, and
     nothing can below text that shares its line with a block tag. A `[n]` label
-    is never a wrapped year."""
+    is never a wrapped year, but a block tag may hide the `[n]` entry above it."""
     above: list[str] = []
-    for line in lines:
+    for index, line in enumerate(lines):
         if NUMBERED_ENTRY.match(line):
-            return False
+            return any(
+                BLOCK_LINE.match(text)
+                and NUMBERED_ENTRY.match(HTML_TAG.sub("", text).lstrip())
+                for text in lines[:index]
+            )
         if LIST_ITEM.match(line):
             number = re.match(r"\d+", line)
             return any(BLOCK_LINE.match(text) for text in above) or bool(
