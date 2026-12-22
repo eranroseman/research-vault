@@ -100,6 +100,9 @@ def _name(project) -> str:
         not isinstance(project, str)
         or not project
         or any(character in project for character in "\r\n\0")
+        # A folder name that is not UTF-8 reaches Python as a lone surrogate,
+        # which the commit message and the tag cannot hold (#264).
+        or any("\ud800" <= character <= "\udfff" for character in project)
     ):
         raise PublishError(f"invalid project name: {project!r}")
     components = project.split("/")

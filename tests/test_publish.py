@@ -13,6 +13,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -421,6 +422,31 @@ def test_a_dot_led_project_name_is_refused_as_a_name(name):
     the project had no `type: project` note."""
     with pytest.raises(publish.PublishError, match="invalid project name"):
         publish._name(name)
+
+
+@pytest.mark.parametrize(
+    "verb",
+    [
+        "arm-publish",
+        "mark-published",
+        "mark-corrected",
+        "mark-withdrawn",
+        "mark-parked",
+    ],
+)
+def test_a_project_name_that_is_not_utf_8_is_refused_as_a_name(
+    green_vault, capsys, verb
+):
+    """#264: the name goes into the commit message and the tag, so
+    mark-published passed the gate and then crashed on every run."""
+    name = os.fsdecode(b"p\xe9")
+    (green_vault / "projects" / "brief").rename(green_vault / "projects" / name)
+    draft = green_vault / "projects" / name / "draft.md"
+    before = draft.read_bytes()
+    assert main([verb, name, "--vault", str(green_vault)]) == 2
+    assert "invalid project name: 'p\\udce9'" in capsys.readouterr().err
+    assert draft.read_bytes() == before
+    assert not (green_vault / FLAG).exists()
 
 
 # --- mark-parked, correction, withdrawal -----------------------------------
