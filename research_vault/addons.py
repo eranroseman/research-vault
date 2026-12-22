@@ -24,6 +24,18 @@ _SETTING_ROW = re.compile(
     + r"\|$"
 )
 _LITERAL = re.compile(r'^(?:true|false|-?\d+|"(?:[^"\\]|\\.)*"|unset|set)$')
+# A header is recognised by the whole row, so a data row is never dropped
+# for sharing a first cell with it.
+_ADDON_HEADER = (
+    "Add-on",
+    "Add-on id",
+    "Need",
+    "Minimum version",
+    "Key prefix",
+    "Workflows",
+)
+_SETTING_HEADER = ("Add-on", "Preference", "Accepted")
+_ACCEPTED_LITERAL = re.compile(r"`([^`]+)`")
 _NONE = "—"
 # prefs.js writes `user_pref(...);`; an .xpi's shipped defaults write
 # `pref(...)`, Better BibTeX 9.0.68's without the semicolon, ZotMoov
@@ -76,7 +88,7 @@ def _addon_row(line: str) -> Addon | None:
     match = _ADDON_ROW.match(line)
     if match is None:
         raise ValueError(f"zotero-addons.md: unreadable row {line!r}")
-    if match.group("name") == "Add-on":
+    if match.groups() == _ADDON_HEADER:
         return None
     need = match.group("need")
     if need not in NEEDS:
@@ -100,19 +112,19 @@ def _setting_row(line: str) -> Setting | None:
     match = _SETTING_ROW.match(line)
     if match is None:
         raise ValueError(f"zotero-addons.md: unreadable row {line!r}")
-    if match.group("addon") == "Add-on":
+    if match.groups() == _SETTING_HEADER:
         return None
     pref = _code(match.group("pref"))
     if not pref:
         raise ValueError(f"zotero-addons.md: unreadable row {line!r} (no preference)")
-    accepted = tuple(
-        literal
-        for literal in (
-            _code(part.strip()) for part in match.group("accepted").split(", ")
-        )
-        if literal is not None
-    )
-    if not accepted or any(_LITERAL.match(literal) is None for literal in accepted):
+    # Split on the backticks, not on ", ": a literal may itself hold ", ".
+    cell = match.group("accepted")
+    accepted = tuple(_ACCEPTED_LITERAL.findall(cell))
+    if (
+        not accepted
+        or _ACCEPTED_LITERAL.sub("", cell).replace(",", "").strip()
+        or any(_LITERAL.match(literal) is None for literal in accepted)
+    ):
         raise ValueError(
             f"zotero-addons.md: unreadable row {line!r} (accepted literals)"
         )
@@ -120,14 +132,10 @@ def _setting_row(line: str) -> Setting | None:
 
 
 def declared() -> Declaration:
-    """The packaged declaration: two tables.
-
-    Every `|` line under either header must parse, or this raises
-    ``ValueError``: a typo must never delete a check silently. A settings row
-    must name an add-on of the first table. Packaged beside the code, so a
-    file that will not decode is a broken install, not a vault fault (an
-    ``OSError`` for a file that cannot be opened at all passes through as
-    itself); ``doctor._plugins_probe`` turns either into one ``plugins`` row.
+    """The packaged declaration. Packaged beside the code, so a file that will
+    not decode is a broken install, not a vault fault (an ``OSError`` for a
+    file that cannot be opened at all passes through as itself);
+    ``doctor._plugins_probe`` turns either into one ``plugins`` row.
     """
     declaration = resources.files("research_vault").joinpath(
         "templates/zotero-addons.md"
@@ -136,6 +144,17 @@ def declared() -> Declaration:
         text = declaration.read_text(encoding="utf-8")
     except UnicodeDecodeError as error:
         raise ValueError(f"zotero-addons.md: not UTF-8: {error}") from error
+    return parse(text)
+
+
+def parse(text: str) -> Declaration:
+    """The two tables of `text`.
+
+    Every `|` line under either header must parse, or this raises
+    ``ValueError``: a typo must never delete a check silently. No two add-ons
+    share an id or a name, and a settings row must name an add-on of the first
+    table.
+    """
     addons: list[Addon] = []
     settings: list[Setting] = []
     table = None
@@ -160,6 +179,10 @@ def declared() -> Declaration:
             raise ValueError(
                 f"zotero-addons.md: a table row outside a known table: {line!r}"
             )
+    for field in ("name", "addon_id"):
+        values = [getattr(addon, field) for addon in addons]
+        if len(values) != len(set(values)):
+            raise ValueError(f"zotero-addons.md: an add-on {field} is declared twice")
     names = {addon.name for addon in addons}
     for setting in settings:
         if setting.addon not in names:

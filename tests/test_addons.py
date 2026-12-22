@@ -153,6 +153,57 @@ def test_a_cell_the_grammar_cannot_read_names_the_row(
         addons.declared()
 
 
+_BBT_ROW = next(
+    line for line in _GOOD.splitlines() if line.startswith("| Better BibTeX ")
+)
+
+
+def test_only_a_whole_header_row_is_a_header():
+    """A data row named `Add-on` is data in either table: it is kept, or it
+    raises, and in neither case vanishes."""
+    renamed = must_replace(_BBT_ROW, "| Better BibTeX ", "| Add-on ")
+    text = must_replace(_GOOD, _BBT_ROW, renamed)
+    assert addons.parse(text).by_id[addons.BBT_ID].name == "Add-on"
+    with pytest.raises(ValueError, match="names no declared add-on: 'Add-on'"):
+        addons.parse(_GOOD + "| Add-on | `extensions.x.y` | `true` |\n")
+    # the row after a renamed column is no header either
+    with pytest.raises(ValueError, match="unreadable row"):
+        addons.parse(must_replace(_GOOD, "| Need  ", "| Needs "))
+    with pytest.raises(ValueError, match="unreadable row"):
+        addons.parse(must_replace(_GOOD, "| Accepted ", "| Accepts  "))
+
+
+@pytest.mark.parametrize(
+    "cell", ["`false`, —", "—", "`false`, true", "`false`; `true`", "`false", "``"]
+)
+def test_an_accepted_cell_holds_backticked_literals_and_nothing_else(cell):
+    row = f"| Better BibTeX | `extensions.x.y` | {cell} |"
+    with pytest.raises(ValueError, match=re.escape(f"{row!r} (accepted literals)")):
+        addons.parse(f"{_GOOD}{row}\n")
+
+
+def test_a_literal_holding_a_comma_is_one_literal():
+    row = '| Better BibTeX | `extensions.x.y` | `"a, b"`, `unset` |'
+    assert addons.parse(f"{_GOOD}{row}\n").settings[-1].accepted == ('"a, b"', "unset")
+
+
+@pytest.mark.parametrize(
+    ("row", "field"),
+    [
+        (f"| Another | `{addons.BBT_ID}` | excluded | — | — | — |", "addon_id"),
+        ("| Better BibTeX | `another@x` | excluded | — | — | — |", "name"),
+    ],
+)
+def test_an_add_on_declared_twice_raises(row, field):
+    """`by_id` keeps the last of two rows, `settings_for` joins on the name: a
+    duplicate of either would report on the wrong add-on."""
+    text = must_replace(_GOOD, _BBT_ROW, f"{_BBT_ROW}\n{row}")
+    with pytest.raises(
+        ValueError, match=rf"zotero-addons\.md: an add-on {field} is declared twice"
+    ):
+        addons.parse(text)
+
+
 def test_a_table_row_outside_a_known_table_raises(monkeypatch, tmp_path):
     _packaged(monkeypatch, tmp_path, "| a | b |\n" + _GOOD)
     with pytest.raises(ValueError, match="outside a known table"):
