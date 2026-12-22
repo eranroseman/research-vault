@@ -553,12 +553,12 @@ def test_the_wrapper_is_ours_and_the_form_owners_cover_it():
         pyproject = tomllib.load(handle)
     assert wrapper_path in pyproject["tool"]["mypy"]["files"]
     assert wrapper_path in pyproject["tool"]["ruff"]["lint"]["per-file-ignores"]
-    skipped = next(
-        o
+    skipped = [
+        sorted(o["module"])
         for o in pyproject["tool"]["mypy"]["overrides"]
         if o.get("follow_imports") == "skip"
-    )
-    assert sorted(skipped["module"]) == sorted(n[:-3] for n in LIT_SEARCH_SCRIPTS)
+    ]
+    assert sorted(n[:-3] for n in LIT_SEARCH_SCRIPTS) in skipped
     hooks = yaml.safe_load(
         (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     )
