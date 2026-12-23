@@ -99,7 +99,7 @@ An amendment appends, never edits:
 - Data: none collected
 ```
 
-The four lines, in that order. New decision states the item's whole decision, not only the part that changed. For an item with no entry, write "Replaces: none; the brief has no entry for it".
+The four lines, in that order. New decision states the item's whole decision, not only the part that changed. In `Replaces:`, name the source record in the current decision report. If an amendment sets the decision, name that amendment even when the item has no original Decisions entry. Only if the report has no current row for the item and no unplaced block could affect it, write "Replaces: none; the brief has no entry for it".
 
 Data says what data had been collected or seen when the decision changed, as the user states it, in one of four fixed values: `none collected`, `pilot data seen`, `study data collected, not seen` or `study data seen`. If several apply, it is the one latest in that order. The checker requires the line on a brief whose `Checklist:` version is 0.5.0 or later; under an earlier version an amendment may lack it, and an existing amendment is never given one.
 

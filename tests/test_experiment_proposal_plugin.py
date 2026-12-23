@@ -3354,7 +3354,11 @@ def test_the_brief_shape_shows_an_amendment_that_names_several_items():
         ),
         (
             "New decision states the item's whole decision, not only the part that changed. "
-            'For an item with no entry, write "Replaces: none; the brief has no entry for it".'
+            "In `Replaces:`, name the source record in the current decision report. "
+            "If an amendment sets the decision, name that amendment even when the item "
+            "has no original Decisions entry. Only if the report has no current row for "
+            "the item and no unplaced block could affect it, write "
+            '"Replaces: none; the brief has no entry for it".'
         ),
         (
             "Its New decision applies to all of them, so it states the whole decision "
@@ -3465,6 +3469,7 @@ def test_review_and_amend_read_the_current_decision_report():
     assert inputs.index("brief <brief token> --current") < inputs.index(
         "Read the whole draft"
     )
+    assert "If the brief's `Status:` line does not read `frozen YYYY-MM-DD`" in inputs
     assert "line numbers" in inputs
     assert "decision uncertainty" in inputs
     assert "the report's current decision" in items
@@ -3480,6 +3485,11 @@ def test_review_and_amend_read_the_current_decision_report():
     assert "read the reasons from the brief" in amend
     assert "earlier amendments" in amend
     assert "ask the user to resolve its meaning before appending" in amend
+    assert (
+        "In each new amendment's `Replaces:` line name the record that currently "
+        "sets the decision, or say that the brief has no entry for it if the report "
+        "has no row and no unplaced block affects it." in amend
+    )
     assert "Never rewrite the old record or its Data line." in amend
     for document in ("references/brief.md", "README.md"):
         text = (PLUGIN / document).read_text(encoding="utf-8")
