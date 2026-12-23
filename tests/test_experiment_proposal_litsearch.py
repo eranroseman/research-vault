@@ -1820,3 +1820,33 @@ def test_pending_includes_excluded_evidence_and_caps_distinct_keeps(
         '# aliases: ["10.1/new", "second title"]',
         RECORD_ALIAS,
     ]
+
+
+@pytest.mark.parametrize("excluded", [False, True])
+def test_casefolded_alias_survives_managed_publication(
+    tmp_path, monkeypatch, capsys, excluded
+):
+    ledger = tmp_path / "judged.txt"
+    ledger.write_text("10.1/work | kept | prior\n" if excluded else "")
+    title = "α → ß"
+    both = {"title": title, "DOI": "10.1/work", "_source": "crossref"}
+    rounds = iter([[both], [{"title": title, "_source": "arxiv"}]])
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: next(rounds))
+    options = ["--exclude", str(ledger)]
+    command = ["search", "q", *options, "--judge"]
+    if excluded:
+        assert wrapper.main(command) == 1
+    else:
+        assert wrapper.main(command) == 0
+        round_id = _round_id(capsys.readouterr().err)
+        assert (
+            wrapper.main(
+                ["record-round", *options, "--round", round_id, '[["kept","claim"]]']
+            )
+            == 0
+        )
+
+    assert wrapper.main(command) == 1
+    aliases = wrapper.ledger_aliases(ledger.read_text().splitlines())
+    assert aliases == {("10.1/work", "α → ss")}
+    assert wrapper.source_identity("ss", aliases) == ("title", "ss")

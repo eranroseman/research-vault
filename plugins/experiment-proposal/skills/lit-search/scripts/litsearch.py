@@ -255,10 +255,14 @@ def read_exclude(lines: Sequence[str]) -> tuple[set[str], set[str]]:
     return dois, titles
 
 
+def folded_title(title: str) -> str:
+    return " ".join(title.casefold().split())
+
+
 def title_key(title: str) -> str:
     # The vendored ASCII match stays in use for existing titles. Its empty
     # result for a non-Latin title would otherwise make that title unexcludable.
-    return common.normalize_title(title) or " ".join(title.casefold().split())
+    return common.normalize_title(title) or folded_title(title)
 
 
 def record_alias(record: dict) -> tuple[str, str] | None:
@@ -273,7 +277,9 @@ def checked_alias(pair: object) -> tuple[str, str]:
         or len(pair) != 2
         or not all(isinstance(value, str) and value for value in pair)
         or normalized_doi(pair[0]) != pair[0]
-        or title_key(pair[1]) != pair[1]
+        # Both key forms are casefolded with single spaces. Reapplying
+        # title_key could discard Unicode after ß introduced ASCII "ss".
+        or folded_title(pair[1]) != pair[1]
     ):
         raise ValueError("invalid aliases: expected a normalized DOI and title")
     return pair[0], pair[1]
