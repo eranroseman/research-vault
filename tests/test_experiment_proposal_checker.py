@@ -4367,6 +4367,15 @@ def test_an_answer_sheet_answers_every_design_tree_item(name):
     assert [item for item, _ in _table(f"{name}.md")] == DESIGN_TREE
 
 
+def test_the_restarted_sheet_says_when_design_asks_item_6_9():
+    """Issue #419: on a resumed brief with no entry for it, `design` asks the item."""
+    sheet = (FIXTURES / "from-scratch-partial.md").read_text(encoding="utf-8")
+    assert (
+        "and row 6.9 (#419), which `design` settles without a question unless the "
+        "restart comes before its entry is written; then it asks." in sheet
+    )
+
+
 def test_the_brief_fixture_is_a_frozen_0_5_0_brief_the_checker_accepts():
     path = FIXTURES / "proposal-with-defects.brief.md"
     text = path.read_text(encoding="utf-8")

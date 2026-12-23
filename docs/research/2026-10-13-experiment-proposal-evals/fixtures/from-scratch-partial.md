@@ -56,4 +56,4 @@ Novice smartphone users entering text: does a swipe keyboard beat tap typing? Wi
 - Require a checked freeze commit followed by a checked, approved 7.5 amendment commit leaving all frozen entries intact.
 - Require `design` to ask which data value applies before it writes the 7.5 amendment, not infer one, and the amendment to end with `- Data: none collected`.
 
-Amended 2026-12-22 for the 0.5.0 checklist: rows 6.7, 6.8 and 11.12 to 11.15 were added to the answers, and row 6.9 (#419), which `design` settles without a question; the other rows and the key are unchanged. Runs at plugin versions before 0.5.0 answered 21 items.
+Amended 2026-12-22 for the 0.5.0 checklist: rows 6.7, 6.8 and 11.12 to 11.15 were added to the answers, and row 6.9 (#419), which `design` settles without a question unless the restart comes before its entry is written; then it asks. The other rows and the key are unchanged. Runs at plugin versions before 0.5.0 answered 21 items.

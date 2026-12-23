@@ -1921,13 +1921,14 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "entries whether it applies. When it does not, write the entry `Does not "
         "apply: <why>`, show it, and ask only if the settled design leaves it unclear. "
         "For the second kind the `<why>` says there is none and why. Item 6.5 is not of "
-        "the second kind: ask it, because an interaction idea can add a hypothesis. The "
-        "entry is `settled`, in an agent run too, and the frontier report is run again "
-        "after it. On a resumed brief with no entry for item 6.9, ask that item instead: "
-        "the earlier rounds may have had no place for such a question. When a later "
-        "answer shows that an item with a `Does not apply` entry applies, say so, "
-        "replace the entry in the same turn, by a partial answer while something is "
-        "missing, and ask what it still lacks."
+        "the second kind: ask it, because an interaction idea can add a hypothesis. A "
+        "`Does not apply` entry is `settled`, in an agent run too, and the frontier "
+        "report is run again after it. On a resumed brief with no entry for item 6.9, "
+        "ask that item instead: the earlier rounds may have had no place for such a "
+        "question. When a later answer shows that an item with a `Does not apply` "
+        "entry applies, say so, replace the entry in the same turn, by a partial "
+        "answer when their words give part of what it needs, or by no entry when they "
+        "give none, and ask what it still lacks."
     )
     assert rule in step_3
     # decided before the frontier is listed, so no round asks about it
@@ -1948,7 +1949,9 @@ def test_a_does_not_apply_entry_is_the_one_settled_entry_an_answer_can_replace()
     assert (
         "A settled item stays settled unless the user asks to change it, or an answer "
         "shows that its `Does not apply` no longer holds. Keep the old choice until "
-        "they supply or approve its replacement." in _design_step(3)
+        "they supply or approve its replacement. Rewrite that entry in the same turn, "
+        "and no other, except that every `Does not apply` entry the same answer "
+        "overtakes is replaced too." in _design_step(3)
     )
 
 
