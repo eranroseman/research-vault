@@ -1,6 +1,6 @@
 # Checklist: the items of an experiment proposal
 
-Derived from the Done-when lists of *How to Write an Experiment Project Proposal* (the guide), Backchat commit `98b978fb74b7480c9967ceb2a1100e4560081af5`, file `docs/guides/How to Write an Experiment Project Proposal.md`; the research-vault copy of the guide is [the master copy](https://github.com/eranroseman/research-vault/blob/main/docs/guides/experiment-proposal-guide.md). Judged by the lens, the template the proposal is written for: what the lens does not ask for is not checked. The deviations below are built in. The skills read this file and never the guide.
+The items of a general tool for designing a controlled experiment and checking its proposal: `design` settles the design decisions, the planned analysis included, and `review` checks the draft. Derived from the Done-when lists of *How to Write an Experiment Project Proposal* (the guide), Backchat commit `98b978fb74b7480c9967ceb2a1100e4560081af5`, file `docs/guides/How to Write an Experiment Project Proposal.md`; the research-vault copy of the guide is [the master copy](https://github.com/eranroseman/research-vault/blob/main/docs/guides/experiment-proposal-guide.md). The template the proposal is written for, the lens, sets the section list, the lengths and the citation style (item 3.1). An item the template leaves no place for is still checked, and the user can waive it when the draft fails it, unless it is attested. The deviations below are built in. The skills read this file and never the guide.
 
 ## The default template
 
@@ -22,7 +22,7 @@ The length bounds are the plugin's default, not CHI's. Abstract, Introduction, R
 
 Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) holds-when text`.
 
-- **ID** is `step.number`; the steps are the guide's: 1 fit and ethics, 2 plan, 3 document, 4 introduction, 5 literature review, 6 questions and hypotheses, 7 design, 8 participants, 9 materials, 10 procedure, 12 appendix, 13 review and defend; step 11, planned analysis, is not checked (see Deviations).
+- **ID** is `step.number`; the steps are the guide's: 1 fit and ethics, 2 plan, 3 document, 4 introduction, 5 literature review, 6 questions and hypotheses, 7 design, 8 participants, 9 materials, 10 procedure, 11 planned analysis, 12 appendix, 13 review and defend.
 - **kind** is `draft-checked` (the draft can show it: `review` passes it only with a quoted passage and its location), `attested` (it concerns the process, not the text: `review` records the user's confirmation) or `defend-stage` (research-wayfinder's defend stage; `review` never checks it).
 - **scope** is `design-tree` (`design` elicits it, in rounds ordered by `depends on`) or `review-only` (checked against the draft only).
 - **depends on** lists the items that must be settled before this one is asked or checked; `none` when there are none. For `design`'s rounds only `design-tree` dependencies block a question.
@@ -34,7 +34,8 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 
 ## Deviations from the guide
 
-- Step 11, planned analysis, is not checked yet. Step 2's "test for each hypothesis" is dropped from item 2.1 with it, and the plugin runs no power analysis: item 8.5 takes the guide's alternative, a count justified by similar experiments and a stated reason, and it reads a sensitivity analysis the researcher supplies.
+- Step 11, planned analysis, is written in the plugin's own words (items 11.12 to 11.18, with items 6.7 and 6.8 in step 6) and replaces the guide's list. The plugin computes no power and prescribes no package, model family or inference method. Item 8.5 takes any one of five reasons for the count, where the guide asks for similar experiments and a power analysis or a reason for omitting one; it reads a calculation or a sensitivity analysis the researcher supplies. A template with no analysis section is handled by waivers.
+- Item 11.18 is an addition. It follows the [ACM Policy on Authorship](https://www.acm.org/publications/policies/new-acm-policy-on-authorship), updated 14 May 2026, which asks for a detailed description in the methods section of AI used in the design and methodology of the research, and no longer for a statement about help with writing.
 - The lens's mechanics are items the draft can show: the section list and order (item 3.2), the word bounds (item 13.5), the abstract's length (item 3.3), the reference count when the template sets bounds (item 5.1), the bullet list of contributions (item 4.3) and, when the study has a supervisor, the consent form's supervision sentence (item 12.3); item 3.1 records the template's values for them, with the default template's values where the template leaves one unsaid.
 - The plugin's `lit-search` skill replaces step 5's search tips; item 5.2 is attested.
 - The defend stage of research-wayfinder's interview mode (scdenney/open-science-skills, research-grill before 2.47.0, `72a3eb16`) replaces "present to a critical listener" (item 13.2), and its written record serves the feedback item (item 13.3); `review` checks neither and hands off to the defend stage.
@@ -49,7 +50,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 
 ## Step 2: plan
 
-- **2.1** (draft-checked; review-only; depends on 7.1, 7.6, 8.5, 9.1, 10.2) Every Method value is decided or marked as one the pilot will settle: each independent variable with its levels and its within- or between-subjects label, each dependent variable with its unit, the number of participants, the materials, and the session phases.
+- **2.1** (draft-checked; review-only; depends on 7.1, 7.6, 8.5, 9.1, 10.2, 11.13) Every Method value is decided or marked as one the pilot will settle: each independent variable with its levels and its within- or between-subjects label, each dependent variable with its unit, the number of participants, the materials, the session phases, and the model or test for each hypothesis.
 - **2.2** (draft-checked; design-tree; depends on 7.3) The conditions each participant sees are counted, with the number of trials per condition, and the session estimate, from welcome to debriefing with consent, questionnaires and moving between tasks included, is as short as the design allows and fits the time available.
 - **2.3** (draft-checked; design-tree; depends on 2.2) The pilot plan says how many people take part, what the pilot will refine, and whether its data will be reported; pilot data stay out of the main sample unless the pilot runs exactly as the proposal describes.
 - **2.4** (draft-checked; design-tree; depends on 2.3) A timeline names what each later phase delivers (pilot, data collection, analysis, write-up) and when, within the time available; the proposal includes it when the template asks for one.
@@ -78,11 +79,13 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 ## Step 6: research questions and hypotheses
 
 - **6.1** (draft-checked; design-tree; depends on 1.1, 5.1) The section states a hypothesis wherever the direction of the independent variable's effect on the dependent variable can be predicted, and a research question where it cannot.
-- **6.2** (draft-checked; design-tree; depends on 6.1) Each hypothesis names its independent and dependent variables and the predicted direction, cites the Literature Review sources that justify that direction, and can be tested against a null hypothesis of no difference.
+- **6.2** (draft-checked; design-tree; depends on 6.1) Each hypothesis names its independent and dependent variables and its prediction: a direction, or a "no worse" or "equivalent" claim against a stated bound. It cites the Literature Review sources that justify the prediction, and it can be tested: a directional one against a null hypothesis of no difference, a "no worse" or "equivalent" one against its bound, which a non-significant difference never supports.
 - **6.3** (draft-checked; review-only; depends on 6.2, 7.1) Each hypothesis is scoped to the levels tested: a two-level experiment supports claims about those two levels only.
 - **6.4** (draft-checked; review-only; depends on 6.1) Each research question names the independent and dependent variables it concerns.
 - **6.5** (draft-checked; design-tree; depends on 6.1) Each "it might depend" idea is stated as an interaction hypothesis that names the interacting variables.
 - **6.6** (draft-checked; review-only; depends on 6.2) Each hypothesis's possible outcomes, including a non-significant one, are listed, and each is interpretable.
+- **6.7** (draft-checked; design-tree; depends on 6.2; since 0.5.0) Decision rule: each hypothesis says which result supports it, which contradicts it and which is inconclusive.
+- **6.8** (draft-checked; design-tree; depends on 6.7, 11.12; since 0.5.0) Smallest effect: each confirmatory outcome has a smallest effect of interest, with its source.
 
 ## Step 7: design
 
@@ -102,7 +105,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 - **8.2** (draft-checked; review-only; depends on 8.3) The recruitment method is stated, with how candidates can decline without consequence.
 - **8.3** (draft-checked; design-tree; depends on 7.7) Each eligibility criterion is listed with how it will be screened, and none selects people for an extreme score on a measure of the behaviour studied.
 - **8.4** (draft-checked; review-only; depends on 8.3) The section says whether the sample is randomly selected or a convenience sample, and names the population the results will cautiously describe.
-- **8.5** (draft-checked; design-tree; depends on 7.3, 7.6) The number is justified by similar experiments and a stated reason for the count, says how the pilot will refine it, and is pre-specified; a sensitivity analysis, when the proposal reports one, states the planned comparison, the sample size, alpha, the target power, the minimum detectable effect with its scale, and the source or method of the calculation.
+- **8.5** (draft-checked; design-tree; depends on 6.7, 6.8, 7.3, 7.6) The number is pre-specified and justified by one named reason: similar experiments and a stated reason for the count; power for the smallest effect of interest (item 6.8); a target precision; how often the decision rule (item 6.7) would be inconclusive; or feasibility, with what the sample can show. A calculated number names its script and the result it gave. The entry says how the pilot will refine it; a sensitivity analysis, when the proposal reports one, states the planned comparison, the sample size, alpha, the target power, the minimum detectable effect with its scale, and the source or method of the calculation.
 - **8.8** (draft-checked; review-only; depends on 7.5, 8.5) The between-subjects groups, if any, are equal in size, and each group (the whole sample, in a within-subjects design) is a multiple of the number of counterbalanced orders, if any, so every group and order is used equally often.
 - **8.9** (draft-checked; review-only; depends on 8.5) The number of extras for people who do not show up or do not fit the profile is stated.
 
@@ -121,6 +124,16 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 - **10.4** (draft-checked; review-only; depends on 10.2) The section says how every participant hears the same instructions and how cues that could differ between conditions are held constant.
 - **10.5** (draft-checked; review-only; depends on 10.2) The section says what happens if the experimenter falls ill or the equipment breaks down.
 
+## Step 11: planned analysis
+
+- **11.12** (draft-checked; design-tree; depends on 6.2, 7.6; since 0.5.0) Outcome roles: one outcome is named primary, and each other outcome is labelled confirmatory or exploratory.
+- **11.13** (draft-checked; design-tree; depends on 7.3, 11.12; since 0.5.0) Model or test: each hypothesis has a model or test that fits the design and its outcome's measurement scale; for repeated measures a mixed-effects model is the suggested default, and no package, model family or inference method is required.
+- **11.14** (draft-checked; design-tree; depends on 11.13; since 0.5.0) Inference: the plan states tests with a significance level and a multiplicity policy, or estimation with how the intervals are read.
+- **11.15** (draft-checked; design-tree; depends on 11.12; since 0.5.0) Exclusions and missing data: the exclusion, trimming, missing-data and dropout rules are fixed in advance.
+- **11.16** (draft-checked; review-only; depends on 11.14; since 0.5.0) Preregistration: the draft says where and when the plan is preregistered, and what is frozen with it.
+- **11.17** (attested; review-only; depends on 11.13; since 0.5.0) Dry run: the analysis code has run on simulated data, or is scheduled to before data collection.
+- **11.18** (draft-checked; review-only; depends on none; since 0.5.0) AI in the design: the Method section describes in detail each use of AI in designing the study, this plugin included; help with writing needs no statement.
+
 ## Step 12: appendix
 
 - **12.1** (draft-checked; review-only; depends on 1.2, 9.4, 10.2) The Appendix holds every recruiting material, such as flyers; the informed consent form; the verbatim script; every questionnaire named in the Materials section; and the ethics-review documentation: an approval letter, a completed review form, or a statement that the study falls under an existing approval.
@@ -138,8 +151,8 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 - **13.4** (attested; review-only; depends on 7.1) The reason for every choice in the Design section can be given; the brief's rationale entries are the record.
 - **13.5** (draft-checked; review-only; depends on 3.3) The draft to be submitted satisfies every item of steps 1 to 12, uses the required template with its section list in order, describes the full experiment rather than the pilot, follows the step 3 conventions (item 3.3) throughout, and is within the word bounds excluding references, appendices and captions, or the user has turned the length check off.
 - **13.6** (draft-checked; review-only; depends on 4.3, 5.3) Delta: the proposal states precisely what the study adds beyond the work it cites, what it confirms, refutes or extends; contributions that read as a feature list or restate the field fail.
-- **13.7** (draft-checked; review-only; depends on 6.2, 6.6) Falsifiability: every hypothesis and research question can come out negative; a question whose every conceivable outcome counts as success fails.
+- **13.7** (draft-checked; review-only; depends on 6.2, 6.6, 6.7) Falsifiability: every hypothesis and research question can come out negative; a question whose every conceivable outcome counts as success fails.
 - **13.8** (draft-checked; review-only; depends on 4.1, 6.2) Swap: the overview, the hypotheses and the contributions could not equally describe ten other studies in the area; text that stays plausible after swapping the technique, the task or the population fails; a named device, system or domain passes when it is what the study is about, constrains the method, or supplies data or access no comparable alternative offers, and fails otherwise; a dependence counts only when the draft states it, and a sentence saying only that the study uses the name states use, not dependence; the test replaces or drops the name and compares claims, not nouns; instruments and prior work are not judged here; the title is in scope.
 - **13.9** (draft-checked; review-only; depends on 3.3) Necessity: every sentence, citation and technical term serves a hypothesis, the gap or the method; material that is true and well-sourced still fails if removing it would not weaken the argument.
-- **13.10** (draft-checked; review-only; depends on 7.6) Method fit: the Design, Materials and Procedure sections concretely answer each hypothesis and research question; method prose that never touches them is boilerplate and fails.
-- **13.11** (draft-checked; review-only; depends on 2.4) Executability: the proposal names the population, the task and the apparatus, states how each dependent variable is measured, fits the time available with its timeline (item 2.4), and makes clear what the author would do first; a choice the pilot can settle without changing a hypothesis does not fail it.
+- **13.10** (draft-checked; review-only; depends on 7.6, 11.13) Method fit: the Design, Materials and Procedure sections concretely answer each hypothesis and research question; method prose that never touches them is boilerplate and fails.
+- **13.11** (draft-checked; review-only; depends on 2.4, 11.15) Executability: the proposal names the population, the task and the apparatus, states how each dependent variable is measured, fits the time available with its timeline (item 2.4), and makes clear what the author would do first; a choice the pilot can settle without changing a hypothesis does not fail it.

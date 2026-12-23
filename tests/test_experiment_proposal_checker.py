@@ -76,7 +76,9 @@ def valid_brief(
     material: tuple[str, ...] | None = None,
 ) -> str:
     """A brief with no defect. `material` gives the values of its `Material:`
-    lines; None writes `Material: none` from 0.5.0 on and no line before."""
+    lines; None writes `Material: none` from 0.5.0 on and no line before. A frozen
+    brief has the entries its version had, an open one an entry for every item."""
+    items = ITEMS if status == "open" else checker.items_at(ITEMS, version)
     if material is None:
         material = () if checker._older_than_shape(version, (0, 5)) else ("none",)
     entries = [
@@ -87,6 +89,7 @@ def valid_brief(
         "- Status: settled\n"
         "- Source: user, round 1\n"
         for item_id in DESIGN_TREE
+        if item_id in items
     ]
     return (
         "# Design brief: a test\n\n"
@@ -108,8 +111,11 @@ def valid_brief(
 
 
 def test_the_checker_reads_the_shipped_checklist():
-    assert len(ITEMS) == 67
-    assert len(DESIGN_TREE) == 21
+    assert len(ITEMS) == 76
+    assert len(DESIGN_TREE) == 27
+    earlier = checker.items_at(ITEMS, "0.4.2")
+    assert len(earlier) == 67
+    assert len(earlier.keys() & set(DESIGN_TREE)) == 21
     assert ITEMS["8.5"].scope == "design-tree"
     assert ITEMS["13.2"].kind == "defend-stage"
 
@@ -139,11 +145,12 @@ def test_checklist_rejects_unplaceable_lines_inside_a_step(tmp_path, extra, mess
 @pytest.mark.parametrize(
     ("item_id", "dependencies"),
     [
-        ("2.1", {"7.6"}),
-        ("13.10", {"7.6"}),
-        ("8.5", {"7.3", "7.6"}),
+        ("2.1", {"7.6", "11.13"}),
+        ("13.10", {"7.6", "11.13"}),
+        ("8.5", {"6.7", "6.8", "7.3", "7.6"}),
         ("6.6", {"6.2"}),
-        ("13.7", {"6.6"}),
+        ("13.7", {"6.6", "6.7"}),
+        ("13.11", {"2.4", "11.15"}),
     ],
 )
 def test_checklist_keeps_the_repointed_dependencies(item_id, dependencies):
@@ -564,7 +571,10 @@ def test_current_prints_each_item_in_checklist_order_with_where_it_was_set():
     text = _amended(_amendment(heading, "device between subjects."))
     report = _current(text)
     # 10.x sorts after 9.x: checklist order, not text order
-    assert [row["item"] for row in report["current"]] == DESIGN_TREE
+    earlier = checker.items_at(ITEMS, "0.2.0")
+    assert [row["item"] for row in report["current"]] == [
+        item for item in DESIGN_TREE if item in earlier
+    ]
     assert report["unplaced"] == []
     rows = _by_item(report)
     assert rows["1.1"] == {
@@ -1167,17 +1177,13 @@ def test_mdformat_escapes_do_not_break_the_brief(tmp_path):
 
 def _brief_under(version: str, status: str = "frozen 2026-10-10") -> str:
     """A brief under `version` that breaks every entry rule: a 500-character
-    Decision, an entry for the retired item 6.7, no entry for 7.9 (a defect only
+    Decision, an entry for the retired item 8.6, no entry for 7.9 (a defect only
     once the brief is frozen)."""
-    assert "6.7" not in ITEMS
+    assert "8.6" not in ITEMS
     assert "7.9" in DESIGN_TREE
-    text = mutate(
-        valid_brief(status=status),
-        "Checklist: experiment-proposal 0.2.0",
-        f"Checklist: experiment-proposal {version}",
-    )
+    text = valid_brief(status, version)
     text = mutate(text, "- Decision: a decision.", "- Decision: " + "x" * 488)
-    return mutate(text, "### 7.9 A title", "### 6.7 A title")
+    return mutate(text, "### 7.9 A title", "### 8.6 A title")
 
 
 def test_a_brief_frozen_under_an_older_checklist_is_checked_on_header_and_amendments(
@@ -1198,7 +1204,7 @@ def test_a_brief_frozen_under_an_older_checklist_is_checked_on_header_and_amendm
     assert current.stderr == ""
     for message in (
         "Decision line is 500 characters; at most 400",
-        "entry 6.7 is not a design-tree item",
+        "entry 8.6 is not a design-tree item",
         "frozen brief has no entry for design-tree item 7.9",
     ):
         assert message in current.stdout, current.stdout
@@ -1212,7 +1218,7 @@ def test_an_open_brief_is_checked_in_full_whatever_its_version(tmp_path):
     assert result.stderr == ""
     for message in (
         "Decision line is 500 characters; at most 400",
-        "entry 6.7 is not a design-tree item",
+        "entry 8.6 is not a design-tree item",
     ):
         assert message in result.stdout, result.stdout
 
@@ -1417,7 +1423,11 @@ def test_items_at_gives_the_items_a_version_had(later, version, held):
     """Issue #404: versions compare as numbers; no version means every item."""
     at = checker.items_at(later, version)
     assert ("98.1" in at) is held
-    assert at.keys() | {"98.1"} == later.keys()
+    # the nine items of 0.5.0 are the only others with a version
+    new = {*ANALYSIS_DESIGN, *ANALYSIS_REVIEW}
+    assert later.keys() - at.keys() == (set() if held else {"98.1"}) | (
+        new if version == "0.4.2" else set()
+    )
 
 
 def test_a_brief_frozen_before_an_item_is_not_held_to_it(tmp_path, later):
@@ -1469,21 +1479,22 @@ def test_a_review_is_held_to_the_rows_its_version_had(tmp_path, later):
             )
         ]
 
-    earlier = mutate(
-        valid_review(), "experiment-proposal 0.2.0", "experiment-proposal 0.4.2"
-    )
-    current = mutate(earlier, "experiment-proposal 0.4.2", "experiment-proposal 9.9.0")
+    earlier = valid_review("0.4.2")
+    current = valid_review("9.9.0")
     assert reviewed(earlier) == []
     missing = [("rows-missing", "Items: missing rows for 98.1")]
     assert reviewed(current) == missing
-    unread = mutate(earlier, "Checklist: experiment-proposal 0.4.2", "Checklist: ?")
+    unread = mutate(current, "Checklist: experiment-proposal 9.9.0", "Checklist: ?")
     assert reviewed(unread) == missing
 
     def with_the_row(text: str) -> str:
         row = '- **98.1** pass: "a quoted passage" (Design, para 2)'
         text = mutate(text, "\n\n## Cross-section", f"\n{row}\n\n## Cross-section")
+        count = checked_rows(text) - 1
         return mutate(
-            text, "Items checked: 65. Pass: 65", "Items checked: 66. Pass: 66"
+            text,
+            f"Items checked: {count}. Pass: {count}",
+            f"Items checked: {count + 1}. Pass: {count + 1}",
         )
 
     assert reviewed(with_the_row(current)) == []
@@ -1518,16 +1529,18 @@ def test_a_substance_row_follows_the_version_of_its_item(tmp_path):
         result = check(tmp_path / "review.md", text, items, command="review")
         return [message_of(line) for line in result.stdout.splitlines()]
 
-    full = valid_review()
-    without = mutate(full, "\n" + _row("13.11"), "")
-    without = mutate(
-        without, "Items checked: 65. Pass: 65", "Items checked: 64. Pass: 64"
-    )
-    assert messages(full) == []
-    assert messages(without) == []
-    assert messages(mutate(without, "proposal 0.2.0", "proposal 9.9.0")) == [
-        "Substance tests: missing rows for 13.11"
-    ]
+    def without(version: str) -> str:
+        text = mutate(valid_review(version), "\n" + _row("13.11"), "")
+        count = checked_rows(text)
+        return mutate(
+            text,
+            f"Items checked: {count + 1}. Pass: {count + 1}",
+            f"Items checked: {count}. Pass: {count}",
+        )
+
+    assert messages(valid_review()) == []
+    assert messages(without("0.2.0")) == []
+    assert messages(without("9.9.0")) == ["Substance tests: missing rows for 13.11"]
 
 
 def test_the_committed_earlier_review_may_hold_a_later_row(tmp_path, later):
@@ -1594,6 +1607,119 @@ def test_an_open_brief_continues_after_an_upgrade_by_the_messages(tmp_path, late
     assert [question["item"] for question in report["frontier"]] == ["98.1"]
     frozen = mutate(text, "Status: open", "Status: frozen 2026-12-22")
     assert rules(frozen) == [("frozen-missing", "98.1")]
+
+
+ANALYSIS_DESIGN = ("6.7", "6.8", "11.12", "11.13", "11.14", "11.15")
+ANALYSIS_REVIEW = ("11.16", "11.17", "11.18")
+
+
+def _without_entries(text: str, items: Sequence[str]) -> str:
+    for item in items:
+        text = _without_entry(text, item)
+    return text
+
+
+@pytest.mark.parametrize("version", ["0.2.0", "0.4.2"])
+def test_a_brief_frozen_before_0_5_0_passes_without_the_analysis_entries(
+    tmp_path, version
+):
+    """Issue #404: the shipped checklist, on the earlier side of the boundary."""
+    text = valid_brief(version=version)
+    assert "### 6.7 " not in text
+    assert "### 11." not in text
+    result = check(tmp_path / "brief.md", text)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_a_brief_frozen_at_0_5_0_needs_each_analysis_entry(tmp_path):
+    """Issue #404: the shipped checklist, on the later side of the boundary."""
+    path = tmp_path / "brief.md"
+    text = valid_brief(version="0.5.0")
+    assert check(path, text).stdout == ""
+    assert rule_items_of(check(path, _without_entries(text, ANALYSIS_DESIGN))) == [
+        ("frozen-missing", item) for item in ANALYSIS_DESIGN
+    ]
+
+
+def test_a_review_has_the_nine_analysis_rows_from_0_5_0_on(tmp_path):
+    """Issue #404."""
+    path = tmp_path / "review.md"
+    new = (*ANALYSIS_DESIGN, *ANALYSIS_REVIEW)
+    earlier, current = valid_review("0.4.2"), valid_review("0.5.0")
+    assert earlier.count("\n- **") == 67
+    assert current.count("\n- **") == 76
+    for text in (earlier, current):
+        result = check(path, text, command="review")
+        assert (result.returncode, result.stdout) == (0, "")
+    renamed = mutate(earlier, "proposal 0.4.2", "proposal 0.5.0")
+    result = check(path, renamed, command="review")
+    assert [message_of(line) for line in result.stdout.splitlines()] == [
+        f"Items: missing rows for {', '.join(new)}"
+    ]
+
+
+def test_the_analysis_items_work_under_the_running_version(tmp_path):
+    """Issue #404: until the release the running version is older than the items.
+    A `design` started now still asks them, and its brief and review pass."""
+    running = checker.running_version()
+    brief = tmp_path / "brief.md"
+    text = valid_brief("open", running)
+    open_text = _without_entries(text, ANALYSIS_DESIGN)
+    brief.write_text(open_text, encoding="utf-8")
+    assert run("brief", str(brief)).returncode == 0
+    report = json.loads(run("--json", "frontier", str(brief)).stdout)
+    asked = {row["item"] for row in (*report["frontier"], *report["waiting"])}
+    assert asked == set(ANALYSIS_DESIGN)
+    for status in ("open", "frozen 2026-12-22"):
+        brief.write_text(text.replace("Status: open", f"Status: {status}"))
+        result = run("brief", str(brief))
+        assert (result.returncode, result.stdout) == (0, "")
+    review = tmp_path / "review.md"
+    review.write_text(
+        mutate(valid_review("0.5.0"), "proposal 0.5.0", f"proposal {running}")
+    )
+    result = run("review", str(review))
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def _open_with(items: Sequence[str]) -> str:
+    text = valid_brief("open", "0.5.0")
+    return _without_entries(text, [i for i in DESIGN_TREE if i not in items])
+
+
+def test_the_decision_rule_and_the_outcome_roles_open_the_analysis(tmp_path):
+    """Issue #404."""
+    path = tmp_path / "brief.md"
+    path.write_text(_open_with(("1.1", "6.2", "7.6")), encoding="utf-8")
+    out = run("frontier", str(path)).stdout
+    frontier = out.split("Frontier: ", 1)[1].split("\n", 1)[0].split(", ")
+    assert {"6.7", "11.12"} <= set(frontier)
+    assert not {"6.8", "11.13", "11.14", "11.15", "8.5"} & set(frontier)
+
+
+ROUNDS = [
+    ["1.2", "1.3", "6.1", "7.1", "7.6"],
+    ["6.2", "6.5", "7.2", "7.4", "7.7", "7.8", "7.9"],
+    ["6.7", "7.3", "7.5", "8.3", "11.12"],
+    ["2.2", "6.8", "11.13", "11.15"],
+    ["2.3", "8.5", "11.14"],
+    ["2.4"],
+    ["2.5"],
+]
+
+
+def test_the_rounds_ask_the_analysis_items_before_the_count():
+    """Issue #404: from item 1.1 alone, each round answering its whole frontier."""
+    settled = ["1.1"]
+    rounds: list[list[str]] = []
+    while len(settled) < len(DESIGN_TREE):
+        lines = _open_with(settled).splitlines()
+        report = checker.frontier_report(lines, ITEMS)
+        asked = [question["item"] for question in report["frontier"]]
+        assert asked, f"nothing to ask after {settled}"
+        rounds.append(asked)
+        settled += asked
+    assert rounds == ROUNDS
 
 
 def test_the_running_version_is_the_manifest_s():
@@ -1671,21 +1797,28 @@ def _row(item_id: str) -> str:
     return f'- **{item_id}** pass: "a quoted passage" (Design, para 2)'
 
 
-def valid_review() -> str:
-    ordered = sorted(ITEMS, key=checker.item_key)
+def checked_rows(text: str) -> int:
+    """The rows of a review that are not `not checked`."""
+    return len(re.findall(r"^- \*\*[\d.]+\*\* (?!not checked)", text, re.MULTILINE))
+
+
+def valid_review(version: str = "0.2.0") -> str:
+    """A review with no defect: a passing row for each item `version` had."""
+    ordered = sorted(checker.items_at(ITEMS, version), key=checker.item_key)
     items_rows = "\n".join(_row(i) for i in ordered if i not in SUBSTANCE)
     substance_rows = "\n".join(_row(i) for i in SUBSTANCE)
+    count = checked_rows(f"{items_rows}\n{substance_rows}")
     return (
         "# Review: proposal/draft.md\n\n"
         "Brief: proposal/design-brief.md (frozen 2026-10-20)\n"
         "Draft: proposal/draft.md (from the brief)\n"
         "Date: 2026-10-27\n"
-        "Checklist: experiment-proposal 0.2.0\n\n"
+        f"Checklist: experiment-proposal {version}\n\n"
         f"## Items\n\n{items_rows}\n\n"
         "## Cross-section consistency\n\n- pass: counts, durations and variable names agree\n\n"
         "## Brief against draft\n\n- pass: no departures\n\n"
         f"## Substance tests\n\n{substance_rows}\n\n"
-        "## Summary\n\nItems checked: 65. Pass: 65. Fail: 0. Not checked (defend-stage): 2. "
+        f"## Summary\n\nItems checked: {count}. Pass: {count}. Fail: 0. Not checked (defend-stage): 2. "
         "Consistency and brief findings: 0. Fixes proposed: 0. Waivers: 0.\n\n"
         "## Waivers\n\n- none\n\n"
         "## Hand-off\n\n/oss:research-wayfinder interview defend proposal/draft.md\n\nSeed list: could someone run a session from the Method alone?\n"
@@ -3835,7 +3968,7 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     assert rules_of(checked) == ["references-count", "contributions", "supervision"]
     assert "defaults applied" not in checked.stderr
     rows = dict(re.findall(r"^- \*\*([\d.]+)\*\* (.+)$", text, re.MULTILINE))
-    assert rows.keys() == ITEMS.keys()
+    assert rows.keys() == checker.items_at(ITEMS, "0.4.2").keys()
     by_kind: dict[str, set[str]] = {}
     for item_id, evidence in rows.items():
         by_kind.setdefault(ITEMS[item_id].kind, set()).add(evidence)
@@ -6645,7 +6778,7 @@ def test_frontier_neighbors_counts_and_waits(tmp_path):
     path.write_text(text)
     out = run("frontier", str(path)).stdout
     assert "Frontier: 2.2, 6.2, 7.7" in out
-    assert "Q2 (item 6.2). Unchanged by this answer: item 6.1." in out
+    assert "Q2 (item 6.2). Unchanged by this answer: items 6.1, 6.7 and 11.12." in out
     assert "Q3 (item 7.7). Unchanged by this answer: items 7.1 and 8.3." in out
     report = json.loads(run("--json", "frontier", str(path)).stdout)
     assert report["waiting"] == [{"item": "2.3", "waits_for": ["2.2"]}]
@@ -6672,7 +6805,7 @@ def test_provisional_dependency_and_agent_entry(tmp_path):
             for q in json.loads(run("--json", "frontier", str(path)).stdout)["frontier"]
         }
         assert ("6.1" in rows) is agent
-        assert rows["6.2"]["unchanged"] == []
+        assert rows["6.2"]["unchanged"] == ["6.7", "11.12"]
     path.write_text(text.replace("### 6.1 A title", "### malformed"))
     assert run("frontier", str(path)).returncode == 0
 
@@ -6742,7 +6875,7 @@ def test_settled_agent_dependency_is_excluded_from_unchanged(tmp_path):
     )
     report = json.loads(run("--json", "frontier", str(path)).stdout)
     assert [q["item"] for q in report["frontier"]] == ["6.1", "6.2"]
-    assert report["frontier"][1]["unchanged"] == []
+    assert report["frontier"][1]["unchanged"] == ["6.7", "11.12"]
 
 
 # --------------------------------------------------------------------------

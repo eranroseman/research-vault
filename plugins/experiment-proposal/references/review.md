@@ -32,7 +32,7 @@ Under Items, one row per checklist item except the six substance tests, in check
 - **13.2** not checked: defend-stage
 ```
 
-The result is one of `pass`, `pass narrowly`, `fail`, `fail (waived)`, `not confirmed`, `not checked`. A draft-checked pass or narrow pass quotes at most two sentences verbatim, with location (heading and page or paragraph if available). A placeholder quote requires `fail` with a `decide:` fix, or `fail (waived)` with the reason. An attested pass carries `confirmed by the user, <date>`. If the user reports an unmet requirement, record `fail` with their words. Attested items (3.1, 5.2, 13.1 and 13.4) read `not confirmed` on agent runs and skipped or unsure answers, counted under Fail. Only items 13.2 and 13.3 read `not checked`. A failure gives the reason and fix. For an absence, name the sections and synonyms searched.
+The result is one of `pass`, `pass narrowly`, `fail`, `fail (waived)`, `not confirmed`, `not checked`. A draft-checked pass or narrow pass quotes at most two sentences verbatim, with location (heading and page or paragraph if available). A placeholder quote requires `fail` with a `decide:` fix, or `fail (waived)` with the reason. An attested pass carries `confirmed by the user, <date>`. If the user reports an unmet requirement, record `fail` with their words. Attested items (3.1, 5.2, 11.17, 13.1 and 13.4) read `not confirmed` on agent runs and skipped or unsure answers, counted under Fail. Only items 13.2 and 13.3 read `not checked`. A failure gives the reason and fix. For an absence, name the sections and synonyms searched.
 
 Row 3.1 records `Draft checker exit status: N.` when mechanics ran. If a required value is missing, use `not confirmed` with `Draft checker not run: <the missing value>.` Row 13.5 includes `Pending items in steps 1-12: N.`, counting unwaived failures and unconfirmed items. A positive count prevents a pass.
 
@@ -47,7 +47,7 @@ One line per finding, `- fail: <what differs, both values, both locations>. fix 
 One line, each count recomputed from the rows:
 
 ```text
-Items checked: 65. Pass: 63. Fail: 2. Not checked (defend-stage): 2. Consistency and brief findings: 1. Fixes proposed: 3. Waivers: 0.
+Items checked: 74. Pass: 72. Fail: 2. Not checked (defend-stage): 2. Consistency and brief findings: 1. Fixes proposed: 3. Waivers: 0.
 ```
 
 Items checked: every row under Items and Substance tests not `not checked`; Pass: `pass` and `pass narrowly`; Fail: `fail`, `fail (waived)` and `not confirmed`; Not checked: the two defend-stage rows; Consistency and brief findings: the `- fail` lines of the two sections; Fixes proposed: the highest fix number; Waivers: the entries under Waivers.

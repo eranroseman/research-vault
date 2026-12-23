@@ -701,15 +701,20 @@ CITATION = re.compile(r"\bitems? (\d{1,2}\.\d{1,2}(?:(?:, | and )\d{1,2}\.\d{1,2
 # The design tree, by step: 1 question, ethics route, data plan; 2 session
 # estimate, pilot, timeline, challenges; 6 hypotheses, directions, interactions;
 # 7 variables, within/between, carry-over, assignment, counterbalancing,
-# controls, confounds; 8 eligibility, the justified count.
+# controls, confounds; 8 eligibility, the justified count; since 0.5.0 (#404)
+# 6 decision rule, smallest effect; 11 outcome roles, model or test, inference,
+# exclusions and missing data.
+ANALYSIS_DESIGN = {"6.7", "6.8", "11.12", "11.13", "11.14", "11.15"}
+ANALYSIS_REVIEW = {"11.16", "11.17", "11.18"}
 DESIGN_TREE = {
     "1.1", "1.2", "1.3",
     "2.2", "2.3", "2.4", "2.5",
     "6.1", "6.2", "6.5",
     "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9",
     "8.3", "8.5",
+    *ANALYSIS_DESIGN,
 }  # fmt: skip
-ATTESTED = {"3.1", "5.2", "13.1", "13.4"}
+ATTESTED = {"3.1", "5.2", "11.17", "13.1", "13.4"}
 DEFEND_STAGE = {"13.2", "13.3"}
 
 
@@ -746,11 +751,11 @@ def _cited_ids(text: str) -> set[str]:
     return ids
 
 
-def test_checklist_has_the_items_of_the_twelve_checked_steps():
-    """Step 11 is not checked yet; the other twelve steps keep their items."""
+def test_checklist_has_the_items_of_the_thirteen_steps():
+    """Issue #404: step 11 is checked again; the other twelve keep their items."""
     items = _checklist_items()
-    assert len(items) == 67, len(items)
-    assert {int(i.split(".")[0]) for i in items} == set(range(1, 14)) - {11}
+    assert len(items) == 76, len(items)
+    assert {int(i.split(".")[0]) for i in items} == set(range(1, 14))
     for item_id, item in items.items():
         assert item["text"].rstrip().endswith("."), (
             f"{item_id} does not end in a full stop"
@@ -758,7 +763,7 @@ def test_checklist_has_the_items_of_the_twelve_checked_steps():
 
 
 # Items without a version whose text changed in the version of an item they depend on.
-REWORDED_WITH_A_LATER_ITEM: set[str] = set()
+REWORDED_WITH_A_LATER_ITEM = {"2.1", "8.5", "13.7", "13.10", "13.11"}
 
 
 def test_every_dependency_resolves_and_the_graph_is_acyclic():
@@ -815,9 +820,6 @@ def test_checklist_names_its_provenance_the_lens_and_its_deviations():
     assert "98b978fb74b7480c9967ceb2a1100e4560081af5" in text
     assert "the lens" in text
     assert "## Deviations" in text
-    # The dropped step is named. Issue #409: the default Method covers data analysis,
-    # so the section list is no reason any more.
-    assert "- Step 11, planned analysis, is not checked yet. Step 2's" in text
     for credit in (
         "proposal-supervise",
         "research-grill",
@@ -825,7 +827,7 @@ def test_checklist_names_its_provenance_the_lens_and_its_deviations():
         "lit-search",
     ):
         assert credit in text, f"the deviations do not credit {credit}"
-    assert "statistical-power" not in text  # its items left with the power analysis
+    assert "statistical-power" not in text  # issue #404: step 11 is our own words
     assert "sphericity" not in text
     missing = _cited_ids(text) - set(_checklist_items())
     assert not missing, (
@@ -1079,7 +1081,7 @@ def test_readme_states_the_lens_the_mechanics_the_prerequisites_and_the_vendored
     lowered = text.lower()
     assert "rscript" not in lowered
     assert "simr" not in lowered
-    assert "power" not in lowered
+    assert "power.r" not in lowered
 
 
 def test_the_reference_examples_carry_the_manifest_version():
@@ -1416,9 +1418,7 @@ def test_designs_unpinned_rules_are_pinned():
         (
             _design_step(5),
             (
-                "Ask for the similar experiments the user knows and the reason for their count (those studies' counts, a resource limit named as such, or a convention of the field), recommending from their material and verified study counts as needed",
                 "the count is a multiple of the counterbalanced orders (item 8.8), and the entry says how the pilot refines it.",
-                "Never compute one.",
                 "Done when its entry is written.",
             ),
         ),
@@ -1491,10 +1491,6 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "frontier" in text
     assert "Freeze the design brief" in text
     assert text.count("Done when") >= 8
-    lowered = text.lower()
-    assert "power" not in lowered
-    assert "rscript" not in lowered
-    assert "blocked" not in lowered
     for status in ("settled", "pilot settles", "provisional", "weak", "missing"):
         assert status in text
     assert "## Agent run" in text
@@ -1673,7 +1669,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "check_proposal.py handoff defend <draft path>" in text
     assert "research-grill" not in text
     for phrase in (
-        "Ask about items 5.2, 13.1 and 13.4 in one batch",
+        "Ask about items 5.2, 11.17, 13.1 and 13.4 in one batch",
         "item 3.1 takes step 2's answer",
         "skipped or unsure is `not confirmed`",
         "Draft checker not run:",
@@ -1692,8 +1688,8 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "declares no dependency" not in text
     assert text.count("Done when") >= 7
     lowered = text.lower()
-    assert "power" not in lowered
-    assert "blocked" not in lowered
+    for word in ("rscript", "simr", "power.r", "blocked"):
+        assert word not in lowered, word
     assert "## Agent run" in text
     assert text.index("## Agent run") < text.index("## Steps")
     assert "$ARGUMENTS" in text
@@ -1721,6 +1717,239 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     agent_run = text.split("## Agent run", 1)[1].split("## Steps", 1)[0]
     assert "step 6 is skipped, so no fix is applied" in agent_run
     assert "every count, duration and variable name identical" in numbered[4]
+
+
+ANALYSIS_ITEMS = {
+    "6.7": (
+        ("6.2",),
+        (
+            "Decision rule: each hypothesis says which result supports it, which "
+            "contradicts it and which is inconclusive."
+        ),
+    ),
+    "6.8": (
+        ("6.7", "11.12"),
+        (
+            "Smallest effect: each confirmatory outcome has a smallest effect of "
+            "interest, with its source."
+        ),
+    ),
+    "11.12": (
+        ("6.2", "7.6"),
+        (
+            "Outcome roles: one outcome is named primary, and each other outcome is "
+            "labelled confirmatory or exploratory."
+        ),
+    ),
+    "11.13": (
+        ("7.3", "11.12"),
+        (
+            "Model or test: each hypothesis has a model or test that fits the design and "
+            "its outcome's measurement scale; for repeated measures a mixed-effects model "
+            "is the suggested default, and no package, model family or inference method is "
+            "required."
+        ),
+    ),
+    "11.14": (
+        ("11.13",),
+        (
+            "Inference: the plan states tests with a significance level and a "
+            "multiplicity policy, or estimation with how the intervals are read."
+        ),
+    ),
+    "11.15": (
+        ("11.12",),
+        (
+            "Exclusions and missing data: the exclusion, trimming, missing-data and "
+            "dropout rules are fixed in advance."
+        ),
+    ),
+    "11.16": (
+        ("11.14",),
+        (
+            "Preregistration: the draft says where and when the plan is preregistered, "
+            "and what is frozen with it."
+        ),
+    ),
+    "11.17": (
+        ("11.13",),
+        (
+            "Dry run: the analysis code has run on simulated data, or is scheduled to "
+            "before data collection."
+        ),
+    ),
+    "11.18": (
+        ("none",),
+        (
+            "AI in the design: the Method section describes in detail each use of AI in "
+            "designing the study, this plugin included; help with writing needs no "
+            "statement."
+        ),
+    ),
+}
+
+
+def test_the_analysis_items_are_the_briefs_six_and_three():
+    """Issue #404."""
+    items = _checklist_items()
+    assert {i for i, item in items.items() if item["since"]} == (
+        ANALYSIS_DESIGN | ANALYSIS_REVIEW
+    )
+    for item_id, (depends, text) in ANALYSIS_ITEMS.items():
+        item = items[item_id]
+        assert item["since"] == "0.5.0"
+        assert item["text"] == text
+        assert item["depends"] == [d for d in depends if d != "none"]
+        scope = "design-tree" if item_id in ANALYSIS_DESIGN else "review-only"
+        assert item["scope"] == scope
+        kind = "attested" if item_id == "11.17" else "draft-checked"
+        assert item["kind"] == kind
+    # the live 6.6 is unchanged, and no retired number comes back
+    assert items["6.6"]["text"] == (
+        "Each hypothesis's possible outcomes, including a non-significant one, are "
+        "listed, and each is interpretable."
+    )
+    assert not {f"11.{n}" for n in range(1, 12)} & set(items)
+    assert not {"8.6", "8.7"} & set(items)
+
+
+def test_item_6_2_accepts_a_no_worse_or_equivalent_claim_against_a_bound():
+    """Issue #404."""
+    assert _checklist_items()["6.2"]["text"] == (
+        "Each hypothesis names its independent and dependent variables and its "
+        'prediction: a direction, or a "no worse" or "equivalent" claim against a '
+        "stated bound. It cites the Literature Review sources that justify the "
+        "prediction, and it can be tested: a directional one against a null "
+        'hypothesis of no difference, a "no worse" or "equivalent" one against its '
+        "bound, which a non-significant difference never supports."
+    )
+
+
+def test_item_8_5_accepts_any_one_named_reason():
+    """Issue #404: this replaces #345's requirement for similar experiments."""
+    assert _checklist_items()["8.5"]["text"] == (
+        "The number is pre-specified and justified by one named reason: similar "
+        "experiments and a stated reason for the count; power for the smallest effect "
+        "of interest (item 6.8); a target precision; how often the decision rule "
+        "(item 6.7) would be inconclusive; or feasibility, with what the sample can "
+        "show. A calculated number names its script and the result it gave. The entry "
+        "says how the pilot will refine it; a sensitivity analysis, when the proposal "
+        "reports one, states the planned comparison, the sample size, alpha, the "
+        "target power, the minimum detectable effect with its scale, and the source or "
+        "method of the calculation."
+    )
+
+
+def test_item_2_1_decides_the_model_or_test():
+    """Issue #404: the clause came off with step 11 and returns with it."""
+    text = _checklist_items()["2.1"]["text"]
+    assert text.endswith(
+        "the session phases, and the model or test for each hypothesis."
+    )
+
+
+def test_no_item_requires_a_package_or_one_inference_method():
+    """Issue #404."""
+    text = CHECKLIST.read_text(encoding="utf-8").lower()
+    for word in ("lme4", "simr", "rscript", "glmmtmb", "afex", "power.r", "g*power"):
+        assert word not in text, word
+
+
+def test_the_checklist_introduces_a_general_tool_and_its_analysis_step():
+    """Issue #404."""
+    text = CHECKLIST.read_text(encoding="utf-8")
+    introduction = text.split("\n## ", 1)[0]
+    for sentence in (
+        "The items of a general tool for designing a controlled experiment and checking its proposal: `design` settles the design decisions, the planned analysis included, and `review` checks the draft.",
+        "The template the proposal is written for, the lens, sets the section list, the lengths and the citation style (item 3.1). An item the template leaves no place for is still checked, and the user can waive it when the draft fails it, unless it is attested.",
+    ):
+        assert sentence in introduction, sentence
+    assert "what the lens does not ask for is not checked" not in text
+    how = text.split("## How to read an item", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "10 procedure, 11 planned analysis, 12 appendix, 13 review and defend." in how
+    )
+    deviations = text.split("## Deviations", 1)[1].split("\n## ", 1)[0]
+    for sentence in (
+        "- Step 11, planned analysis, is written in the plugin's own words (items 11.12 to 11.18, with items 6.7 and 6.8 in step 6) and replaces the guide's list.",
+        "The plugin computes no power and prescribes no package, model family or inference method. Item 8.5 takes any one of five reasons for the count, where the guide asks for similar experiments and a power analysis or a reason for omitting one; it reads a calculation or a sensitivity analysis the researcher supplies.",
+        "A template with no analysis section is handled by waivers.",
+        "- Item 11.18 is an addition. It follows the [ACM Policy on Authorship](https://www.acm.org/publications/policies/new-acm-policy-on-authorship), updated 14 May 2026, which asks for a detailed description in the methods section of AI used in the design and methodology of the research, and no longer for a statement about help with writing.",
+    ):
+        assert sentence in deviations, sentence
+    assert "is not checked" not in text.split("## Step 1:", 1)[0]
+
+
+def test_design_asks_the_analysis_items_and_computes_nothing():
+    """Issue #404."""
+    design = _skill_text("design")
+    assert (
+        "items 7.7 and 7.9 (controls, validity threats and confounds), item 11.13 "
+        "(the model or test) and item 8.5 (the reason for the count), and wherever"
+        in _design_step(4)
+    )
+    step5 = _design_step(5)
+    for sentence in (
+        "Ask which one reason justifies the count: similar experiments and a stated reason for the count (those studies' counts, a resource limit named as such, or a convention of the field); power for the smallest effect of interest (item 6.8); a target precision; how often the decision rule (item 6.7) would be inconclusive; or feasibility, with what the sample can show.",
+        "Recommend from the user's material and verified study counts as needed;",
+        "A calculated number names its script and result in the entry, both from the user.",
+        "A sensitivity analysis the user reports joins the reason with all elements item 8.5 lists.",
+        "Never compute a sample size or a power figure, a sensitivity analysis included, and never ask `hci-researcher` for one.",
+    ):
+        assert sentence in step5, sentence
+    lowered = design.lower()
+    for word in ("rscript", "simr", "power.r", "blocked"):
+        assert word not in lowered, word
+
+
+def test_review_checks_the_analysis_items_wherever_the_draft_states_them():
+    """Issue #404."""
+    review = _skill_text("review")
+    assert "items 3.1, 5.2, 11.17, 13.1 and 13.4" in review
+    step_3 = _review_step(3)
+    assert (
+        "Check items 6.7, 6.8 and 11.12 to 11.16 wherever the draft states them. A "
+        "template with no analysis section is handled by waivers: an item the draft "
+        "leaves out fails as usual, and the user can waive it." in step_3
+    )
+    assert "Ask about items 5.2, 11.17, 13.1 and 13.4 in one batch" in step_3
+    assert "not applicable" not in review
+
+
+def test_the_review_reference_counts_the_analysis_rows():
+    """Issue #404."""
+    text = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    assert "Attested items (3.1, 5.2, 11.17, 13.1 and 13.4) read" in text
+    items = _checklist_items()
+    checked = len(items) - len(DEFEND_STAGE)
+    assert f"Items checked: {checked}. Pass: {checked - 2}. Fail: 2." in text
+
+
+def test_the_readme_and_the_manifests_describe_a_general_tool():
+    """Issue #404."""
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for sentence in (
+        "A Claude Code plugin for one researcher: a general tool for designing a controlled experiment and checking its proposal.",
+        "Settle the design decisions first, the planned analysis included, and freeze them in a brief, then check the written draft against the brief, a checklist and the template's mechanics before defending it.",
+        "The plugin computes no power analysis and prescribes no package, model family or inference method.",
+        "Your proposal, written by you, in the template you name; the default template is one set of values.",
+        "Whatever the template, `design` asks for the planned analysis and `review` checks it wherever the draft states it; when your template leaves analysis out, you waive the items the draft fails.",
+        "consults the HCI-researcher subagent on counterbalancing, validity, the model or test and the reason for the count when available",
+        "`design` consults it on counterbalancing, control variables, validity threats, confounds, the model or test and the reason for the count.",
+        "accepts `not confirmed` on the attested items only",
+        "`review` records the attested items as `not confirmed`",
+    ):
+        assert sentence in readme, sentence
+    assert "four attested" not in readme
+    assert "four attested" not in (_checker.__doc__ or "")
+    description = json.loads(MANIFEST.read_text(encoding="utf-8"))["description"]
+    assert description.startswith(
+        "A general tool for designing a controlled HCI experiment and checking its "
+        "proposal: settle the design decisions, the planned analysis included, in "
+        "rounds, freeze them in a brief,"
+    )
+    market = json.loads(MARKETPLACE.read_text(encoding="utf-8"))
+    assert description in [plugin["description"] for plugin in market["plugins"]]
 
 
 def test_review_names_the_attested_items_and_the_defaults():
@@ -2182,7 +2411,6 @@ def test_items_8_5_and_9_4_read_as_their_approved_designs_say():
         "the source or method of the calculation",
     ):
         assert anchor in items["8.5"]["text"], anchor
-    assert "power analysis" not in items["8.5"]["text"]
     for anchor in (
         "a named standard instrument",
         "its source citation",

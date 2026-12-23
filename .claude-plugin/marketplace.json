@@ -15,7 +15,7 @@
     {
       "name": "experiment-proposal",
       "source": "./plugins/experiment-proposal",
-      "description": "Settle a controlled HCI experiment's design decisions in rounds, freeze them in a brief, and check the written proposal against the brief, a checklist and the template's mechanics: design, review, lit-search and the-ethics-board, with an HCI researcher subagent."
+      "description": "A general tool for designing a controlled HCI experiment and checking its proposal: settle the design decisions, the planned analysis included, in rounds, freeze them in a brief, and check the written proposal against the brief, a checklist and the template's mechanics. Skills: design, review, lit-search and the-ethics-board, with an HCI researcher subagent."
     }
   ]
 }

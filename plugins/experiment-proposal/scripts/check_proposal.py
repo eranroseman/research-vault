@@ -118,7 +118,7 @@ without it the checker looks for no supervision sentence.
 The review header may carry a fifth line, Checker: draft <options>, the
 option set the pass ran, checked as such, and a Sources: line naming the files
 a built draft is made from, which is not checked; an optional ## Judged section
-follows Items; not confirmed is a result of the four attested items only
+follows Items; not confirmed is a result of the attested items only
 and counts under Fail.
 
 Each defect line ends ` [<rule>; item <ID>]`, the rule a short slug and the
