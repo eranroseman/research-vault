@@ -260,7 +260,8 @@ def read_exclude(lines: Sequence[str]) -> tuple[set[str], set[str]]:
 
 
 def folded_title(title: str) -> str:
-    return " ".join(title.casefold().split())
+    # Match the U+FFFD replacement that scalar writes into ledger keys.
+    return " ".join(LONE_SURROGATE.sub("\ufffd", title).casefold().split())
 
 
 def title_key(title: str) -> str:
@@ -635,8 +636,7 @@ def bib_doi(value: str) -> str | None:
     if LATEX_COMMAND.search(text):
         return None
     bare = re.sub(r"[{}\\]", "", text).strip()
-    doi = common.clean_doi(DOI_PREFIX.sub("", bare))
-    return doi if doi and doi.startswith("10.") else None
+    return normalized_doi(bare)
 
 
 def bib_title(fields: dict[str, str | None]) -> str | None:

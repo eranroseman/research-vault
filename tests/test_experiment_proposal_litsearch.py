@@ -1655,6 +1655,38 @@ def test_malformed_entries_are_reported_and_the_rest_is_read(seed):
 
 
 @pytest.mark.parametrize(
+    "bad_doi", ["10.1234", "10.1234/", "10.bad/work", "10.1/with space"]
+)
+def test_seed_skips_an_invalid_doi_without_losing_its_title(seed, bad_doi):
+    bib = (
+        f"@article{{bad, title={{Useful title}}, doi={{{bad_doi}}}}}\n"
+        "@article{good, title={Valid paper}, doi={10.1/good}}\n"
+    )
+    code, text, err = seed(bib)
+    assert code == 0
+    assert text.splitlines() == [
+        f"Useful title | {_LIBRARY}",
+        f"10.1/good | {_LIBRARY}",
+        f"Valid paper | {_LIBRARY}",
+        '# aliases: ["10.1/good", "valid paper"]',
+    ]
+    assert "seed-bib: bad: unreadable doi" in err
+    assert (
+        "2 entries read, 3 lines added, 0 entries already present, 0 entries skipped"
+        in err
+    )
+    saved = seed.judged.read_bytes()
+    code, _, err = seed(bib)
+    assert code == 0
+    assert "seed-bib: bad: unreadable doi" in err
+    assert (
+        "2 entries read, 0 lines added, 2 entries already present, 0 entries skipped"
+        in err
+    )
+    assert seed.judged.read_bytes() == saved
+
+
+@pytest.mark.parametrize(
     ("bad", "message"),
     [
         ("@misc{k, title = {Never closed", "k: unbalanced or malformed"),
@@ -1753,6 +1785,71 @@ def test_doi_and_title_judgments_fill_one_slot(tmp_path, monkeypatch, capsys, fi
     assert (doi, "study paper") in wrapper.ledger_aliases(
         ledger.read_text().splitlines()
     )
+
+
+@pytest.mark.parametrize("first", ["doi", "title"])
+def test_surrogate_title_alias_matches_the_published_key(
+    tmp_path, monkeypatch, capsys, first
+):
+    ledger = tmp_path / "judged.txt"
+    ledger.write_text("# target: 2\n")
+    title, serialized = "東京\ud800", "東京\ufffd"
+    both = {"DOI": "10.1/work", "title": title, "_source": "crossref"}
+    title_only = {"title": title, "_source": "arxiv"}
+    rounds = iter([both, title_only] if first == "doi" else [title_only, both])
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: [next(rounds)])
+    options = ["--exclude", str(ledger)]
+    for recorded in (1, 0):
+        assert wrapper.main(["search", serialized, *options, "--judge"]) == 0
+        output = capsys.readouterr()
+        assert yaml.safe_load(output.out)[0]["title"] == serialized
+        round_id = _round_id(output.err)
+        assert (
+            wrapper.main(
+                ["record-round", *options, "--round", round_id, '[["kept", "claim"]]']
+            )
+            == 0
+        )
+        err = capsys.readouterr().err
+        assert f"recorded {recorded} judgments" in err
+        assert "(1 kept, 0 rejected); target 2, 1 left" in err
+    lines = ledger.read_text().splitlines()
+    assert wrapper.ledger_statuses(lines) == ["kept"]
+    assert wrapper.ledger_aliases(lines) == {("10.1/work", serialized)}
+
+
+def test_seeded_title_matches_a_surrogate_replaced_in_search(seed, monkeypatch, capsys):
+    serialized = "東京\ufffd"
+    code, seeded, _ = seed(
+        f"@article{{work, title={{{serialized}}}, doi={{10.1/work}}}}", "# target: 2\n"
+    )
+    assert code == 0
+    records = [
+        {"title": "東京\ud800", "_source": "arxiv"},
+        {"title": "東京\ud800", "DOI": "10.1/work", "_source": "crossref"},
+    ]
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: records)
+    opts = ["--exclude", str(seed.judged)]
+    assert wrapper.main(["search", "q", *opts, "--judge"]) == 1
+    assert seed.judged.read_text() == seeded
+    assert wrapper.main(["search", serialized, *opts, "--judge"]) == 0
+    rid = _round_id(capsys.readouterr().err)
+    assert (
+        wrapper.main(
+            [
+                "record-round",
+                *opts,
+                "--round",
+                rid,
+                '[["kept","claim"],["kept","claim"]]',
+            ]
+        )
+        == 0
+    )
+    assert "(1 kept, 0 rejected); target 2, 1 left" in capsys.readouterr().err
+    lines = seed.judged.read_text().splitlines()
+    assert wrapper.ledger_aliases(lines) == {("10.1/work", serialized)}
+    assert wrapper.ledger_statuses(lines) == ["library", "library", "kept"]
 
 
 def test_alias_discovery_on_an_excluded_result_is_durable(
