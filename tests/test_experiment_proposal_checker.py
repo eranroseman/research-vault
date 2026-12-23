@@ -7866,6 +7866,7 @@ def test_off_form_compound_source_with_filename_punctuation(name):
         "notes.md and methods.md",
         "notes.md: methods.md",
         "notes.md (final), v2.md",
+        'the message "log".md',
     ],
 )
 def test_off_form_does_not_truncate_canonical_name(name):
@@ -7937,6 +7938,41 @@ def test_off_form_partial_comma_location_mentions_another_file(tmp_path):
             "partial answer 1.3: Source quotes a.md, which no `Material:` line lists",
         )
     ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'extracted from the message: "x" and extracted from b.md, "y"',
+        "extracted from the arguments and extracted from b.md: Design",
+        "extracted from the conversation “x” and extracted from b.md.",
+        'extracted from the invoking message: "x", extracted from b.md, "y"',
+        'extracted from the message: "x" and b.md, "y"',
+        'extracted from the message: "x" (First) and b.md, "y"',
+        "extracted from the conversation “x” and b.md, “y”",
+    ],
+)
+def test_off_form_nonfile_origin_before_a_file(tmp_path, source):
+    assert checker.extracted_files(source, []) == ["b.md"]
+    assert checker.extracted_files(source, ["b.md"]) == ["b.md"]
+    listed = valid_brief(version="0.5.0", material=("b.md",))
+    unlisted = valid_brief(version="0.5.0", material=("a.md",))
+    assert _checked(tmp_path, _sourced(source, listed)) == []
+    assert _checked(tmp_path, _sourced(source, unlisted)) == [
+        (
+            "source-material",
+            "7.5",
+            "entry 7.5: Source quotes b.md, which no `Material:` line lists",
+        )
+    ]
+
+
+@pytest.mark.parametrize("name", ['the message "log".md', "the message (final), v2.md"])
+@pytest.mark.parametrize("tail", [' and b.md, "y"', ' (Loc), extracted from b.md, "y"'])
+def test_off_form_preserves_literal_filename_before_a_second_file(name, tail):
+    source = f'extracted from {name}, "x"' + tail
+    assert checker.extracted_files(source, []) == [name, "b.md"]
+    assert checker.extracted_files(source, [name, "b.md"]) == [name, "b.md"]
 
 
 ODD_NAMES = pytest.mark.parametrize(

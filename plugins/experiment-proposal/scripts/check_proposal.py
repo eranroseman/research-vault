@@ -234,6 +234,7 @@ FILE_LOCATION = re.compile(
 )
 QUOTED_FILE = re.compile(rf'^[^"“]*{FILE_EXTENSION}(?=, ["“])', re.IGNORECASE)
 NEXT_EXTRACTION = re.compile(r"\bextracted from ", re.IGNORECASE)
+NEXT_AFTER_ORIGIN = re.compile(r"(?:[.,]\s*|\s+and\s+)extracted from ", re.IGNORECASE)
 # The words given to the run, in the arguments or a message.
 NOT_A_FILE = re.compile(
     r"(?:\S.* )?arguments"
@@ -828,6 +829,31 @@ def extracted_files(source: str, listed: Sequence[str]) -> list[str]:
         prefixes = [text[: cut.start()] for cut in FILE_BOUNDARY.finditer(text)]
         name = next((p for p in reversed(prefixes) if _same_path(p) in paths), None)
         part = masked[mark.end() :].partition(";")[0]
+        # A non-file origin may precede a file without supplying any extension.
+        # Require a separator and the existing origin form before skipping it.
+        if (
+            (next_origin := NEXT_AFTER_ORIGIN.search(part))
+            and len(name or "") <= next_origin.start()
+            and not FILE_LOCATION.search(part, 0, next_origin.start())
+            and NOT_A_FILE.fullmatch(text[: next_origin.start()].strip())
+        ):
+            at = mark.end() + next_origin.start()
+            continue
+        # A quoted non-file origin may also precede a short-form filename.
+        # Only a passage directly attached to the origin and immediately
+        # followed by a file mark (optionally after a note) qualifies.
+        if (
+            (passage := PASSAGE.search(source, mark.end()))
+            and len(name or "") <= passage.end() - mark.end()
+            and not FILE_LOCATION.search(masked, mark.end(), passage.start())
+            and NOT_A_FILE.fullmatch(source[mark.end() : passage.start()].strip())
+            and (following := FILE_NAMED.search(masked, passage.end() - 1))
+            and re.fullmatch(
+                r"\s*(?:\(\s*\))?", masked[passage.end() : following.start() + 1]
+            )
+        ):
+            at = following.start()
+            continue
         location = FILE_LOCATION.search(part)
         # Only split at a later extraction once a complete name has been seen.
         # A filename itself can contain the words `extracted from`.
