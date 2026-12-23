@@ -160,6 +160,15 @@ def _backticked(row: str) -> set[str]:
     return set(re.findall(r"`([^`]+)`", row))
 
 
+def _two_way(governed: set[str], live: set[str]) -> tuple[list[str], list[str]]:
+    return sorted(live - governed), sorted(governed - live)
+
+
+def test_two_way_reports_both_directions():
+    assert _two_way({"a", "gone"}, {"a", "new"}) == (["new"], ["gone"])
+    assert _two_way({"a"}, {"a"}) == ([], [])
+
+
 def _probe_ids() -> set[str]:
     """Every doctor probe id the code can emit, read off doctor.py's AST.
 
@@ -181,13 +190,16 @@ def _probe_ids() -> set[str]:
 
 def test_every_check_id_at_head_is_governed():
     """A check id coined in code with no §4.4 row is an ungoverned identifier."""
-    ungoverned = sorted(
-        _backticked(_governance_row("check ids")).symmetric_difference(inbox.CHECK_IDS)
-        & inbox.CHECK_IDS
+    ungoverned, stale = _two_way(
+        _backticked(_governance_row("check ids")), set(inbox.CHECK_IDS)
     )
     assert not ungoverned, (
         "check ids in CHECK_IDS with no backticked entry in terminology.md §4.4: "
         f"{ungoverned}"
+    )
+    assert not stale, (
+        "check ids in terminology.md §4.4 with no matching CHECK_IDS entry: "
+        f"{stale} — remove the row entry, the check was deleted"
     )
 
 
@@ -204,12 +216,11 @@ def test_every_doctor_probe_id_at_head_is_governed():
     probes = _probe_ids()
     assert probes, "AST scan found no Probe ids — the scan itself is broken"
     governed = _backticked(_governance_row("doctor probe ids"))
-    ungoverned = sorted(probes - governed)
+    ungoverned, stale = _two_way(governed, probes)
     assert not ungoverned, (
         "doctor probe ids emitted by doctor.py with no backticked entry in "
         f"terminology.md §4.4: {ungoverned}"
     )
-    stale = sorted(governed - probes)
     assert not stale, (
         "doctor probe ids in terminology.md §4.4 with no matching Probe(...) in "
         f"doctor.py: {stale} — remove the row entry, the probe was deleted"
@@ -226,11 +237,17 @@ def test_every_reason_code_at_head_is_governed():
     it is the last group that should be governed more loosely than the rest.
     """
     row = _governance_row("reason codes")
-    ungoverned = sorted(inbox.REASON_CODES - _backticked(row))
+    ungoverned, stale = _two_way(
+        _backticked(row) - {"REASON_CODES"}, set(inbox.REASON_CODES)
+    )
     assert not ungoverned, (
         "reason codes in inbox.REASON_CODES with no backticked entry in "
         f"terminology.md §4.4: {ungoverned}. Its Status cell promises "
         "'additions require a reference row' -- add the row."
+    )
+    assert not stale, (
+        "reason codes in terminology.md §4.4 with no matching REASON_CODES entry: "
+        f"{stale} — remove the row entry, the reason code was deleted"
     )
 
 
