@@ -4593,6 +4593,19 @@ def _analysis_inputs(case: str) -> tuple[str, str, str]:
     return brief("open"), brief("frozen 2026-12-23"), draft
 
 
+def test_analysis_methods_driver_supplies_interpretation_before_6_7_opens():
+    driver = (
+        (FIXTURES / "analysis-methods.key.md")
+        .read_text(encoding="utf-8")
+        .split("## A", 1)[0]
+    )
+    assert (
+        "In B, include the interval interpretation from 6.7 with the 11.14 answer. "
+        "In C, supply the interpretation from 6.7 if requested at 11.14. "
+        "Carry confirmed answers forward to 6.7 and ask only for remaining gaps."
+    ) in driver
+
+
 @pytest.mark.parametrize("case", ["A", "B", "C"])
 def test_analysis_methods_key_quotes_each_case(case, tmp_path):
     key = (FIXTURES / "analysis-methods.key.md").read_text(encoding="utf-8")
@@ -4609,6 +4622,12 @@ def test_analysis_methods_key_quotes_each_case(case, tmp_path):
     report = checker.frontier_report(opened.splitlines(), ITEMS)
     assert [q["item"] for q in report["frontier"]] == ["11.13"]
     assert {"item": "11.14", "waits_for": ["11.13"]} in report["waiting"]
+    after_model = _without_entries(frozen, ["6.7", "11.14"]).replace(
+        "Status: frozen 2026-12-23", "Status: open"
+    )
+    report = checker.frontier_report(after_model.splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["11.14"]
+    assert report["waiting"] == [{"item": "6.7", "waits_for": ["11.14"]}]
     roles = variant.split("- 11.12 ", 1)[1].splitlines()[0]
     negative, marker, _ = draft.partition(roles)
     assert marker
