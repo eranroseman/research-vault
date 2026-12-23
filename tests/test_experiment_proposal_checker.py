@@ -8114,6 +8114,39 @@ def test_off_form_does_not_truncate_canonical_name(name):
     assert checker.extracted_files(source, [name]) == [name]
 
 
+@pytest.mark.parametrize("tail", [", Design", ": Design", " (Design)", "."])
+def test_off_form_literal_and_in_filename(tail):
+    name = "notes.md and methods.md"
+    source = "extracted from " + name + tail
+    assert checker.extracted_files(source, []) == [name]
+    assert checker.extracted_files(source, ["notes.md"]) == [name]
+    assert checker.extracted_files(source, [name]) == [name]
+
+
+def test_off_form_partial_filename_contains_and(tmp_path):
+    source = "extracted from notes.md and methods.md, Design"
+    listed = valid_brief("open", "0.5.1", ("notes.md and methods.md",))
+    unlisted = valid_brief("open", "0.5.1", ("notes.md",))
+    assert _checked(tmp_path, _partly_sourced(source, listed)) == []
+    assert _checked(tmp_path, _partly_sourced(source, unlisted)) == [
+        (
+            "source-material",
+            "1.3",
+            "partial answer 1.3: Source quotes notes.md and methods.md, which no `Material:` line lists",
+        )
+    ]
+
+
+@pytest.mark.parametrize("conjunction", ["and", "and also"])
+def test_off_form_and_separates_explicit_file_sources(conjunction):
+    source = f"extracted from notes.md {conjunction} extracted from methods.md, Design"
+    assert checker.extracted_files(source, []) == ["notes.md", "methods.md"]
+    assert checker.extracted_files(source, ["notes.md", "methods.md"]) == [
+        "notes.md",
+        "methods.md",
+    ]
+
+
 @pytest.mark.parametrize("tail", [" (Design)", ": Design", "."])
 def test_off_form_listed_name_with_semicolon(tail):
     assert checker.extracted_files("extracted from a; b.md" + tail, ["a; b.md"]) == [

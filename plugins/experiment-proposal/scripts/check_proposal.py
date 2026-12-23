@@ -233,10 +233,15 @@ FILE_NAMED = re.compile(
     re.IGNORECASE | re.VERBOSE,
 )
 # Candidate name ends, including the start of off-form locations and a final
-# full stop. A shorter listed path cannot match inside a chain of extensions.
-FILE_BOUNDARY = re.compile(rf"[,;]|\s+and\b|{LOCATION_BOUNDARY}|$", re.IGNORECASE)
+# full stop. A shorter listed path cannot match inside a chain of extensions,
+# or before a literal `and` in a filename. An explicit next source can follow
+# a conjunction without a location.
+AND_EXTRACTION = r"\s+and\s+(?=(?:also\s+)?extracted from )"
+FILE_BOUNDARY = re.compile(
+    rf"[,;]|{AND_EXTRACTION}|{LOCATION_BOUNDARY}|$", re.IGNORECASE
+)
 FILE_LOCATION = re.compile(
-    rf"{FILE_EXTENSION}(?=,|{LOCATION_BOUNDARY}|\s+and\b)", re.IGNORECASE
+    rf"{FILE_EXTENSION}(?=,|{LOCATION_BOUNDARY}|{AND_EXTRACTION})", re.IGNORECASE
 )
 QUOTED_FILE = re.compile(rf'^[^"“]*{FILE_EXTENSION}(?=, ["“])', re.IGNORECASE)
 NEXT_EXTRACTION = re.compile(r"\bextracted from ", re.IGNORECASE)
