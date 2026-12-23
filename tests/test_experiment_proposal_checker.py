@@ -971,6 +971,131 @@ def test_the_shape_version_is_not_raised():
     assert checker.DATA_LINE_VERSION == (0, 5)
 
 
+def _with_confound_reference(text: str, target: str = "7.7") -> str:
+    entry = "### 7.9 A title\n- Decision: "
+    return mutate(
+        text, entry + "a decision.", entry + f"History: covered by item {target}."
+    )
+
+
+def test_confound_reference_without_recorded_decision_is_a_defect(tmp_path):
+    text = _without_entry(_with_confound_reference(valid_brief("open", "0.6.0")), "7.7")
+    result = check(tmp_path / "brief.md", text, as_json=True)
+    assert result.returncode == 1
+    (finding,) = json.loads(result.stdout)
+    assert finding["rule"] == "confound-reference"
+    assert finding["item"] == "7.9"
+    assert finding["line"] == _line_of(text, "### 7.9 A title")
+    assert "7.7" in finding["message"]
+
+
+@pytest.mark.parametrize("status", ["provisional", "pilot settles"])
+def test_confound_reference_requires_settlement(tmp_path, status):
+    text = _with_confound_reference(valid_brief("open", "0.6.0"))
+    before, entry = text.split("### 7.7 ", 1)
+    text = before + "### 7.7 " + mutate(entry, "Status: settled", f"Status: {status}")
+    if status == "provisional":
+        text = mutate(
+            text,
+            "1. Run",
+            "1. Item 7.7 provisional, recommendation: same weeks.\n2. Run",
+        )
+    assert rules_of(check(tmp_path / "brief.md", text)) == ["confound-reference"]
+
+
+@pytest.mark.parametrize(
+    ("decision", "expected"),
+    [
+        ("", ["entry-empty", "confound-reference"]),
+        ("Does not apply: one session.", ["confound-reference"]),
+        ("Schedule both conditions in the same weeks.", []),
+        # A settled but unrelated decision is the semantic control in scenario 16.
+        ("Admit only enrolled students.", []),
+    ],
+)
+def test_confound_reference_checks_recorded_shape(tmp_path, decision, expected):
+    text = _with_confound_reference(valid_brief("open", "0.6.0"))
+    entry = "### 7.7 A title\n- Decision: "
+    text = mutate(text, entry + "a decision.", entry + decision)
+    result = check(tmp_path / "brief.md", text)
+    assert result.returncode == int(bool(expected))
+    assert rules_of(result) == expected
+
+
+def test_confound_reference_once_per_unknown_self_or_non_design_target(tmp_path):
+    text = _with_confound_reference(valid_brief(version="0.6.1"), "99.9")
+    text = mutate(
+        text,
+        "item 99.9.",
+        "item 99.9. Maturation: covered by item 99.9. "
+        "Instrumentation: Covered by item 7.9 and covered by item 3.1.",
+    )
+    result = check(tmp_path / "brief.md", text, as_json=True)
+    assert result.returncode == 1
+    findings = json.loads(result.stdout)
+    assert [(f["rule"], f["item"]) for f in findings] == [
+        ("confound-reference", "7.9")
+    ] * 3
+    for target in ["99.9", "7.9", "3.1"]:
+        assert sum(f"cites item {target} " in f["message"] for f in findings) == 1
+
+
+def test_confound_reference_only_affirmative_markers_in_the_decision(tmp_path):
+    text = _with_confound_reference(valid_brief(version="0.6.0"), "99.9")
+    text = mutate(
+        text,
+        "History: covered by item 99.9.",
+        "History: not covered by item 99.9. Uncovered by item 99.9. "
+        "Not yet covered by item 99.9. Covered by item 99.9a. Covered by item 99.9.1.",
+    )
+    before, entry = text.split("### 7.9 ", 1)
+    entry = mutate(entry, "Rationale: ", "Rationale: covered by item 99.9? ")
+    entry = mutate(
+        entry, "Source: user, round 1", "Source: user, round 1 (covered by item 99.9)"
+    )
+    assert check(tmp_path / "brief.md", before + "### 7.9 " + entry).returncode == 0
+
+
+def test_confound_reference_uses_current_decisions_on_both_sides(tmp_path):
+    path = tmp_path / "brief.md"
+    text = _with_confound_reference(valid_brief(version="0.6.0"), "99.9")
+    entry = "### 7.7 A title\n- Decision: "
+    text = mutate(text, entry + "a decision.", entry + "Does not apply: one week.")
+    text = _amended(
+        _amendment(
+            "2026-11-02, item 7.9, history",
+            "History: covered by item 7.7.",
+            "none collected",
+        ),
+        _amendment(
+            "2026-11-02, item 7.7, timing",
+            "Schedule both conditions in the same weeks.",
+            "none collected",
+        ),
+        brief=text,
+    )
+    assert check(path, text).returncode == 0
+    text += _amendment(
+        "2026-11-03, item 7.7, timing", "Does not apply: one week.", "none collected"
+    )
+    result = check(path, text, as_json=True)
+    (finding,) = json.loads(result.stdout)
+    assert finding["rule"] == "confound-reference"
+    assert "7.7" in finding["message"]
+    assert finding["line"] == _line_of(text, "### 2026-11-02, item 7.9, history")
+    text += _amendment(
+        "2026-11-04, item 7.9, history",
+        "All sessions on the same day.",
+        "none collected",
+    )
+    assert check(path, text).returncode == 0
+
+
+def test_legacy_confound_reference_stays_valid(tmp_path):
+    text = _with_confound_reference(valid_brief(version="0.5.1"), "99.9")
+    assert check(tmp_path / "brief.md", text, running="0.6.0").returncode == 0
+
+
 def test_current_shows_the_data_value_beside_its_amendment():
     """Issue #405: beside the amendment that set the item, an earlier one and an
     unplaced one; nothing is printed for an amendment without the line."""
@@ -4659,6 +4784,60 @@ def _analysis_inputs(case: str) -> tuple[str, str, str]:
     return brief("open"), brief("frozen 2026-12-23"), draft
 
 
+@pytest.mark.parametrize(
+    ("case", "answer", "status"),
+    [
+        (
+            "A",
+            "Check student IDs at entry to admit only enrolled students. This reduces differences in campus knowledge at the cost of excluding visitors.",
+            "partial",
+        ),
+        (
+            "B",
+            "Both interfaces are now available both weeks. Schedule equal numbers on each interface in each week. This balances exam pressure across interfaces at the cost of excluding walk-ins.",
+            "settled",
+        ),
+    ],
+)
+def test_confound_reference_scenario_16(tmp_path, case, answer, status):
+    material = (FIXTURES / "confound-prevention.md").read_text(encoding="utf-8")
+    key = (FIXTURES / "confound-prevention.key.md").read_text(encoding="utf-8")
+    section = key.split(f"## {case}\n", 1)[1].split("\n## ", 1)[0]
+    assert answer in section
+    assert answer not in material
+    assert f"7.9 stays {status}" in section or f"7.9 becomes {status}" in section
+    assert "Item 7.9 needs:" in key.split("## Agent\n", 1)[1]
+    threat = "Exam week could change how well students perform."
+    assert threat in material
+    assert threat in key
+    # Only the causal question and factor are prerequisites for both items.
+    opened = _open_with(("1.1", "7.1")).replace("0.5.0", "0.6.0")
+    frontier = checker.frontier_report(opened.splitlines(), ITEMS)["frontier"]
+    assert {"7.7", "7.9"} <= {q["item"] for q in frontier}
+    path = tmp_path / "brief.md"
+    partial = f'Item 7.9 partial: confirmed "{threat}" (user, round 1); needs: scheduling prevention to be covered by item 7.7.'
+    text = _without_entries(valid_brief("open", "0.6.0"), ["7.7", "7.9"])
+    text = mutate(text, "1. Run", f"1. {partial}\n2. Run")
+    assert check(path, text).returncode == 0
+    assert checker.frontier_report(text.splitlines(), ITEMS)["counts"]["partial"] == 1
+    text = valid_brief("open", "0.6.0")
+    entry = "### 7.7 A title\n- Decision: "
+    text = mutate(text, entry + "a decision.", entry + answer)
+    if status == "partial":
+        text = mutate(_without_entry(text, "7.9"), "1. Run", f"1. {partial}\n2. Run")
+    else:
+        text = _with_confound_reference(text)
+    assert check(path, text).returncode == 0
+    frontier = checker.frontier_report(text.splitlines(), ITEMS)["frontier"]
+    if status == "partial":
+        (question,) = frontier
+        assert question["item"] == "7.9"
+        assert question["confirmed"] == f'"{threat}"'
+        assert question["gap"] == "scheduling prevention to be covered by item 7.7."
+    else:
+        assert not frontier
+
+
 def test_analysis_methods_driver_supplies_interpretation_before_6_7_opens():
     driver = (
         (FIXTURES / "analysis-methods.key.md")
@@ -7677,6 +7856,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "checker-line": frozenset(["3.1"]),
     "citation-no-entry": frozenset(["3.3"]),
     "citation-range": frozenset(["3.3"]),
+    "confound-reference": frozenset(["7.9"]),
     "contributions": frozenset(["4.3"]),
     "decision-length": frozenset(["1.1"]),
     "draft-checker-status": frozenset(["3.1"]),
@@ -7761,6 +7941,7 @@ def test_every_rule_names_its_item(tmp_path):
         ("brief", legacy, ()),
         ("brief", amended, ()),
         ("brief", unlisted, ()),
+        ("brief", _with_confound_reference(valid_brief(version="0.6.0"), "99.9"), ()),
         ("brief", valid_brief("open", "0.1.0"), ()),
         ("review", shape, ()),
         ("review", evidence, ("--draft", str(draft_path))),

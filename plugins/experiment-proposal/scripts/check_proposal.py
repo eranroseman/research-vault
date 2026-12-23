@@ -186,6 +186,7 @@ PILOT_SOURCE_VERSION = (0, 4, 2)
 DATA_LINE_VERSION = (0, 5)
 # The first version whose header lists the material read.
 MATERIAL_VERSION = (0, 5)
+CONFOUND_REFERENCE_VERSION = (0, 6)
 LOOKED_UP = re.compile(
     r"^- \S.*?: \S.* \((?!recalled,)\S.*, (\d{4}-\d{2}-\d{2})\)$", re.IGNORECASE
 )
@@ -254,6 +255,10 @@ NOT_A_FILE = re.compile(
 )
 ENTRY = re.compile(r"^### (\d{1,2}\.\d{1,2}) (.+)$")
 ITEM_ID = r"\d{1,2}\.\d{1,2}"
+CONFOUND_REFERENCE = re.compile(
+    rf"\b(?:(not|never|\w+n['\u2019]t)\s+(?:yet\s+)?)?covered\s+by\s+item\s+({ITEM_ID})\b(?!\.\d)",
+    re.IGNORECASE,
+)
 # In the older list form an ID counts only when it stands alone between commas:
 # `item 7.1, 8.3, <title>` names two items, `item 7.1, 8.3 GHz band` one.
 AMENDMENT = re.compile(
@@ -1208,6 +1213,38 @@ def amendment_defects(
             )
 
 
+def confound_reference_defects(
+    add: Adder, lines: Sequence[str], items: dict[str, Item]
+) -> None:
+    """Check recorded targets. Whether they prevent the threat needs judgment."""
+    current = {row["item"]: row for row in current_report(lines, items)["current"]}
+    confounds = current.get("7.9")
+    if not confounds:
+        return
+    targets = dict.fromkeys(
+        target
+        for negation, target in CONFOUND_REFERENCE.findall(confounds["decision"])
+        if not negation
+    )
+    for target in targets:
+        row = current.get(target)
+        if (
+            target == "7.9"
+            or target not in items
+            or items[target].scope != "design-tree"
+            or not row
+            or row["status"] not in ("settled", "amended")
+            or not row["decision"]
+            or re.match(r"Does not apply\b", row["decision"], re.IGNORECASE)
+        ):
+            add(
+                confounds["set_by"]["line"],
+                f"item 7.9 cites item {target} as a prevention, but it has no settled prevention decision; record the prevention in its owning item or keep 7.9 open",
+                "confound-reference",
+                "7.9",
+            )
+
+
 def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
     lines = path.read_text(encoding="utf-8").splitlines()
     defects: list[Defect] = []
@@ -1303,6 +1340,10 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
             )
     if "Amendments" in by_name:
         amendment_defects(add, lines, by_name["Amendments"], require_data=require_data)
+    if version is not None and not _older_than_shape(
+        version, CONFOUND_REFERENCE_VERSION
+    ):
+        confound_reference_defects(add, lines, items)
     return defects
 
 

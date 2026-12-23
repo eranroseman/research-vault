@@ -1406,6 +1406,40 @@ def test_the_three_parts_hold_for_designs_own_recommendations():
     )
 
 
+def test_confound_reference_is_confirmed_before_settlement():
+    assert "Apply step 3's confound check to extracted decisions too." in _design_step(
+        2
+    )
+    for rule in (
+        "Keep item 7.9 partial until every cited item actually records its prevention.",
+        "Accepting 7.9 leaves that item's decision to its own answer.",
+        "Quote the confirmed threat in the user's words.",
+        "Ask only for the missing prevention at its owner",
+        "cite the item without repeating the detail and settle 7.9 as soon as its other requirements are met.",
+        "name the conflict and ask before changing either entry. Hold the freeze until resolved.",
+    ):
+        assert rule in _design_step(3)
+    brief = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    assert "The checker cannot tell whether the decision prevents the threat." in brief
+
+
+def test_confound_preventions_are_rechecked_after_updates():
+    assert (
+        "Check each cited prevention after the round's answers have all been recorded, "
+        "also on resume and before freeze. A still-open target, or its answer that does "
+        "not contain the prevention, leaves the gap open."
+    ) in _design_step(3)
+    assert (
+        "Do not write a 7.9 entry that claims an unrecorded prevention."
+        in _design_branch("agent-run.md")
+    )
+    for workflow in (_design_branch("amend.md"), _review_step(3)):
+        assert (
+            "Check a 7.9 prevention reference against the target's current decision."
+            in workflow
+        )
+
+
 def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
     """Issue #350: in the runs at 4c54e052 nine of the eleven unmarked details sat in
     item 7.9's question, each a detail of item 7.2, 7.6 or 7.7."""

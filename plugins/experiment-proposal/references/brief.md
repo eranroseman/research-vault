@@ -56,6 +56,8 @@ An item that does not apply has an entry too, `settled` in an agent run as well.
 
 When item 6.9's questions do not fit in the Decision line, the Decision gives their number and labels and says that the Rationale lists them; the Rationale then holds every question in the user's words, each with its label and the data that answers it. Never shorten or leave out a question to fit.
 
+In item 7.9's Decision, write `History: covered by item 7.7` only when 7.7 records the agreed prevention. Until then preserve the threat as a partial answer and identify the missing prevention and its owner in the gap. From checklist 0.6.0, `confound-reference` checks each affirmative `covered by item <ID>` in 7.9's current decision. Each target must be another design-tree item with a nonempty, applicable, settled or amended decision. The last amendment naming either item supplies that item's decision. The checker cannot tell whether the decision prevents the threat. For example, restricting eligibility leaves exam-week scheduling unresolved.
+
 `Status:` is one of three words:
 
 - `settled`: the user decided. An accepted recommendation to revisit after the pilot stays settled with the condition under `Would change if`.
