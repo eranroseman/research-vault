@@ -2830,7 +2830,7 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     """Issue #409: a line that leaves a default out changes meaning with the
     defaults, as those written before 0.5.0 did."""
     assert (
-        'Write out every applied value, defaults included: `--sections "..."`, '
+        'The mechanics options are `--sections "..."`, '
         "`--words A-B` or `--words off`, `--abstract-words N`, or `--abstract-words off` "
         "when the section list has no Abstract and the template gives no limit, or the "
         "user says there is none, and `--review-section "
@@ -2838,7 +2838,7 @@ def test_review_writes_every_applied_value_on_the_checker_line():
         "template sets reference bounds." in _review_step(2)
     )
     assert "else the CHI-based defaults" in _review_step(2)
-    assert "values, read as `references/review.md` says," in _review_step(2)
+    assert "values reported by `review-options`" in _review_step(2)
     reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     header, carrying = reference.split("## Carrying an earlier review forward", 1)
     assert (
@@ -2859,6 +2859,40 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     assert _checker.checker_line_defect(example) is None
     for option in _checker.DRAFT_DEFAULTS:
         assert f"{option} " in example
+
+
+def test_review_uses_stored_options_as_data_before_running_mechanics():
+    inputs, mechanics, write = map(_review_step, (1, 2, 5))
+    for phrase in (
+        'run `check_proposal.py review-options "<the review\'s path>"`',
+        "before using any earlier `Checker:` values",
+        "stop in either mode and tell the user to update the plugin",
+        "An agent run skips mechanics",
+        "row 3.1 with `Draft checker not run: <reason>.`",
+        "ask for fresh confirmation",
+    ):
+        assert phrase in inputs
+    for phrase in (
+        'draft "<draft path>" --from-review "<the review\'s path>" --emit-checker',
+        "only explicitly confirmed changes",
+        "`--no-supervisor`",
+        "`--no-references`",
+        'draft "<draft path>" --emit-checker',
+        "literal arguments or individually shell-quoted tokens",
+    ):
+        assert phrase in mechanics
+    assert "copy the emitted `Checker:` line verbatim from stderr" in write
+    assert "Never insert a `Checker:` line into a command" in write
+    for document in ("references/review.md", "README.md"):
+        text = (PLUGIN / document).read_text(encoding="utf-8")
+        for token in (
+            "review-options",
+            "--from-review",
+            "--emit-checker",
+            "--no-supervisor",
+            "--no-references",
+        ):
+            assert token in text
 
 
 def test_review_applies_a_built_drafts_fixes_to_its_sources():

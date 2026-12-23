@@ -6,7 +6,6 @@ import ast
 import contextlib
 import importlib.util
 import io
-import itertools
 import json
 import os
 import re
@@ -9667,61 +9666,300 @@ def test_a_range_whose_low_end_is_above_its_high_end_is_malformed(tmp_path, opti
 )
 @pytest.mark.parametrize("option", ["--supervisor", "--review-section", "--sections"])
 def test_a_quoted_name_keeps_its_punctuation_in_the_checker_line(value, option):
-    """A shell reads each of these as one plain argument."""
+    """Each quoted or escaped value is one argument."""
     line = f"Checker: draft {option} {value} --words 3000-6000"
     assert checker.checker_line_defect(line) is None
 
 
-SHELL_LINES = [
-    ('--supervisor "$(touch x)"', "remove the `$`"),
-    ("--supervisor '$HOME'", "remove the `$`"),
-    ("--supervisor \\$HOME", "remove the `$`"),
-    ('--supervisor "`touch x`"', "remove the backtick"),
-    ("--supervisor '`touch x`'", "remove the backtick"),
-    ("--supervisor Example\ntouch x", "remove the line break"),
-    ('--supervisor "Example\ntouch x"', "remove the line break"),
-    ("--supervisor Example; touch x", "quote or remove the unquoted `;`"),
-    ("--supervisor R&D", "quote or remove the unquoted `&`"),
-    ("--supervisor Example&&touch x", "quote or remove the unquoted `&`"),
-    ("--supervisor Example|sh", "quote or remove the unquoted `|`"),
-    ("--supervisor Example <x", "quote or remove the unquoted `<`"),
-    ("--supervisor Example >x", "quote or remove the unquoted `>`"),
-    # zsh runs the code in a glob qualifier
-    ("--supervisor *(e:'touch x':)", "quote or remove the unquoted `(`"),
-    # the quote before it is closed, or is itself quoted or escaped
-    ('--supervisor "A";touch x""', "quote or remove the unquoted `;`"),
-    ("--supervisor 'A\\';touch x''", "quote or remove the unquoted `;`"),
-    ('--supervisor \\";touch x;\\"', "quote or remove the unquoted `;`"),
-    ('--supervisor "A\\\\";touch x""', "quote or remove the unquoted `;`"),
-    ("--supervisor '\"';touch x;'\"'", "quote or remove the unquoted `;`"),
-]
+def _review_with_options(line, version="0.5.1"):
+    marker = f"Checklist: experiment-proposal {version}\n"
+    return mutate(valid_review(version), marker, f"{marker}{line}\n")
 
 
-@pytest.mark.parametrize(("options", "remedy"), SHELL_LINES)
-def test_shell_syntax_in_the_checker_line_is_a_defect(options, remedy):
-    """The next pass puts the stored options in a shell command."""
-    why = checker.checker_line_defect(f"Checker: draft --words off {options}")
-    assert why == f"{remedy}: the next pass puts this line in a shell command"
+def _emitted_options(result):
+    (line,) = [
+        line for line in result.stderr.splitlines() if line.startswith("Checker:")
+    ]
+    return checker.parse_checker_options(line)
 
 
-def test_the_review_reports_shell_syntax_under_the_checker_line_rule(tmp_path):
+def test_checker_options_accept_literal_punctuation_and_round_trip(tmp_path):
     path = tmp_path / "review.md"
-    path.write_text(
-        mutate(
-            valid_review(),
-            "Checklist: experiment-proposal 0.2.0\n",
-            "Checklist: experiment-proposal 0.2.0\n"
-            'Checker: draft --words off --supervisor "$(touch x)"\n',
+    value = r"Cost ($) `placeholder` and 'quotes'; \[unit\] \* \_"
+    line = "Checker: " + shlex.join(
+        [
+            "draft",
+            "--words",
+            "off",
+            "--review-section",
+            value,
+            "--supervisor",
+            "R&D",
+        ]
+    )
+    path.write_text(_review_with_options(line), encoding="utf-8")
+    assert checker.checker_line_defect(line) is None
+    assert checker.parse_checker_options(line).review_section == value
+    assert run("review", str(path)).returncode == 0
+    report = run("--json", "review-options", str(path))
+    assert report.returncode == 0, report.stderr
+    assert report.stderr == ""
+    assert json.loads(report.stdout) == {
+        "options": {
+            "sections": ", ".join(checker.DEFAULT_SECTIONS),
+            "words": "off",
+            "review_section": value,
+            "supervisor": "R&D",
+            "references": None,
+            "abstract_words": "150",
+        }
+    }
+    text = run("review-options", str(path))
+    assert f"review_section: {value}\n" in text.stdout
+    assert "Checker: draft" not in text.stdout
+    draft = tmp_path / "draft.md"
+    draft.write_text(chi_draft(), encoding="utf-8")
+    carried = run("draft", str(draft), "--from-review", str(path), "--emit-checker")
+    assert _emitted_options(carried).review_section == value
+
+
+def test_carried_mechanics_use_literal_values_and_explicit_clears(tmp_path):
+    review = tmp_path / "review.md"
+    review.write_text(
+        _review_with_options(
+            'Checker: draft --words off --review-section "Cost ($)" --references 2-2 --supervisor "Dr. Example"'
         ),
         encoding="utf-8",
     )
-    result = run("review", str(path))
-    assert result.returncode == 1
-    assert (
-        "header: Checker line is not a draft option set: remove the `$`: the next "
-        "pass puts this line in a shell command [checker-line; item 3.1]"
-        in result.stdout
+    draft = tmp_path / "draft.md"
+    draft.write_text(
+        mutate(chi_draft(), "## Related Work", "## Cost ($)"), encoding="utf-8"
     )
+    direct = run(
+        "--json",
+        "draft",
+        str(draft),
+        "--words",
+        "off",
+        "--review-section",
+        "Cost ($)",
+        "--references",
+        "2-2",
+        "--supervisor",
+        "Dr. Example",
+    )
+    carried = run(
+        "--json", "draft", str(draft), "--from-review", str(review), "--emit-checker"
+    )
+    assert (carried.returncode, carried.stdout) == (direct.returncode, direct.stdout)
+    assert carried.returncode == 1
+    assert json.loads(carried.stdout)
+    args = _emitted_options(carried)
+    assert (args.review_section, args.supervisor, args.references) == (
+        "Cost ($)",
+        "Dr. Example",
+        "2-2",
+    )
+    changed = run(
+        "draft",
+        str(draft),
+        "--from-review",
+        str(review),
+        "--no-supervisor",
+        "--no-references",
+        "--review-section",
+        "Related Work",
+        "--emit-checker",
+    )
+    args = _emitted_options(changed)
+    assert args.supervisor is None
+    assert args.references is None
+    assert args.review_section == "Related Work"
+
+
+@pytest.mark.parametrize(
+    ("line", "diagnostic"),
+    [
+        ('Checker: draft --words "off', "unbalanced quotes"),
+        ("Checker: draft --words off --colour blue", "--colour"),
+        ("Checker: draft --words off --numbers", "--numbers"),
+        ("Checker: draft --words off --from-review review.md", "--from-review"),
+        ("Checker: draft --words off --emit-checker", "--emit-checker"),
+        ("Checker: draft --words off --no-supervisor", "--no-supervisor"),
+        ("Checker: draft --words off draft.md", "draft.md"),
+        ("Checker: draft --supervisor Example", "missing --words"),
+        ("Checker: draft --words off --supervisor ' '", "--supervisor needs a name"),
+        ("Checker: draft --words off\nChecker: draft --words off", "duplicate"),
+        ("Checker: draft --words off --references 5-3", "LOW-HIGH"),
+        ("Checker: draft --words off --abstract-words 0", "--abstract-words"),
+        (None, "update the plugin"),
+    ],
+)
+def test_bad_carried_options_stop_before_mechanics(
+    tmp_path, monkeypatch, capsys, line, diagnostic
+):
+    review = tmp_path / "review.md"
+    text = _review_with_options(line) if line else valid_review("0.50.0")
+    review.write_text(text, encoding="utf-8")
+    if line:
+        defects = checker.check_review(review, ITEMS)
+        assert any(
+            d.rule == "checker-line" and d.item == "3.1" and diagnostic in d.message
+            for d in defects
+        )
+    draft = tmp_path / "draft.md"
+    draft.write_text(chi_draft(), encoding="utf-8")
+    monkeypatch.setattr(
+        checker, "check_draft", lambda *a, **kw: pytest.fail("ran mechanics")
+    )
+    for argv in (
+        ["review-options", str(review)],
+        [
+            "draft",
+            str(draft),
+            "--from-review",
+            str(review),
+            "--words",
+            "off",
+            "--emit-checker",
+        ],
+    ):
+        assert checker.main(["--json", *argv]) == 2
+        captured = capsys.readouterr()
+        assert not captured.out
+        assert diagnostic in captured.err
+        assert str(review) in captured.err
+        assert not any(s.startswith("Checker:") for s in captured.err.splitlines())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        None,
+        "Checker: draft --words off",
+        valid_review().replace("Date:", "When:"),
+        valid_review().replace("0.2.0", "unknown"),
+    ],
+)
+def test_review_options_need_a_readable_review_header(tmp_path, text):
+    path = tmp_path / "review.md"
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    result = run("--json", "review-options", str(path))
+    assert result.returncode == 2
+    assert not result.stdout
+    assert str(path) in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_old_carried_defaults_match_the_course_and_missing_line_is_reported(tmp_path):
+    review = tmp_path / "review.md"
+    draft = tmp_path / "draft.md"
+    draft.write_text(valid_draft(), encoding="utf-8")
+    review.write_text(valid_review("0.2.0"), encoding="utf-8")
+    assert json.loads(run("--json", "review-options", str(review)).stdout) == {
+        "options": None
+    }
+    assert run("review-options", str(review)).stdout == "no carried Checker line\n"
+    plain = run("draft", str(draft))
+    none = run("draft", str(draft), "--from-review", str(review))
+    assert (none.returncode, none.stdout, none.stderr) == (
+        plain.returncode,
+        plain.stdout,
+        plain.stderr,
+    )
+    review.write_text(
+        _review_with_options("Checker: draft --words 2000-4000", "0.2.0"),
+        encoding="utf-8",
+    )
+    report = run("--json", "review-options", str(review))
+    assert json.loads(report.stdout) == {
+        "options": {
+            "sections": COURSE[1],
+            "words": "2000-4000",
+            "review_section": COURSE[-1],
+            "abstract_words": "off",
+            "supervisor": None,
+            "references": None,
+        }
+    }
+    direct = run(
+        "draft", str(draft), *COURSE[:4], *COURSE[-2:], "--abstract-words", "off"
+    )
+    carried = run("draft", str(draft), "--from-review", str(review))
+    assert (carried.returncode, carried.stdout, carried.stderr) == (
+        direct.returncode,
+        direct.stdout,
+        direct.stderr,
+    )
+
+
+def test_checker_line_round_trips_option_value_beginning_with_dash(tmp_path):
+    draft = tmp_path / "draft.md"
+    draft.write_text(chi_draft(), encoding="utf-8")
+    result = run("draft", str(draft), "--supervisor=-Example", "--emit-checker")
+    args = _emitted_options(result)
+    assert args.supervisor == "-Example"
+    assert (args.words, args.abstract_words, args.review_section) == (
+        "3000-6000",
+        "150",
+        "Related Work",
+    )
+    assert args.sections == ", ".join(checker.DEFAULT_SECTIONS)
+    assert args.references is None
+    clean = run("draft", str(draft), "--emit-checker")
+    assert clean.returncode == 0
+    assert _emitted_options(clean).supervisor is None
+
+
+@pytest.mark.parametrize("flag", ["--no-references", "--no-supervisor"])
+def test_checker_line_round_trips_option_clear_constraints(tmp_path, flag):
+    for extra in [(), ("--from-review", "unused", flag.replace("--no-", "--"), "1-2")]:
+        result = run("draft", str(tmp_path / "unused"), flag, *extra)
+        assert result.returncode == 2
+        assert flag in result.stderr
+        assert "cannot read" not in result.stderr
+
+
+@pytest.mark.parametrize("report", ["--numbers", "--placeholders", "--word-count"])
+@pytest.mark.parametrize(
+    "options",
+    [
+        ("--from-review", "unused"),
+        ("--emit-checker",),
+        ("--no-references",),
+        ("--no-supervisor",),
+    ],
+)
+def test_checker_line_round_trips_option_report_conflicts(
+    report, options, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        checker, "read_carried_options", lambda path: pytest.fail("read review")
+    )
+    with pytest.raises(SystemExit) as ex:
+        checker.main(["draft", "unused", report, *options])
+    assert ex.value.code == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert options[0] in captured.err
+
+
+@pytest.mark.parametrize("char", ["\r", "\n", "\x00"])
+def test_checker_options_accept_literal_values_only_on_a_single_line(char):
+    line = f"Checker: draft --words off --supervisor 'first{char}second'"
+    assert checker.checker_line_defect(line) is not None
+    with pytest.raises(ValueError, match="one line"):
+        checker.parse_checker_options(line)
+
+
+def test_checker_line_round_trips_option_rejects_multiline_emission(tmp_path):
+    result = _draft_run(
+        tmp_path, chi_draft(), "--emit-checker", "--supervisor", "first\nsecond"
+    )
+    assert result.returncode == 2
+    assert "Checker:" not in result.stderr
+    assert not result.stdout
 
 
 @pytest.mark.parametrize(
@@ -9741,33 +9979,6 @@ def test_a_long_checker_line_is_read_in_linear_time(tail):
     checker.checker_line_defect(f"Checker: draft --words off --supervisor x {tail}")
     checker.checker_line_defect(f"Checker: draft --words off --supervisor {tail} ;")
     assert time.perf_counter() - start < 3
-
-
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-def test_an_accepted_checker_line_is_plain_arguments_to_a_shell():
-    """Every short line the rule accepts reads the same in bash and in the checker."""
-    pieces = ["a", " ", "'", '"', "\\", ";", "&", "|", "<", "(", ")"]
-    values = [
-        "".join(parts)
-        for size in range(1, 5)
-        for parts in itertools.product(pieces, repeat=size)
-    ]
-    accepted = [
-        value
-        for value in values
-        if checker.checker_line_defect(
-            f"Checker: draft --words off --supervisor x{value}"
-        )
-        is None
-    ]
-    assert len(accepted) > 100
-    script = "".join(f"printf '%s\\n' x{value}\n" for value in accepted)
-    # a rejected-by-bash line would stop or join the ones after it
-    result = subprocess.run(
-        ["bash", "-c", script], capture_output=True, text=True, check=True
-    )
-    assert result.stderr == ""
-    assert result.stdout.splitlines() == [shlex.split(f"x{v}")[0] for v in accepted]
 
 
 def test_the_commands_of_review_work_on_a_study_folder_with_a_space(home, project):

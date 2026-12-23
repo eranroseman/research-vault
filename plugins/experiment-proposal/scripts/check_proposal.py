@@ -7,9 +7,11 @@ Usage:
     check_proposal.py [--json] brief proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md --current
     check_proposal.py [--json] review proposal/review.md [--draft proposal/draft.md]
+    check_proposal.py [--json] review-options proposal/review.md
     check_proposal.py [--json] draft proposal/draft.md [--sections "A, B, ..."]
         [--words 3000-6000|off] [--abstract-words 150|off] [--references LOW-HIGH]
-        [--review-section "<heading>"] [--supervisor "<name>"]
+        [--review-section "<heading>"] [--supervisor "<name>"] [--emit-checker]
+        [--from-review proposal/review.md [--no-supervisor] [--no-references]]
     check_proposal.py [--json] draft proposal/draft.md --numbers
         [--scope all|body|appendices|"<Section>, <Section>"]
     check_proposal.py [--json] draft proposal/draft.md --word-count
@@ -122,9 +124,14 @@ stderr line says so; outside those blocks, only when that text has a year or a
 --supervisor names the person the consent form must say supervises the study;
 without it the checker looks for no supervision sentence.
 
-The review header may carry a fifth line, Checker: draft <options>, the
-option set the pass ran, checked as such and refused when a shell would act on
-it, and a Sources: line naming the files
+review-options reads a review's optional Checker: draft <options> header as
+data and reports its effective values or no carried line. With --json it gives
+{"options": {...}} or {"options": null}. For draft mechanics, --from-review
+applies them before explicit changes. --no-supervisor and --no-references
+clear carried values. --emit-checker writes the applied line to stderr.
+These four flags cannot be combined with draft reports.
+
+The review header can also carry a Sources: line naming the files
 a built draft is made from, which is not checked; an optional ## Judged section
 follows Items; not confirmed is a result of the attested items only
 and counts under Fail.
@@ -293,11 +300,6 @@ OPEN_REF = re.compile(r"\bItems? (\d{1,2}\.\d{1,2})\b")
 COMMAND = "/experiment-proposal:"
 REVIEW_HEADER = ("Brief:", "Draft:", "Date:", "Checklist:")
 CHECKER_LINE = "Checker:"
-# What a shell acts on: the first set even between double quotes, the second only
-# outside quotes. zsh runs code from a parenthesis after a glob character.
-SHELL_ANYWHERE = re.compile(r"[`$\r\n]")
-SHELL_UNQUOTED = re.compile(r"[;&|<>()]")
-SHELL_QUOTED = re.compile(r"""\\.|'[^']*'|"(?:[^"\\]|\\.)*\"""")
 JUDGED = "Judged"
 ATTESTED_RESULT = "not confirmed"
 REVIEW_SECTIONS = (
@@ -733,7 +735,11 @@ def header_of(
     lines: Sequence[str], sections: Sequence[tuple[str, int, int]]
 ) -> list[str]:
     first = sections[0][1] if sections else len(lines) + 1
-    return [clean(line) for line in lines[: first - 1]]
+    # A Checker line has its own quoting. Markdown unescaping loses literal backslashes.
+    return [
+        line if line.startswith(CHECKER_LINE) else clean(line)
+        for line in lines[: first - 1]
+    ]
 
 
 def header_defects(add: Adder, header: Sequence[str]) -> re.Match[str] | None:
@@ -1556,51 +1562,105 @@ class _QuietParser(argparse.ArgumentParser):
         raise _OptionError(message)
 
 
-def shell_syntax(options: str) -> str | None:
-    """What to do about the first thing a shell would act on, or None. `options` has
-    balanced quotes, so every quoted part and escaped character is matched whole."""
-    if found := SHELL_ANYWHERE.search(options):
-        named = {"`": "backtick", "$": "`$`"}.get(found[0], "line break")
-        return f"remove the {named}"
-    if found := SHELL_UNQUOTED.search(SHELL_QUOTED.sub("", options)):
-        return f"quote or remove the unquoted `{found[0]}`"
-    return None
+def _require_single_line(line: str) -> None:
+    # Reject every boundary used by splitlines() when reading the review back.
+    if "\0" in line or line.splitlines() != [line]:
+        raise _OptionError("expected one line without line breaks or NUL")
+
+
+def parse_checker_options(line: str) -> argparse.Namespace:
+    """Read the six storable draft options as data, without filling in defaults."""
+    _require_single_line(line)
+    try:
+        tokens = shlex.split(line[len(CHECKER_LINE) :])
+    except ValueError as exc:
+        raise _OptionError(f"unbalanced quotes ({exc})") from exc
+    if not line.startswith(CHECKER_LINE) or not tokens or tokens[0] != "draft":
+        raise _OptionError("must begin `Checker: draft`")
+    parser = _QuietParser(add_help=False, allow_abbrev=False)
+    add_draft_options(parser)
+    args, extra = parser.parse_known_args(tokens[1:])
+    if extra:
+        raise _OptionError(f"unknown option(s): {' '.join(extra)}")
+    if args.words is None:
+        raise _OptionError("missing --words")
+    draft_limits(args, stored=True)
+    return args
 
 
 def checker_line_defect(line: str) -> str | None:
     """Why a `Checker:` header line is not a `draft` option set, or None."""
     try:
-        tokens = shlex.split(line[len(CHECKER_LINE) :])
-    except ValueError as exc:
-        return f"unbalanced quotes ({exc})"
-    if remedy := shell_syntax(line[len(CHECKER_LINE) :]):
-        return f"{remedy}: the next pass puts this line in a shell command"
-    if not tokens or tokens[0] != "draft":
-        return "must begin `Checker: draft`"
-    parser = _QuietParser(add_help=False, allow_abbrev=False)
-    add_draft_options(parser)
-    try:
-        args, extra = parser.parse_known_args(tokens[1:])
-    except _OptionError as exc:
-        return str(exc)
-    if extra:
-        return f"unknown option(s): {' '.join(extra)}"
-    if args.words is None:
-        return "missing --words"
-    try:
-        parse_words(args.words)
-        if args.references is not None:
-            parse_range(args.references)
-    except ValueError:
-        return "--words takes LOW-HIGH or off, and --references takes LOW-HIGH"
-    try:
-        if args.abstract_words is not None:
-            parse_abstract_words(args.abstract_words)
+        parse_checker_options(line)
     except ValueError as exc:
         return str(exc)
-    if args.supervisor is not None and not args.supervisor.strip():
-        return "--supervisor needs a name"
     return None
+
+
+def _checker_line(header: Sequence[str]) -> str | None:
+    lines = [line for line in header if line.startswith(CHECKER_LINE)]
+    if len(lines) > 1:
+        raise _OptionError("duplicate Checker lines")
+    return lines[0] if lines else None
+
+
+def read_carried_options(path: Path) -> argparse.Namespace | None:
+    """Read the header alone. An absent Checker line carries no defaults."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    header = header_of(lines, sections_of(lines))
+    version = _checklist_version(header)
+    if version is None or any(
+        not any(line.startswith(prefix) for line in header) for prefix in REVIEW_HEADER
+    ):
+        raise _OptionError("unrecognized review header")
+    running = running_version()
+    if _older_than_shape(running, tuple(map(int, version.split(".")))):
+        raise _OptionError(
+            f"review checklist {version} is newer than {running}: "
+            "update the plugin and keep the `Checklist:` line"
+        )
+    line = _checker_line(header)
+    if line is None:
+        return None
+    options = parse_checker_options(line)
+    if _older_than_shape(version, (0, 5, 0)):
+        if options.sections is None:
+            options.sections = (
+                "Introduction, Literature review, Research questions or Hypotheses, "
+                "Participants, Materials, Procedure, Design, Appendix"
+            )
+        if options.review_section is None:
+            options.review_section = "Literature review"
+        if options.abstract_words is None:
+            options.abstract_words = "off"
+    apply_draft_defaults(options)
+    return options
+
+
+def print_review_options(options: argparse.Namespace | None, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps({"options": vars(options) if options else None}, indent=2))
+    elif options is None:
+        print("no carried Checker line")
+    else:
+        for name, value in vars(options).items():
+            print(f"{name}: {value if value is not None else '(unset)'}")
+
+
+def format_checker_line(args: argparse.Namespace) -> str:
+    """Serialize just the applied mechanics options, including literal leading dashes."""
+    tokens = ["draft"]
+    for option in DRAFT_OPTIONS:
+        value = getattr(args, _option_name(option))
+        if value is None:
+            continue
+        if value.startswith("-"):
+            tokens.append(f"{option}={value}")
+        else:
+            tokens.extend((option, value))
+    line = f"{CHECKER_LINE} {shlex.join(tokens)}"
+    _require_single_line(line)
+    return line
 
 
 def _sentence_placeholder(quote: str, paragraphs: list[str]) -> str | None:
@@ -1769,8 +1829,12 @@ def check_review(
     for prefix in REVIEW_HEADER:
         if not any(line.startswith(prefix) for line in header):
             add(1, f"header: no `{prefix}` line", "header-line")
-    for line in header:
-        if line.startswith(CHECKER_LINE) and (why := checker_line_defect(line)):
+    try:
+        line = _checker_line(header)
+    except _OptionError as exc:
+        add(1, f"header: {exc}", "checker-line", "3.1")
+    else:
+        if line is not None and (why := checker_line_defect(line)):
             add(
                 1,
                 f"header: Checker line is not a draft option set: {why}",
@@ -3553,6 +3617,38 @@ def parse_abstract_words(text: str) -> int | None:
     return int(text)
 
 
+def _blank_supervisor(args: argparse.Namespace) -> bool:
+    return args.supervisor is not None and not args.supervisor.strip()
+
+
+def draft_limits(
+    args: argparse.Namespace, *, stored: bool = False
+) -> tuple[tuple[int, int] | None, tuple[int, int] | None, int | None]:
+    """Validate mechanics values for both a stored option set and a direct run."""
+    try:
+        words = parse_words(args.words)
+        references = None if args.references is None else parse_range(args.references)
+    except ValueError as exc:
+        raise _OptionError(
+            "--words takes LOW-HIGH or off, and --references takes LOW-HIGH"
+            if stored
+            else "--words and --references take two integers as LOW-HIGH, for example "
+            "3000-6000, and --words also takes off"
+        ) from exc
+    abstract = (
+        None
+        if args.abstract_words is None
+        else parse_abstract_words(args.abstract_words)
+    )
+    if _blank_supervisor(args):
+        raise _OptionError("--supervisor needs a name")
+    return words, references, abstract
+
+
+def _option_name(option: str) -> str:
+    return option.removeprefix("--").replace("-", "_")
+
+
 def section_names(text: str) -> tuple[str, ...]:
     return tuple(name.strip() for name in text.split(",") if name.strip())
 
@@ -3569,7 +3665,7 @@ def warn_ignored_draft_options(args: argparse.Namespace) -> None:
     ignored = [
         option
         for option in DRAFT_OPTIONS
-        if getattr(args, option.removeprefix("--").replace("-", "_")) is not None
+        if getattr(args, _option_name(option)) is not None
     ]
     if ignored:
         print(
@@ -3578,12 +3674,12 @@ def warn_ignored_draft_options(args: argparse.Namespace) -> None:
         )
 
 
-def apply_draft_defaults(args: argparse.Namespace) -> None:
-    """Fill in each option not given and name it on stderr. The abstract's limit
+def apply_draft_defaults(args: argparse.Namespace) -> list[str]:
+    """Fill in each option not given and return the defaults to announce. The abstract's limit
     is a default only for a section list that names Abstract, else `off`."""
     applied = []
     for option, value in DRAFT_DEFAULTS.items():
-        name = option.removeprefix("--").replace("-", "_")
+        name = _option_name(option)
         if getattr(args, name) is not None:
             continue
         if option == "--abstract-words" and not any(
@@ -3593,8 +3689,7 @@ def apply_draft_defaults(args: argparse.Namespace) -> None:
         else:
             setattr(args, name, value)
             applied.append(f"{option} {value}")
-    if applied:
-        print(f"defaults applied: {'; '.join(applied)}", file=sys.stderr)
+    return applied
 
 
 def discard(line: int, message: str, rule: str, item: str | None = None) -> None:
@@ -4061,6 +4156,65 @@ def utf8_output() -> None:
             reconfigure(encoding="utf-8", errors=stream.errors)
 
 
+def _check_draft_flags(
+    parser: argparse.ArgumentParser, args: argparse.Namespace
+) -> None:
+    if args.placeholder_list is not None and not args.placeholders:
+        parser.error("--placeholder-list needs --placeholders")
+    if args.scope is not None and not args.numbers:
+        parser.error("--scope needs --numbers")
+    if _blank_supervisor(args):
+        parser.error("--supervisor needs a name; leave it out without a supervisor")
+    report = args.numbers or args.placeholders or args.word_count
+    if report and (
+        args.from_review
+        or args.emit_checker
+        or args.no_supervisor
+        or args.no_references
+    ):
+        parser.error(
+            "--from-review, --emit-checker, --no-supervisor and --no-references cannot be used with draft reports"
+        )
+    for name in ("supervisor", "references"):
+        if getattr(args, f"no_{name}"):
+            if args.from_review is None:
+                parser.error(f"--no-{name} needs --from-review")
+            if getattr(args, name) is not None:
+                parser.error(f"--no-{name} conflicts with --{name}")
+
+
+def _carry_into_draft(args: argparse.Namespace, options: argparse.Namespace) -> None:
+    for name, value in vars(options).items():
+        if getattr(args, name) is None and not getattr(args, f"no_{name}", False):
+            setattr(args, name, value)
+
+
+def _run_draft_mechanics(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, path: Path, content: str
+) -> list[Defect]:
+    applied = apply_draft_defaults(args)
+    if applied:
+        print(f"defaults applied: {'; '.join(applied)}", file=sys.stderr)
+    try:
+        words, references, abstract_words = draft_limits(args)
+        emitted = format_checker_line(args) if args.emit_checker else None
+    except ValueError as error:
+        parser.error(str(error))
+    defects = check_draft(
+        path,
+        section_names(args.sections),
+        words,
+        references,
+        args.supervisor,
+        args.review_section,
+        abstract_words,
+        content=content,
+    )
+    if emitted is not None:
+        print(emitted, file=sys.stderr)
+    return defects
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # The script runs standalone on whatever python3 the user has, below the repo floor.
     if sys.version_info < (3, 11):  # noqa: UP036
@@ -4089,6 +4243,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="report each item's current decision and where it was set; judges nothing",
     )
+    commands.add_parser("review-options").add_argument("path", type=Path)
     review = commands.add_parser("review")
     review.add_argument("path")
     review.add_argument(
@@ -4097,6 +4252,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     draft = commands.add_parser("draft")
     draft.add_argument("path")
     add_draft_options(draft)
+    draft.add_argument(
+        "--from-review",
+        type=Path,
+        help="apply the review's stored draft options before explicit changes",
+    )
+    draft.add_argument(
+        "--emit-checker",
+        action="store_true",
+        help="write the applied Checker line to stderr",
+    )
+    draft.add_argument(
+        "--no-supervisor", action="store_true", help="clear a carried supervisor"
+    )
+    draft.add_argument(
+        "--no-references", action="store_true", help="clear carried reference bounds"
+    )
     reports = draft.add_mutually_exclusive_group()
     reports.add_argument(
         "--numbers",
@@ -4132,20 +4303,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         help=f"the citation style for citation-check, for defend (default: {DEFAULT_STYLE})",
     )
     args = parser.parse_args(argv)
-    if (
-        args.command == "draft"
-        and args.placeholder_list is not None
-        and not args.placeholders
+    if args.command == "draft":
+        _check_draft_flags(parser, args)
+    if args.command == "review-options" or (
+        args.command == "draft" and args.from_review
     ):
-        parser.error("--placeholder-list needs --placeholders")
-    if args.command == "draft" and args.scope is not None and not args.numbers:
-        parser.error("--scope needs --numbers")
-    if (
-        args.command == "draft"
-        and args.supervisor is not None
-        and not args.supervisor.strip()
-    ):
-        parser.error("--supervisor needs a name; leave it out without a supervisor")
+        source = args.path if args.command == "review-options" else args.from_review
+        try:
+            options = read_carried_options(source)
+        except (OSError, ValueError) as error:
+            print(f"{source}: cannot read review options: {error}", file=sys.stderr)
+            return 2
+        if args.command == "review-options":
+            print_review_options(options, args.json)
+            return 0
+        if options is not None:
+            _carry_into_draft(args, options)
     if args.command == "locate":
         if args.new and args.path is None:
             parser.error("--new needs a path")
@@ -4253,31 +4426,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(text)
         return 0
     else:
-        apply_draft_defaults(args)
-        try:
-            words = parse_words(args.words)
-            references = (
-                None if args.references is None else parse_range(args.references)
-            )
-        except ValueError:
-            parser.error(
-                "--words and --references take two integers as LOW-HIGH, for example "
-                "3000-6000, and --words also takes off"
-            )
-        try:
-            abstract_words = parse_abstract_words(args.abstract_words)
-        except ValueError as error:
-            parser.error(str(error))
-        defects = check_draft(
-            path,
-            section_names(args.sections),
-            words,
-            references,
-            args.supervisor,
-            args.review_section,
-            abstract_words,
-            content=content,
-        )
+        defects = _run_draft_mechanics(parser, args, path, content)
     if args.json:
         print(json.dumps([asdict(d) for d in defects], indent=2))
     else:
