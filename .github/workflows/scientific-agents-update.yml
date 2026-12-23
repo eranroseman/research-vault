@@ -17,7 +17,7 @@ jobs:
     permissions:
       contents: write
       actions: write
-      issues: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -52,7 +52,7 @@ jobs:
             echo 'changed=true' >> "$GITHUB_OUTPUT"
             echo "upstream_sha=$upstream_sha" >> "$GITHUB_OUTPUT"
           fi
-      - name: Prepare a checked update for maintainer review
+      - name: Open a checked update for maintainer review
         if: steps.refresh.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,14 +63,14 @@ jobs:
           manifest=.claude-plugin/plugin.json
           branch="automation/scientific-agents-$UPSTREAM_SHA"
           title="Refresh scientific-agents to $UPSTREAM_SHA"
-          # An existing or closed maintenance issue is already a disposition.
-          issue=$(gh issue list --state all --search "\"$title\" in:title" --json title,number | jq -r --arg title "$title" '.[] | select(.title == $title) | .number')
-          if [[ -n "$issue" ]]; then
-            echo "Update already has maintenance issue #$issue."
+          # An open, merged or closed pull request is already a disposition.
+          pr=$(gh pr list --state all --head "$branch" --json number --jq '.[0].number')
+          if [[ -n "$pr" ]]; then
+            echo "Update already has pull request #$pr."
             exit 0
           fi
           gh auth setup-git
-          # A prior run may have pushed the branch and failed before opening an issue.
+          # A prior run may have pushed the branch and failed before opening a pull request.
           # Reuse its exact bundle; a conflicting branch is left for human review.
           remote=$(git ls-remote --heads origin "refs/heads/$branch")
           if [[ -n "$remote" ]]; then
@@ -99,9 +99,9 @@ jobs:
             printf '%s\n\n%s\n\n%s\n\n' \
               "Monthly catalog refresh from [K-Dense scientific-agents](https://github.com/K-Dense-AI/scientific-agents/tree/$UPSTREAM_SHA)." \
               "[Review the update branch](https://github.com/$GITHUB_REPOSITORY/compare/main...$branch) (commit $commit)." \
-              'Review the catalog, canonical profiles, license, provenance and plugin version. Land the branch after its required quality check passes.'
+              'Review the catalog, canonical profiles, license, provenance and plugin version, then merge this pull request after its required quality check passes.'
             printf '%s\n' 'Refresh summary:' '```'
             head -c 50000 "$RUNNER_TEMP/scientific-agents-refresh.txt"
             printf '\n%s\n' '```'
           } > "$body"
-          gh issue create --title "$title" --label needs-triage --body-file "$body"
+          gh pr create --base main --head "$branch" --title "$title" --body-file "$body"

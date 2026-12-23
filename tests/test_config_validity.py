@@ -49,6 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # `system/bibliography.json` is capture-written, outside every repo formatter.
 JSON_MANIFESTS = [
     "hooks/hooks.json",
+    ".claude/settings.json",
     ".claude-plugin/plugin.json",
     ".claude-plugin/marketplace.json",
     ".github/okf-pin.json",
@@ -98,6 +99,21 @@ def test_toml_parses(relative):
     assert path.is_file(), f"{relative} is missing"
     with path.open("rb") as handle:
         tomllib.load(handle)
+
+
+def test_agents_md_is_the_trigger_for_the_worktree_and_pull_request_flow():
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    for needle in (
+        "EnterWorktree",
+        "claude --worktree",
+        "gh pr create --fill",
+        "gh pr merge --auto --merge",
+        "ExitWorktree",
+        "--git-common-dir",
+    ):
+        assert needle in text, needle
+    assert "pathspec" not in text
+    assert "land" + ".py" not in text
 
 
 def test_pyproject_pins_the_tools_the_seam_runs():
@@ -1090,3 +1106,29 @@ def test_okf_conformance_doc_is_the_mechanism_and_the_register():
         assert anchor not in section_3, anchor
     assert "OKF §5.1 footnote attribution" in section_3  # a vocabulary row stays
     assert "the declined anchor decides" in section_3
+
+
+def test_quality_checks_branch_commit_messages_for_closing_keywords():
+    job = _workflow("quality.yml")["jobs"]["quality"]
+    checkout = next(
+        s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout")
+    )
+    assert checkout["with"]["fetch-depth"] == 0
+    assert any(
+        s.get("run") == "python scripts/closing_keywords.py" for s in job["steps"]
+    )
+
+
+def test_the_vendor_refresh_opens_a_pull_request_for_review_and_never_merges_it():
+    job = _workflow("scientific-agents-update.yml")["jobs"]["update"]
+    assert job["permissions"] == {
+        "contents": "write",
+        "actions": "write",
+        "pull-requests": "write",
+    }
+    script = "\n".join(step.get("run", "") for step in job["steps"])
+    assert "gh pr create" in script
+    assert "gh issue create" not in script
+    assert "gh pr merge" not in script
+    # A GITHUB_TOKEN push triggers no run.
+    assert "gh workflow run quality.yml" in script

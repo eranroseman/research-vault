@@ -293,6 +293,12 @@ tmp_path_retention_policy = "failed"
 #   docs                      test_config_validity reads docs/agents/terminology.md
 #                             (a file entry needs its parent to exist, so the
 #                             directory)
+#   .claude                   test_primary_checkout_guard and test_config_validity
+#                             read settings.json; a file entry needs its parent
+#                             to exist. In the primary checkout this directory
+#                             would also copy every .claude/worktrees/ worktree,
+#                             so the gate runs in a worktree or CI, where the
+#                             directory holds only the tracked settings file.
 #   .claude-plugin            test_skeleton, test_config_validity manifests
 #   .pre-commit-config.yaml   test_config_validity's pyproject-fmt/mdformat pins
 #   CONTEXT.md, README.md     test_templates
@@ -301,6 +307,7 @@ tmp_path_retention_policy = "failed"
 #   .github                   test_config_validity's OKF-pin test reads
 #                             .github/okf-pin.json and .github/workflows/quality.yml
 #   ATTRIBUTION.md            the same test reads it for the one-writer assertion
+#   AGENTS.md                 test_config_validity checks the worktree and PR flow
 #   plugins                   test_experiment_proposal_plugin reads the plugin tree
 # pytest_add_cli_args: no .pytest_cache under mutants/ (the tree is hashed and
 # swept by the gate; a cache dir is noise there). -n is never added: mutation
@@ -313,6 +320,7 @@ also_copy = [
   "skills",
   "scripts",
   "docs",
+  ".claude",
   ".claude-plugin",
   ".pre-commit-config.yaml",
   "CONTEXT.md",
@@ -320,6 +328,7 @@ also_copy = [
   ".gitignore",
   ".github",
   "ATTRIBUTION.md",
+  "AGENTS.md",
   "plugins",
 ]
 pytest_add_cli_args = [ "-p", "no:cacheprovider" ]

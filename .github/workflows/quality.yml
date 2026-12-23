@@ -27,8 +27,8 @@ permissions:
 jobs:
   quality:
     # The required status check (the ruleset on main names this context):
-    # plugin interpreter smoke checks, then scripts/local_check.py. A landing
-    # (scripts/land.py) waits for this job and never for the mutation gate below.
+    # plugin interpreter smoke checks, then scripts/local_check.py. An auto-merging
+    # pull request waits for this job and never for the mutation gate below.
     # GitHub reports a skipped job as Success even where the check is required,
     # so the duplicate skipped on an internal pull request takes another name:
     # it must not satisfy the ruleset while the push run is red.
@@ -40,6 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0  # closing-keywords reads the branch history
           persist-credentials: false  # nothing after checkout fetches or pushes
       - uses: actions/setup-python@v7
         with:
@@ -120,6 +121,9 @@ jobs:
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c
           tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
           sudo install -m 0755 "$RUNNER_TEMP/actionlint" /usr/local/bin/actionlint
+      # GitHub has no switch for commit-message closing, so quality checks it.
+      - name: Commit messages carry no closing keyword
+        run: python scripts/closing_keywords.py
       # The gate itself is defined once, in the script a contributor runs:
       # form and lint, the binary hooks, actionlint, the offline suite with
       # branch coverage, the CRAP ceiling and the duplicate gate.
