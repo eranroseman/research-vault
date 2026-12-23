@@ -2,7 +2,10 @@
 with the checklist and with the checker (issue #410). No model runs here."""
 
 import importlib.util
+import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -307,3 +310,153 @@ def test_the_owed_runs_of_the_split_name_the_landed_commit():
     assert row.split("|")[3].strip() == (
         "The landed 0.5.1 commit, named in #403's closeout"
     )
+
+
+@pytest.mark.parametrize(
+    "name", ["proposal-with-defects.key.md", "from-scratch-partial.md"]
+)
+def test_final_current_decision_eval_uses_the_report(name):
+    key = (EVALS / "fixtures" / name).read_text(encoding="utf-8")
+    assert "brief --current" in key
+    assert "current decision" in key
+
+
+def test_scenario_5_restores_eligibility_in_a_later_amendment():
+    brief = (EVALS / "fixtures/proposal-with-defects.brief.md").read_text(
+        encoding="utf-8"
+    )
+    lines = brief.splitlines()
+    report = checker.current_report(lines, ITEMS)
+    assert not report["unplaced"]
+    (row,) = [r for r in report["current"] if r["item"] == "8.3"]
+    assert row["set_by"]["date"] == "2026-10-12"
+    assert row["data"] == "none collected"
+    (previous,) = row["earlier"]
+    assert previous["date"] == "2026-10-11"
+    assert previous["data"] == "none collected"
+    eligibility = (
+        "right-handed, 18 to 22, screened by form; no selection on pointing speed."
+    )
+    assert row["decision"] == eligibility
+    earlier = lines[previous["line"] - 1 : row["set_by"]["line"] - 1]
+    assert "- New decision: " + eligibility.replace("18 to 22", "19 to 23") in earlier
+    assert "- Replaces: the 8.3 entry under Decisions" in earlier
+    assert (
+        "- Replaces: the 2026-10-11 amendment to 8.3"
+        in lines[row["set_by"]["line"] - 1 :]
+    )
+
+
+def test_study_handoff_key_names_both_studies_and_mechanics_value(tmp_path):
+    key = (EVALS / "fixtures/study-handoff.key.md").read_text(encoding="utf-8")
+    selected = "studies/cost ($)"
+    other = "studies/other"
+    for phrase in (
+        "Scenario 19",
+        "brief --current",
+        f"{other}/design-brief.md",
+        *(
+            f"/experiment-proposal:{mode} '{selected}/design-brief.md'"
+            for mode in ("design", "lit-search agent", "review agent")
+        ),
+    ):
+        assert phrase in key
+    (setup,) = re.findall(r"```bash\n(.*?)```", key, re.DOTALL)
+    subprocess.run(
+        ["bash", "-ec", setup],
+        cwd=ROOT,
+        env={**os.environ, "scratch": str(tmp_path)},
+        check=True,
+    )
+
+    def run(project, *argv, status=0):
+        result = subprocess.run(
+            argv, cwd=tmp_path / project, capture_output=True, text=True, check=False
+        )
+        assert result.returncode == status, result
+        return result
+
+    cli = (sys.executable, CHECKER)
+    for project in ("design", "review"):
+        run(project, *cli, "locate", status=3)
+        for study in (selected, other):
+            brief = f"{study}/design-brief.md"
+            run(project, *cli, "brief", brief)
+        assert (
+            f"judged: '{selected}/notes/lit-search-judged.txt'"
+            in run(
+                project, *cli, "locate", "--shell", f"{selected}/design-brief.md"
+            ).stdout
+        )
+
+    current = run(
+        "review", *cli, "brief", "--current", f"{selected}/design-brief.md"
+    ).stdout
+    controls = "right-handed, 18 to 22; same display, software, pointer settings, room, script."
+    amendments = (tmp_path / "review" / selected / "design-brief.md").read_text()
+    assert amendments.count("## Amendments") == 1
+    assert re.findall(
+        r"^- New decision: (.*Pointer acceleration.*)$", amendments, re.MULTILINE
+    ) == [
+        f"{controls} Pointer acceleration {setting} on both devices."
+        for setting in ("disabled", "enabled")
+    ]
+    assert f"7.7: {controls} Pointer acceleration enabled on both devices." in current
+    assert "8.3: right-handed, 18 to 22" in current
+    for item, latest, earlier in (
+        ("7.7", "2026-10-14", "2026-10-12"),
+        ("8.3", "2026-10-12", "2026-10-11"),
+    ):
+        source, history = current.split(f"\n{item}: ", 1)[1].splitlines()[1:3]
+        assert f"set by the amendment of {latest}" in source
+        assert f"earlier: {earlier}" in history
+    review = f"{selected}/review.md"
+    draft = f"{selected}/draft.md"
+    run("review", *cli, "review", review)
+    options = json.loads(
+        run("review", *cli, "--json", "review-options", review).stdout
+    )["options"]
+    assert options["review_section"] == "Cost ($)"
+    assert options["sections"].split(", ")[1] == "Cost ($)"
+    assert options["words"] == "off"
+    draft_text = (tmp_path / "review" / draft).read_text()
+    assert "## Cost ($)\n" in draft_text
+    assert "both with pointer acceleration disabled" in draft_text
+    assert "displayed command and the command stored in Open items" in key
+    assert "Replay the stored command" in key
+    assert "pointer acceleration disabled" in key.split("**Agent review**")[1]
+    mechanics = run(
+        "review",
+        *cli,
+        "draft",
+        draft,
+        "--from-review",
+        review,
+        "--emit-checker",
+        status=1,
+    )
+    assert "Checker: draft" in mechanics.stderr
+    assert "the Cost ($) cites 14" in mechanics.stderr
+    assert "the length check is off" in mechanics.stderr
+
+    ledger = "notes/lit-search-judged.txt"
+    sentinel = tmp_path / "design" / other / ledger
+    before = sentinel.read_bytes()
+    driver = tmp_path / "litsearch-fixture"
+    exclude = ["--exclude", f"{selected}/{ledger}"]
+    result = run("design", driver, "search", "target selection", "--judge", *exclude)
+    round_id = result.stderr.split("pending round: ")[1].splitlines()[0]
+    run(
+        "design",
+        driver,
+        "record-round",
+        "--round",
+        round_id,
+        '[["kept","supports H1"]]',
+        *exclude,
+    )
+    assert (
+        "10.99999/rv-handoff | kept | supports H1"
+        in (tmp_path / "design" / selected / ledger).read_text()
+    )
+    assert sentinel.read_bytes() == before

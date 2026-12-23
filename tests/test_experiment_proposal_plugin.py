@@ -188,6 +188,10 @@ def test_lit_search_codex_prompt_names_the_wrapper():
     )
     assert "litsearch.py" in meta["interface"]["default_prompt"]
     assert "lit-search-judged.txt" in meta["interface"]["default_prompt"]
+    assert (
+        "both lookups and every litsearch.py call in the original working directory"
+        in meta["interface"]["default_prompt"]
+    )
 
 
 def test_ethics_board_codex_prompt_names_the_file_it_writes():
@@ -207,7 +211,9 @@ def test_each_codex_prompt_runs_locate_and_names_no_fixed_folder(skill_dir):
         (skill_dir / "agents" / "openai.yaml").read_text(encoding="utf-8")
     )
     prompt = meta["interface"]["default_prompt"]
-    assert "check_proposal.py locate" in prompt
+    assert "check_proposal.py locate --shell" in prompt
+    assert "check_proposal.py --json locate" in prompt
+    assert "without extra quotes" in prompt
     assert "proposal/" not in prompt
 
 
@@ -312,8 +318,8 @@ def test_the_subagent_is_renamed_with_a_marked_local_edit():
 ETHICS_BOARD = PLUGIN / "skills" / "the-ethics-board" / "SKILL.md"
 ETHICS_BODY_EDIT = (
     # Issue #406: the study's folder, found by the lookup the other skills use.
-    "Write this document to `ethics-review.md` in the study's folder: the `ethics-review:` line `check_proposal.py locate` prints, `proposal/ethics-review.md` when there is no brief.",
-    'Run it as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate` (on a host that leaves the variable unexpanded, `../../scripts/check_proposal.py` relative to this file), followed by the brief\'s path when one is named.',
+    "Write this document to `ethics-review.md` in the study's folder: the raw `ethics-review` path `check_proposal.py --json locate` prints, `proposal/ethics-review.md` when there is no brief.",
+    "Run `python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py\" locate --shell` (on a host that leaves the variable unexpanded, `../../scripts/check_proposal.py` relative to this file) and the JSON lookup with the same selection. Append a named brief to both as literal argv or POSIX single-quote it, replacing each apostrophe with `'\\''`. Prefix a relative path starting with `-` with `./` first. Copy shell tokens without adding quotes. Use only the raw path for writing. Stop on lookup errors.",
     "With several briefs and none named, list them and ask; an agent run, one whose first argument is `agent` or whose invoking message says no human will answer, lists them and stops.",
     "If a named brief does not exist, stop with the script's sentence.",
     "When an input is missing and the first argument is `agent` or the invoking message says no human will answer, name it and proceed with the study as described.",
@@ -352,7 +358,7 @@ def test_the_ethics_board_carries_exactly_four_marked_edits():
         "[no answer supplied]",
         "a sentence under Required Inputs that adds, for a participant who takes part on more than one day, what participants are told about how their safety is monitored",
         "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f",
-        "a paragraph under What This Skill Produces that writes the review to ethics-review.md in the study's folder, found by check_proposal.py locate,",
+        "a paragraph under What This Skill Produces that writes the review to ethics-review.md in the study's folder, found by check_proposal.py --json locate with shell tokens from locate --shell,",
         "model invocation disabled",
         HEADER_CLOSE,
     ):
@@ -474,7 +480,8 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         assert (
             "a paragraph under What This Skill Produces that writes the review to "
             "`ethics-review.md` in the study's folder, found by "
-            "`check_proposal.py locate`, and lets an agent run proceed" in credit
+            "`check_proposal.py --json locate` with shell tokens from `locate --shell`, and lets an agent run proceed"
+            in credit
         )
 
 
@@ -483,8 +490,8 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 # the constant in the same commit. Print them with:
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
-    "agents/hci-researcher.md": "a9569b99e78ca37aa28aff1da201523f4724df248e9d55a3029b4975b44d3cbd",
-    "skills/the-ethics-board/SKILL.md": "9df132332ce30ce51cb458db85137e5d915f1dff20a471da0e9eda43d8f7737e",
+    "agents/hci-researcher.md": "bc5cd498749e22e72d8e12f3c4e5ea1d531b757b2d081f09dbbc738ce3649691",
+    "skills/the-ethics-board/SKILL.md": "aaa2f2cf6f98021344b27e898fcfa01366375472d3827f8600b3219a24cd37c0",
     "skills/lit-search/scripts/arxiv.py": "fc7671aff193c6e390f425874f9d938af9fcdc9f6c3ebfb99901354a3853e7fe",
     "skills/lit-search/scripts/common.py": "1aca34ed3c5e8aa0de3b2ccdd1a44303ccfe50b4f7b3b6a00f4fd01f7202c5b9",
     "skills/lit-search/scripts/crossref.py": "873cb036ec66201eb0bc4bc5f2e696536d4bbf79ed467c349f42ceb9e0b61aa2",
@@ -804,6 +811,8 @@ def test_every_dependency_resolves_and_the_graph_is_acyclic():
     frontier empty with items still missing. Issue #404: an item that every
     version has does not wait on one that a later version introduced."""
     items = _checklist_items()
+    assert items["2.4"]["depends"] == ["2.3", "8.5"]
+    assert items["2.5"]["depends"] == ["2.4"]
     for item_id, item in items.items():
         for dep in item["depends"]:
             assert dep in items, f"{item_id} depends on {dep}, which does not exist"
@@ -1271,6 +1280,17 @@ def _design_step(n: int) -> str:
     return step.split("\n\n", 1)[0]
 
 
+def test_design_lit_search_open_items_name_the_selected_brief():
+    """Issue #432: every new literature command selects a study and names the gap."""
+    for step in (3, 6):
+        assert "lit-search <brief token> <need token>" in _design_step(step)
+    brief_reference = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    assert (
+        "/experiment-proposal:lit-search <brief token> <need token>" in brief_reference
+    )
+    assert "agent <brief token> <need token>" in _skill_text("lit-search")
+
+
 def test_designs_two_branches_are_their_own_files():
     """Issue #403: a run reads a branch only when it reaches it, and a missed pointer
     cannot make an agent run wait."""
@@ -1404,6 +1424,40 @@ def test_the_three_parts_hold_for_designs_own_recommendations():
     )
 
 
+def test_confound_reference_is_confirmed_before_settlement():
+    assert "Apply step 3's confound check to extracted decisions too." in _design_step(
+        2
+    )
+    for rule in (
+        "Keep item 7.9 partial until every cited item actually records its prevention.",
+        "Accepting 7.9 leaves that item's decision to its own answer.",
+        "Quote the confirmed threat in the user's words.",
+        "Ask only for the missing prevention at its owner",
+        "cite the item without repeating the detail and settle 7.9 as soon as its other requirements are met.",
+        "name the conflict and ask before changing either entry. Hold the freeze until resolved.",
+    ):
+        assert rule in _design_step(3)
+    brief = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    assert "The checker cannot tell whether the decision prevents the threat." in brief
+
+
+def test_confound_preventions_are_rechecked_after_updates():
+    assert (
+        "Check each cited prevention after the round's answers have all been recorded, "
+        "also on resume and before freeze. A still-open target, or its answer that does "
+        "not contain the prevention, leaves the gap open."
+    ) in _design_step(3)
+    assert (
+        "Do not write a 7.9 entry that claims an unrecorded prevention."
+        in _design_branch("agent-run.md")
+    )
+    for workflow in (_design_branch("amend.md"), _review_step(3)):
+        assert (
+            "Check a 7.9 prevention reference against the target's current decision."
+            in workflow
+        )
+
+
 def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
     """Issue #350: in the runs at 4c54e052 nine of the eleven unmarked details sat in
     item 7.9's question, each a detail of item 7.2, 7.6 or 7.7."""
@@ -1490,7 +1544,7 @@ def test_designs_unpinned_rules_are_pinned():
             (
                 "Run `git rev-parse --show-toplevel` in the project: the brief freezes by commit, so without a repository say so now and work toward an open brief.",
                 "Read the checklist whole.",
-                "Default a new draft to the printed `draft:` path unless the user names another.",
+                "Default a new draft to the raw `draft` path unless the user names another.",
                 "For a frozen brief go to step 8.",
                 "Resume an open brief with its path, statuses and Open items intact.",
                 "Otherwise resume at step 3.",
@@ -1522,7 +1576,7 @@ def test_designs_unpinned_rules_are_pinned():
                 "If a recommendation needs a fact you could not verify or has no compatible option, ask for the missing input alone.",
                 "Record a lookup only after seeing its source.",
                 "Mark recall unverified and keep it outside the offered choices.",
-                "Add literature gaps to Open items as lit-search commands.",
+                "Add literature gaps to Open items as `/experiment-proposal:lit-search <brief token> <need token>` commands.",
                 "Quote any words they add.",
                 '"I don\'t know" never means acceptance.',
                 "If the pilot will decide, record `pilot settles` and what it measures.",
@@ -1550,7 +1604,7 @@ def test_designs_unpinned_rules_are_pinned():
             _design_step(6),
             (
                 "Write the brief in the shape `references/brief.md` gives: the three header lines and the `Material:` lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
-                '`/experiment-proposal:lit-search` for each gap or hypothesis prediction (a direction, or a "no worse" or "equivalent" claim) that needs a source',
+                '`/experiment-proposal:lit-search <brief token> <need token>` for each gap or hypothesis prediction (a direction, or a "no worse" or "equivalent" claim) that needs a source',
                 "`/experiment-proposal:the-ethics-board` once items 1.2, 1.3 and 12.3, and item 1.4 when it applies, can be told as a consent story",
                 "Run the checker and fix every line it reports.",
                 "Done when the checker exits 0",
@@ -1568,7 +1622,7 @@ def test_designs_unpinned_rules_are_pinned():
         (
             _design_branch("amend.md"),
             (
-                "On a frozen brief, treat every entry as settled and ask only what the user wants to change",
+                "Use the report's current decision and status for each requested item, and ask only what the user wants to change",
                 "A new draft path named at review time is `review`'s to note; the brief stays unchanged.",
                 # Final review: 0.2.0 introduced the shape the checker reads.
                 "A brief frozen before 0.2.0 is checked on its header and amendments only; a later one is checked in full, against the items its version had.",
@@ -1653,7 +1707,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "If 1.1 has no entry, follow step 2" in numbered[1]
     assert "an agent run prints the handoff and stops before rounds" in numbered[1]
     for phrase in (
-        'check_proposal.py frontier "<the brief\'s path>"',
+        "check_proposal.py frontier <brief token>",
         "`Unchanged by this answer:`",
         "Ask only:",
         "states a usable part",
@@ -1715,6 +1769,8 @@ def test_the_subagent_runs_nothing():
     assert "# local edit (experiment-proposal): tools restricted" in raw
     # the text before "Not for unprompted use." is ours; the upstream text follows
     routing = raw.split("Not for unprompted use.", 1)[0]
+    assert "model or test" in routing
+    assert "reason for the count" in routing
     assert "random-effects" not in routing
     assert "effect-size" not in routing
     assert "counterbalancing" in routing
@@ -1779,9 +1835,9 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "only with the user's values" in text
     assert "wait for the answers before writing review.md" in text
     assert "each time you print the hand-off" in text
-    assert 'check_proposal.py draft "<draft path>"' in text
-    assert 'review "<the review\'s path>" --draft' in text
-    assert '--supervisor "<name>"' in text
+    assert "check_proposal.py draft <draft token>" in text
+    assert "review <review token> --draft" in text
+    assert "--supervisor=<name token>" in text
     for note in (
         "sections to item 3.2",
         "words to item 13.5",
@@ -1794,7 +1850,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
         "the numbers report to step 4",
     ):
         assert note in text, f"review does not map {note}"
-    assert 'check_proposal.py handoff defend "<draft path>"' in text
+    assert "check_proposal.py handoff defend <draft token>" in text
     assert "research-grill" not in text
     for phrase in (
         "Ask about items 5.2, 11.17, 13.1 and 13.4 in one batch",
@@ -1872,19 +1928,22 @@ ANALYSIS_ITEMS = {
         ),
     ),
     "11.13": (
-        ("6.5", "7.3", "11.12"),
+        ("6.1", "6.5", "7.3", "11.12"),
         (
-            "Model or test: each hypothesis has a model or test that fits the design and "
-            "its outcome's measurement scale; for repeated measures a mixed-effects model "
-            "is the suggested default, and no package, model family or inference method is "
+            "Model or test: each hypothesis and each research question about an "
+            "effect has an analysis method that fits the design and its outcome's "
+            "measurement scale; for repeated measures a mixed-effects model is the "
+            "suggested default, and no package, model family or inference method is "
             "required."
         ),
     ),
     "11.14": (
         ("11.13",),
         (
-            "Inference: the plan states tests with a significance level and a "
-            "multiplicity policy, or estimation with how the intervals are read."
+            "Inference: the plan states its inference method and how its result is "
+            "read: for significance testing, its significance level and multiplicity "
+            "policy; for estimation, how the intervals are read; or for another "
+            "method, its stated result and interpretation criteria."
         ),
     ),
     "11.15": (
@@ -1934,10 +1993,11 @@ def test_the_analysis_items_are_the_briefs_six_and_three():
         assert item["scope"] == scope
         kind = "attested" if item_id == "11.17" else "draft-checked"
         assert item["kind"] == kind
-    # the live 6.6 is unchanged, and no retired number comes back
     assert items["6.6"]["text"] == (
-        "Each hypothesis's possible outcomes, including a non-significant one, are "
-        "listed, and each is interpretable."
+        "Each hypothesis's possible outcomes appropriate to the stated analysis "
+        "are listed, and each is interpretable: include a non-significant result "
+        "when testing for statistical significance, or inconclusive and "
+        "practically small estimates when appropriate to estimation."
     )
     assert not {f"11.{n}" for n in range(1, 12)} & set(items)
     assert not {"8.6", "8.7"} & set(items)
@@ -1982,6 +2042,22 @@ def test_item_6_9_lists_the_questions_that_are_not_about_an_effect():
         "- Item 6.9 is an addition for a question that is not about an effect; items "
         "6.1, 6.4 and 13.7 ask what they ask of the questions about one.\n"
         in deviations.split("\n## ", 1)[0]
+    )
+
+
+def test_item_7_1_distinguishes_real_world_alternatives_from_a_chosen_range():
+    """Issue #423."""
+    item = _checklist_items()["7.1"]
+    assert item["depends"] == ["1.1"]
+    assert (item["kind"], item["scope"]) == ("draft-checked", "design-tree")
+    assert item["text"] == (
+        "Each independent variable has an operational definition, named levels "
+        "and a within- or between-subjects label with a reason specific to this "
+        "experiment. When the levels are existing real-world alternatives, "
+        "their relevance to the study justifies the comparison. When a range "
+        "or levels are chosen by the researcher, the literature or the pilot "
+        "justifies a contrast wide enough to show an effect and realistic enough "
+        "to matter in practice."
     )
 
 
@@ -2398,7 +2474,10 @@ def test_a_draft_silent_on_an_item_that_does_not_apply_is_no_departure():
     """Issue #419: the draft needs no sentence saying that an item does not apply."""
     assert (
         "flag each departure, where the draft differs or is silent, with the ID and "
-        "both texts. An entry that reads `Does not apply: <why>` is a departure only "
+        "both texts." in _review_step(4)
+    )
+    assert (
+        "A decision that reads `Does not apply: <why>` is a departure only "
         "when the draft shows that the item applies." in _review_step(4)
     )
 
@@ -2407,7 +2486,7 @@ def test_review_passes_a_draft_silent_on_an_item_the_brief_does_not_say_applies(
     """Wave 7 review of issues #419 to #421: a sound draft need not say that no model
     is used, and an item no entry covers shows the author the open point."""
     step_3 = _review_step(3)
-    rule = "For an item that opens `Applies when`, a draft that says nothing either way does not fail when the brief's current entry reads `Does not apply` or the brief has no entry for the item. Quote the passage where the condition would show: the questions for item 6.9, how the measures are recorded for item 7.10, what participants see or how the measures are recorded for item 7.11, and the session for items 1.4, 8.10, 10.6 and 11.19. When the draft is silent and the brief has no entry for the item, or a `provisional` one, the row also says after the location what the draft leaves open, such as `the draft does not say whether a model is used`. When the draft shows that the condition holds, judge the item as any other."
+    rule = "For an item that opens `Applies when`, a draft that says nothing either way does not fail when the report's current decision reads `Does not apply` or the report has no row for the item, provided no unplaced block could affect that decision. Quote the passage where the condition would show: the questions for item 6.9, how the measures are recorded for item 7.10, what participants see or how the measures are recorded for item 7.11, and the session for items 1.4, 8.10, 10.6 and 11.19. When the draft is silent and the report has no row for the item, or a `provisional` one, the row also says after the location what the draft leaves open, such as `the draft does not say whether a model is used`. When the draft shows that the condition holds, judge the item as any other."
     assert "naming what the author must supply. " + rule in step_3
     review = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     rows = review.split("\n## Rows\n", 1)[1].split("\n## ", 1)[0]
@@ -2424,8 +2503,7 @@ def test_review_passes_a_draft_silent_on_an_item_the_brief_does_not_say_applies(
 def test_an_amendment_that_makes_an_item_apply_asks_what_it_needs():
     """Wave 7 review of issues #419 to #421."""
     assert (
-        "(an agent run does not wait; see Agent run). "
-        "One exception: when the change shows that an item whose current entry reads `Does not apply` now applies, name every such item and ask what it needs. For a second day that is items 1.4, 8.10, 10.6 and 11.19, and item 2.2's lengths. Give each its whole decision in an amendment. If the user can't answer yet, say that `review` will report the item. The reverse too: when the change shows that an item whose current entry says it applies no longer does, name every such item and, with the user's OK, give it the decision `Does not apply: <why>` in an amendment; one amendment may name them all. An item the brief has no entry for, because it was frozen under an earlier version, is not asked about; say that `review` checks the draft for it."
+        "Check for applicability changes too. When the change shows that an item whose reported current decision reads `Does not apply` now applies, name every such item and ask what it needs. For a second day that is items 1.4, 8.10, 10.6 and 11.19, and item 2.2's lengths. Give each its whole decision in an amendment. If the user can't answer yet, say that `review` will report the item. The reverse too: when the change shows that an item whose reported current decision says it applies no longer does, name every such item and, with the user's OK, give it the decision `Does not apply: <why>` in an amendment; one amendment may name them all. An item with no report row or unplaced decision affecting it, because the brief was frozen under an earlier version, is not asked about; say that `review` checks the draft for it."
         in _design_branch("amend.md")
     )
 
@@ -2535,12 +2613,23 @@ def test_item_8_5_accepts_any_one_named_reason():
     )
 
 
-def test_item_2_1_decides_the_model_or_test():
-    """Issue #404: the clause came off with step 11 and returns with it."""
-    text = _checklist_items()["2.1"]["text"]
-    assert text.endswith(
-        "the session phases, and the model or test for each hypothesis."
+def test_effect_questions_require_a_method_decision():
+    assert _checklist_items()["2.1"]["text"] == (
+        "Every Method value is decided or marked as one the pilot will settle: "
+        "each independent variable with its levels and its within- or "
+        "between-subjects label, each dependent variable with its unit, the "
+        "number of participants, the materials, the session phases, and the "
+        "analysis method for each hypothesis and each research question about an "
+        "effect."
     )
+    assert (
+        "For item 11.13, ask how each hypothesis and each research question "
+        "about an effect is answered, including a study with no hypotheses."
+    ) in _design_step(3)
+    assert (
+        "A research question without a hypothesis still needs its analysis "
+        "under items 2.1 and 11.13."
+    ) in _review_step(3)
 
 
 def test_no_item_requires_a_package_or_one_inference_method():
@@ -2761,15 +2850,15 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     """Issue #409: a line that leaves a default out changes meaning with the
     defaults, as those written before 0.5.0 did."""
     assert (
-        'Write out every applied value, defaults included: `--sections "..."`, '
-        "`--words A-B` or `--words off`, `--abstract-words N`, or `--abstract-words off` "
+        "The mechanics options are `--sections=<section list token>`, "
+        "`--words=A-B` or `--words=off`, `--abstract-words=N`, or `--abstract-words=off` "
         "when the section list has no Abstract and the template gives no limit, or the "
-        "user says there is none, and `--review-section "
-        '"<the literature review\'s heading>"`, with `--references A-B` only when the '
+        "user says there is none, and `--review-section="
+        "<review heading token>`, with `--references=A-B` only when the "
         "template sets reference bounds." in _review_step(2)
     )
     assert "else the CHI-based defaults" in _review_step(2)
-    assert "values, read as `references/review.md` says," in _review_step(2)
+    assert "values reported by `review-options`" in _review_step(2)
     reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     header, carrying = reference.split("## Carrying an earlier review forward", 1)
     assert (
@@ -2790,6 +2879,42 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     assert _checker.checker_line_defect(example) is None
     for option in _checker.DRAFT_DEFAULTS:
         assert f"{option} " in example
+
+
+def test_review_uses_stored_options_as_data_before_running_mechanics():
+    inputs, mechanics, write = map(_review_step, (1, 2, 5))
+    for phrase in (
+        "run `check_proposal.py review-options <review token>`",
+        "before using any earlier `Checker:` values",
+        "stop in either mode and tell the user to update the plugin",
+        "An agent run skips mechanics",
+        "row 3.1 with `Draft checker not run: <reason>.`",
+        "ask for fresh confirmation",
+    ):
+        assert phrase in inputs
+    for phrase in (
+        "draft <draft token> --from-review <review token> --emit-checker",
+        "only explicitly confirmed changes",
+        "`--no-supervisor`",
+        "`--no-references`",
+        "draft <draft token> --emit-checker",
+        "literal arguments or individually shell-quoted tokens",
+        "Attach each option value with `=` so even a leading dash stays part of the value, as in `--review-section='-Overview'`.",
+    ):
+        assert phrase in mechanics
+    assert "--placeholder-list=<heading token>" in _skill_text("review")
+    assert "copy the emitted `Checker:` line verbatim from stderr" in write
+    assert "Never insert a `Checker:` line into a command" in write
+    for document in ("references/review.md", "README.md"):
+        text = (PLUGIN / document).read_text(encoding="utf-8")
+        for token in (
+            "review-options",
+            "--from-review",
+            "--emit-checker",
+            "--no-supervisor",
+            "--no-references",
+        ):
+            assert token in text
 
 
 def test_review_applies_a_built_drafts_fixes_to_its_sources():
@@ -2954,7 +3079,7 @@ def test_the_result_words_and_counts_agree_between_the_review_shape_and_the_chec
     for command in (
         *_checker.DEFENDS,
         _checker.UPDATE,
-        'handoff defend "<draft path>"',
+        "handoff defend <draft token>",
     ):
         assert command in reference
     assert "`not confirmed`" in reference
@@ -2981,10 +3106,11 @@ def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
     step_7 = text.split("\n7. **", 1)[1]
     for sentence in (
         (
-            'the lines `check_proposal.py handoff defend "<draft path>" --style '
-            '"<the citation style confirmed at item 3.1>"` prints, as printed, run each '
+            "the lines `check_proposal.py handoff defend <draft token> --style="
+            "<citation style token>` prints, as printed, run each "
             "time you print the hand-off"
         ),
+        "use the style confirmed at item 3.1 as a literal argument",
         "without a confirmed style, omit `--style` and the script names the default",
         (
             "it reads which research-wayfinder and citation-check are installed; never "
@@ -2993,7 +3119,7 @@ def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
     ):
         assert sentence in step_7, sentence
     files = text.split("## Files", 1)[1].split("\n## ", 1)[0]
-    assert '`handoff defend "<draft path>" --style "<citation style>"`' in files
+    assert "`handoff defend <draft token> --style=<citation style token>`" in files
 
 
 def test_review_offers_the_style_the_hand_off_defaults_to():
@@ -3009,8 +3135,8 @@ def test_the_review_reference_and_the_readme_describe_the_citation_check_line():
     section = reference.split("\n## Hand-off\n", 1)[1]
     for sentence in (
         (
-            'the lines `check_proposal.py handoff defend "<draft path>" --style '
-            '"<citation style>"` prints, then the seed list'
+            "the lines `check_proposal.py handoff defend <draft token> --style="
+            "<citation style token>` prints, then the seed list"
         ),
         (
             "When the citation-check skill is installed, one more line follows the "
@@ -3159,7 +3285,10 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
     README describe."""
     text = _skill_text("lit-search")
     script = text.split("## The script", 1)[1].split("\n## ", 1)[0]
-    assert 'scripts/litsearch.py" seed-bib library.bib\n' in script
+    assert (
+        'scripts/litsearch.py" seed-bib library.bib --exclude <judged token>\n'
+        in script
+    )
     assert (
         "`seed-bib` reads a `.bib` file without a network call and adds a line per "
         "DOI and per title to the judged file, `<DOI or title> | library | already "
@@ -3176,7 +3305,7 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
         ),
         (
             "Then, when the user or the arguments name a `.bib` file, run "
-            '`seed-bib "<file.bib>"` and relay its stderr; never read the `.bib` '
+            "`seed-bib <bib token> --exclude <judged token>` and relay its stderr; never read the `.bib` "
             "yourself."
         ),
         "Done when the file exists and every named `.bib` is seeded.",
@@ -3227,7 +3356,11 @@ def test_the_brief_shape_shows_an_amendment_that_names_several_items():
         ),
         (
             "New decision states the item's whole decision, not only the part that changed. "
-            'For an item with no entry, write "Replaces: none; the brief has no entry for it".'
+            "In `Replaces:`, name the source record in the current decision report. "
+            "If an amendment sets the decision, name that amendment even when the item "
+            "has no original Decisions entry. Only if the report has no current row for "
+            "the item and no unplaced block could affect it, write "
+            '"Replaces: none; the brief has no entry for it".'
         ),
         (
             "Its New decision applies to all of them, so it states the whole decision "
@@ -3323,12 +3456,58 @@ def test_the_readme_describes_the_data_line():
         assert sentence in text, sentence
 
 
+def test_review_and_amend_read_the_current_decision_report():
+    """Issue #432: both workflows use the checker's index and the actual brief evidence."""
+    inputs, items, comparison = map(_review_step, (1, 3, 4))
+    amend = _design_branch("amend.md")
+    for section in (inputs, amend):
+        assert "brief <brief token> --current" in section
+        assert "Unplaced entries and amendments" in section
+        assert "No current decisions." in section
+        assert "On exit 2, stop with the diagnostic." in section
+    assert inputs.index("Read the whole brief") < inputs.index(
+        "brief <brief token> --current"
+    )
+    assert inputs.index("brief <brief token> --current") < inputs.index(
+        "Read the whole draft"
+    )
+    assert "If the brief's `Status:` line does not read `frozen YYYY-MM-DD`" in inputs
+    assert "line numbers" in inputs
+    assert "decision uncertainty" in inputs
+    assert "the report's current decision" in items
+    assert "latest amendment naming its item wins" not in comparison
+    assert "the report's current decision" in comparison
+    assert "read the cited record in the brief" in comparison
+    assert "quote the actual brief and draft passages" in comparison
+    assert "earlier amendments" in comparison
+    assert amend.index("brief <brief token> --current") < amend.index(
+        "ask only what the user wants to change"
+    )
+    assert "the report's current decision and status" in amend
+    assert "read the reasons from the brief" in amend
+    assert "earlier amendments" in amend
+    assert "ask the user to resolve its meaning before appending" in amend
+    assert (
+        "In each new amendment's `Replaces:` line name the record that currently "
+        "sets the decision, or say that the brief has no entry for it if the report "
+        "has no row and no unplaced block affects it." in amend
+    )
+    assert "Never rewrite the old record or its Data line." in amend
+    for document in ("references/brief.md", "README.md"):
+        text = (PLUGIN / document).read_text(encoding="utf-8")
+        assert "brief <brief token> --current" in text
+        assert "`review`" in text
+        assert "`design`" in text
+        assert "No current decisions." in text
+        assert "Unplaced entries and amendments" in text
+
+
 def test_the_readme_names_the_report_of_current_decisions():
     """Issue #413."""
     text = (PLUGIN / "README.md").read_text(encoding="utf-8")
     for sentence in (
         (
-            'The `[--json] brief "<path>" --current` report prints each item\'s current '
+            "The `[--json] brief <brief token> --current` report prints each item's current "
             "decision in checklist order with where it was set: the entry, or the "
             "date, title and line of the last amendment that names it, then any "
             "earlier ones."
@@ -3445,12 +3624,24 @@ def test_design_moves_a_resumed_brief_to_the_running_version():
     sentences = (
         "On resume, if an open brief's `Checklist:` line names a later version than the "
         "running one, leave it, stop in either mode and tell the user to update the "
-        "plugin. Otherwise set the line to the running version, so the rounds also ask "
-        "the items added since."
+        "plugin."
     )
     assert sentences in step
     assert step.index("Resume an open brief with its path") < step.index(sentences)
-    assert step.index(sentences) < step.index("Otherwise resume at step 3.")
+    checks = [
+        "For a frozen brief go to step 8.",
+        sentences,
+        "In either mode, before changing `Checklist:` or writing anything, run `check_proposal.py brief <brief token> --current`.",
+        "For settled 7.9, check that each cited prevention is actually recorded in another applicable item's settled decision.",
+        "If any prevention is missing, leave the whole brief unchanged until resolved.",
+        "An agent run names the threat, the owning item and the exact prevention decision needed, then stops without waiting or inventing an answer.",
+        "Interactively, ask for the missing decision at its owner and get approval before changing either entry or migrating the brief.",
+        "Then set the line to the running version, so the rounds also ask the items added since.",
+        "Add the files read on a later resume",
+        "Otherwise resume at step 3.",
+    ]
+    positions = [step.index(check) for check in checks]
+    assert positions == sorted(positions)
 
 
 def test_a_carried_review_moves_to_the_running_version():
@@ -3580,7 +3771,16 @@ SEVERAL_BRIEFS = (
 def test_each_skill_takes_its_files_from_locate(name):
     """Issue #406: the lookup has one copy, in the checker."""
     text = _skill_text(name)
-    assert 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate`' in text
+    assert (
+        'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate --shell`'
+        in text
+    )
+    assert "check_proposal.py --json locate" in text
+    assert "for file tools, headers and display" in text
+    assert "without adding quotes" in text
+    assert "literal argv or POSIX single-quote" in text
+    assert r"replacing each apostrophe with `'\''`" in text
+    assert "Prefix a relative path starting with `-` with `./` first." in text
     assert "../../scripts/check_proposal.py" in text
     assert SEVERAL_BRIEFS in text
     # no skill tells the model how the brief is found
@@ -3615,9 +3815,8 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
     start = _design_step(1)
     sentences = (
         (
-            'Run `check_proposal.py locate`, followed by `"<path>" --new` when the '
-            "arguments or the message name the brief, and take the paths from the "
-            "printed lines."
+            "Run `check_proposal.py locate --shell` and `check_proposal.py --json locate`. "
+            "Append `<named brief token> --new` to both when the arguments or the message name the brief."
         ),
         "If it does not exist, a new brief starts there.",
         SEVERAL_BRIEFS,
@@ -3626,10 +3825,7 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
             "This stop covers the material paths only, not a first path whose file "
             "name is `design-brief.md`."
         ),
-        (
-            "Default a new draft to the printed `draft:` path unless the user names "
-            "another."
-        ),
+        ("Default a new draft to the raw `draft` path unless the user names another."),
         (
             "The `Draft:` line records the path relative to the top of the repository, "
             "not as printed."
@@ -3643,17 +3839,18 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
 def test_design_commits_and_writes_only_the_located_brief():
     """Issue #406: the freeze and the amendment name the brief's path."""
     assert (
-        'git add "<the brief\'s path>" && git commit -m "Freeze the design brief" -- '
-        '"<the brief\'s path>"' in _design_step(7)
+        'git add -- <brief token> && git commit -m "Freeze the design brief" -- '
+        "<brief token>" in _design_step(7)
     )
     assert (
-        'git commit -m "Amend the design brief: item 7.1" -- "<the brief\'s path>"'
+        'git add -- <brief token> && git commit -m "Amend the design brief: item 7.1" -- <brief token>'
         in _design_branch("amend.md")
     )
     design = _skill_text("design")
     assert "Write only the brief." in design.split("\n8. **Amend.**", 1)[1]
     files = design.split("## Files", 1)[1].split("## Agent run", 1)[0]
-    assert 'check_proposal.py" brief "<the brief\'s path>"`' in files
+    assert 'check_proposal.py" brief <brief token>`' in files
+    assert "GIT_LITERAL_PATHSPECS=1" in files
     # Issue #406 rules out a procedure of its own for a follow-up study.
     for word in ("follow-up study", "followup", "carry over", "carry-over", "reopen"):
         assert word not in _design_text().lower(), word
@@ -3670,8 +3867,8 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
     inputs = review.split("1. **Inputs.**", 1)[1].split("\n2. **", 1)[0]
     sentences = (
         (
-            "Run `check_proposal.py locate`, followed by the named path when its file "
-            "name is `design-brief.md`, and take the paths from the printed lines."
+            "Run `check_proposal.py locate --shell` and `check_proposal.py --json locate`, "
+            "appending the named path to both when its file name is `design-brief.md`."
         ),
         SEVERAL_BRIEFS,
         "If a named brief does not exist, stop with the script's sentence.",
@@ -3685,8 +3882,10 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
     assert places == sorted(places)
     files = review.split("## Files", 1)[1].split("## Agent run", 1)[0]
     assert (
-        "The draft is at the `draft:` path, or at the path the user names, which wins; "
-        "note it in the review." in files
+        "Use the located `draft` and `<draft token>` without rebuilding either from `Draft:`. "
+        "A user override replaces both with the named path and its literal argument. "
+        "Keep the located review path and note the override in the review. "
+        "Use the same draft token for rebuilt drafts." in files
     )
     assert (
         "Write only the review and, for picked fixes, the draft or a built draft's "
@@ -3697,7 +3896,7 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
         "number." in review.split("## Files", 1)[0]
     )
     assert (
-        'Run `check_proposal.py review "<the review\'s path>" --draft "<draft path>"` and '
+        "Run `check_proposal.py review <review token> --draft <draft token>` and "
         "fix every line it reports." in review.split("5. **Write.**", 1)[1]
     )
 
@@ -3718,25 +3917,32 @@ def test_lit_search_passes_a_named_studys_judged_file_to_every_call():
     need = text.split("1. **The need.**", 1)[1].split("\n2. **", 1)[0]
     sentences = (
         (
-            "Run `check_proposal.py locate`, followed by the named path when its file "
-            "name is `design-brief.md`, and take the paths from the printed lines."
+            "Run `check_proposal.py locate --shell` and `check_proposal.py --json locate`, "
+            "appending the named path to both when its file name is `design-brief.md`."
         ),
         SEVERAL_BRIEFS,
         "If a named brief does not exist, stop with the script's sentence.",
         (
-            "Once a brief is named, every `litsearch.py` call carries "
-            '`--exclude "<notes>/lit-search-judged.txt"`.'
+            "Every `litsearch.py` call carries "
+            "`--exclude <judged token>` from the selected study’s `judged:` line, including seed and record calls."
         ),
     )
     places = [need.find(sentence) for sentence in sentences]
     assert -1 not in places, places
     assert places == sorted(places)
-    assert 'Keep round output only through `--out "<notes>/<file>"`' in text
+    assert "run from the project root" not in text
+    assert (
+        "Run both lookups and every `litsearch.py` call in the original working directory."
+        in opening
+    )
+    assert "Resolve user-supplied brief and `.bib` paths there too." in opening
+    assert "Use the raw `notes` value for `<notes>`." in opening
+    assert "Keep round output only through `--out <notes token>/round-1.yaml`" in text
     assert (
         "The script reads the study's judged file by default, `--exclude FILE` names "
         "another, and `--no-exclude` disables filtering for retrieval." in text
     )
-    assert "only for references in the draft at the `draft:` path" in text
+    assert "only for references in the draft at the raw `draft` path" in text
 
 
 def test_the_references_name_the_study_s_folder():
@@ -3746,9 +3952,9 @@ def test_the_references_name_the_study_s_folder():
         (
             "The brief is the record of the design decisions `design` settles with the "
             "user: the file `design-brief.md` in the study's folder, at the path "
-            "`check_proposal.py locate` prints."
+            "`check_proposal.py --json locate` prints."
         ),
-        'check_proposal.py" brief "<the brief\'s path>"`',
+        'check_proposal.py" brief <brief token>`',
         (
             "`Draft:` is the path the proposal draft will have, relative to the project "
             "root, the top of the git repository."
@@ -3759,7 +3965,7 @@ def test_the_references_name_the_study_s_folder():
     for sentence in (
         (
             "The review, `review.md` beside the brief, records one pass. Run "
-            '`check_proposal.py review "<the review\'s path>" --draft "<draft path>"`'
+            "`check_proposal.py review <review token> --draft <draft token>`"
         ),
         "`Brief:` keeps the path of the brief the draft was checked against.",
     ):
@@ -3777,9 +3983,10 @@ def test_the_readme_shows_a_second_study():
             "new draft defaults to `draft.md` there; only the draft can live elsewhere."
         ),
         "Without a brief the folder is `proposal/`, the one this README names.",
+        "Keep the same working directory for both lookups and every command that uses their results.",
         (
             "Every skill finds the files with one lookup, "
-            '`check_proposal.py [--json] locate ["<path>"] [--new]`'
+            "`check_proposal.py [--json] locate [<named brief token>] [--new]`"
         ),
         (
             "It takes the only brief in the project, wherever it is, committed or not, "
@@ -3814,7 +4021,7 @@ def test_the_readme_shows_a_second_study():
     )
 
 
-PATH_PLACE = re.compile(r"<[^<>\"]*(?:path|file|draft|notes)[^<>\"]*>")
+PATH_PLACE = re.compile(r"<[^<>]*(?:path|file|draft|notes|brief|review|judged)[^<>]*>")
 
 
 @pytest.mark.parametrize(
@@ -3828,19 +4035,41 @@ PATH_PLACE = re.compile(r"<[^<>\"]*(?:path|file|draft|notes)[^<>\"]*>")
     ],
     ids=lambda p: p.relative_to(PLUGIN).as_posix(),
 )
-def test_every_path_a_command_holds_is_quoted(path):
-    """Final review: a study folder's name may have a space. The commands are the
-    code spans and usage lines that name a script, a subcommand or an option."""
+def test_every_path_in_a_command_is_a_literal_argument_or_a_complete_token(path):
+    """Pin shell templates in inline examples, code blocks and CLI usage."""
     text = path.read_text(encoding="utf-8")
     command = re.compile(
         r"check_proposal\.py|litsearch\.py|--(?:draft|exclude|new|out)\b|"
-        r"^\W*(?:brief|draft|frontier|handoff|locate|review|seed-bib) "
+        r"^\W*(?:brief|draft|frontier|handoff|locate|review(?:-options)?|seed-bib|git) "
     )
     spans = (
         re.findall(r"(?<!`)`([^`\n]+)`(?!`)", text)
+        + re.findall(r"^python3 .*", text, re.MULTILINE)
         if path.suffix == ".md"
         else re.findall(r"^ {4}(\w+\.py .*)$", text, re.MULTILINE)
     )
-    commands = [span for span in spans if command.search(span)]
-    for span in commands:
-        assert not PATH_PLACE.search(re.sub(r'"[^"]*"', "", span)), span
+    for span in filter(command.search, spans):
+        for place in PATH_PLACE.findall(span):
+            if path.name == "litsearch.py" and place == "<file.bib>":
+                # Its standalone argv usage accepts a file directly.
+                assert 'seed-bib "<file.bib>"' in span
+                continue
+            assert place in {
+                "<named brief token>",
+                "<brief token>",
+                "<draft token>",
+                "<review token>",
+                "<review heading token>",
+                "<judged token>",
+                "<notes token>",
+            }, span
+        for match in re.finditer(r"<[^<>]+ token>", span):
+            before, after = span[: match.start()], span[match.end() :]
+            if match[0] == "<citation style token>":
+                assert before.endswith(" --style="), span
+            else:
+                assert not before or before.endswith((" ", "[")), span
+            if match[0] == "<notes token>":
+                assert after == "/round-1.yaml", span
+            else:
+                assert not after or after.startswith((" ", "]")), span

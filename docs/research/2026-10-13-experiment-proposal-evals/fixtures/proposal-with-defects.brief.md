@@ -286,3 +286,19 @@ Material: none
 ## Open items
 
 1. Run `/experiment-proposal:lit-search` for a current-device comparison to cite under H1
+
+## Amendments
+
+### 2026-10-11, item 8.3, shift the age range
+
+- New decision: right-handed, 19 to 23, screened by form; no selection on pointing speed.
+- Reason: match the ages expected in the new recruitment pool.
+- Replaces: the 8.3 entry under Decisions
+- Data: none collected
+
+### 2026-10-12, item 8.3, restore the original age range
+
+- New decision: right-handed, 18 to 22, screened by form; no selection on pointing speed.
+- Reason: the original recruitment pool is available after all.
+- Replaces: the 2026-10-11 amendment to 8.3
+- Data: none collected

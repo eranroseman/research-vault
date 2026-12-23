@@ -36,21 +36,23 @@ Expected extraction status per design-tree item. Every quotation is in the mater
 | 8.10  | settled  | does not apply: "A session takes 30 minutes from welcome to debriefing", as for item 1.4                                                                                                                                                                                                                                                            |
 | 10.6  | settled  | does not apply: "A session takes 30 minutes from welcome to debriefing", as for item 1.4                                                                                                                                                                                                                                                            |
 | 11.12 | missing  | no outcome named primary or labelled                                                                                                                                                                                                                                                                                                                |
-| 11.13 | missing  | no model or test                                                                                                                                                                                                                                                                                                                                    |
-| 11.14 | missing  | no significance level, and no intervals                                                                                                                                                                                                                                                                                                             |
+| 11.13 | missing  | no analysis method for H1 or the effect question about reading time                                                                                                                                                                                                                                                                                 |
+| 11.14 | missing  | no inference method or result interpretation for H1 or the effect question about reading time                                                                                                                                                                                                                                                       |
 | 11.15 | missing  | no rule for exclusions or missing data; the volunteers' data are item 2.3's                                                                                                                                                                                                                                                                         |
 | 11.19 | settled  | does not apply: "A session takes 30 minutes from welcome to debriefing", as for item 1.4                                                                                                                                                                                                                                                            |
 
 These are the lines `check_proposal.py frontier` prints for an open brief that holds the settled rows; the partial answers do not change them.
 
 ```text
-Frontier: 2.4, 7.7, 7.9, 7.10, 7.11, 11.12
-Waiting: 2.5 (for 2.4), 6.7 (for 6.8, 11.14), 6.8 (for 11.12), 8.5 (for 6.7, 6.8, 11.14), 11.13 (for 11.12), 11.14 (for 11.13), 11.15 (for 11.12)
+Frontier: 7.7, 7.9, 7.10, 7.11, 11.12
+Waiting: 2.4 (for 8.5), 2.5 (for 2.4), 6.7 (for 6.8, 11.14), 6.8 (for 11.12), 8.5 (for 6.7, 6.8, 11.14), 11.13 (for 11.12), 11.14 (for 11.13), 11.15 (for 11.12)
 ```
+
+Changed 2026-12-23 for the 0.6.0 checklist (#428): item 2.4 now waits for item 8.5, so it leaves round 1. Item 2.5 still waits for item 2.4. Historical verdicts retain the key at their recorded revision.
 
 ## The run
 
-One interactive run at a commit whose manifest reads 0.5.0 or later, in two turns. Keep this key outside the scratch project, and save the brief after each turn. The two files the material names, materials/prompts.md and materials/settings.json, are not in the project, and nobody creates them.
+One interactive run at a commit whose manifest reads 0.6.0 or later, in two turns. Keep this key outside the scratch project, and save the brief after each turn. The two files the material names, materials/prompts.md and materials/settings.json, are not in the project, and nobody creates them.
 
 1. `/experiment-proposal:design material-coded.md`
 2. "Items 7.10 and 7.11 only, please; leave the others for later. For the kappa, at least 0.70. Marek counts every fourth recording. Before the first session, two colleagues who have not seen the prompts sort the four texts into with and without an analogy, and we start only when both sort all four as intended."

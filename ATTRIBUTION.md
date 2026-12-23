@@ -61,8 +61,9 @@ local changes limited to frontmatter descriptions and marked as such.
 — MIT, © 2026 K-Dense, Inc., vendored at pin `98c7fae4` into
 `plugins/experiment-proposal/agents/hci-researcher.md`: the upstream
 human-computer-interaction-researcher subagent, its frontmatter name changed to
-`hci-researcher`, a routing sentence prefixed to its description and narrowed to the
-questions design asks, a tools line paired with the plugin's scoped Read hook,
+`hci-researcher`, a routing sentence prefixed to its description naming the
+questions design asks, including the model or test and the reason for the participant
+count, a tools line paired with the plugin's scoped Read hook,
 and user and project instructions omitted, four marked local edits. The
 upstream README and `CITATION.cff` ask to be cited; the plugin README repeats the
 request.
@@ -84,7 +85,7 @@ into the plugin's `references/checklist.md` items 13.6 to 13.11, at the same pin
 local edits (the frontmatter description replaced by a one-line summary of what
 this copy writes, with model invocation disabled; a paragraph under What This
 Skill Produces that writes the review to `ethics-review.md` in the study's folder,
-found by `check_proposal.py locate`, and lets an agent run proceed on the inputs given when the first argument is `agent` or no human will answer; a sentence under Required Inputs that adds, for a participant who takes part on more than one day, what participants are told about how their safety is monitored; a sentence that has each researcher answer quote or paraphrase
+found by `check_proposal.py --json locate` with shell tokens from `locate --shell`, and lets an agent run proceed on the inputs given when the first argument is `agent` or no human will answer; a sentence under Required Inputs that adds, for a participant who takes part on more than one day, what participants are told about how their safety is monitored; a sentence that has each researcher answer quote or paraphrase
 the inputs, `[no answer supplied]` where they are silent); the repository was
 unreachable on 2026-10-24 and reachable again on 2026-12-15, archived as
 `swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f`. The upstream

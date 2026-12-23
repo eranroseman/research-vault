@@ -1,6 +1,6 @@
 # The brief
 
-The brief is the record of the design decisions `design` settles with the user: the file `design-brief.md` in the study's folder, at the path `check_proposal.py locate` prints. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" brief "<the brief's path>"` (on a host that leaves the variable unexpanded, `../scripts/check_proposal.py` relative to this file) checks the shape below, except the wording of each value, and prints one line per defect; a brief that passes it has the shape, and the wording rules are yours to keep.
+The brief is the record of the design decisions `design` settles with the user: the file `design-brief.md` in the study's folder, at the path `check_proposal.py --json locate` prints. Use raw paths for files and headers. Copy `<brief token>` from `check_proposal.py locate --shell` for the same study without extra quotes or the ` (new)` marker. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" brief <brief token>` (on a host that leaves the variable unexpanded, `../scripts/check_proposal.py` relative to this file) checks the shape below, except the wording of each value, and prints one line per defect; a brief that passes it has the shape, and the wording rules are yours to keep.
 
 ## Header
 
@@ -9,7 +9,7 @@ Three lines and the `Material:` lines, before the first section:
 ```text
 Draft: proposal/draft.md
 Status: open
-Checklist: experiment-proposal 0.5.1
+Checklist: experiment-proposal 0.6.0
 Material: body.md
 Material: appendices/consent form.md
 ```
@@ -56,6 +56,8 @@ An item that does not apply has an entry too, `settled` in an agent run as well.
 
 When item 6.9's questions do not fit in the Decision line, the Decision gives their number and labels and says that the Rationale lists them; the Rationale then holds every question in the user's words, each with its label and the data that answers it. Never shorten or leave out a question to fit.
 
+In item 7.9's Decision, write `History: covered by item 7.7` only when 7.7 records the agreed prevention. Until then preserve the threat as a partial answer and identify the missing prevention and its owner in the gap. From checklist 0.6.0, `confound-reference` checks each affirmative `covered by item <ID>` in 7.9's current decision. Each target must be another design-tree item with a nonempty, applicable, settled or amended decision. The last amendment naming either item supplies that item's decision. The checker cannot tell whether the decision prevents the threat. For example, restricting eligibility leaves exam-week scheduling unresolved.
+
 `Status:` is one of three words:
 
 - `settled`: the user decided. An accepted recommendation to revisit after the pilot stays settled with the condition under `Would change if`.
@@ -77,7 +79,9 @@ A partial answer preserves a confirmed part (the exact words supplied, punctuati
 2. Item 1.2 partial: confirmed "The faculty board requires a protocol." (user, round 1); needs: review time
 ```
 
-A numbered list: first every provisional item, `1. Item 2.4 provisional, recommendation: <the recommendation>`, then partial answers, then each command the user should run, `` 2. Run `/experiment-proposal:lit-search` for <what it should find> ``. Every provisional entry appears here and every item named here is a provisional entry or a partial answer. Commands come after the items.
+A numbered list: first every provisional item, `1. Item 2.4 provisional, recommendation: <the recommendation>`, then partial answers, then each command the user should run, `` 2. Run `/experiment-proposal:lit-search <brief token> <need token>` ``. Every provisional entry appears here and every item named here is a provisional entry or a partial answer. Commands come after the items.
+
+Use the selected brief’s shell token and quote the specific literature need as one literal argument in every new literature command, even when the project holds one brief. For example, `/experiment-proposal:lit-search 'studies/watch comparison/design-brief.md' "studies of watch text entry"`, run from the working directory used for the lookup. For an agent invocation put `agent` before the brief token: `/experiment-proposal:lit-search agent <brief token> <need token>`. When a command contains backticks, enclose it in a Markdown code span with a longer backtick delimiter than any run in the command. Previously stored commands without a brief path remain valid.
 
 ## Frozen
 
@@ -95,10 +99,14 @@ An amendment appends, never edits:
 - Data: none collected
 ```
 
-The four lines, in that order. New decision states the item's whole decision, not only the part that changed. For an item with no entry, write "Replaces: none; the brief has no entry for it".
+The four lines, in that order. New decision states the item's whole decision, not only the part that changed. In `Replaces:`, name the source record in the current decision report. If an amendment sets the decision, name that amendment even when the item has no original Decisions entry. Only if the report has no current row for the item and no unplaced block could affect it, write "Replaces: none; the brief has no entry for it".
 
 Data says what data had been collected or seen when the decision changed, as the user states it, in one of four fixed values: `none collected`, `pilot data seen`, `study data collected, not seen` or `study data seen`. If several apply, it is the one latest in that order. The checker requires the line on a brief whose `Checklist:` version is 0.5.0 or later; under an earlier version an amendment may lack it, and an existing amendment is never given one.
 
 An amendment that changes several items names each in its heading: `### 2026-11-02, items 7.1 and 8.3, <title>`, or `items 7.1, 8.3 and 8.5` for three. Its New decision applies to all of them, so it states the whole decision of each item its heading names; items that change separately take an amendment each.
 
 Each amendment is committed with the user's OK (`Amend the design brief: item 7.1`, or `items 7.1 and 8.3`).
+
+## Current decisions
+
+`check_proposal.py brief <brief token> --current` reads the current decisions from the brief, including older versions. `review` and `design`'s amend flow use the report as their decision index. Each row gives the decision and the line of its source entry or amendment. Amendments carry their date, title and Data when present, followed by any earlier amendments with their dates, lines and Data. Entries show their status when it differs from `settled`. Read the cited brief passages for evidence and reasons. `Unplaced entries and amendments` gives the heading and line of each block the report cannot place in full. Read those blocks for decision uncertainty before relying on a current decision or the absence of one. `No current decisions.` is a successful empty report. An exit status of 2 stops the workflow with the diagnostic. The report writes no files.

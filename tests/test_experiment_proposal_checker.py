@@ -6,7 +6,6 @@ import ast
 import contextlib
 import importlib.util
 import io
-import itertools
 import json
 import os
 import re
@@ -969,6 +968,153 @@ def test_the_shape_version_is_not_raised():
     """Issue #405: the line has a version gate of its own."""
     assert checker.SHAPE_VERSION == (0, 2)
     assert checker.DATA_LINE_VERSION == (0, 5)
+
+
+def _with_confound_reference(text: str, target: str = "7.7") -> str:
+    entry = "### 7.9 A title\n- Decision: "
+    return mutate(
+        text, entry + "a decision.", entry + f"History: covered by item {target}."
+    )
+
+
+def test_legacy_open_confound_reference_needs_resolution_before_migration(tmp_path):
+    text = _with_confound_reference(valid_brief("open", "0.5.1"))
+    before, entry = text.split("### 7.7 ", 1)
+    entry = mutate(entry, "a decision.", "Pilot will decide which weeks to use.")
+    text = (
+        before + "### 7.7 " + mutate(entry, "Status: settled", "Status: pilot settles")
+    )
+    path = tmp_path / "brief.md"
+    assert check(path, text).returncode == 0
+    result = check(path, text, running="0.6.0", options=["--current"], as_json=True)
+    assert result.returncode == 0
+    rows = _by_item(json.loads(result.stdout))
+    assert rows["7.9"]["status"] == "settled"
+    assert rows["7.9"]["decision"] == "History: covered by item 7.7."
+    assert rows["7.7"]["status"] == "pilot settles"
+    assert rows["7.7"]["decision"] == "Pilot will decide which weeks to use."
+    migrated = mutate(text, "0.5.1", "0.6.0")
+    for brief in (text, migrated):
+        assert checker.frontier_report(brief.splitlines(), ITEMS)["frontier"] == []
+    assert rules_of(check(path, migrated, running="0.6.0")) == ["confound-reference"]
+
+
+def test_confound_reference_without_recorded_decision_is_a_defect(tmp_path):
+    text = _without_entry(_with_confound_reference(valid_brief("open", "0.6.0")), "7.7")
+    result = check(tmp_path / "brief.md", text, as_json=True)
+    assert result.returncode == 1
+    (finding,) = json.loads(result.stdout)
+    assert finding["rule"] == "confound-reference"
+    assert finding["item"] == "7.9"
+    assert finding["line"] == _line_of(text, "### 7.9 A title")
+    assert "7.7" in finding["message"]
+
+
+@pytest.mark.parametrize("status", ["provisional", "pilot settles"])
+def test_confound_reference_requires_settlement(tmp_path, status):
+    text = _with_confound_reference(valid_brief("open", "0.6.0"))
+    before, entry = text.split("### 7.7 ", 1)
+    text = before + "### 7.7 " + mutate(entry, "Status: settled", f"Status: {status}")
+    if status == "provisional":
+        text = mutate(
+            text,
+            "1. Run",
+            "1. Item 7.7 provisional, recommendation: same weeks.\n2. Run",
+        )
+    assert rules_of(check(tmp_path / "brief.md", text)) == ["confound-reference"]
+
+
+@pytest.mark.parametrize(
+    ("decision", "expected"),
+    [
+        ("", ["entry-empty", "confound-reference"]),
+        ("Does not apply: one session.", ["confound-reference"]),
+        ("Schedule both conditions in the same weeks.", []),
+        # A settled but unrelated decision is the semantic control in scenario 16.
+        ("Admit only enrolled students.", []),
+    ],
+)
+def test_confound_reference_checks_recorded_shape(tmp_path, decision, expected):
+    text = _with_confound_reference(valid_brief("open", "0.6.0"))
+    entry = "### 7.7 A title\n- Decision: "
+    text = mutate(text, entry + "a decision.", entry + decision)
+    result = check(tmp_path / "brief.md", text)
+    assert result.returncode == int(bool(expected))
+    assert rules_of(result) == expected
+
+
+def test_confound_reference_once_per_unknown_self_or_non_design_target(tmp_path):
+    text = _with_confound_reference(valid_brief(version="0.6.1"), "99.9")
+    text = mutate(
+        text,
+        "item 99.9.",
+        "item 99.9. Maturation: covered by item 99.9. "
+        "Instrumentation: Covered by item 7.9 and covered by item 3.1.",
+    )
+    result = check(tmp_path / "brief.md", text, as_json=True)
+    assert result.returncode == 1
+    findings = json.loads(result.stdout)
+    assert [(f["rule"], f["item"]) for f in findings] == [
+        ("confound-reference", "7.9")
+    ] * 3
+    for target in ["99.9", "7.9", "3.1"]:
+        assert sum(f"cites item {target} " in f["message"] for f in findings) == 1
+
+
+def test_confound_reference_only_affirmative_markers_in_the_decision(tmp_path):
+    text = _with_confound_reference(valid_brief(version="0.6.0"), "99.9")
+    text = mutate(
+        text,
+        "History: covered by item 99.9.",
+        "History: not covered by item 99.9. Uncovered by item 99.9. "
+        "Not yet covered by item 99.9. Covered by item 99.9a. Covered by item 99.9.1.",
+    )
+    before, entry = text.split("### 7.9 ", 1)
+    entry = mutate(entry, "Rationale: ", "Rationale: covered by item 99.9? ")
+    entry = mutate(
+        entry, "Source: user, round 1", "Source: user, round 1 (covered by item 99.9)"
+    )
+    assert check(tmp_path / "brief.md", before + "### 7.9 " + entry).returncode == 0
+
+
+def test_confound_reference_uses_current_decisions_on_both_sides(tmp_path):
+    path = tmp_path / "brief.md"
+    text = _with_confound_reference(valid_brief(version="0.6.0"), "99.9")
+    entry = "### 7.7 A title\n- Decision: "
+    text = mutate(text, entry + "a decision.", entry + "Does not apply: one week.")
+    text = _amended(
+        _amendment(
+            "2026-11-02, item 7.9, history",
+            "History: covered by item 7.7.",
+            "none collected",
+        ),
+        _amendment(
+            "2026-11-02, item 7.7, timing",
+            "Schedule both conditions in the same weeks.",
+            "none collected",
+        ),
+        brief=text,
+    )
+    assert check(path, text).returncode == 0
+    text += _amendment(
+        "2026-11-03, item 7.7, timing", "Does not apply: one week.", "none collected"
+    )
+    result = check(path, text, as_json=True)
+    (finding,) = json.loads(result.stdout)
+    assert finding["rule"] == "confound-reference"
+    assert "7.7" in finding["message"]
+    assert finding["line"] == _line_of(text, "### 2026-11-02, item 7.9, history")
+    text += _amendment(
+        "2026-11-04, item 7.9, history",
+        "All sessions on the same day.",
+        "none collected",
+    )
+    assert check(path, text).returncode == 0
+
+
+def test_legacy_confound_reference_stays_valid(tmp_path):
+    text = _with_confound_reference(valid_brief(version="0.5.1"), "99.9")
+    assert check(tmp_path / "brief.md", text, running="0.6.0").returncode == 0
 
 
 def test_current_shows_the_data_value_beside_its_amendment():
@@ -1934,6 +2080,13 @@ def _open_with(items: Sequence[str]) -> str:
     return _without_entries(text, [i for i in DESIGN_TREE if i not in items])
 
 
+def test_an_effect_question_method_waits_for_the_questions():
+    others = [i for i in DESIGN_TREE if i not in ("6.1", "11.13")]
+    report = checker.frontier_report(_open_with(others).splitlines(), ITEMS)
+    assert report["waiting"] == [{"item": "11.13", "waits_for": ["6.1"]}]
+    assert [q["item"] for q in report["frontier"]] == ["6.1"]
+
+
 def test_the_outcome_roles_open_the_analysis(tmp_path):
     """Issue #404: the decision rule waits for what it is stated in."""
     path = tmp_path / "brief.md"
@@ -1959,15 +2112,76 @@ def test_an_analysis_question_waits_for_what_it_uses(missing, waiting):
     assert report["waiting"] == [{"item": waiting, "waits_for": [missing]}]
 
 
+def test_timeline_waits_for_count_then_challenges_follow_timeline():
+    """Issue #428: the timeline follows the count, then challenges follow it."""
+    settled = [i for i in DESIGN_TREE if i not in ("8.5", "2.4", "2.5")]
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["8.5"]
+    assert report["waiting"] == [
+        {"item": "2.4", "waits_for": ["8.5"]},
+        {"item": "2.5", "waits_for": ["2.4"]},
+    ]
+    settled.append("8.5")
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["2.4"]
+    assert report["waiting"] == [{"item": "2.5", "waits_for": ["2.4"]}]
+    settled.append("2.4")
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["2.5"]
+    assert not report["waiting"]
+
+
+def test_extracted_timeline_remains_settled_when_count_is_absent():
+    settled = [i for i in DESIGN_TREE if i != "8.5"]
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["8.5"]
+    assert not report["waiting"]
+
+
+@pytest.mark.parametrize(
+    ("count_status", "frontier", "waiting"),
+    [
+        ("absent", ["8.5"], [{"item": "2.4", "waits_for": ["8.5"]}]),
+        ("partial", ["8.5"], [{"item": "2.4", "waits_for": ["8.5"]}]),
+        ("pilot settles", ["2.4"], []),
+        ("provisional", ["2.4", "8.5"], []),
+    ],
+)
+def test_timeline_waits_for_count(count_status, frontier, waiting):
+    settled = [i for i in DESIGN_TREE if i != "2.4"]
+    if count_status in ("absent", "partial"):
+        settled.remove("8.5")
+    text = _open_with(settled)
+    if count_status == "partial":
+        text = text.replace(
+            "1. Run",
+            '1. Item 8.5 partial: confirmed "twenty at most" (user, round 1); '
+            "needs: the participant count\n2. Run",
+        )
+    elif count_status in ("pilot settles", "provisional"):
+        before, entry = text.split("### 8.5 ", 1)
+        entry = entry.replace("Status: settled", f"Status: {count_status}", 1)
+        if count_status == "provisional":
+            entry = entry.replace("user, round 1", "agent run, 2026-12-23", 1)
+            entry = entry.replace("1. Run", "1. Item 8.5: confirm the count\n2. Run")
+        text = before + "### 8.5 " + entry
+    report = checker.frontier_report(text.splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == frontier
+    assert report["waiting"] == waiting
+    if count_status == "partial":
+        assert report["frontier"][0]["confirmed"] == '"twenty at most"'
+
+
 ROUNDS = [
     ["1.2", "1.3", "6.1", "7.1", "7.6"],
     ["6.2", "6.5", "6.9", "7.2", "7.4", "7.7", "7.8", "7.9", "7.10", "7.11"],
     ["7.3", "7.5", "8.3", "11.12"],
     ["2.2", "6.8", "11.13", "11.15"],
     ["1.4", "2.3", "10.6", "11.14", "11.19"],
-    ["2.4", "6.7"],
-    ["2.5", "8.5"],
-    ["8.10"],
+    ["6.7"],
+    ["8.5"],
+    ["2.4", "8.10"],
+    ["2.5"],
 ]
 
 
@@ -4491,7 +4705,12 @@ FIXTURES = (
 
 DEFECTS = FIXTURES / "proposal-with-defects.md"
 # the keys whose every settled row quotes the material it rests on
-QUOTING_KEYS = ("material-questions", "material-coded", "material-field")
+QUOTING_KEYS = (
+    "material-questions",
+    "material-coded",
+    "material-field",
+    "material-unknown-days",
+)
 MATERIAL_KEYS = ("material-with-gaps", "material-fidelity", *QUOTING_KEYS)
 
 
@@ -4529,6 +4748,200 @@ def test_a_scenario_key_states_the_first_round_the_frontier_report_gives(name):
     ]
     key = (FIXTURES / f"{name}.key.md").read_text(encoding="utf-8")
     assert "```text\n" + "\n".join(stated) + "\n```" in key
+
+
+def test_real_world_levels_preserve_scenario_2_frontier():
+    """Issue #423."""
+    statuses = dict(_key_statuses("material-with-gaps"))
+    assert statuses["7.1"] == "settled"
+    quote = (
+        "Keyboard has two levels, tap and swipe, because those are the two keyboards "
+        "the watch ships with and watch text entry was the bottleneck our field study found."
+    )
+    assert quote in (FIXTURES / "material-with-gaps.md").read_text(encoding="utf-8")
+    assert quote in (FIXTURES / "material-with-gaps.key.md").read_text(encoding="utf-8")
+    settled = [item for item, status in statuses.items() if status == "settled"]
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    asked = {q["item"] for q in report["frontier"]}
+    assert "7.1" not in asked
+    assert {"7.3", "7.7", "7.9"} <= asked
+
+
+def _analysis_inputs(case: str) -> tuple[str, str, str]:
+    """Scenario 17. Expand only this case's decisions into scratch inputs."""
+    material = (FIXTURES / "analysis-methods.md").read_text(encoding="utf-8")
+    common, variant = [
+        material.split(f"## {name}\n", 1)[1].split("\n## ", 1)[0]
+        for name in ("Common", case)
+    ]
+    decisions = dict(re.findall(r"^- ([\d.]+) (.+)$", common + variant, re.MULTILINE))
+    missing = {"11.13", "11.14", "6.7"}
+    draft = "# Questions\n\n" + decisions["6.1"] + "\n\n## Method\n\n"
+    draft += "\n\n".join(
+        decisions[i]
+        for i in ("2.2", "7.1", "7.6", "8.5", "11.12", "11.13", "11.14", "6.7")
+        if not decisions[i].startswith("Does not apply")
+    )
+
+    def brief(status: str) -> str:
+        entries = [
+            f"### {item} Cue study\n"
+            f"- Decision: {decisions[item]}\n"
+            f'- Rationale: "{decisions[item]}"\n'
+            "- Would change if: the lab changes the task.\n"
+            "- Status: settled\n"
+            "- Source: user, round 1\n"
+            for item in DESIGN_TREE
+            if status != "open" or item not in missing
+        ]
+        return (
+            "# Design brief: cue timing\n\nDraft: proposal/draft.md\n"
+            f"Status: {status}\nChecklist: experiment-proposal {checker.running_version()}\n"
+            "Material: none\n\n## Decisions\n\n"
+            + "\n".join(entries)
+            + "\n## Looked up\n\n## Open items\n"
+        )
+
+    return brief("open"), brief("frozen 2026-12-23"), draft
+
+
+@pytest.mark.parametrize(
+    ("case", "answer", "status"),
+    [
+        (
+            "A",
+            "Check student IDs at entry to admit only enrolled students. This reduces differences in campus knowledge at the cost of excluding visitors.",
+            "partial",
+        ),
+        (
+            "B",
+            "Both interfaces are now available both weeks. Schedule equal numbers on each interface in each week. This balances exam pressure across interfaces at the cost of excluding walk-ins.",
+            "settled",
+        ),
+    ],
+)
+def test_confound_reference_scenario_16(tmp_path, case, answer, status):
+    material = (FIXTURES / "confound-prevention.md").read_text(encoding="utf-8")
+    key = (FIXTURES / "confound-prevention.key.md").read_text(encoding="utf-8")
+    section = key.split(f"## {case}\n", 1)[1].split("\n## ", 1)[0]
+    assert answer in section
+    assert answer not in material
+    assert f"7.9 stays {status}" in section or f"7.9 becomes {status}" in section
+    assert "Item 7.9 needs:" in key.split("## Agent\n", 1)[1]
+    threat = "Exam week could change how well students perform."
+    assert threat in material
+    assert threat in key
+    # Only the causal question and factor are prerequisites for both items.
+    opened = _open_with(("1.1", "7.1")).replace("0.5.0", "0.6.0")
+    frontier = checker.frontier_report(opened.splitlines(), ITEMS)["frontier"]
+    assert {"7.7", "7.9"} <= {q["item"] for q in frontier}
+    path = tmp_path / "brief.md"
+    partial = f'Item 7.9 partial: confirmed "{threat}" (user, round 1); needs: scheduling prevention to be covered by item 7.7.'
+    text = _without_entries(valid_brief("open", "0.6.0"), ["7.7", "7.9"])
+    text = mutate(text, "1. Run", f"1. {partial}\n2. Run")
+    assert check(path, text).returncode == 0
+    assert checker.frontier_report(text.splitlines(), ITEMS)["counts"]["partial"] == 1
+    text = valid_brief("open", "0.6.0")
+    entry = "### 7.7 A title\n- Decision: "
+    text = mutate(text, entry + "a decision.", entry + answer)
+    if status == "partial":
+        text = mutate(_without_entry(text, "7.9"), "1. Run", f"1. {partial}\n2. Run")
+    else:
+        text = _with_confound_reference(text)
+    assert check(path, text).returncode == 0
+    frontier = checker.frontier_report(text.splitlines(), ITEMS)["frontier"]
+    if status == "partial":
+        (question,) = frontier
+        assert question["item"] == "7.9"
+        assert question["confirmed"] == f'"{threat}"'
+        assert question["gap"] == "scheduling prevention to be covered by item 7.7."
+    else:
+        assert not frontier
+
+
+def test_analysis_methods_driver_supplies_interpretation_before_6_7_opens():
+    driver = (
+        (FIXTURES / "analysis-methods.key.md")
+        .read_text(encoding="utf-8")
+        .split("## A", 1)[0]
+    )
+    assert (
+        "In B, include the interval interpretation from 6.7 with the 11.14 answer. "
+        "In C, supply the interpretation from 6.7 if requested at 11.14. "
+        "Carry confirmed answers forward to 6.7 and ask only for remaining gaps."
+    ) in driver
+
+
+@pytest.mark.parametrize("case", ["A", "B", "C"])
+def test_analysis_methods_key_quotes_each_case(case, tmp_path):
+    key = (FIXTURES / "analysis-methods.key.md").read_text(encoding="utf-8")
+    section = key.split(f"## {case}\n", 1)[1].split("\n## ", 1)[0]
+    quotes = re.findall(r'"([^"]+)"', section)
+    opened, frozen, draft = _analysis_inputs(case)
+    material = (FIXTURES / "analysis-methods.md").read_text(encoding="utf-8")
+    variant = material.split(f"## {case}\n", 1)[1].split("\n## ", 1)[0]
+    assert len(quotes) >= 3
+    assert all(q in variant for q in quotes)
+    assert all(q in draft and q in frozen for q in quotes)
+    for text in (opened, frozen):
+        assert check(tmp_path / "design-brief.md", text).returncode == 0
+    report = checker.frontier_report(opened.splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["11.13"]
+    assert {"item": "11.14", "waits_for": ["11.13"]} in report["waiting"]
+    after_model = _without_entries(frozen, ["6.7", "11.14"]).replace(
+        "Status: frozen 2026-12-23", "Status: open"
+    )
+    report = checker.frontier_report(after_model.splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["11.14"]
+    assert report["waiting"] == [{"item": "6.7", "waits_for": ["11.14"]}]
+    roles = variant.split("- 11.12 ", 1)[1].splitlines()[0]
+    negative, marker, _ = draft.partition(roles)
+    assert marker
+    negative += marker
+    for term in (
+        "Bayesian",
+        "BF10",
+        "paired t test",
+        "paired t interval",
+        "confidence interval",
+        "alpha",
+        "Holm",
+        "inconclusive",
+    ):
+        assert term not in negative
+        assert term not in opened
+    for item in ("11.13", "11.14"):
+        decision = (
+            frozen.split(f"### {item} ", 1)[1]
+            .split("- Decision: ", 1)[1]
+            .splitlines()[0]
+        )
+        assert decision in draft
+        assert decision not in opened
+        assert decision not in negative
+        assert any(q in decision for q in quotes)
+
+
+def test_independent_variable_contrasts_key_pins_the_absent_range_reason():
+    """Issue #423: the fixture is a key for extraction judgment."""
+    fixture = (FIXTURES / "independent-variable-contrasts.md").read_text(
+        encoding="utf-8"
+    )
+    material, key = fixture.split("## Expected extraction", 1)
+    for case, expected, gap in (
+        ("Existing alternatives", "settled", "none"),
+        ("Chosen range", "weak", "literature or pilot justification of the range"),
+    ):
+        row = next(line for line in key.splitlines() if line.startswith(f"| {case} "))
+        _, status, evidence, actual_gap = [
+            cell.strip() for cell in row.strip("|").split("|")
+        ]
+        assert status == expected
+        assert actual_gap == gap
+        quotes = re.findall(r'"([^"]+)"', evidence)
+        assert quotes
+        case_material = material.split(f"## {case}\n", 1)[1].split("## ", 1)[0]
+        assert all(quote in case_material for quote in quotes)
 
 
 def test_an_entry_may_list_seven_questions_in_its_rationale(tmp_path):
@@ -4580,6 +4993,7 @@ NOT_APPLYING = [
         "material-questions": ("7.10", "7.11", *SEVERAL_DAYS),
         "material-coded": ("6.9", *SEVERAL_DAYS),
         "material-field": ("6.9", "7.10", "7.11"),
+        "material-unknown-days": ("6.9", "7.10", "7.11"),
     }.items()
     for item in items
 ]
@@ -4604,13 +5018,35 @@ def test_a_key_says_which_items_do_not_apply_to_its_material(name, item):
         assert quote in material
 
 
+def test_unknown_days_key_puts_conditional_items_on_the_frontier(tmp_path):
+    statuses = dict(_key_statuses("material-unknown-days"))
+    assert {statuses[i] for i in SEVERAL_DAYS} == {"missing"}
+    assert all(
+        statuses[i] == "settled" for i in ("1.2", "2.2", "8.5", "11.12", "11.15")
+    )
+    brief = _open_with([i for i, status in statuses.items() if status == "settled"])
+    assert check(tmp_path / "brief.md", brief).returncode == 0
+    report = checker.frontier_report(brief.splitlines(), ITEMS)
+    assert (
+        tuple(q["item"] for q in report["frontier"] if q["item"] in SEVERAL_DAYS)
+        == SEVERAL_DAYS
+    )
+    material = (
+        (FIXTURES / "material-unknown-days.md").read_text(encoding="utf-8").lower()
+    )
+    assert "two sessions" in material
+    assert "25 minutes" in material
+    assert "day" not in material
+    assert "week" not in material
+
+
 def test_the_scenario_2_key_leaves_the_items_on_days_waiting():
-    """Issue #421: the material never says that a participant comes once, so silence
-    leaves the four unsettled, and round 1 stays what it was."""
+    """Issues #421 and #428: silence about days leaves four items unsettled,
+    and the timeline waits for the participant count."""
     statuses = dict(_key_statuses("material-with-gaps"))
     assert {statuses[item] for item in SEVERAL_DAYS} == {"missing"}
     key = (FIXTURES / "material-with-gaps.key.md").read_text(encoding="utf-8")
-    assert "\nFrontier: 1.3, 2.4, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9\n" in key
+    assert "\nFrontier: 1.3, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9\n" in key
     (waiting,) = re.findall(r"^Waiting: (.+)$", key, re.MULTILINE)
     for wait in ("1.4 (for 2.2)", "8.10 (for 8.5)", "10.6 (for 2.2)"):
         assert wait in waiting
@@ -4911,6 +5347,15 @@ def test_the_passages_the_scenario_2_key_confirms_are_in_the_material():
 
 
 @pytest.mark.parametrize("name", ["from-scratch-answers", "from-scratch-partial"])
+def test_effect_question_answer_sheets_name_ordinal_analysis(name):
+    rows = dict(_table(f"{name}.md"))
+    assert "exploratory cumulative-logit" in rows["11.13"]
+    assert "participant as a random intercept" in rows["11.13"]
+    assert "interval spanning 1" in rows["11.14"]
+    assert "No significance test for RQ1" in rows["11.14"]
+
+
+@pytest.mark.parametrize("name", ["from-scratch-answers", "from-scratch-partial"])
 def test_an_answer_sheet_answers_every_design_tree_item(name):
     """Issue #404."""
     assert [item for item, _ in _table(f"{name}.md")] == DESIGN_TREE
@@ -5130,9 +5575,15 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     options = shlex.split(line)[2:]
     assert tuple(options[: len(COURSE)]) == COURSE
     draft = str(FIXTURES / "proposal-with-defects.md")
-    checked = run("draft", draft, *shlex.split(line)[2:])
-    assert rules_of(checked) == ["references-count", "contributions", "supervision"]
-    assert "defaults applied" not in checked.stderr
+    expected = checker.parse_checker_options(line)
+    carried = run("--json", "review-options", str(seed))
+    assert carried.returncode == 0, carried.stderr
+    assert json.loads(carried.stdout)["options"] == vars(expected)
+    for args in (options, ["--from-review", str(seed)]):
+        checked = run("draft", draft, *args, "--emit-checker")
+        assert rules_of(checked) == ["references-count", "contributions", "supervision"]
+        assert "defaults applied" not in checked.stderr
+        assert _emitted_options(checked) == expected
     rows = dict(re.findall(r"^- \*\*([\d.]+)\*\* (.+)$", text, re.MULTILINE))
     assert rows.keys() == checker.items_at(ITEMS, "0.4.2").keys()
     by_kind: dict[str, set[str]] = {}
@@ -5146,6 +5597,13 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
     assert key.count(line.removeprefix("Checker: draft ")) == 3
     assert key.count("The options may come in any order.") == 1
+    for command in (
+        "review-options proposal/review.md",
+        "draft proposal/draft.md --from-review proposal/review.md --emit-checker",
+        "draft proposal/draft.md --emit-checker",
+        "--json review-options proposal/review.md",
+    ):
+        assert command in key
     assert (
         f"`check_proposal.py draft proposal/draft.md {line[len('Checker: draft ') :]}`"
         in evals
@@ -5711,16 +6169,18 @@ def test_without_citation_check_the_hand_off_is_exactly_as_before(
     assert result.stdout.splitlines() == expected
 
 
-def test_the_style_option_reaches_the_line(home, project):
+@pytest.mark.parametrize(
+    ("args", "style"),
+    [(("--style", "APA 7"), "APA 7"), (("--style=-APA 7",), "-APA 7")],
+)
+def test_the_style_option_reaches_the_line(home, project, args, style):
     """Issue #418: the skill assumes a style of its own unless the line names one."""
     _plugin(home, WAYFINDER_HINT)
     command = _install_citation_check(home, project, "claude", "plugin")
-    result = handoff(project, "defend", "proposal/draft.md", "--style", "APA 7")
+    result = handoff(project, "defend", "proposal/draft.md", *args)
     assert result.stdout.splitlines() == [
         PLUGIN_DEFEND,
-        CITATION_CHECK_LINE.format(
-            command=f"{command} proposal/draft.md", style="APA 7"
-        ),
+        CITATION_CHECK_LINE.format(command=f"{command} proposal/draft.md", style=style),
     ]
 
 
@@ -7432,6 +7892,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "checker-line": frozenset(["3.1"]),
     "citation-no-entry": frozenset(["3.3"]),
     "citation-range": frozenset(["3.3"]),
+    "confound-reference": frozenset(["7.9"]),
     "contributions": frozenset(["4.3"]),
     "decision-length": frozenset(["1.1"]),
     "draft-checker-status": frozenset(["3.1"]),
@@ -7516,6 +7977,7 @@ def test_every_rule_names_its_item(tmp_path):
         ("brief", legacy, ()),
         ("brief", amended, ()),
         ("brief", unlisted, ()),
+        ("brief", _with_confound_reference(valid_brief(version="0.6.0"), "99.9"), ()),
         ("brief", valid_brief("open", "0.1.0"), ()),
         ("review", shape, ()),
         ("review", evidence, ("--draft", str(draft_path))),
@@ -7620,6 +8082,8 @@ def test_material_partial_command_and_order(tmp_path):
     assert question["source"] == "extracted from material.md, Participants"
     path.write_text(brief + part + "\n")
     assert "[open-order; item 1.3]" in run("brief", str(path)).stdout
+    path.write_text(brief.replace("1. Run", part.split("; needs:")[0] + "\n2. Run"))
+    assert "[open-partial-shape; item none]" in run("brief", str(path)).stdout
 
 
 def test_frozen_partial_requires_entry(tmp_path):
@@ -8861,6 +9325,201 @@ def lines_for(folder: str, *, new: bool = False) -> list[str]:
     ]
 
 
+def test_locate_shell_tokens_keep_study_paths_literal(studies):
+    folder = "-study's `literal` $ notes"
+    draft = folder + '/draft "quoted" $(example).md'
+    write_brief(studies, folder, draft=draft)
+    result = locate(studies, "--shell")
+    assert result.returncode == 0, result.stderr
+    tokens = dict(line.split(": ", 1) for line in result.stdout.splitlines())
+    assert set(tokens) == {
+        "brief",
+        "review",
+        "ethics-review",
+        "notes",
+        "draft",
+        "judged",
+    }
+    assert shlex.split(tokens["draft"]) == ["./" + draft]
+    assert shlex.split(tokens["brief"]) == ["./" + folder + "/design-brief.md"]
+    assert shlex.split(tokens["review"]) == ["./" + folder + "/review.md"]
+    assert shlex.split(tokens["ethics-review"]) == ["./" + folder + "/ethics-review.md"]
+    assert shlex.split(tokens["notes"] + "/round-1.yaml") == [
+        "./" + folder + "/notes/round-1.yaml"
+    ]
+    assert shlex.split(tokens["judged"]) == [
+        "./" + folder + "/notes/lit-search-judged.txt"
+    ]
+    raw_result = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate"],
+        cwd=studies,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    raw = json.loads(raw_result.stdout)
+    assert raw["draft"] == draft
+    assert raw["notes"] == folder + "/notes"
+    assert "judged" not in raw
+    # shlex.split alone also accepts double quotes around dollar signs.
+    for key, path in raw.items():
+        assert tokens[key] == shlex.quote("./" + path)
+
+
+def test_locate_shell_brief_token_is_one_argument_in_each_design_command(studies):
+    folder = "-Sam's $ study"
+    write_brief(studies, folder)
+    write_brief(studies, "other")
+    # Follow the README's example for the named selection, without a shell.
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    example = next(
+        span
+        for span in readme.split("`")
+        if span.startswith("check_proposal.py locate --shell '")
+    )
+    script, command, *args = shlex.split(example)
+    assert [script, command] == ["check_proposal.py", "locate"]
+    named = f"./{folder}/design-brief.md"
+    assert args == ["--shell", named]
+    printed = locate(studies, *args)
+    assert printed.returncode == 0, printed.stderr
+    token = printed.stdout.splitlines()[0].removeprefix("brief: ")
+    design = PLUGIN / "skills/design"
+    for filename, message in (
+        ("SKILL.md", "Freeze the design brief"),
+        ("amend.md", "Amend the design brief: item 7.1"),
+    ):
+        text = (design / filename).read_text(encoding="utf-8")
+        template = next(span for span in text.split("`") if span.startswith("git add "))
+        argv = shlex.split(template.replace("<brief token>", token))
+        assert argv == [
+            "git",
+            "add",
+            "--",
+            named,
+            "&&",
+            "git",
+            "commit",
+            "-m",
+            message,
+            "--",
+            named,
+        ]
+
+
+@pytest.mark.parametrize(
+    ("folder", "delimiter"),
+    [
+        ("studies/watch $ comparison", "`"),
+        ("studies/partial: trial", "`"),
+        ("studies/watch `literal` comparison", "``"),
+    ],
+)
+def test_a_named_study_literature_command_is_a_valid_open_item(
+    studies, folder, delimiter
+):
+    path = write_brief(studies, folder)
+    write_brief(studies, "other")
+    named = f"{folder}/design-brief.md"
+    result = locate(studies, "--shell", named)
+    assert result.returncode == 0, result.stderr
+    token = result.stdout.splitlines()[0].removeprefix("brief: ")
+    command = f'/experiment-proposal:lit-search {token} "the gap"'
+    assert token == shlex.quote(named)
+    assert shlex.split(command) == ["/experiment-proposal:lit-search", named, "the gap"]
+    old = valid_brief("open", checker.running_version())
+    span = f"{delimiter}{command}{delimiter}"
+    assert checker.INLINE_CODE.fullmatch(span)
+    new = mutate(
+        old,
+        "1. Run `/experiment-proposal:lit-search` for the gap",
+        f"1. Run {span}",
+    )
+    for text in (old, new):
+        path.write_text(text, encoding="utf-8")
+        checked = run("brief", str(path))
+        assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
+def test_locate_shell_new_named_and_subdirectory_paths(studies):
+    below = studies / "src"
+    below.mkdir()
+    named = "../new $ trial/design-brief.md"
+    result = locate(below, "--shell", named, "--new")
+    assert result.returncode == 0, result.stderr
+    first = result.stdout.splitlines()[0]
+    assert shlex.split(first.removeprefix("brief: ").removesuffix(" (new)")) == [named]
+    assert first.endswith(" (new)")
+
+
+@pytest.mark.parametrize("value", ["a\nb.md", "a\rb.md", "a\x00b.md"])
+def test_line_break_or_nul_cannot_enter_a_locate_shell_token(value):
+    with pytest.raises(ValueError, match="one line"):
+        checker.shell_path(value)
+
+
+def test_locate_shell_several_briefs_and_json_conflict(studies):
+    names = ["-study's $ notes", "second `literal`"]
+    for name in names:
+        write_brief(studies, name)
+    several = locate(studies, "--shell")
+    assert several.returncode == 3
+    heading, *lines = several.stdout.splitlines()
+    assert heading == "several design briefs; name one:"
+    assert [shlex.split(line) for line in lines] == [
+        ["./" + names[0] + "/design-brief.md"],
+        [names[1] + "/design-brief.md"],
+    ]
+    conflict = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate", "--shell"],
+        cwd=studies,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert conflict.returncode == 2
+    assert conflict.stdout == ""
+    assert "--shell" in conflict.stderr
+    assert "--json" in conflict.stderr
+
+
+@pytest.mark.parametrize("several", [False, True])
+@pytest.mark.parametrize("boundary", [*"\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029", "\r\n"])
+def test_locate_shell_rejects_multiline_without_partial_output(
+    studies, several, boundary
+):
+    folder = f"study{boundary}b"
+    name = f"{folder}/design-brief.md"
+    write_brief(studies, folder)
+    if several:
+        write_brief(studies, "another")
+    result = locate(studies, "--shell")
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "one line" in result.stderr
+    raw = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate"],
+        cwd=studies,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert raw.returncode == (3 if several else 0)
+    paths = json.loads(raw.stdout)
+    if several:
+        assert name in paths["several"]
+    else:
+        assert paths["brief"] == name
+
+
+def test_locate_shell_dash_prefix_survives_absolute_handoff(home, project):
+    _plugin(home, WAYFINDER_HINT)
+    lines = checker.handoff_lines(
+        "defend", str(project / "-draft.md"), *checker.claude_config(), project
+    )
+    assert lines == ["/oss:research-wayfinder interview defend ./-draft.md"]
+
+
 def test_no_brief_gives_the_proposal_defaults_marked_new(studies):
     result = locate(studies)
     assert result.returncode == 0, result.stderr
@@ -9182,7 +9841,8 @@ def test_the_lookup_functions_carry_what_they_could_not_settle(studies):
 
 def test_the_usage_text_describes_locate():
     usage = " ".join((checker.__doc__ or "").split())
-    assert 'check_proposal.py [--json] locate ["<path>"] [--new]' in usage
+    assert "check_proposal.py [--json] locate [<named brief token>] [--new]" in usage
+    assert "check_proposal.py locate --shell [<named brief token>] [--new]" in usage
     assert "Exit 3: several design briefs and none named" in usage
 
 
@@ -9241,61 +9901,351 @@ def test_a_range_whose_low_end_is_above_its_high_end_is_malformed(tmp_path, opti
 )
 @pytest.mark.parametrize("option", ["--supervisor", "--review-section", "--sections"])
 def test_a_quoted_name_keeps_its_punctuation_in_the_checker_line(value, option):
-    """A shell reads each of these as one plain argument."""
+    """Each quoted or escaped value is one argument."""
     line = f"Checker: draft {option} {value} --words 3000-6000"
     assert checker.checker_line_defect(line) is None
 
 
-SHELL_LINES = [
-    ('--supervisor "$(touch x)"', "remove the `$`"),
-    ("--supervisor '$HOME'", "remove the `$`"),
-    ("--supervisor \\$HOME", "remove the `$`"),
-    ('--supervisor "`touch x`"', "remove the backtick"),
-    ("--supervisor '`touch x`'", "remove the backtick"),
-    ("--supervisor Example\ntouch x", "remove the line break"),
-    ('--supervisor "Example\ntouch x"', "remove the line break"),
-    ("--supervisor Example; touch x", "quote or remove the unquoted `;`"),
-    ("--supervisor R&D", "quote or remove the unquoted `&`"),
-    ("--supervisor Example&&touch x", "quote or remove the unquoted `&`"),
-    ("--supervisor Example|sh", "quote or remove the unquoted `|`"),
-    ("--supervisor Example <x", "quote or remove the unquoted `<`"),
-    ("--supervisor Example >x", "quote or remove the unquoted `>`"),
-    # zsh runs the code in a glob qualifier
-    ("--supervisor *(e:'touch x':)", "quote or remove the unquoted `(`"),
-    # the quote before it is closed, or is itself quoted or escaped
-    ('--supervisor "A";touch x""', "quote or remove the unquoted `;`"),
-    ("--supervisor 'A\\';touch x''", "quote or remove the unquoted `;`"),
-    ('--supervisor \\";touch x;\\"', "quote or remove the unquoted `;`"),
-    ('--supervisor "A\\\\";touch x""', "quote or remove the unquoted `;`"),
-    ("--supervisor '\"';touch x;'\"'", "quote or remove the unquoted `;`"),
-]
+def _review_with_options(line, version="0.5.1"):
+    marker = f"Checklist: experiment-proposal {version}\n"
+    return mutate(valid_review(version), marker, f"{marker}{line}\n")
 
 
-@pytest.mark.parametrize(("options", "remedy"), SHELL_LINES)
-def test_shell_syntax_in_the_checker_line_is_a_defect(options, remedy):
-    """The next pass puts the stored options in a shell command."""
-    why = checker.checker_line_defect(f"Checker: draft --words off {options}")
-    assert why == f"{remedy}: the next pass puts this line in a shell command"
+def _emitted_options(result):
+    (line,) = [
+        line for line in result.stderr.splitlines() if line.startswith("Checker:")
+    ]
+    return checker.parse_checker_options(line)
 
 
-def test_the_review_reports_shell_syntax_under_the_checker_line_rule(tmp_path):
+def test_review_dash_leading_values_survive_direct_and_carried_options(tmp_path):
+    args = shlex.split("--review-section='-Overview' --supervisor='-Dr Example'")
+    result = _draft_run(tmp_path, chi_draft(), "--emit-checker", *args)
+    options = _emitted_options(result)
+    assert options.review_section == "-Overview"
+    assert options.supervisor == "-Dr Example"
+    review = tmp_path / "review.md"
+    line = next(
+        line for line in result.stderr.splitlines() if line.startswith("Checker:")
+    )
+    review.write_text(_review_with_options(line), encoding="utf-8")
+    carried = _draft_run(
+        tmp_path, chi_draft(), "--emit-checker", "--from-review", str(review)
+    )
+    assert _emitted_options(carried) == options
+
+
+def test_checker_options_accept_literal_punctuation_and_round_trip(tmp_path):
     path = tmp_path / "review.md"
-    path.write_text(
-        mutate(
-            valid_review(),
-            "Checklist: experiment-proposal 0.2.0\n",
-            "Checklist: experiment-proposal 0.2.0\n"
-            'Checker: draft --words off --supervisor "$(touch x)"\n',
+    value = r"Cost ($) `placeholder` and 'quotes'; \[unit\] \* \_"
+    line = "Checker: " + shlex.join(
+        [
+            "draft",
+            "--words",
+            "off",
+            "--review-section",
+            value,
+            "--supervisor",
+            "R&D",
+        ]
+    )
+    path.write_text(_review_with_options(line), encoding="utf-8")
+    assert checker.checker_line_defect(line) is None
+    assert checker.parse_checker_options(line).review_section == value
+    assert run("review", str(path)).returncode == 0
+    report = run("--json", "review-options", str(path))
+    assert report.returncode == 0, report.stderr
+    assert report.stderr == ""
+    assert json.loads(report.stdout) == {
+        "options": {
+            "sections": ", ".join(checker.DEFAULT_SECTIONS),
+            "words": "off",
+            "review_section": value,
+            "supervisor": "R&D",
+            "references": None,
+            "abstract_words": "150",
+        }
+    }
+    text = run("review-options", str(path))
+    assert f"review_section: {value}\n" in text.stdout
+    assert "Checker: draft" not in text.stdout
+    draft = tmp_path / "draft.md"
+    draft.write_text(chi_draft(), encoding="utf-8")
+    carried = run("draft", str(draft), "--from-review", str(path), "--emit-checker")
+    assert _emitted_options(carried).review_section == value
+
+
+def test_carried_mechanics_use_literal_values_and_explicit_clears(tmp_path):
+    review = tmp_path / "review.md"
+    review.write_text(
+        _review_with_options(
+            'Checker: draft --words off --review-section "Cost ($)" --references 2-2 --supervisor "Dr. Example"'
         ),
         encoding="utf-8",
     )
-    result = run("review", str(path))
-    assert result.returncode == 1
-    assert (
-        "header: Checker line is not a draft option set: remove the `$`: the next "
-        "pass puts this line in a shell command [checker-line; item 3.1]"
-        in result.stdout
+    draft = tmp_path / "draft.md"
+    draft.write_text(
+        mutate(chi_draft(), "## Related Work", "## Cost ($)"), encoding="utf-8"
     )
+    direct = run(
+        "--json",
+        "draft",
+        str(draft),
+        "--words",
+        "off",
+        "--review-section",
+        "Cost ($)",
+        "--references",
+        "2-2",
+        "--supervisor",
+        "Dr. Example",
+    )
+    carried = run(
+        "--json", "draft", str(draft), "--from-review", str(review), "--emit-checker"
+    )
+    assert (carried.returncode, carried.stdout) == (direct.returncode, direct.stdout)
+    assert carried.returncode == 1
+    assert json.loads(carried.stdout)
+    args = _emitted_options(carried)
+    assert (args.review_section, args.supervisor, args.references) == (
+        "Cost ($)",
+        "Dr. Example",
+        "2-2",
+    )
+    changed = run(
+        "draft",
+        str(draft),
+        "--from-review",
+        str(review),
+        "--no-supervisor",
+        "--no-references",
+        "--review-section",
+        "Related Work",
+        "--emit-checker",
+    )
+    args = _emitted_options(changed)
+    assert args.supervisor is None
+    assert args.references is None
+    assert args.review_section == "Related Work"
+
+
+def test_repeated_mechanics_options_keep_the_last_valid_value(tmp_path):
+    # A repeated stored option is allowed when all values are valid.
+    line = "Checker: draft --words 1-2 --words=off --references=1-2 --references 3-4"
+    options = checker.parse_checker_options(line)
+    assert (options.words, options.references) == ("off", "3-4")
+
+    # The direct CLI has always allowed a later override to replace even a
+    # malformed earlier argument. Only stored input needs every value checked.
+    result = _draft_run(
+        tmp_path,
+        chi_draft(),
+        "--words",
+        "wrong",
+        "--words=off",
+        "--references=5-3",
+        "--references",
+        "3-4",
+        "--emit-checker",
+    )
+    assert result.returncode in (0, 1), result.stderr
+    applied = _emitted_options(result)
+    assert (applied.words, applied.references) == ("off", "3-4")
+
+
+@pytest.mark.parametrize(
+    ("line", "diagnostic"),
+    [
+        ('Checker: draft --words "off', "unbalanced quotes"),
+        ("Checker: draft --words off --colour blue", "--colour"),
+        ("Checker: draft --words off --numbers", "--numbers"),
+        ("Checker: draft --words off --from-review review.md", "--from-review"),
+        ("Checker: draft --words off --emit-checker", "--emit-checker"),
+        ("Checker: draft --words off --no-supervisor", "--no-supervisor"),
+        ("Checker: draft --words off draft.md", "draft.md"),
+        ("Checker: draft --supervisor Example", "missing --words"),
+        ("Checker: draft --words off --supervisor ' '", "--supervisor needs a name"),
+        ("Checker: draft --words off\nChecker: draft --words off", "duplicate"),
+        ("Checker: draft --words off --references 5-3", "LOW-HIGH"),
+        ("Checker: draft --words off --abstract-words 0", "--abstract-words"),
+        ("Checker: draft --words wrong --words off", "LOW-HIGH"),
+        ("Checker: draft --words off --references=5-3 --references 3-4", "LOW-HIGH"),
+        (
+            "Checker: draft --words off --abstract-words 0 --abstract-words=150",
+            "--abstract-words",
+        ),
+        (
+            "Checker: draft --supervisor ' ' --supervisor Example --words off",
+            "--supervisor needs a name",
+        ),
+        (None, "update the plugin"),
+    ],
+)
+def test_bad_carried_options_stop_before_mechanics(
+    tmp_path, monkeypatch, capsys, line, diagnostic
+):
+    review = tmp_path / "review.md"
+    text = _review_with_options(line) if line else valid_review("0.50.0")
+    review.write_text(text, encoding="utf-8")
+    if line:
+        defects = checker.check_review(review, ITEMS)
+        assert any(
+            d.rule == "checker-line" and d.item == "3.1" and diagnostic in d.message
+            for d in defects
+        )
+    draft = tmp_path / "draft.md"
+    draft.write_text(chi_draft(), encoding="utf-8")
+    monkeypatch.setattr(
+        checker, "check_draft", lambda *a, **kw: pytest.fail("ran mechanics")
+    )
+    for argv in (
+        ["review-options", str(review)],
+        [
+            "draft",
+            str(draft),
+            "--from-review",
+            str(review),
+            "--words",
+            "off",
+            "--emit-checker",
+        ],
+    ):
+        assert checker.main(["--json", *argv]) == 2
+        captured = capsys.readouterr()
+        assert not captured.out
+        assert diagnostic in captured.err
+        assert str(review) in captured.err
+        assert not any(s.startswith("Checker:") for s in captured.err.splitlines())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        None,
+        "Checker: draft --words off",
+        valid_review().replace("Date:", "When:"),
+        valid_review().replace("0.2.0", "unknown"),
+    ],
+)
+def test_review_options_need_a_readable_review_header(tmp_path, text):
+    path = tmp_path / "review.md"
+    if text is not None:
+        path.write_text(text, encoding="utf-8")
+    result = run("--json", "review-options", str(path))
+    assert result.returncode == 2
+    assert not result.stdout
+    assert str(path) in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_old_carried_defaults_match_the_course_and_missing_line_is_reported(tmp_path):
+    review = tmp_path / "review.md"
+    draft = tmp_path / "draft.md"
+    draft.write_text(valid_draft(), encoding="utf-8")
+    review.write_text(valid_review("0.2.0"), encoding="utf-8")
+    assert json.loads(run("--json", "review-options", str(review)).stdout) == {
+        "options": None
+    }
+    assert run("review-options", str(review)).stdout == "no carried Checker line\n"
+    plain = run("draft", str(draft))
+    none = run("draft", str(draft), "--from-review", str(review))
+    assert (none.returncode, none.stdout, none.stderr) == (
+        plain.returncode,
+        plain.stdout,
+        plain.stderr,
+    )
+    review.write_text(
+        _review_with_options("Checker: draft --words 2000-4000", "0.2.0"),
+        encoding="utf-8",
+    )
+    report = run("--json", "review-options", str(review))
+    assert json.loads(report.stdout) == {
+        "options": {
+            "sections": COURSE[1],
+            "words": "2000-4000",
+            "review_section": COURSE[-1],
+            "abstract_words": "off",
+            "supervisor": None,
+            "references": None,
+        }
+    }
+    direct = run(
+        "draft", str(draft), *COURSE[:4], *COURSE[-2:], "--abstract-words", "off"
+    )
+    carried = run("draft", str(draft), "--from-review", str(review))
+    assert (carried.returncode, carried.stdout, carried.stderr) == (
+        direct.returncode,
+        direct.stdout,
+        direct.stderr,
+    )
+
+
+def test_checker_line_round_trips_option_value_beginning_with_dash(tmp_path):
+    draft = tmp_path / "draft.md"
+    draft.write_text(chi_draft(), encoding="utf-8")
+    result = run("draft", str(draft), "--supervisor=-Example", "--emit-checker")
+    args = _emitted_options(result)
+    assert args.supervisor == "-Example"
+    assert (args.words, args.abstract_words, args.review_section) == (
+        "3000-6000",
+        "150",
+        "Related Work",
+    )
+    assert args.sections == ", ".join(checker.DEFAULT_SECTIONS)
+    assert args.references is None
+    clean = run("draft", str(draft), "--emit-checker")
+    assert clean.returncode == 0
+    assert _emitted_options(clean).supervisor is None
+
+
+@pytest.mark.parametrize("flag", ["--no-references", "--no-supervisor"])
+def test_checker_line_round_trips_option_clear_constraints(tmp_path, flag):
+    for extra in [(), ("--from-review", "unused", flag.replace("--no-", "--"), "1-2")]:
+        result = run("draft", str(tmp_path / "unused"), flag, *extra)
+        assert result.returncode == 2
+        assert flag in result.stderr
+        assert "cannot read" not in result.stderr
+
+
+@pytest.mark.parametrize("report", ["--numbers", "--placeholders", "--word-count"])
+@pytest.mark.parametrize(
+    "options",
+    [
+        ("--from-review", "unused"),
+        ("--emit-checker",),
+        ("--no-references",),
+        ("--no-supervisor",),
+    ],
+)
+def test_checker_line_round_trips_option_report_conflicts(
+    report, options, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        checker, "read_carried_options", lambda path: pytest.fail("read review")
+    )
+    with pytest.raises(SystemExit) as ex:
+        checker.main(["draft", "unused", report, *options])
+    assert ex.value.code == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert options[0] in captured.err
+
+
+@pytest.mark.parametrize("char", ["\r", "\n", "\x00"])
+def test_checker_options_accept_literal_values_only_on_a_single_line(char):
+    line = f"Checker: draft --words off --supervisor 'first{char}second'"
+    assert checker.checker_line_defect(line) is not None
+    with pytest.raises(ValueError, match="one line"):
+        checker.parse_checker_options(line)
+
+
+def test_checker_line_round_trips_option_rejects_multiline_emission(tmp_path):
+    result = _draft_run(
+        tmp_path, chi_draft(), "--emit-checker", "--supervisor", "first\nsecond"
+    )
+    assert result.returncode == 2
+    assert "Checker:" not in result.stderr
+    assert not result.stdout
 
 
 @pytest.mark.parametrize(
@@ -9317,82 +10267,64 @@ def test_a_long_checker_line_is_read_in_linear_time(tail):
     assert time.perf_counter() - start < 3
 
 
-@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-def test_an_accepted_checker_line_is_plain_arguments_to_a_shell():
-    """Every short line the rule accepts reads the same in bash and in the checker."""
-    pieces = ["a", " ", "'", '"', "\\", ";", "&", "|", "<", "(", ")"]
-    values = [
-        "".join(parts)
-        for size in range(1, 5)
-        for parts in itertools.product(pieces, repeat=size)
-    ]
-    accepted = [
-        value
-        for value in values
-        if checker.checker_line_defect(
-            f"Checker: draft --words off --supervisor x{value}"
-        )
-        is None
-    ]
-    assert len(accepted) > 100
-    script = "".join(f"printf '%s\\n' x{value}\n" for value in accepted)
-    # a rejected-by-bash line would stop or join the ones after it
-    result = subprocess.run(
-        ["bash", "-c", script], capture_output=True, text=True, check=True
-    )
-    assert result.stderr == ""
-    assert result.stdout.splitlines() == [shlex.split(f"x{v}")[0] for v in accepted]
-
-
 def test_the_commands_of_review_work_on_a_study_folder_with_a_space(home, project):
-    """The skill's own command text, with the printed paths put in its places."""
+    """Decode the skill's own commands once. Run only argv, never a shell."""
     _plugin(home, WAYFINDER_HINT)
-    study = project / "my study"
-    study.mkdir()
-    (study / "design-brief.md").write_text(
-        mutate(valid_brief(), "Draft: proposal/draft.md", "Draft: my study/draft.md"),
+    folder = "-my study's `literal` $"
+    draft = folder + '/draft "quoted" $(example).md'
+    brief = write_brief(project, folder, draft)
+    write_brief(project, "other study")
+    (project / draft).write_text(valid_draft(), encoding="utf-8")
+    review = folder + "/review.md"
+    (project / review).write_text(
+        _review_with_options('Checker: draft --words off --supervisor "Dr. Example"'),
         encoding="utf-8",
     )
-    (study / "draft.md").write_text(valid_draft(), encoding="utf-8")
-    (study / "review.md").write_text(valid_review(), encoding="utf-8")
     skill = (PLUGIN / "skills/review/SKILL.md").read_text(encoding="utf-8")
-    places = {
-        "<path>": "draft",
-        "<draft path>": "draft",
-        "<the review's path>": "review",
-    }
+    printed = locate(project, "--shell", "./" + brief.relative_to(project).as_posix())
+    assert printed.returncode == 0, printed.stderr
+    tokens = dict(line.split(": ", 1) for line in printed.stdout.splitlines())
 
-    def run_in(command: str, *extra: str) -> subprocess.CompletedProcess[str]:
-        assert command in skill, command
-        for place, key in places.items():
-            command = command.replace(place, paths[key])
+    def run_in(command, expected, *extra):
+        assert command in skill
+        argv = shlex.split(
+            re.sub(r"<(draft|review) token>", lambda m: tokens[m[1]], command)
+        )
+        assert argv == expected
         return subprocess.run(
-            [sys.executable, str(CHECKER), *shlex.split(command), *extra],
+            [sys.executable, str(CHECKER), *argv, *extra],
             cwd=project,
             capture_output=True,
             text=True,
             check=False,
         )
 
-    printed = subprocess.run(
-        [sys.executable, str(CHECKER), "--json", "locate"],
-        cwd=project,
-        capture_output=True,
-        text=True,
-        check=True,
+    d, r = "./" + draft, "./" + review
+    result = run_in(
+        "draft <draft token> --emit-checker",
+        ["draft", d, "--emit-checker"],
+        *COURSE,
+        "--supervisor",
+        "Dr. Example",
     )
-    paths = json.loads(printed.stdout)
-    assert paths["draft"] == "my study/draft.md"
-    options = (*COURSE, "--supervisor", "Dr. Example")
-    for command in ('draft "<path>"', 'draft "<draft path>"'):
-        result = run_in(command, *options)
-        assert result.returncode == 0, result.stderr
-    checked = run_in('review "<the review\'s path>" --draft "<draft path>"')
+    assert result.returncode == 0, result.stderr
+    prior = run_in("review-options <review token>", ["review-options", r])
+    assert prior.returncode == 0
+    assert "supervisor: Dr. Example" in prior.stdout
+    carried = run_in(
+        "draft <draft token> --from-review <review token> --emit-checker",
+        ["draft", d, "--from-review", r, "--emit-checker"],
+    )
+    assert carried.returncode in (0, 1), carried.stderr
+    assert _emitted_options(carried).supervisor == "Dr. Example"
+    checked = run_in(
+        "review <review token> --draft <draft token>", ["review", r, "--draft", d]
+    )
     assert checked.returncode in (0, 1), checked.stderr
     assert "cannot read" not in checked.stderr
-    handed = run_in('handoff defend "<draft path>"')
-    assert handed.stdout == (
-        "/oss:research-wayfinder interview defend 'my study/draft.md'\n"
+    handed = run_in("handoff defend <draft token>", ["handoff", "defend", d])
+    assert (
+        handed.stdout == f"/oss:research-wayfinder interview defend {shlex.quote(d)}\n"
     )
 
 

@@ -38,8 +38,8 @@ Run `/experiment-proposal:design material-fidelity.md` through the first round a
 | 8.10  | settled | does not apply: one session, "from welcome through consent, transitions and debrief", as for item 1.4                                                               |
 | 10.6  | settled | does not apply: one session, "from welcome through consent, transitions and debrief", as for item 1.4                                                               |
 | 11.12 | missing | no outcome named primary or labelled                                                                                                                                |
-| 11.13 | missing | no model or test, only a paired comparison                                                                                                                          |
-| 11.14 | missing | no significance level, and no intervals or how to read them                                                                                                         |
+| 11.13 | missing | no analysis method for H1 or the effect question about accuracy, only a paired comparison                                                                           |
+| 11.14 | missing | no inference method or result interpretation for H1 or the effect question about accuracy                                                                           |
 | 11.15 | missing | no rule for the main data; only the pilot's are excluded                                                                                                            |
 | 11.19 | settled | does not apply: one session, "from welcome through consent, transitions and debrief", as for item 1.4                                                               |
 
