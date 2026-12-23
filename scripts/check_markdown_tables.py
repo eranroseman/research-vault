@@ -1,7 +1,6 @@
 """Detect GFM table source that mdformat would truncate."""
 
 import re
-import subprocess
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -11,34 +10,8 @@ from markdown_it.rules_block import StateBlock, table
 from markdown_it.rules_block.table import escapedSplit
 from mdit_py_plugins.front_matter import front_matter_plugin
 
-EXCLUDED_FILES = ("research_vault/templates/vault/index.md",)
-EXCLUDED_DIRS = (
-    ".superpowers",
-    ".worktrees",
-    ".claude/worktrees",
-    "skills/ask-a-scientist/references",
-)
-
 PIPE = re.compile(r"(?<!\\)\|")
 BACKTICKS = re.compile(r"`+")
-
-
-def owned_markdown(root: Path) -> list[Path]:
-    """Return the tracked paths included by the mdformat hook."""
-    tracked = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*.md"],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return [
-        root / entry
-        for entry in tracked.stdout.split("\0")
-        if entry
-        and entry not in EXCLUDED_FILES
-        and not entry.startswith(tuple(directory + "/" for directory in EXCLUDED_DIRS))
-    ]
 
 
 def _cell_count(line: str) -> int:
@@ -117,10 +90,12 @@ def table_defects(text: str) -> list[tuple[int, str]]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    root = Path(__file__).resolve().parent.parent
-    paths = [Path(arg) for arg in args] if args else owned_markdown(root)
+    if not args:
+        print("check_markdown_tables: 0 files")
+        return 0
     failed = False
-    for path in paths:
+    for arg in args:
+        path = Path(arg)
         source = path.read_text(encoding="utf-8")
         rows = source.split("\n")
         for line, message in table_defects(source):

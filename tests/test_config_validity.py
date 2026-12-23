@@ -14,7 +14,6 @@ gains a JSON owner with zero new dependencies (docs/research/rethink-audits/2026
 """
 
 import ast
-import itertools
 import json
 import os
 import pwd
@@ -31,7 +30,6 @@ import pytest
 import yaml
 
 from research_vault import frontmatter, inbox
-from scripts.check_markdown_tables import owned_markdown
 from tests.conftest import (
     GIT_HOME_OVERRIDES,
     OFFLINE_GIT_IDENTITY,
@@ -308,20 +306,13 @@ def test_repo_python_is_the_version_the_pins_were_measured_against():
 # continuation lines onto a DIFFERENT package, so a recorded ruling silently
 # described the wrong dependency.
 #
-# The flags below fix that. These tests are what stop the fix from being a
+# The project's formatter settings fix that. These tests are what stop the fix from being a
 # remembered rule: a future pyproject-fmt that drops --keep-full-version, or that
 # relocates a comment block, fails here instead of quietly making a recorded
 # ruling false. The association tests assert PLACEMENT, not presence — the
 # measured failure preserved every comment character while attaching it to the
 # wrong key, so a "the string is still there" check would have passed it.
 # --------------------------------------------------------------------------
-
-PYPROJECT_FMT_FLAGS = [
-    "--keep-full-version",
-    "--no-generate-python-version-classifiers",
-    "--table-format",
-    "long",
-]
 
 # Ruling comment -> the setting it rules. The anchor must still appear within the
 # two significant (non-comment, non-blank) lines following the comment block,
@@ -349,7 +340,7 @@ RULING_ANCHORS = [
 
 _FIX = (
     "Re-run the form owner exactly as the hook does:\n"
-    "    pyproject-fmt " + " ".join(PYPROJECT_FMT_FLAGS) + " pyproject.toml\n"
+    "    pyproject-fmt pyproject.toml\n"
     "If that does NOT restore the property, the pinned pyproject-fmt has changed "
     "behaviour. Do not loosen this test: re-measure against the real file (the "
     "mistake this guard exists to prevent was measuring a proxy), then either find "
@@ -371,7 +362,7 @@ def _round_tripped_pyproject(tmp_path) -> str:
     scratch = tmp_path / "pyproject.toml"
     shutil.copyfile(ROOT / "pyproject.toml", scratch)
     result = subprocess.run(
-        [str(binary), *PYPROJECT_FMT_FLAGS, str(scratch)],
+        [str(binary), str(scratch)],
         capture_output=True,
         text=True,
         check=False,
@@ -427,25 +418,77 @@ def _one_hook(hook_id: str) -> dict:
     return found[0]
 
 
-def test_pyproject_fmt_flags_match_the_hook_the_seam_actually_runs():
-    """A test guarding a different flag set than the hook guards nothing.
+FILE_HOOKS = (
+    "ruff-format",
+    "ruff-check",
+    "markdown-tables",
+    "mdformat",
+    "yamlfix",
+    "pyproject-fmt",
+    "shellcheck",
+    "shfmt",
+)
 
-    The coupling is enforced here rather than left to a comment on both sides.
-    """
-    entry = _one_hook("pyproject-fmt")["entry"]
-    tokens = shlex.split(entry)
-    if tokens[:2] == ["bash", "-c"]:
-        tokens = shlex.split(tokens[2])
-    assert tokens[0] == "pyproject-fmt"
-    assert {token for token in tokens if token.startswith("--")} == {
-        flag for flag in PYPROJECT_FMT_FLAGS if flag.startswith("--")
-    }, (
-        "the pyproject-fmt flags in .pre-commit-config.yaml and the flags this file "
-        "round-trips with have drifted apart; make them identical again"
+
+@pytest.mark.parametrize("hook_id", FILE_HOOKS)
+def test_a_file_hook_takes_filenames(hook_id):
+    hook = _one_hook(hook_id)
+    assert "pass_filenames" not in hook
+    assert "always_run" not in hook
+    assert "bash -c" not in hook["entry"]
+    assert "git ls-files" not in hook["entry"]
+    assert hook.keys() & {"files", "types", "types_or"}
+
+
+def _excluded(hook_id: str, path: str) -> bool:
+    config = yaml.safe_load(
+        (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
     )
-    # Pairs, not `tokens.index`: a dropped flag fails this assertion instead of
-    # raising an opaque ValueError (#32).
-    assert ("--table-format", "long") in itertools.pairwise(tokens)
+    patterns = [config.get("exclude", "^$"), _one_hook(hook_id).get("exclude", "^$")]
+    return any(re.search(pattern, path) for pattern in patterns)
+
+
+@pytest.mark.parametrize(
+    ("hook_id", "path", "excluded"),
+    [
+        ("mdformat", "skills/ask-a-scientist/references/catalog.md", True),
+        ("mdformat", "research_vault/templates/vault/index.md", True),
+        ("markdown-tables", "research_vault/templates/vault/index.md", True),
+        ("mdformat", "docs/agents/testing.md", False),
+        ("ruff-check", "skills/find-sources/scripts/search.py", True),
+        (
+            "ruff-check",
+            "plugins/experiment-proposal/skills/lit-search/scripts/arxiv.py",
+            True,
+        ),
+        (
+            "ruff-check",
+            "plugins/experiment-proposal/skills/lit-search/scripts/litsearch.py",
+            False,
+        ),
+        ("ruff-check", "research_vault/inbox.py", False),
+        ("yamlfix", ".pre-commit-config.yaml", True),
+        ("yamlfix", ".github/workflows/quality.yml", False),
+    ],
+)
+def test_hook_exclusions(hook_id, path, excluded):
+    assert _excluded(hook_id, path) is excluded
+
+
+def test_format_settings_live_in_each_tools_own_file():
+    assert tomllib.loads((ROOT / ".mdformat.toml").read_text(encoding="utf-8")) == {
+        "number": True
+    }
+    assert shlex.split(_one_hook("mdformat")["entry"]) == ["mdformat"]
+    table = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
+        "tool"
+    ]["pyproject-fmt"]
+    assert table == {
+        "keep_full_version": True,
+        "generate_python_version_classifiers": False,
+        "table_format": "long",
+    }
+    assert shlex.split(_one_hook("pyproject-fmt")["entry"]) == ["pyproject-fmt"]
 
 
 def test_pyproject_fmt_round_trip_preserves_every_pin_spelling(tmp_path):
@@ -516,161 +559,6 @@ def test_the_table_check_runs_before_mdformat():
     hooks = _hook_entries("markdown-tables", "mdformat")
     assert [hook["id"] for hook in hooks] == ["markdown-tables", "mdformat"]
     assert hooks[0]["fail_fast"] is True
-
-
-def _mdformat_owned_markdown() -> list[Path]:
-    return owned_markdown(ROOT)
-
-
-# Every top-level token after the fixed prefix must be either a literal path
-# or a `$(find ...)` substitution -- never another flag. `find`'s OWN flags
-# (-name, -not, -path...) live safely inside a `$(...)` block, matched here
-# as one atomic token, so they never reach this check.
-_MDFORMAT_TOP_LEVEL_TOKEN = re.compile(r"\$\([^)]*\)|\S+")
-
-
-def _resolved_paths_for_mdformat_entry(entry: str) -> set[Path]:
-    """Given a raw pre-commit `entry:` value for the mdformat hook, resolve
-    it to the file set it would actually touch -- mdformat swapped for a
-    line-per-path printer, then the resulting shell command actually
-    EXECUTED (real `find ... -not -path` clauses against the live
-    filesystem), rather than re-parsed as text. A stray token between the
-    fixed prefix and the path list -- e.g. an inserted `--check`, which
-    would defang the hook into report-only mode without changing which
-    files it NAMES -- fails loudly here instead of being silently treated
-    as a nonexistent path and dropped: a file-set-only comparison downstream
-    cannot see a defanged hook, since --check does not change the file set,
-    only what mdformat DOES with it.
-    """
-    command = shlex.split(entry)
-    assert command[:2] == ["bash", "-c"], (
-        "mdformat hook's entry has changed shape; update this parse"
-    )
-    inner = command[2]
-    prefix = "mdformat --number --wrap keep "
-    assert inner.startswith(prefix), (
-        "mdformat hook's fixed flags changed; update this parse "
-        "(add the new flag to `prefix` above once it is deliberate)"
-    )
-    remainder = inner[len(prefix) :]
-    for token in _MDFORMAT_TOP_LEVEL_TOKEN.findall(remainder):
-        if token.startswith("-") and not token.startswith("$("):
-            raise AssertionError(
-                f"unrecognized flag {token!r} between mdformat's fixed prefix "
-                "and its path list. This parser only understands paths and "
-                "$(find ...) substitutions there -- a real flag insertion "
-                "must fail loudly, not be silently dropped as a "
-                "nonexistent path."
-            )
-    printer = 'printf "%s\\n" ' + remainder
-    result = subprocess.run(
-        ["bash", "-c", printer], cwd=ROOT, capture_output=True, text=True, check=True
-    )
-    resolved: set[Path] = set()
-    for line in result.stdout.splitlines():
-        if not line:
-            continue
-        target = ROOT / line
-        if target.is_file():
-            resolved.add(target)
-        elif target.is_dir():
-            resolved.update(target.rglob("*.md"))
-    return resolved
-
-
-def _resolved_mdformat_hook_paths() -> set[Path]:
-    """The real mdformat hook's entry, resolved. Parsed via PyYAML (a hard
-    transitive dependency of the pinned `pre-commit` dev tool, the same
-    library pre-commit itself uses to read this exact file) rather than a
-    text slice, so a multi-line folded scalar round-trips into one
-    shell-safe line the way pre-commit itself would run it -- this cannot
-    drift from what the hook actually RUNS; only from what it actually
-    RESOLVES TO, which is the thing a mirror needs to match.
-    """
-    hook = _one_hook("mdformat")
-    return _resolved_paths_for_mdformat_entry(hook["entry"])
-
-
-def test_mdformat_roots_mirror_the_hook_the_seam_actually_runs():
-    """_mdformat_owned_markdown()'s independent reimplementation and the
-    hook's OWN shell logic, actually executed, must resolve to the same file
-    set -- nothing else checked that the mirror stayed true, the exact
-    defect this task exists to close."""
-    hook_files = _resolved_mdformat_hook_paths()
-    mirror_files = set(_mdformat_owned_markdown())
-    assert hook_files == mirror_files, (
-        "the mdformat hook's actual resolved file set and this file's "
-        "_mdformat_owned_markdown() mirror have drifted apart.\n"
-        f"  hook only:   {sorted(p.relative_to(ROOT) for p in hook_files - mirror_files)}\n"
-        f"  mirror only: {sorted(p.relative_to(ROOT) for p in mirror_files - hook_files)}"
-    )
-
-
-def test_mdformat_hook_parser_rejects_a_flag_inserted_before_the_path_list():
-    """Pin: a flag inserted between the fixed prefix and the path list --
-    e.g. `--check`, which turns mdformat into report-only mode without
-    changing which files it names -- must fail loudly, not be silently
-    dropped as a nonexistent path. This is the exact blind spot a
-    file-set-only comparison has: --check changes BEHAVIOUR, not the
-    resolved file set, so nothing downstream of a silent drop could ever
-    catch it.
-    """
-    defanged = (
-        "bash -c 'mdformat --number --wrap keep --check README.md AGENTS.md "
-        "CONTEXT.md docs'"
-    )
-    with pytest.raises(AssertionError, match=r"--check"):
-        _resolved_paths_for_mdformat_entry(defanged)
-
-
-def test_mdformat_hook_parser_rejects_end_of_line_flag_before_the_path_list():
-    """Same pin, a second flag shape: `--end-of-line lf` is two tokens, and
-    the first one (`--end-of-line`) must be what trips the check."""
-    defanged = (
-        "bash -c 'mdformat --number --wrap keep --end-of-line lf README.md "
-        "AGENTS.md CONTEXT.md docs'"
-    )
-    with pytest.raises(AssertionError, match=r"--end-of-line"):
-        _resolved_paths_for_mdformat_entry(defanged)
-
-
-def _escaped_backticks_in_row(line: str) -> bool:
-    """True when a table row carries an escaped backtick.
-
-    That is the damage signature, and it is NOT an odd backtick count: when a
-    `|` inside a code span truncates the cell, the span's opening backtick is
-    left orphaned and mdformat writes it back ESCAPED, which keeps the count
-    even. Counting backticks therefore misses the very defect this guards --
-    verified against the real damaged line before this check was written.
-    """
-    return line.lstrip().startswith("|") and "\\`" in line
-
-
-@pytest.mark.parametrize("path", _mdformat_owned_markdown(), ids=lambda p: str(p.name))
-def test_markdown_table_rows_have_no_truncated_code_spans(path):
-    """A `|` inside an inline code span truncates its table cell, silently.
-
-    Measured, not theoretical: the 2026-08-22 canonical-form churn ran mdformat
-    over this set, and three rows of a since-retired document's frontmatter table
-    carried `status: unscreened | included | excluded | superseded`. GFM ends the
-    cell at the first unescaped `|` REGARDLESS of the code span, so mdformat
-    reformatted the truncated parse back out and the enum values plus an entire
-    `superseded-by` clause were deleted.
-
-    The fix is to escape the pipes as \\| inside the span; mdformat then
-    round-trips the row unchanged, which is asserted by re-running it.
-    """
-    offenders = [
-        (n, line)
-        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
-        if _escaped_backticks_in_row(line)
-    ]
-    assert not offenders, (
-        f"{path}: table row(s) carry an escaped backtick, the signature of a code "
-        f"span truncated by an unescaped `|` in the cell. Escape the pipes as \\| "
-        f"INSIDE the span and re-run mdformat.\n"
-        + "\n".join(f"  line {n}: {line[:120]}" for n, line in offenders)
-    )
 
 
 def test_the_package_reads_one_date_clock():

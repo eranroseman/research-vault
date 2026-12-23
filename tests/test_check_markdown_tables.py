@@ -38,8 +38,16 @@ def test_safe_shapes_pass(text):
     assert table_defects(text) == []
 
 
-def test_every_owned_file_passes_and_main_exits_0():
+def test_main_with_no_paths_says_so_and_exits_0(capsys):
     assert main([]) == 0
+    assert capsys.readouterr().out == "check_markdown_tables: 0 files\n"
+
+
+def test_main_reads_a_path_with_a_space_and_a_non_ascii_name(tmp_path, capsys):
+    bad = tmp_path / "my café notes.md"
+    bad.write_text("| a |\n| - |\n| `x | y` |\n", encoding="utf-8")
+    assert main([str(bad)]) == 1
+    assert "my café notes.md:3:" in capsys.readouterr().out
 
 
 def test_main_reports_explicit_path_and_exits_1(tmp_path, capsys):

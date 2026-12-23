@@ -199,6 +199,15 @@ extend-select = [
 ]
 ignore = [ "ANN", "BLE", "D", "PLC", "PLR", "S310", "S603", "S607", "TRY" ]
 
+[tool.pyproject-fmt]
+# Preserve exact pin spellings, including trailing zeroes.
+keep_full_version = true
+# Generating classifiers would claim support for untested Python versions.
+generate_python_version_classifiers = false
+# Long tables keep ruling comments beside their keys. Put comments directly
+# above the key they describe so reordering moves the ruling with it.
+table_format = "long"
+
 # Ratchet: disallow_incomplete_defs -> disallow_untyped_defs as code gets annotated.
 # Full --strict waits for the evidence shapes to be modeled as TypedDicts — before
 # that it invites cast()-laundered "asserted, not verified" types at JSON boundaries.
@@ -301,6 +310,7 @@ tmp_path_retention_policy = "failed"
 #                             directory holds only the tracked settings file.
 #   .claude-plugin            test_skeleton, test_config_validity manifests
 #   .pre-commit-config.yaml   test_config_validity's pyproject-fmt/mdformat pins
+#   .mdformat.toml            test_config_validity checks numbered lists
 #   CONTEXT.md, README.md     test_templates
 #   .gitignore                test_config_validity's contributor-vault-state test
 #                             (git check-ignore inside mutants/, its own git init)
@@ -323,6 +333,7 @@ also_copy = [
   ".claude",
   ".claude-plugin",
   ".pre-commit-config.yaml",
+  ".mdformat.toml",
   "CONTEXT.md",
   "README.md",
   ".gitignore",
