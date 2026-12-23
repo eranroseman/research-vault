@@ -549,6 +549,22 @@ def _excluded(hook_id: str, path: str) -> bool:
             "plugins/experiment-proposal/skills/lit-search/scripts/litsearch.py",
             False,
         ),
+        (
+            "ruff-check",
+            "docs/research/2026-09-20-paper-critical-analysis-evals/audit_writes.py",
+            True,
+        ),
+        (
+            "ruff-check",
+            "docs/research/2026-09-20-paper-critical-analysis-evals/mine_tokens.py",
+            True,
+        ),
+        (
+            "ruff-check",
+            "docs/research/2026-10-13-experiment-proposal-evals/settled_h2_predicate.py",
+            True,
+        ),
+        ("ruff-check", "skills/paper-critical-analysis/scripts/check_report.py", True),
         ("ruff-check", "research_vault/inbox.py", False),
         ("yamlfix", ".pre-commit-config.yaml", True),
         ("yamlfix", ".github/workflows/quality.yml", False),

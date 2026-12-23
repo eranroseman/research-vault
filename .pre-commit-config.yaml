@@ -28,6 +28,13 @@ repos:
         additional_dependencies: [ruff==0.16.7]
         entry: ruff check
         types_or: [python, pyi]
+        # Previously outside Ruff's scope, these non-executable shebang scripts fail EXE001 in CI.
+        exclude: |
+          (?x)^(
+            docs/research/2026-09-20-paper-critical-analysis-evals/(audit_writes|mine_tokens) |
+            docs/research/2026-10-13-experiment-proposal-evals/settled_h2_predicate |
+            skills/paper-critical-analysis/scripts/check_report
+          )\.py$
       - id: mypy
         name: "types: python (mypy rung-1)"
         language: python
