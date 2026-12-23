@@ -72,12 +72,15 @@ repos:
         additional_dependencies: [pyproject-fmt==2.29.4]
         entry: pyproject-fmt
         files: ^pyproject\.toml$
-      # The scans choose their fixed repository surfaces inside pytest.
+      # These project tests use the contributor venv for the package and its
+      # test dependencies. The scans select their own repository surfaces.
       - id: config-validity
         name: "lint: repository configuration and current-state scans"
         language: system
         entry: python -m pytest tests/test_config_validity.py tests/test_current_state.py -q
         pass_filenames: false
+      # The contributor venv supplies the project and its pytest plugins. Run
+      # the full test suite to measure branch coverage across the package.
       - id: suite
         name: "tests: offline suite with branch coverage"
         language: system
@@ -85,6 +88,7 @@ repos:
         pass_filenames: false
         stages: [pre-push]
         fail_fast: true
+      # CRAP scores the package using the full suite’s coverage report.
       - id: crap
         name: "complexity: CRAP ceiling"
         language: python
@@ -92,6 +96,8 @@ repos:
         entry: crap4py research_vault --lcov lcov.info --max-crap 30
         pass_filenames: false
         stages: [pre-push]
+      # Duplicate blocks can span changed and unchanged files, so drywall
+      # scans the whole package except the vendored plugin assets.
       - id: duplicates
         name: "duplication: drywall"
         language: python
