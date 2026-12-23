@@ -43,7 +43,7 @@ When a Source quotes several files, every quoted passage names its own file. Rep
 - Source: extracted from body.md, "Each participant uses both keyboards, in one of two orders." (Design); extracted from appendix-a.md, "Two orders are all two conditions allow." (Order list)
 ```
 
-An item that does not apply has an entry too, `settled` in an agent run as well. Its Rationale quotes the words that show it; without such words it has no entry, because silence shows nothing. Its Source names where they stand, a passage or a round; for words from a round it credits the conclusion to `design`: `user, round 2 (the questions); design (that the item does not apply)`.
+An item that does not apply has an entry too, `settled` in an agent run as well. Its Rationale quotes the words that show it, a short answer to the item's own question included, or reads `accepted recommendation: <its basis>` after a bare "yes"; with neither it has no entry, because silence shows nothing. Its Source names where they stand, a passage or a round; for words from a round it credits the conclusion to `design`: `user, round 2 (the questions); design (that the item does not apply)`.
 
 ```markdown
 ### 6.9 Questions beside the causal one

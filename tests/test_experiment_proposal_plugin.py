@@ -1977,7 +1977,11 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "For an item that opens `Applies when`, silence leaves it unclear: the entry "
         "quotes words that show the condition does not hold, such as who wrote the "
         "texts for item 7.11, and without such words you ask (an agent run writes no "
-        "entry and names the input the item needs). That items 1.1 and 6.1 mention "
+        "entry and names the input the item needs). The user's answer to that question "
+        'is such words, however short: a bare "no" settles the item, and the Rationale '
+        "gives what was asked with it, `asked whether a model is used in the study: "
+        '"no"`. A bare "yes" to a recommendation that the item does not apply settles '
+        'it too, recorded as any bare "yes" is. That items 1.1 and 6.1 mention '
         "only effects is silence for item 6.9. For the second kind the `<why>` says "
         "there is none and why. Item 6.5 is not of the second kind: ask it, because an "
         "interaction idea can add a hypothesis. A `Does not apply` entry is `settled`, "
@@ -1996,8 +2000,10 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
     entries = brief.split("\n## Entries\n", 1)[1].split("\n## ", 1)[0]
     assert (
         "An item that does not apply has an entry too, `settled` in an agent run as "
-        "well. Its Rationale quotes the words that show it; without such words it has no "
-        "entry, because silence shows nothing. Its Source names where they stand, a passage or a round; for words from a round it credits the "
+        "well. Its Rationale quotes the words that show it, a short answer to the item's "
+        "own question included, or reads `accepted recommendation: <its basis>` after "
+        'a bare "yes"; with neither it has no entry, because silence shows nothing. '
+        "Its Source names where they stand, a passage or a round; for words from a round it credits the "
         "conclusion to `design`: `user, round 2 (the questions); design (that the item "
         "does not apply)`." in entries
     )

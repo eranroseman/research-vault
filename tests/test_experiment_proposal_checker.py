@@ -1670,6 +1670,27 @@ def test_a_frozen_brief_may_say_that_an_item_does_not_apply(tmp_path):
     assert (result.returncode, result.stdout) == (0, "")
 
 
+@pytest.mark.parametrize(
+    "rationale",
+    [
+        'asked whether a model is used in the study: "no"',
+        "accepted recommendation: the keyboards are the phone's own",
+    ],
+)
+def test_a_frozen_brief_takes_a_short_answer_that_an_item_does_not_apply(
+    tmp_path, rationale
+):
+    """Issue #420: a pin. A bare "no" and a bare "yes" each settle the item."""
+    text = valid_brief(version="0.5.0")
+    before, entry = text.split("### 7.11 ", 1)
+    entry = mutate(entry, "a decision.", "Does not apply: no model is used.")
+    entry = mutate(entry, '"the user\'s words"', rationale)
+    source = "user, round 2; design (that the item does not apply)"
+    entry = mutate(entry, "Source: user, round 1", f"Source: {source}")
+    result = check(tmp_path / "brief.md", before + "### 7.11 " + entry)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 def test_an_entry_may_name_prompt_files_that_do_not_exist(tmp_path):
     """Issue #420: a pin. The brief names the files; the checker does not look."""
     text = valid_brief(version="0.5.0")
@@ -4465,6 +4486,10 @@ def test_the_coded_key_s_model_brief_passes_the_checker(tmp_path):
     assert check(path, opened, running="0.5.0").stdout == ""
     report = checker.frontier_report(opened.splitlines(), ITEMS)
     gaps = {q["item"]: q["gap"] for q in report["frontier"]}
+    material = (FIXTURES / "material-coded.md").read_text(encoding="utf-8")
+    whole = re.search(r"A shuffled deck .+? favours a kind", material)
+    assert whole
+    assert f'"{whole.group()}"' in partials[1]
     assert all(gaps[item] for item in ("7.7", "7.9", "7.10", "7.11"))
     answered = mutate(text, "### 8.3 ", "\n".join((*entries, "### 8.3 ")))
     assert check(path, answered, running="0.5.0").stdout == ""

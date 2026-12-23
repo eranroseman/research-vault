@@ -70,7 +70,7 @@ Other forms meet them too. The first are the partial answers after turn 1; those
 
 ```text
 1. Item 7.7 partial: confirmed "so that both kinds have the same writer" (extracted from material-coded.md, The texts); needs: any other control, how each is set or checked, and the internal validity it buys against the external validity it costs
-2. Item 7.9 partial: confirmed "so neither practice nor a device favours a kind" (extracted from material-coded.md, Design); needs: history, maturation, instrumentation and any other confound, each with its prevention
+2. Item 7.9 partial: confirmed "A shuffled deck with equal numbers of four cards (which kind comes first, with which device) sets the order, so neither practice nor a device favours a kind" (extracted from material-coded.md, Design); needs: history, maturation, instrumentation and any other confound, each with its prevention
 3. Item 7.10 partial: confirmed "Ines counts the ideas with the scoring guide of Desk Study C" and "Marek counts some of the recordings too, and we will report Cohen's kappa between the two of them" (extracted from material-coded.md, What we measure); needs: the kappa's minimum and how many of the recordings Marek counts
 4. Item 7.11 partial: confirmed "A language model writes the four texts, so that both kinds have the same writer: Larch 2, release 2.1, on our own server. The prompts are saved in materials/prompts.md and the settings in materials/settings.json. We will read all four for typing errors and wrong facts before the first session." (extracted from material-coded.md, The texts); needs: a check before the study that the two kinds of text differ as intended
 ```
