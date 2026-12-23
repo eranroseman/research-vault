@@ -1966,15 +1966,76 @@ def test_an_analysis_question_waits_for_what_it_uses(missing, waiting):
     assert report["waiting"] == [{"item": waiting, "waits_for": [missing]}]
 
 
+def test_timeline_waits_for_count_then_challenges_follow_timeline():
+    """Issue #428: the timeline follows the count, then challenges follow it."""
+    settled = [i for i in DESIGN_TREE if i not in ("8.5", "2.4", "2.5")]
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["8.5"]
+    assert report["waiting"] == [
+        {"item": "2.4", "waits_for": ["8.5"]},
+        {"item": "2.5", "waits_for": ["2.4"]},
+    ]
+    settled.append("8.5")
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["2.4"]
+    assert report["waiting"] == [{"item": "2.5", "waits_for": ["2.4"]}]
+    settled.append("2.4")
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["2.5"]
+    assert not report["waiting"]
+
+
+def test_extracted_timeline_remains_settled_when_count_is_absent():
+    settled = [i for i in DESIGN_TREE if i != "8.5"]
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["8.5"]
+    assert not report["waiting"]
+
+
+@pytest.mark.parametrize(
+    ("count_status", "frontier", "waiting"),
+    [
+        ("absent", ["8.5"], [{"item": "2.4", "waits_for": ["8.5"]}]),
+        ("partial", ["8.5"], [{"item": "2.4", "waits_for": ["8.5"]}]),
+        ("pilot settles", ["2.4"], []),
+        ("provisional", ["2.4", "8.5"], []),
+    ],
+)
+def test_timeline_waits_for_count(count_status, frontier, waiting):
+    settled = [i for i in DESIGN_TREE if i != "2.4"]
+    if count_status in ("absent", "partial"):
+        settled.remove("8.5")
+    text = _open_with(settled)
+    if count_status == "partial":
+        text = text.replace(
+            "1. Run",
+            '1. Item 8.5 partial: confirmed "twenty at most" (user, round 1); '
+            "needs: the participant count\n2. Run",
+        )
+    elif count_status in ("pilot settles", "provisional"):
+        before, entry = text.split("### 8.5 ", 1)
+        entry = entry.replace("Status: settled", f"Status: {count_status}", 1)
+        if count_status == "provisional":
+            entry = entry.replace("user, round 1", "agent run, 2026-12-23", 1)
+            entry = entry.replace("1. Run", "1. Item 8.5: confirm the count\n2. Run")
+        text = before + "### 8.5 " + entry
+    report = checker.frontier_report(text.splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == frontier
+    assert report["waiting"] == waiting
+    if count_status == "partial":
+        assert report["frontier"][0]["confirmed"] == '"twenty at most"'
+
+
 ROUNDS = [
     ["1.2", "1.3", "6.1", "7.1", "7.6"],
     ["6.2", "6.5", "6.9", "7.2", "7.4", "7.7", "7.8", "7.9", "7.10", "7.11"],
     ["7.3", "7.5", "8.3", "11.12"],
     ["2.2", "6.8", "11.13", "11.15"],
     ["1.4", "2.3", "10.6", "11.14", "11.19"],
-    ["2.4", "6.7"],
-    ["2.5", "8.5"],
-    ["8.10"],
+    ["6.7"],
+    ["8.5"],
+    ["2.4", "8.10"],
+    ["2.5"],
 ]
 
 
@@ -4752,12 +4813,12 @@ def test_a_key_says_which_items_do_not_apply_to_its_material(name, item):
 
 
 def test_the_scenario_2_key_leaves_the_items_on_days_waiting():
-    """Issue #421: the material never says that a participant comes once, so silence
-    leaves the four unsettled, and round 1 stays what it was."""
+    """Issues #421 and #428: silence about days leaves four items unsettled,
+    and the timeline waits for the participant count."""
     statuses = dict(_key_statuses("material-with-gaps"))
     assert {statuses[item] for item in SEVERAL_DAYS} == {"missing"}
     key = (FIXTURES / "material-with-gaps.key.md").read_text(encoding="utf-8")
-    assert "\nFrontier: 1.3, 2.4, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9\n" in key
+    assert "\nFrontier: 1.3, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9\n" in key
     (waiting,) = re.findall(r"^Waiting: (.+)$", key, re.MULTILINE)
     for wait in ("1.4 (for 2.2)", "8.10 (for 8.5)", "10.6 (for 2.2)"):
         assert wait in waiting

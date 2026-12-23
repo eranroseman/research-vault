@@ -804,6 +804,8 @@ def test_every_dependency_resolves_and_the_graph_is_acyclic():
     frontier empty with items still missing. Issue #404: an item that every
     version has does not wait on one that a later version introduced."""
     items = _checklist_items()
+    assert items["2.4"]["depends"] == ["2.3", "8.5"]
+    assert items["2.5"]["depends"] == ["2.4"]
     for item_id, item in items.items():
         for dep in item["depends"]:
             assert dep in items, f"{item_id} depends on {dep}, which does not exist"

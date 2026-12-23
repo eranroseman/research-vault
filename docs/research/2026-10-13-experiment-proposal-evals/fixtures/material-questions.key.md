@@ -44,9 +44,11 @@ Expected extraction status per design-tree item. Every quotation is in the mater
 These are the lines `check_proposal.py frontier` prints for an open brief that holds the settled rows; the partial answers do not change them.
 
 ```text
-Frontier: 2.4, 6.9, 7.6, 7.7, 7.9
-Waiting: 2.5 (for 2.4), 6.7 (for 6.8, 11.14), 6.8 (for 11.12), 8.5 (for 6.7, 6.8, 7.6, 11.14), 11.12 (for 7.6), 11.13 (for 11.12), 11.14 (for 11.13), 11.15 (for 11.12)
+Frontier: 6.9, 7.6, 7.7, 7.9
+Waiting: 2.4 (for 8.5), 2.5 (for 2.4), 6.7 (for 6.8, 11.14), 6.8 (for 11.12), 8.5 (for 6.7, 6.8, 7.6, 11.14), 11.12 (for 7.6), 11.13 (for 11.12), 11.14 (for 11.13), 11.15 (for 11.12)
 ```
+
+Changed 2026-12-23 for the 0.6.0 checklist (#428): item 2.4 now waits for item 8.5, so it leaves round 1. Item 2.5 still waits for item 2.4. Historical verdicts retain the key at their recorded revision.
 
 ## The run
 

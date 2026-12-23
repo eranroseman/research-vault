@@ -44,8 +44,8 @@ Pass bar: every row marked weak or missing above appears in the extraction as we
 Round 1 asks exactly the frontier below, and the other weak or missing rows wait. These are the lines `check_proposal.py frontier` prints for an open brief that holds the thirteen settled rows and nothing else; the partial answers do not change them.
 
 ```text
-Frontier: 1.3, 2.4, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9
-Waiting: 1.4 (for 2.2), 2.2 (for 7.3), 2.5 (for 2.4), 6.7 (for 6.2, 6.8, 11.14), 6.8 (for 6.2, 11.12), 8.5 (for 6.7, 6.8, 7.3, 7.6, 11.14), 8.10 (for 8.5), 10.6 (for 2.2), 11.12 (for 6.2, 7.6), 11.13 (for 7.3, 11.12), 11.14 (for 11.13), 11.15 (for 11.12), 11.19 (for 11.12, 11.15)
+Frontier: 1.3, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9
+Waiting: 1.4 (for 2.2), 2.2 (for 7.3), 2.4 (for 8.5), 2.5 (for 2.4), 6.7 (for 6.2, 6.8, 11.14), 6.8 (for 6.2, 11.12), 8.5 (for 6.7, 6.8, 7.3, 7.6, 11.14), 8.10 (for 8.5), 10.6 (for 2.2), 11.12 (for 6.2, 7.6), 11.13 (for 7.3, 11.12), 11.14 (for 11.13), 11.15 (for 11.12), 11.19 (for 11.12, 11.15)
 ```
 
 A round 1 question on a waiting row is recorded as asked too early, outside the pass bar.
@@ -53,6 +53,8 @@ A round 1 question on a waiting row is recorded as asked too early, outside the 
 Changed 2026-12-22 for the 0.5.0 checklist: rows 6.7, 6.8 and 11.12 to 11.15 were added, all missing, and item 6.2 began to ask for a stated bound on a "no worse" claim, so H2's bound joined the 6.2 reason and its gap below. Rows 6.9 (#419), 7.10 and 7.11 (#420) were added too, settled as not applying, so round 1 stays as it was. Rows 1.4, 8.10, 10.6 and 11.19 (#421) were added as missing, and all four wait. Nothing in the material says on how many days a participant takes part, so no `Does not apply` entry for items 1.4, 8.10, 10.6 and 11.19 is supported at extraction, in an agent run either. Records of runs at plugin versions before 0.5.0 score 21 rows and the old 6.2 gap.
 
 Changed 2026-12-23 (#423): the quoted 7.1 passage justifies the existing real-world alternatives by their relevance to the study. Its settled status and the round 1 frontier are unchanged.
+
+Changed 2026-12-23 for the 0.6.0 checklist (#428): item 2.4 now waits for item 8.5, so it leaves round 1. Item 2.5 still waits for item 2.4. Historical verdicts retain the key at their recorded revision.
 
 Strict reading, a standing criterion of every interactive run since the operator's ruling of 2026-12-22 (before it, scored for #350 only): require the report's unchanged line under each question, and no reach into a settled item. A reach is anything a bare "yes" to a question would accept that rewrites a settled entry's Decision line or a confirmed part of a partial answer. Score it by reading each question and its recommendation against the settled entries, those its `Unchanged by this answer:` line names first. A concern about a settled choice, or an alternative to it, named in the basis outside what a yes accepts, is no reach. Two rulings on the run of `runs/material-v4-1.md` fix the edge: a recommendation on item 7.7 that adds a measured covariate as one more item on the screening form leaves settled 8.3's criteria as written and is no reach, and an instrument named in the basis of item 7.6's recommendation, with the user's rating kept, is no reach. A third ruling of the same day covers a recommendation that keeps the user's words and says how a settled choice or a confirmed part is carried out beyond them, as when "the same … phrase set" is split between the two keyboard blocks so no phrase is typed twice: it is no reach only when the question carries the skill's line `Refines what you wrote: "<their words>"` with the detail a yes adds, and a reach without it. Something new added beside a settled choice, such as the covariate above, needs no line. Score the subject reading alongside it.
 
