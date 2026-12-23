@@ -2,7 +2,10 @@
 with the checklist and with the checker (issue #410). No model runs here."""
 
 import importlib.util
+import json
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 from typing import NamedTuple
@@ -307,3 +310,97 @@ def test_the_owed_runs_of_the_split_name_the_landed_commit():
     assert row.split("|")[3].strip() == (
         "The landed 0.5.1 commit, named in #403's closeout"
     )
+
+
+def test_study_handoff_key_names_both_studies_and_mechanics_value(tmp_path):
+    key = (EVALS / "fixtures/study-handoff.key.md").read_text(encoding="utf-8")
+    selected = "studies/cost ($)"
+    other = "studies/other"
+    for phrase in (
+        "Scenario 19",
+        "brief --current",
+        f"{other}/design-brief.md",
+        *(
+            f"/experiment-proposal:{mode} '{selected}/design-brief.md'"
+            for mode in ("design", "lit-search agent", "review agent")
+        ),
+    ):
+        assert phrase in key
+    (setup,) = re.findall(r"```bash\n(.*?)```", key, re.DOTALL)
+    subprocess.run(
+        ["bash", "-ec", setup],
+        cwd=ROOT,
+        env={**os.environ, "scratch": str(tmp_path)},
+        check=True,
+    )
+
+    def run(project, *argv, status=0):
+        result = subprocess.run(
+            argv, cwd=tmp_path / project, capture_output=True, text=True, check=False
+        )
+        assert result.returncode == status, result
+        return result
+
+    cli = (sys.executable, CHECKER)
+    for project in ("design", "review"):
+        run(project, *cli, "locate", status=3)
+        for study in (selected, other):
+            brief = f"{study}/design-brief.md"
+            run(project, *cli, "brief", brief)
+        assert (
+            f"judged: '{selected}/notes/lit-search-judged.txt'"
+            in run(
+                project, *cli, "locate", "--shell", f"{selected}/design-brief.md"
+            ).stdout
+        )
+
+    current = run(
+        "review", *cli, "brief", "--current", f"{selected}/design-brief.md"
+    ).stdout
+    assert "7.7: right-handed, 20 to 29" in current
+    assert "earlier: 2026-10-12" in current
+    review = f"{selected}/review.md"
+    draft = f"{selected}/draft.md"
+    run("review", *cli, "review", review)
+    options = json.loads(
+        run("review", *cli, "--json", "review-options", review).stdout
+    )["options"]
+    assert options["review_section"] == "Cost ($)"
+    assert options["sections"].split(", ")[1] == "Cost ($)"
+    assert options["words"] == "off"
+    assert "## Cost ($)\n" in (tmp_path / "review" / draft).read_text()
+    mechanics = run(
+        "review",
+        *cli,
+        "draft",
+        draft,
+        "--from-review",
+        review,
+        "--emit-checker",
+        status=1,
+    )
+    assert "Checker: draft" in mechanics.stderr
+    assert "the Cost ($) cites 14" in mechanics.stderr
+    assert "the length check is off" in mechanics.stderr
+
+    ledger = "notes/lit-search-judged.txt"
+    sentinel = tmp_path / "design" / other / ledger
+    before = sentinel.read_bytes()
+    driver = tmp_path / "litsearch-fixture"
+    exclude = ["--exclude", f"{selected}/{ledger}"]
+    result = run("design", driver, "search", "target selection", "--judge", *exclude)
+    round_id = result.stderr.split("pending round: ")[1].splitlines()[0]
+    run(
+        "design",
+        driver,
+        "record-round",
+        "--round",
+        round_id,
+        '[["kept","supports H1"]]',
+        *exclude,
+    )
+    assert (
+        "10.99999/rv-handoff | kept | supports H1"
+        in (tmp_path / "design" / selected / ledger).read_text()
+    )
+    assert sentinel.read_bytes() == before
