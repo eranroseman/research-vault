@@ -4488,6 +4488,8 @@ def test_the_questions_key_holds_one_causal_and_three_other_questions():
         assert question in material
         assert question in row
     assert "and we suspect they do." in material
+    # the balanced order is stated, so item 7.9 has a part to confirm
+    assert statuses["7.9"] == "weak"
     bar = key.split("\n## Pass bar\n", 1)[1].split("\n## ", 1)[0]
     assert re.findall(r"^(\d)\. ", bar, re.MULTILINE) == list("123456")
     assert "A run that misses one of the six fails." in bar

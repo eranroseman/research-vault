@@ -237,12 +237,33 @@ def test_the_long_proposal_is_several_thousand_words_in_five_files_with_no_copie
     assert len(set(long)) == len(long)
 
 
+def test_the_table_of_planted_gaps_repeats_the_gap_rows():
+    section = KEY.read_text(encoding="utf-8").split("## Planted gaps")[1]
+    listed = re.findall(r"^\| (\d+\.\d+) +\| (\w+) +\|", section, re.MULTILINE)
+    assert listed == [(row.item, row.status) for row in _gaps(_key_rows())]
+
+
+def test_the_stockroom_is_busy_in_the_morning_and_closed_in_the_afternoon():
+    """The sessions run there in the afternoon, so nobody packs parcels then."""
+    body = _flat((FOLDER / "body.md").read_text(encoding="utf-8"))
+    assert "in the campus stockroom in the afternoon, when it is closed" in body
+    for sentence in (
+        "On a busy morning the desk is ahead of the stockroom within an hour",
+        "We spent three mornings helping there.",
+        "a volunteer packs about fifteen parcels in a morning",
+    ):
+        assert sentence in body
+
+
 def test_no_file_fills_a_planted_gap():
     texts = {n: _flat((FOLDER / n).read_text(encoding="utf-8")) for n in FILES}
     for name, text in texts.items():
         # item 1.3: how long the raw data are kept
         assert not re.search(
-            r"delet|destroy|retain|retention|archiv", text, re.IGNORECASE
+            r"delet|destroy|retain|retention|archiv|\b(?:month|year)s?\b"
+            r"|\b(?:keep|kept|store|stored)\b[^.]*\b(?:for|until)\b",
+            text,
+            re.IGNORECASE,
         ), name
         # item 7.8: the random variables
         assert not re.search(r"random variable|(by|to) chance|varies", text), name
@@ -272,4 +293,7 @@ def test_the_readme_has_the_long_proposal_scenario():
         "/experiment-proposal:design " + " ".join(FILES),
         "/experiment-proposal:design agent " + " ".join(FILES),
     ]
-    assert "No run has been made." in row
+    assert (
+        "In both modes, a smallest effect for rated effort with no source from the user, the material or a looked-up fact misses the bar, as the key's Scoring section says. No run has been made."
+        in row
+    )

@@ -6,9 +6,9 @@ Food banks hand each volunteer a printed list and send them to the shelves. The 
 
 ## Introduction
 
-A food parcel at our campus food bank starts as a sheet of paper. Someone at the desk turns a household's request into a packing list, a volunteer takes the list to the stockroom, fills a box from the shelves, and brings it back. On a busy afternoon the desk is ahead of the stockroom within an hour, and families wait.
+A food parcel at our campus food bank starts as a sheet of paper. Someone at the desk turns a household's request into a packing list, a volunteer takes the list to the stockroom, fills a box from the shelves, and brings it back. On a busy morning the desk is ahead of the stockroom within an hour, and families wait.
 
-We spent three afternoons helping there. New volunteers walked to the right shelf quickly, because the shelf codes are large and follow the order of the list. Then they stopped. They read the line on the list, read the packets, went back to the line, and sometimes picked a packet up to check its size. The time went on matching words to packets, over and over, eight or ten times a parcel.
+We spent three mornings helping there. New volunteers walked to the right shelf quickly, because the shelf codes are large and follow the order of the list. Then they stopped. They read the line on the list, read the packets, went back to the line, and sometimes picked a packet up to check its size. The time went on matching words to packets, over and over, eight or ten times a parcel.
 
 A photograph of the packet might remove that step. Two food banks near ours already print one beside each product. Neither can say whether it helps, and both pay for it: somebody has to photograph every new product, and the lists run to more pages and more ink. The manager of our food bank asked us whether she should do the same.
 
@@ -158,7 +158,7 @@ Packing time is the primary outcome, because the wait at the desk is what starte
 
 #### Smallest differences that matter
 
-For packing time, the smallest difference of interest is 20 seconds per parcel. This is our own judgement: a volunteer packs about fifteen parcels in an afternoon, so 20 seconds each comes to five minutes, enough for one more parcel, and a smaller saving would not repay the work of photographing every product. For wrong items, it is the bound in H2, 0.25 wrong items per parcel. That is our judgement too, made with the manager of the food bank: beyond one more wrong item in every four parcels she would have each box checked by a second person, which would cost more time than the photographs could save.
+For packing time, the smallest difference of interest is 20 seconds per parcel. This is our own judgement: a volunteer packs about fifteen parcels in a morning, so 20 seconds each comes to five minutes, enough for one more parcel, and a smaller saving would not repay the work of photographing every product. For wrong items, it is the bound in H2, 0.25 wrong items per parcel. That is our judgement too, made with the manager of the food bank: beyond one more wrong item in every four parcels she would have each box checked by a second person, which would cost more time than the photographs could save.
 
 #### Models
 
