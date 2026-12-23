@@ -8,6 +8,7 @@ import shutil
 import socket
 import subprocess
 import urllib.parse
+from collections.abc import Mapping
 from pathlib import Path
 from typing import AnyStr
 
@@ -372,6 +373,26 @@ def net_vault_real_mailto(fixture_vault):
     return fixture_vault
 
 
+def write_base_fault(base: str) -> str | None:
+    try:
+        zotero.ZoteroClient(base=base).server_info()
+    except zotero.ZoteroError as error:
+        return (
+            f"RV_LIVE_WRITE_BASE={base} does not answer ({error}). "
+            "Start the test instance: docs/agents/testing.md, Live invocation."
+        )
+    return None
+
+
+def _write_legs_selected(items: list, environ: Mapping[str, str]) -> bool:
+    return (
+        environ.get("RV_LIVE") == "1"
+        and bool(environ.get("RV_LIVE_WRITE_BASE"))
+        and any("live_write" in item.keywords for item in items)
+    )
+
+
+@pytest.hookimpl(trylast=True)
 def pytest_collection_modifyitems(config, items):
     skip_live = pytest.mark.skip(reason="live Zotero not enabled (RV_LIVE=1)")
     skip_net = pytest.mark.skip(reason="live network not enabled (RV_LIVE_NET=1)")
@@ -386,6 +407,10 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if "live_write" in item.keywords and not os.environ.get("RV_LIVE_WRITE_BASE"):
             item.add_marker(skip_write)
+    if _write_legs_selected(items, os.environ):
+        fault = write_base_fault(os.environ["RV_LIVE_WRITE_BASE"])
+        if fault:
+            raise pytest.UsageError(fault)
 
 
 @pytest.fixture(autouse=True)

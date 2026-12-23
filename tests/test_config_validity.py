@@ -24,19 +24,23 @@ import socket
 import subprocess
 import sys
 import tomllib
+import types
 from pathlib import Path
 
 import pytest
 import yaml
 
 from research_vault import frontmatter, inbox
+from research_vault.zotero import ZoteroClient
 from tests.conftest import (
     GIT_HOME_OVERRIDES,
     OFFLINE_GIT_IDENTITY,
     _home_env,
     _make_home,
+    _write_legs_selected,
     is_production_base,
     package_ast,
+    write_base_fault,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -734,6 +738,32 @@ def test_write_leg_guard_recognises_production_by_endpoint_not_string(base, prod
     production instance by another loopback spelling — walked through it.
     Host and port after ``urlsplit``, every loopback name alike."""
     assert is_production_base(base) is production
+
+
+def test_an_unreachable_write_base_is_a_fault_that_points_at_the_docs(dead_base):
+    fault = write_base_fault(dead_base)
+    assert fault.startswith(f"RV_LIVE_WRITE_BASE={dead_base} does not answer (")
+    assert fault.endswith(
+        "Start the test instance: docs/agents/testing.md, Live invocation."
+    )
+
+
+def test_a_write_base_that_answers_is_no_fault(monkeypatch):
+    monkeypatch.setattr(ZoteroClient, "server_info", lambda self: {"version": "x"})
+    assert write_base_fault("http://localhost:23129") is None
+
+
+def test_the_probe_runs_only_for_write_legs_that_will_run():
+    write = types.SimpleNamespace(keywords={"live", "live_write"})
+    read = types.SimpleNamespace(keywords={"live"})
+    on = {"RV_LIVE": "1", "RV_LIVE_WRITE_BASE": "http://localhost:23129"}
+    assert _write_legs_selected([read, write], on) is True
+    assert _write_legs_selected([read], on) is False  # deselected by -k
+    assert _write_legs_selected([write], {"RV_LIVE": "1"}) is False
+    assert (
+        _write_legs_selected([write], {"RV_LIVE_WRITE_BASE": on["RV_LIVE_WRITE_BASE"]})
+        is False
+    )
 
 
 def test_offline_tests_cannot_open_a_tcp_connection(dead_base):

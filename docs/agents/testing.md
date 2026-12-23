@@ -14,7 +14,9 @@ pre-commit run --all-files --hook-stage pre-push
 pre-commit run --all-files --hook-stage manual
 ```
 
-**Live invocation** (Zotero must be running on the Windows host; the local API answers on `localhost:23119`, the unsynced test instance on `localhost:23129` — `python -m research_vault probe --base <base>` names each). Read-only legs run against whichever `--base` they are given; **write-capable legs run only against the test instance** and refuse `zotero.DEFAULT_BASE`:
+**Live invocation**. On 2026-12-23, `python -m research_vault probe --base <base>` reached production on `http://localhost:23119` and timed out on `http://localhost:23129`. Windows `Get-NetTCPConnection` and `Get-Process` identified Zotero as the owner of port 23119. WSL’s process list showed no running Zotero. The WSL profile registry and preferences showed one profile configured for port 23129, with sync status unverified. For write legs, use a separate WSL profile confirmed to be unsynced and configured for port 23129. In a WSL shell, start it in the background with `zotero -P <profile> &` (the installed launcher's help text confirms the profile option), then probe its base. Stop that job with `kill %<job-id>` or `kill <PID>`. Host and profile details are recorded here because the API probe cannot identify the host process or its sync configuration.
+
+Read-only legs run against whichever `--base` they are given; **write-capable legs run only against the test instance** and refuse `zotero.DEFAULT_BASE`:
 
 ```bash
 RV_LIVE=1 RV_LIVE_NET=1 RV_MAILTO=<real address> python -m pytest tests -q            # read-only local-Zotero and external-registry legs
