@@ -106,3 +106,7 @@ Data says what data had been collected or seen when the decision changed, as the
 An amendment that changes several items names each in its heading: `### 2026-11-02, items 7.1 and 8.3, <title>`, or `items 7.1, 8.3 and 8.5` for three. Its New decision applies to all of them, so it states the whole decision of each item its heading names; items that change separately take an amendment each.
 
 Each amendment is committed with the user's OK (`Amend the design brief: item 7.1`, or `items 7.1 and 8.3`).
+
+## Current decisions
+
+`check_proposal.py brief <brief token> --current` reads the current decisions from the brief, including older versions. `review` and `design`'s amend flow use the report as their decision index. Each row gives the decision and the line of its source entry or amendment. Amendments carry their date, title and Data when present, followed by any earlier amendments with their dates, lines and Data. Entries show their status when it differs from `settled`. Read the cited brief passages for evidence and reasons. `Unplaced entries and amendments` gives the heading and line of each block the report cannot place in full. Read those blocks for decision uncertainty before relying on a current decision or the absence of one. `No current decisions.` is a successful empty report. An exit status of 2 stops the workflow with the diagnostic. The report writes no files.

@@ -1622,7 +1622,7 @@ def test_designs_unpinned_rules_are_pinned():
         (
             _design_branch("amend.md"),
             (
-                "On a frozen brief, treat every entry as settled and ask only what the user wants to change",
+                "Use the report's current decision and status for each requested item, and ask only what the user wants to change",
                 "A new draft path named at review time is `review`'s to note; the brief stays unchanged.",
                 # Final review: 0.2.0 introduced the shape the checker reads.
                 "A brief frozen before 0.2.0 is checked on its header and amendments only; a later one is checked in full, against the items its version had.",
@@ -2474,7 +2474,10 @@ def test_a_draft_silent_on_an_item_that_does_not_apply_is_no_departure():
     """Issue #419: the draft needs no sentence saying that an item does not apply."""
     assert (
         "flag each departure, where the draft differs or is silent, with the ID and "
-        "both texts. An entry that reads `Does not apply: <why>` is a departure only "
+        "both texts." in _review_step(4)
+    )
+    assert (
+        "A decision that reads `Does not apply: <why>` is a departure only "
         "when the draft shows that the item applies." in _review_step(4)
     )
 
@@ -2483,7 +2486,7 @@ def test_review_passes_a_draft_silent_on_an_item_the_brief_does_not_say_applies(
     """Wave 7 review of issues #419 to #421: a sound draft need not say that no model
     is used, and an item no entry covers shows the author the open point."""
     step_3 = _review_step(3)
-    rule = "For an item that opens `Applies when`, a draft that says nothing either way does not fail when the brief's current entry reads `Does not apply` or the brief has no entry for the item. Quote the passage where the condition would show: the questions for item 6.9, how the measures are recorded for item 7.10, what participants see or how the measures are recorded for item 7.11, and the session for items 1.4, 8.10, 10.6 and 11.19. When the draft is silent and the brief has no entry for the item, or a `provisional` one, the row also says after the location what the draft leaves open, such as `the draft does not say whether a model is used`. When the draft shows that the condition holds, judge the item as any other."
+    rule = "For an item that opens `Applies when`, a draft that says nothing either way does not fail when the report's current decision reads `Does not apply` or the report has no row for the item, provided no unplaced block could affect that decision. Quote the passage where the condition would show: the questions for item 6.9, how the measures are recorded for item 7.10, what participants see or how the measures are recorded for item 7.11, and the session for items 1.4, 8.10, 10.6 and 11.19. When the draft is silent and the report has no row for the item, or a `provisional` one, the row also says after the location what the draft leaves open, such as `the draft does not say whether a model is used`. When the draft shows that the condition holds, judge the item as any other."
     assert "naming what the author must supply. " + rule in step_3
     review = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     rows = review.split("\n## Rows\n", 1)[1].split("\n## ", 1)[0]
@@ -2500,8 +2503,7 @@ def test_review_passes_a_draft_silent_on_an_item_the_brief_does_not_say_applies(
 def test_an_amendment_that_makes_an_item_apply_asks_what_it_needs():
     """Wave 7 review of issues #419 to #421."""
     assert (
-        "(an agent run does not wait; see Agent run). "
-        "One exception: when the change shows that an item whose current entry reads `Does not apply` now applies, name every such item and ask what it needs. For a second day that is items 1.4, 8.10, 10.6 and 11.19, and item 2.2's lengths. Give each its whole decision in an amendment. If the user can't answer yet, say that `review` will report the item. The reverse too: when the change shows that an item whose current entry says it applies no longer does, name every such item and, with the user's OK, give it the decision `Does not apply: <why>` in an amendment; one amendment may name them all. An item the brief has no entry for, because it was frozen under an earlier version, is not asked about; say that `review` checks the draft for it."
+        "Check for applicability changes too. When the change shows that an item whose reported current decision reads `Does not apply` now applies, name every such item and ask what it needs. For a second day that is items 1.4, 8.10, 10.6 and 11.19, and item 2.2's lengths. Give each its whole decision in an amendment. If the user can't answer yet, say that `review` will report the item. The reverse too: when the change shows that an item whose reported current decision says it applies no longer does, name every such item and, with the user's OK, give it the decision `Does not apply: <why>` in an amendment; one amendment may name them all. An item with no report row or unplaced decision affecting it, because the brief was frozen under an earlier version, is not asked about; say that `review` checks the draft for it."
         in _design_branch("amend.md")
     )
 
@@ -3446,6 +3448,46 @@ def test_the_readme_describes_the_data_line():
         ),
     ):
         assert sentence in text, sentence
+
+
+def test_review_and_amend_read_the_current_decision_report():
+    """Issue #432: both workflows use the checker's index and the actual brief evidence."""
+    inputs, items, comparison = map(_review_step, (1, 3, 4))
+    amend = _design_branch("amend.md")
+    for section in (inputs, amend):
+        assert "brief <brief token> --current" in section
+        assert "Unplaced entries and amendments" in section
+        assert "No current decisions." in section
+        assert "On exit 2, stop with the diagnostic." in section
+    assert inputs.index("Read the whole brief") < inputs.index(
+        "brief <brief token> --current"
+    )
+    assert inputs.index("brief <brief token> --current") < inputs.index(
+        "Read the whole draft"
+    )
+    assert "line numbers" in inputs
+    assert "decision uncertainty" in inputs
+    assert "the report's current decision" in items
+    assert "latest amendment naming its item wins" not in comparison
+    assert "the report's current decision" in comparison
+    assert "read the cited record in the brief" in comparison
+    assert "quote the actual brief and draft passages" in comparison
+    assert "earlier amendments" in comparison
+    assert amend.index("brief <brief token> --current") < amend.index(
+        "ask only what the user wants to change"
+    )
+    assert "the report's current decision and status" in amend
+    assert "read the reasons from the brief" in amend
+    assert "earlier amendments" in amend
+    assert "ask the user to resolve its meaning before appending" in amend
+    assert "Never rewrite the old record or its Data line." in amend
+    for document in ("references/brief.md", "README.md"):
+        text = (PLUGIN / document).read_text(encoding="utf-8")
+        assert "brief <brief token> --current" in text
+        assert "`review`" in text
+        assert "`design`" in text
+        assert "No current decisions." in text
+        assert "Unplaced entries and amendments" in text
 
 
 def test_the_readme_names_the_report_of_current_decisions():
