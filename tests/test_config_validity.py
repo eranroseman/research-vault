@@ -1091,3 +1091,14 @@ def test_okf_conformance_doc_is_the_mechanism_and_the_register():
         assert anchor not in section_3, anchor
     assert "OKF §5.1 footnote attribution" in section_3  # a vocabulary row stays
     assert "the declined anchor decides" in section_3
+
+
+def test_quality_checks_branch_commit_messages_for_closing_keywords():
+    job = _workflow("quality.yml")["jobs"]["quality"]
+    checkout = next(
+        s for s in job["steps"] if s.get("uses", "").startswith("actions/checkout")
+    )
+    assert checkout["with"]["fetch-depth"] == 0
+    assert any(
+        s.get("run") == "python scripts/closing_keywords.py" for s in job["steps"]
+    )

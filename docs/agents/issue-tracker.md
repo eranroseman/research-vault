@@ -14,10 +14,10 @@ Use the repository named in the request or verify the intended owner and reposit
 
 ## Ticket closeout
 
-For code and documentation changes, confirm the commit is on remote `main` before closing tickets. Complete these steps for every issue worked on before reporting the task complete.
+For code and documentation changes, confirm the commit is on remote `main` before closing tickets. Complete these steps for every issue worked on before reporting the task complete. Closing intent goes in the pull request body, never in a commit message, and the `quality` job fails a branch that does otherwise.
 
 1. Post an update with the outcome, the merged commit when applicable, the verification results, and any remaining findings or follow-up issues. Post the update as its own comment so you can confirm that it is visible.
-2. If the issue's full scope is resolved, run `gh issue close <number> --repo OWNER/REPO --reason completed`. Keep partial fixes open and record the remaining work in the update.
+2. If the issue's full scope is resolved and the merged pull request's body did not name it with `Closes #N`, run `gh issue close <number> --repo OWNER/REPO --reason completed`. GitHub closes an issue the body names when the pull request merges to `main`. Keep partial fixes open and record the remaining work in the update.
 3. Read back the issue with `gh issue view <number> --repo OWNER/REPO --json state,stateReason,comments`. Verify the update is present and the issue has the intended state. If a step was interrupted or failed, read the current state and retry the missing action.
 
 Before landing a batch, record each affected issue and its intended outcome. For the readback in step 3, pass one `--issue` entry per affected ticket to `scripts/check_issue_closeout.py`. Take each comment ID from the `#issuecomment-` fragment of the posted update's link. Supply the intended outcome (`open` or `completed`), the full landed commit SHA (`-` when no commit applies), and a literal excerpt of the verification result from the posted update. The GitHub checks are read-only and report unmet outcomes by issue with a nonzero exit. The update may cite a shortened SHA of at least seven characters.
