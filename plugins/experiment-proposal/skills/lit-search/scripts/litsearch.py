@@ -25,7 +25,9 @@ skips that lookup. The
 judged file may start with # target: N to cap managed keeps. It has
 one record per line `<DOI or title> | <kept or rejected> | <reason>`. Only the
 wrapper appends # aliases: comments pairing a DOI and normalized title seen
-together. A title linked to exactly one DOI identifies the same paper. The
+together. The pair is [doi, title_key] in JSON. When normalizing a Unicode
+key again would change it, the wrapper stores [doi, {"folded": title_key}]
+in both the pending round and the comment. A title linked to exactly one DOI identifies the same paper. The
 first verdict per paper governs, and each distinct kept paper fills one slot.
 Search excludes known papers except for an exact normalized title lookup.
 A third status, `library`,
@@ -271,33 +273,26 @@ def record_alias(record: dict) -> tuple[str, str] | None:
     return (doi, title) if doi and title else None
 
 
-# Distinct expansions whose lowercase source contains no ASCII letters or digits but
-# whose casefold introduces them. Match ligatures before their prefixes.
-# Long s covers each s in sharp s, so "sst" can still match as "s" and "st".
-FALLBACK_EXPANSIONS = re.compile("|".join(c.casefold() for c in "ﬃﬄﬀﬁﬂﬅŉǰẖẗẘẙẚſ"))
-
-
-def valid_title_key(key: str) -> bool:
-    if title_key(key) == key:
-        return True
-    # A stored fallback key such as "ss!" (from "ß!") can trigger
-    # the ASCII matcher on a second pass. Only expansions can supply ASCII
-    # letters in a fallback key. Validate without changing the stored value.
-    return folded_title(key) == key and not common.normalize_title(
-        FALLBACK_EXPANSIONS.sub("", key)
-    )
+def encoded_alias(doi: str, key: str) -> list[object]:
+    # A second pass can turn a Unicode fallback like "ss!" (from "ß!")
+    # into an ASCII key. Mark only those keys that need the distinction.
+    return [doi, key if title_key(key) == key else {"folded": key}]
 
 
 def checked_alias(pair: object) -> tuple[str, str]:
-    if (
-        not isinstance(pair, list)
-        or len(pair) != 2
-        or not all(isinstance(value, str) and value for value in pair)
-        or normalized_doi(pair[0]) != pair[0]
-        or not valid_title_key(pair[1])
-    ):
-        raise ValueError("invalid aliases: expected a normalized DOI and title")
-    return pair[0], pair[1]
+    if isinstance(pair, list) and len(pair) == 2:
+        doi, value = pair
+        key = value.get("folded") if isinstance(value, dict) else value
+        if (
+            isinstance(doi, str)
+            and normalized_doi(doi) == doi
+            and isinstance(key, str)
+            and key
+            and folded_title(key) == key
+            and encoded_alias(doi, key) == pair
+        ):
+            return doi, key
+    raise ValueError("invalid aliases: expected a normalized DOI and title")
 
 
 def ledger_aliases(lines: Sequence[str]) -> set[tuple[str, str]]:
@@ -315,7 +310,7 @@ def ledger_aliases(lines: Sequence[str]) -> set[tuple[str, str]]:
 
 
 def alias_comments(pairs: set[tuple[str, str]]) -> list[str]:
-    return ["# aliases: " + json.dumps(pair) for pair in sorted(pairs)]
+    return ["# aliases: " + json.dumps(encoded_alias(*pair)) for pair in sorted(pairs)]
 
 
 def source_identity(key: str, aliases: set[tuple[str, str]]) -> tuple[str, str]:
@@ -1060,7 +1055,11 @@ def search_round(args: argparse.Namespace, pending: Path | None) -> int:
             replace_text(
                 pending,
                 json.dumps(
-                    {"round": round_id, "keys": keys, "aliases": sorted(observed)}
+                    {
+                        "round": round_id,
+                        "keys": keys,
+                        "aliases": [encoded_alias(*pair) for pair in sorted(observed)],
+                    }
                 ),
             )
         except (OSError, ValueError) as error:

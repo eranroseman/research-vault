@@ -1829,6 +1829,7 @@ def test_casefolded_alias_survives_managed_publication(
     ledger = tmp_path / "judged.txt"
     ledger.write_text("10.1/work | kept | prior\n" if excluded else "")
     title = "α → ß"
+    encoded = ["10.1/work", {"folded": "α → ss"}]
     both = {"title": title, "DOI": "10.1/work", "_source": "crossref"}
     rounds = iter([[both], [{"title": title, "_source": "arxiv"}]])
     monkeypatch.setattr(wrapper.search, "federate", lambda *args: next(rounds))
@@ -1838,6 +1839,8 @@ def test_casefolded_alias_survives_managed_publication(
         assert wrapper.main(command) == 1
     else:
         assert wrapper.main(command) == 0
+        state = json.loads(wrapper.pending_path(ledger).read_bytes())
+        assert state["aliases"] == [encoded]
         round_id = _round_id(capsys.readouterr().err)
         assert (
             wrapper.main(
@@ -1847,7 +1850,9 @@ def test_casefolded_alias_survives_managed_publication(
         )
 
     assert wrapper.main(command) == 1
-    aliases = wrapper.ledger_aliases(ledger.read_text().splitlines())
+    lines = ledger.read_text().splitlines()
+    assert json.loads(lines[-1].removeprefix("# aliases: ")) == encoded
+    aliases = wrapper.ledger_aliases(lines)
     assert aliases == {("10.1/work", "α → ss")}
     assert wrapper.source_identity("ss", aliases) == ("title", "ss")
 
@@ -1882,3 +1887,21 @@ def test_invalid_alias_title_stops_managed_round(
 def test_fallback_expansions_are_valid_aliases(title):
     alias = wrapper.record_alias({"title": title, "DOI": "10.1/work"})
     assert wrapper.ledger_aliases(wrapper.alias_comments({alias})) == {alias}
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "α → ss",
+        {"folded": "study paper"},
+        {"folded": "α → SS"},
+        {"folded": "α  → ss"},
+        {"folded": 3},
+        {"folded": ""},
+        {"folded": "α → ss", "extra": True},
+        {"other": "α → ss"},
+    ],
+)
+def test_malformed_folded_alias_is_rejected(value):
+    with pytest.raises(ValueError, match="aliases"):
+        wrapper.checked_alias(["10.1/work", value])
