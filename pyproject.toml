@@ -293,6 +293,12 @@ tmp_path_retention_policy = "failed"
 #   docs                      test_config_validity reads docs/agents/terminology.md
 #                             (a file entry needs its parent to exist, so the
 #                             directory)
+#   .claude                   test_primary_checkout_guard and test_config_validity
+#                             read settings.json; a file entry needs its parent
+#                             to exist. In the primary checkout this directory
+#                             would also copy every .claude/worktrees/ worktree,
+#                             so the gate runs in a worktree or CI, where the
+#                             directory holds only the tracked settings file.
 #   .claude-plugin            test_skeleton, test_config_validity manifests
 #   .pre-commit-config.yaml   test_config_validity's pyproject-fmt/mdformat pins
 #   CONTEXT.md, README.md     test_templates
@@ -313,6 +319,7 @@ also_copy = [
   "skills",
   "scripts",
   "docs",
+  ".claude",
   ".claude-plugin",
   ".pre-commit-config.yaml",
   "CONTEXT.md",

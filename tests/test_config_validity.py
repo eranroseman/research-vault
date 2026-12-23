@@ -49,6 +49,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # `system/bibliography.json` is capture-written, outside every repo formatter.
 JSON_MANIFESTS = [
     "hooks/hooks.json",
+    ".claude/settings.json",
     ".claude-plugin/plugin.json",
     ".claude-plugin/marketplace.json",
     ".github/okf-pin.json",
