@@ -7602,6 +7602,7 @@ def test_before_0_5_0_briefs_pass_without_the_lines_and_with_any_source(
     text = valid_brief(status, version, material)
     source = 'extracted from absent.md, "x" (y)'
     assert _checked(tmp_path, _sourced(source, text)) == []
+    assert _checked(tmp_path, _sourced("extracted from absent.md (Design)", text)) == []
 
 
 def test_before_0_5_0_a_partial_answer_may_name_any_file(tmp_path):
@@ -7771,6 +7772,128 @@ def test_a_partial_answer_from_the_arguments_is_unaffected(tmp_path):
     text = valid_brief("open", "0.5.0")
     source = 'extracted from the arguments, "two experimenters"'
     assert _checked(tmp_path, _partly_sourced(source, text)) == []
+
+
+@pytest.mark.parametrize("tail", [" (Design)", ": Design", "."])
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "extracted from ",
+        "agent run, 2026-12-22, design based on item 7.1 and extracted from ",
+    ],
+)
+def test_off_form_file_sources(tmp_path, tail, prefix):
+    source = prefix + "material.md" + tail
+    unlisted = valid_brief(version="0.5.0", material=("body.md",))
+    listed = valid_brief(version="0.5.0", material=("body.md", "material.md"))
+    assert _checked(tmp_path, _sourced(source, unlisted)) == [
+        (
+            "source-material",
+            "7.5",
+            "entry 7.5: Source quotes material.md, which no `Material:` line lists",
+        )
+    ]
+    assert _checked(tmp_path, _sourced(source, listed)) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "extracted from material.md (Design), Location",
+        "extracted from body.md, Design and extracted from material.md: Design",
+        "extracted from body.md, Design and extracted from material.md.",
+    ],
+)
+def test_off_form_partial_sources(tmp_path, source):
+    unlisted = valid_brief("open", "0.5.0", ("body.md",))
+    listed = valid_brief("open", "0.5.0", ("body.md", "material.md"))
+    assert _checked(tmp_path, _partly_sourced(source, unlisted)) == [
+        (
+            "source-material",
+            "1.3",
+            "partial answer 1.3: Source quotes material.md, which no `Material:` line lists",
+        )
+    ]
+    assert _checked(tmp_path, _partly_sourced(source, listed)) == []
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "the arguments",
+        "the invocation arguments",
+        "the conversation",
+        "the message",
+        "the invoking message",
+    ],
+)
+@pytest.mark.parametrize("tail", [' "x"', ': "x"', " “x”", ": “x”"])
+def test_off_form_nonfile_sources(tmp_path, origin, tail):
+    source = "extracted from " + origin + tail
+    assert _checked(tmp_path, _sourced(source, valid_brief(version="0.5.0"))) == []
+    partial = _partly_sourced(source + ", Location", valid_brief("open", "0.5.0"))
+    assert _checked(tmp_path, partial) == []
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "the arguments.md",
+        "the message log.md",
+        "notes.md.bak",
+        "notes (final), v2.md",
+        "my notes.md",
+    ],
+)
+@pytest.mark.parametrize("tail", [" (Design)", ": Design", "."])
+def test_off_form_suffix_does_not_confuse_a_filename(name, tail):
+    source = f"extracted from {name}{tail}"
+    assert checker.extracted_files(source, ["notes.md"]) == [name]
+    assert checker.extracted_files(source, [name]) == [name]
+
+
+@pytest.mark.parametrize("name", ["notes (final), v2.md", "notes.md (final).md"])
+def test_off_form_compound_source_with_filename_punctuation(name):
+    source = f"agent run, 2026-12-22 and extracted from {name}: Design"
+    assert checker.extracted_files(source, []) == [name]
+    assert checker.extracted_files(source, [name]) == [name]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "notes.md (final).md",
+        "notes.md and methods.md",
+        "notes.md: methods.md",
+        "notes.md (final), v2.md",
+    ],
+)
+def test_off_form_does_not_truncate_canonical_name(name):
+    source = f'extracted from {name}, "text" (Design)'
+    assert checker.extracted_files(source, []) == [name]
+    assert checker.extracted_files(source, ["notes.md"]) == [name]
+    assert checker.extracted_files(source, [name]) == [name]
+
+
+@pytest.mark.parametrize("tail", [" (Design)", ": Design", "."])
+def test_off_form_listed_name_with_semicolon(tail):
+    assert checker.extracted_files("extracted from a; b.md" + tail, ["a; b.md"]) == [
+        "a; b.md"
+    ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'extracted from a.md (Design), "x" and extracted from b.md, "y"',
+        'extracted from a.md: Design and extracted from b.md, "y"',
+        "extracted from a.md (Design extracted from other.md), and extracted from b.md.",
+        'extracted from a.md: "Design extracted from other.md" and extracted from b.md.',
+    ],
+)
+def test_off_form_files_in_compound_sources(source):
+    assert checker.extracted_files(source, []) == ["a.md", "b.md"]
+    assert checker.extracted_files(source, ["a.md", "b.md"]) == ["a.md", "b.md"]
 
 
 ODD_NAMES = pytest.mark.parametrize(

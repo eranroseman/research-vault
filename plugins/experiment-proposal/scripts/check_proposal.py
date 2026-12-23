@@ -214,19 +214,29 @@ NOTE = re.compile(r"\((?:[^()]|\([^()]*\))*\)")
 # Where a Source, its passages and notes blanked, names a file: `extracted from `
 # opening a part, or before a name with an extension anywhere, and `<name>.<ext>, "`
 # alone opening a later part (the short form).
+FILE_EXTENSION = r"(?:\.[a-z]\w*)+"
+LOCATION_BOUNDARY = r"\s+\((?![^)]*\)\.[a-z]\w*)|:\s|\.\s*$"
 FILE_NAMED = re.compile(
-    r"""(?:^|;|["”)](?:[.,]|\s+and\b))\s*(?:and\s+)?extracted\ from[ ]
+    rf"""(?:^|;|["”)](?:[.,]|\s+and\b))\s*(?:and\s+)?extracted\ from[ ]
     |\bextracted\ from\ (?=[^;"“]*\.[a-z]\w*,\ ["“]
-      |[^;,"“]*\.[a-z]\w*(?:[,;]|\s+and\b|\s*$))
-    |(?:;|["”)](?:,|[.,]?\s+and\b))\s*(?:(?:and|also|from)\s+){0,3}
+      |[^;,"“]*{FILE_EXTENSION}(?:[,;]|\s+and\b|\s*$)
+      |[^;"“]*{FILE_EXTENSION}(?:{LOCATION_BOUNDARY}))
+    |(?:;|["”)](?:,|[.,]?\s+and\b))\s*(?:(?:and|also|from)\s+){{0,3}}
      (?![^;"“”]*\bextracted\ from\ |user,\ |hci-researcher[ ,]|design,\ |agent\ run,\ )
      (?=[^\s;"“”][^;"“”]*\.[a-z]\w*,\ ["“])""",
     re.IGNORECASE | re.VERBOSE,
 )
+# Candidate name ends, including the start of off-form locations and a final
+# full stop. A shorter listed path cannot match inside a chain of extensions.
+FILE_BOUNDARY = re.compile(rf"[,;]|\s+and\b|{LOCATION_BOUNDARY}|$", re.IGNORECASE)
+FILE_LOCATION = re.compile(
+    rf"{FILE_EXTENSION}(?={LOCATION_BOUNDARY}|\s+and\b)", re.IGNORECASE
+)
+QUOTED_FILE = re.compile(rf'{FILE_EXTENSION}(?=, ["“])', re.IGNORECASE)
 # The words given to the run, in the arguments or a message.
 NOT_A_FILE = re.compile(
     r"(?:\S.* )?arguments"
-    r"|the (?:\S+ )?(?:arguments|conversation|message)(?=\s*(?:[(,]|$|before\b))(?!.*\.[a-z]\w*$).*",
+    r'|the (?:\S+ )?(?:arguments|conversation|message)(?=\s*(?:[(:,"“]|$|before\b))(?!.*\.[a-z]\w*$).*',
     re.IGNORECASE,
 )
 ENTRY = re.compile(r"^### (\d{1,2}\.\d{1,2}) (.+)$")
@@ -801,9 +811,9 @@ def _same_path(name: str) -> str:
 
 def extracted_files(source: str, listed: Sequence[str]) -> list[str]:
     """The files a Source names (FILE_NAMED), as written. A name is the longest
-    listed path that a comma or the end follows, so a listed name may hold commas;
-    otherwise the text up to the quoted passage, else up to the next comma. The
-    arguments and the conversation are not a file."""
+    listed path ending at a supported boundary, so a listed name may hold
+    punctuation; otherwise the text up to the location or quoted passage, else
+    up to the next comma. The arguments and the conversation are not a file."""
 
     def blank(match: re.Match[str]) -> str:
         return match[0][0] + " " * (len(match[0]) - 2) + match[0][-1]
@@ -814,12 +824,33 @@ def extracted_files(source: str, listed: Sequence[str]) -> list[str]:
     at = 0
     while mark := FILE_NAMED.search(masked, at):
         text = source[mark.end() :]
-        prefixes = [text[: cut.start()] for cut in re.finditer(r",|$", text)]
+        prefixes = [text[: cut.start()] for cut in FILE_BOUNDARY.finditer(text)]
         name = next((p for p in reversed(prefixes) if _same_path(p) in paths), None)
+        # A later explicit source must not lend its quote or location to this
+        # one. Short-form marks can also occur inside a filename.
+        part = re.split(
+            r"\bextracted from ",
+            masked[mark.end() :],
+            maxsplit=1,
+            flags=re.IGNORECASE,
+        )[0].partition(";")[0]
+        quoted = re.search(r', ["“]', part)
+        # The canonical filename before the quote can itself contain punctuation
+        # that resembles a location. Do not accept a shorter listed prefix.
+        if (
+            quoted
+            and QUOTED_FILE.search(part, 0, quoted.end())
+            and len(name or "") < quoted.start()
+        ):
+            name = text[: quoted.start()]
         if name is None:
-            part = text[: len(masked[mark.end() :].partition(";")[0])]
-            before, *quoted = re.split(r', ["“]', part, maxsplit=1)
-            name = before if quoted else part.partition(",")[0]
+            location = FILE_LOCATION.search(part)
+            if location and (quoted is None or location.end() < quoted.start()):
+                name = text[: location.end()]
+            elif quoted:
+                name = text[: quoted.start()]
+            else:
+                name = text[: len(part.partition(",")[0])]
         at = mark.end() + len(name)
         if not NOT_A_FILE.fullmatch(name.strip()):
             files.append(name.strip())
