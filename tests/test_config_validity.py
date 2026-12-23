@@ -408,8 +408,39 @@ def _hook_entries(*hook_ids: str) -> list[dict]:
         hook
         for repo in config["repos"]
         for hook in repo.get("hooks", ())
-        if hook.get("id") in hook_ids
+        if not hook_ids or hook.get("id") in hook_ids
     ]
+
+
+SYSTEM_HOOKS = {"config-validity", "shellcheck", "shfmt"}
+
+
+def test_only_the_named_hooks_run_in_the_contributor_venv():
+    hooks = _hook_entries()
+    assert {h["id"] for h in hooks if h["language"] == "system"} == SYSTEM_HOOKS
+    assert all(h["language"] in {"system", "python"} for h in hooks)
+
+
+def test_every_hook_dependency_is_a_requirement_pyproject_carries():
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))[
+        "project"
+    ]
+    carried = {*project["dependencies"], *project["optional-dependencies"]["dev"]}
+    for hook in _hook_entries():
+        if hook["language"] == "python":
+            assert hook["additional_dependencies"], hook["id"]
+            assert set(hook["additional_dependencies"]) <= carried, hook["id"]
+
+
+def test_mypy_needs_no_override_for_a_package_it_does_not_check():
+    mypy = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "mypy"
+    ]
+    for override in mypy["overrides"]:
+        modules = override["module"]
+        if isinstance(modules, str):
+            modules = [modules]
+        assert not any(module.startswith("numpy") for module in modules)
 
 
 def _one_hook(hook_id: str) -> dict:

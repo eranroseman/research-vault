@@ -225,16 +225,6 @@ check_untyped_defs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
 strict_equality = true
-# numpy is no dependency of any checked file, yet a contributor venv can hold it
-# (pymupdf4llm pulls it in) and an installed package's stubs reach it; numpy
-# 2.5's stubs use the 3.12 `type` statement, which python_version 3.11 rejects
-# (#221). Skipping it keeps mypy's verdict independent of what else the venv
-# holds. Both keys: `follow_imports` alone does not stop a stub-only follow.
-[[tool.mypy.overrides]]
-module = [ "numpy", "numpy.*" ]
-follow_imports = "skip"
-follow_imports_for_stubs = true
-
 # pypdf: optional [pdf] extra; the dev lane installs [dev] only.
 [[tool.mypy.overrides]]
 module = "pypdf.*"

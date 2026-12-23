@@ -6,8 +6,8 @@
 # onto a git stash stack shared by every worktree of this repo, and is NOT
 # the safe form here. Run `python scripts/check_markdown_tables.py <paths...>` before
 # a direct `mdformat`.
-# Repo-local system hooks over the pinned venv — no remote hook repos, no network
-# at check time. This is the DEV-LANE pre-commit; the vault's pre-commit
+# Hook environments are built once per machine and cached, so a commit needs no
+# network after the first run. This is the DEV-LANE pre-commit; the vault's pre-commit
 # (research_vault/templates/git/pre-commit) is a trust gate — do not conflate.
 # default pinned so `--hook-stage manual` selects ONLY the manual hooks below.
 default_stages: [pre-commit]
@@ -24,27 +24,31 @@ repos:
     hooks:
       - id: ruff-format
         name: "form: python (ruff format)"
-        language: system
+        language: python
+        additional_dependencies: [ruff==0.16.7]
         entry: ruff format
         types_or: [python, pyi]
       - id: ruff-check
         name: "lint: python (ruff)"
-        language: system
+        language: python
+        additional_dependencies: [ruff==0.16.7]
         entry: ruff check
         types_or: [python, pyi]
       - id: mypy
         name: "types: python (mypy rung-1)"
-        language: system
+        language: python
+        additional_dependencies: [mypy==2.3.1, mdformat-gfm==1.0.0, mutmut==3.7.0]
         # Bare: pyproject's [tool.mypy] files is the one surface list (hooks,
         # plugins/experiment-proposal/scripts,
         # plugins/experiment-proposal/skills/lit-search/scripts/litsearch.py,
         # research_vault, scripts); an explicit path here would silently override it.
-        entry: bash -c 'mypy'
+        entry: mypy
         pass_filenames: false
-        always_run: true
+        files: \.py$|^pyproject\.toml$
       - id: markdown-tables
         name: "lint: markdown tables (before mdformat)"
-        language: system
+        language: python
+        additional_dependencies: &markdown_deps [mdformat==1.0.0, mdformat-frontmatter==2.1.2, mdformat-gfm==1.0.0]
         entry: python scripts/check_markdown_tables.py
         types: [markdown]
         # mdformat escapes the seed's wikilinks and Base embeds (#70).
@@ -52,7 +56,8 @@ repos:
         fail_fast: true
       - id: mdformat
         name: "form: markdown CommonMark (mdformat)"
-        language: system
+        language: python
+        additional_dependencies: *markdown_deps
         entry: mdformat
         types: [markdown]
         exclude: *vault_index
@@ -62,22 +67,25 @@ repos:
       # readability the wrapping exists for — a choice, not an oversight.
       - id: yamlfix
         name: "form: yaml (yamlfix)"
-        language: system
+        language: python
+        additional_dependencies: [yamlfix==1.19.1]
         entry: yamlfix
         types: [yaml]
         exclude: ^\.pre-commit-config\.yaml$
       - id: pyproject-fmt
         name: "form: toml (pyproject-fmt)"
-        language: system
+        language: python
+        additional_dependencies: [pyproject-fmt==2.29.4]
         entry: pyproject-fmt
         files: ^pyproject\.toml$
+      # Runs the project tests in the contributor venv.
       - id: config-validity
         name: "lint: json canonical + skill frontmatter (suite)"
         language: system
         entry: bash -c 'python -m pytest tests/test_config_validity.py -q'
         pass_filenames: false
         always_run: true
-      # Manual stage: binary tools not required locally; CI runs them.
+      # Manual stage: CI installs these digest-checked binaries.
       - id: shellcheck
         name: "lint: shell (shellcheck)"
         language: system
