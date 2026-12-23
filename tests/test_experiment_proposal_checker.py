@@ -4531,6 +4531,45 @@ def test_a_scenario_key_states_the_first_round_the_frontier_report_gives(name):
     assert "```text\n" + "\n".join(stated) + "\n```" in key
 
 
+def test_real_world_levels_preserve_scenario_2_frontier():
+    """Issue #423."""
+    statuses = dict(_key_statuses("material-with-gaps"))
+    assert statuses["7.1"] == "settled"
+    quote = (
+        "Keyboard has two levels, tap and swipe, because those are the two keyboards "
+        "the watch ships with and watch text entry was the bottleneck our field study found."
+    )
+    assert quote in (FIXTURES / "material-with-gaps.md").read_text(encoding="utf-8")
+    assert quote in (FIXTURES / "material-with-gaps.key.md").read_text(encoding="utf-8")
+    settled = [item for item, status in statuses.items() if status == "settled"]
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    asked = {q["item"] for q in report["frontier"]}
+    assert "7.1" not in asked
+    assert {"7.3", "7.7", "7.9"} <= asked
+
+
+def test_independent_variable_contrasts_key_pins_the_absent_range_reason():
+    """Issue #423: the fixture is a key for extraction judgment."""
+    fixture = (FIXTURES / "independent-variable-contrasts.md").read_text(
+        encoding="utf-8"
+    )
+    material, key = fixture.split("## Expected extraction", 1)
+    for case, expected, gap in (
+        ("Existing alternatives", "settled", "none"),
+        ("Chosen range", "weak", "literature or pilot justification of the range"),
+    ):
+        row = next(line for line in key.splitlines() if line.startswith(f"| {case} "))
+        _, status, evidence, actual_gap = [
+            cell.strip() for cell in row.strip("|").split("|")
+        ]
+        assert status == expected
+        assert actual_gap == gap
+        quotes = re.findall(r'"([^"]+)"', evidence)
+        assert quotes
+        case_material = material.split(f"## {case}\n", 1)[1].split("## ", 1)[0]
+        assert all(quote in case_material for quote in quotes)
+
+
 def test_an_entry_may_list_seven_questions_in_its_rationale(tmp_path):
     """Issue #419: they do not fit in a Decision line, so the form in
     references/brief.md puts them where the checker sets no limit."""

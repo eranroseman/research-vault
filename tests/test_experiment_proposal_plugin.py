@@ -1985,6 +1985,22 @@ def test_item_6_9_lists_the_questions_that_are_not_about_an_effect():
     )
 
 
+def test_item_7_1_distinguishes_real_world_alternatives_from_a_chosen_range():
+    """Issue #423."""
+    item = _checklist_items()["7.1"]
+    assert item["depends"] == ["1.1"]
+    assert (item["kind"], item["scope"]) == ("draft-checked", "design-tree")
+    assert item["text"] == (
+        "Each independent variable has an operational definition, named levels "
+        "and a within- or between-subjects label with a reason specific to this "
+        "experiment. When the levels are existing real-world alternatives, "
+        "their relevance to the study justifies the comparison. When a range "
+        "or levels are chosen by the researcher, the literature or the pilot "
+        "justifies a contrast wide enough to show an effect and realistic enough "
+        "to matter in practice."
+    )
+
+
 def test_item_7_10_states_how_data_are_coded():
     """Issue #420."""
     item = _checklist_items()["7.10"]
