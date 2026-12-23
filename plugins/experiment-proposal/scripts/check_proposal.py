@@ -46,8 +46,11 @@ where it was set: the entry, or the last amendment in the file that names the
 item, then the earlier ones. An entry or amendment it cannot place in full is
 listed with its line. The value of an amendment's Data line is printed beside
 it, and an entry's Status unless it is settled. The report reads a brief under
-any checklist version, skips the brief check and exits 0.
-With --json it gives {"current": [...], "unplaced": [...]}.
+any checklist version and skips the brief check. It exits 0 for a recognizable
+brief or one with reportable entries or amendments. If both lists are empty,
+the text report prints "No current decisions." With --json it gives
+{"current": [...], "unplaced": [...]}. An empty file or unrelated input exits 2
+with a "not a design brief" diagnostic on stderr and empty stdout.
 
 The draft reports judge nothing, skip the mechanics and exit 0. Explicitly
 supplied mechanics options are named in a warning on stderr, leaving report
@@ -3803,7 +3806,27 @@ def render_current(report: dict) -> list[str]:
         out += [
             f"  line {u['line']}: {u['heading']}{data(u)}" for u in report["unplaced"]
         ]
-    return out
+    return out or ["No current decisions."]
+
+
+def run_current(
+    path: Path, lines: Sequence[str], items: dict[str, Item], *, as_json: bool
+) -> int:
+    current = current_report(lines, items)
+    if not current["current"] and not current["unplaced"]:
+        sections = sections_of(lines)
+        names = [name for name, _, _ in sections if name in BRIEF_SECTIONS]
+        if _checklist_version(header_of(lines, sections)) is None and names != list(
+            BRIEF_SECTIONS
+        ):
+            print(f"{path}: not a design brief", file=sys.stderr)
+            return 2
+    print(
+        json.dumps(current, indent=2, ensure_ascii=False)
+        if as_json
+        else "\n".join(render_current(current))
+    )
+    return 0
 
 
 class SeveralBriefs(ValueError):  # noqa: N818 - an outcome locate reports
@@ -4127,15 +4150,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         return 0
     if args.command == "brief" and args.current:
-        current = current_report(content.splitlines(), items)
-        text = (
-            json.dumps(current, indent=2, ensure_ascii=False)
-            if args.json
-            else "\n".join(render_current(current))
-        )
-        if text:
-            print(text)
-        return 0
+        return run_current(path, content.splitlines(), items, as_json=args.json)
     if args.command == "brief":
         try:
             defects = check_brief(path, items)

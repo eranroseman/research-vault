@@ -792,6 +792,26 @@ def test_current_lists_the_blocks_it_does_not_read(tmp_path):
     assert "7.1" not in _by_item(report)
 
 
+def test_current_lists_an_unplaced_only_amendment(tmp_path):
+    heading = "2026-11-02, a change"
+    text = _amended(_amendment(heading, data="pilot data seen"), brief="")
+    path = tmp_path / "brief.md"
+    path.write_text(text, encoding="utf-8")
+    line = _line_of(text, f"### {heading}")
+    plain = run("brief", str(path), "--current")
+    assert plain.returncode == 0
+    assert plain.stdout.splitlines() == [
+        "Unplaced entries and amendments:",
+        f"  line {line}: {heading}; data: pilot data seen",
+    ]
+    structured = run("--json", "brief", str(path), "--current")
+    assert structured.returncode == 0
+    assert json.loads(structured.stdout) == {
+        "current": [],
+        "unplaced": [{"line": line, "heading": heading, "data": "pilot data seen"}],
+    }
+
+
 def test_current_prints_a_wrapped_decision_whole():
     """Issue #413."""
     text = mutate(valid_brief(), "a decision.", "first line\n  second line.")
@@ -1016,13 +1036,58 @@ def test_current_exits_0_on_a_readable_brief_and_2_on_an_unreadable_one(tmp_path
     ]
     path.write_text("", encoding="utf-8")
     empty = run("brief", str(path), "--current")
-    assert (empty.returncode, empty.stdout) == (0, "")
+    assert (empty.returncode, empty.stdout) == (2, "")
+    assert "not a design brief" in empty.stderr
     path.write_bytes(b"\xff\xfe\x00")
     for unreadable in (path, tmp_path / "absent.md"):
         result = run("brief", str(unreadable), "--current")
         assert result.returncode == 2
         assert result.stdout == ""
         assert "cannot read" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "# Notes\n\nUnrelated text.\n",
+        "## Decisions\n\n## Open items\n",
+        "## Open items\n\n## Decisions\n\n## Looked up\n",
+    ],
+)
+@pytest.mark.parametrize("as_json", [False, True])
+def test_current_refuses_a_non_brief(tmp_path, text, as_json):
+    path = tmp_path / "notes.md"
+    path.write_text(text, encoding="utf-8")
+    args = ("--json",) if as_json else ()
+    result = run(*args, "brief", str(path), "--current")
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "not a design brief" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        (
+            "Draft: proposal/draft.md\nStatus: open\n"
+            f"Checklist: experiment-proposal {checker.running_version()}\nMaterial: none\n"
+            "\n## Decisions\n\n## Looked up\n\n## Open items\n"
+        ),
+        "Checklist: experiment-proposal 0.1.0\n",
+        "## Decisions\n\n## Looked up\n\n## Open items\n",
+    ],
+)
+def test_current_explains_a_recognizable_empty_brief(tmp_path, text):
+    path = tmp_path / "design-brief.md"
+    path.write_text(text, encoding="utf-8")
+    plain = run("brief", str(path), "--current")
+    assert (plain.returncode, plain.stdout.strip()) == (0, "No current decisions.")
+    assert plain.stderr == ""
+    structured = run("--json", "brief", str(path), "--current")
+    assert structured.returncode == 0
+    assert structured.stderr == ""
+    assert json.loads(structured.stdout) == {"current": [], "unplaced": []}
 
 
 def test_brief_without_current_behaves_as_before(tmp_path):
