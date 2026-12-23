@@ -483,7 +483,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 # the constant in the same commit. Print them with:
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
-    "agents/hci-researcher.md": "a9569b99e78ca37aa28aff1da201523f4724df248e9d55a3029b4975b44d3cbd",
+    "agents/hci-researcher.md": "bc5cd498749e22e72d8e12f3c4e5ea1d531b757b2d081f09dbbc738ce3649691",
     "skills/the-ethics-board/SKILL.md": "9df132332ce30ce51cb458db85137e5d915f1dff20a471da0e9eda43d8f7737e",
     "skills/lit-search/scripts/arxiv.py": "fc7671aff193c6e390f425874f9d938af9fcdc9f6c3ebfb99901354a3853e7fe",
     "skills/lit-search/scripts/common.py": "1aca34ed3c5e8aa0de3b2ccdd1a44303ccfe50b4f7b3b6a00f4fd01f7202c5b9",
@@ -1717,6 +1717,8 @@ def test_the_subagent_runs_nothing():
     assert "# local edit (experiment-proposal): tools restricted" in raw
     # the text before "Not for unprompted use." is ours; the upstream text follows
     routing = raw.split("Not for unprompted use.", 1)[0]
+    assert "model or test" in routing
+    assert "reason for the count" in routing
     assert "random-effects" not in routing
     assert "effect-size" not in routing
     assert "counterbalancing" in routing

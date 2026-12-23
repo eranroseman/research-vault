@@ -61,8 +61,9 @@ local changes limited to frontmatter descriptions and marked as such.
 — MIT, © 2026 K-Dense, Inc., vendored at pin `98c7fae4` into
 `plugins/experiment-proposal/agents/hci-researcher.md`: the upstream
 human-computer-interaction-researcher subagent, its frontmatter name changed to
-`hci-researcher`, a routing sentence prefixed to its description and narrowed to the
-questions design asks, a tools line paired with the plugin's scoped Read hook,
+`hci-researcher`, a routing sentence prefixed to its description naming the
+questions design asks, including the model or test and the reason for the participant
+count, a tools line paired with the plugin's scoped Read hook,
 and user and project instructions omitted, four marked local edits. The
 upstream README and `CITATION.cff` ask to be cited; the plugin README repeats the
 request.
