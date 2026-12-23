@@ -986,6 +986,13 @@ def test_strict_markers_is_on_so_a_misspelled_marker_cannot_collect(request):
     assert request.config.getoption("strict_markers") is True
 
 
+def test_skips_are_reported_with_their_reasons():
+    ini = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "pytest"
+    ]["ini_options"]
+    assert ini["addopts"] == ["--strict-markers", "-rs"]
+
+
 def test_contributor_vault_state_is_ignored_and_untracked():
     """`AGENTS.md`'s product boundary as a mechanism: root `wiki/`, `.raw/`
     and `.vault-meta/` are contributor state, ignored by `.gitignore` and

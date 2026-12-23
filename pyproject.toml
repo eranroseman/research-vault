@@ -267,7 +267,9 @@ pythonpath = [ "." ]
 # --strict-markers: a typo'd `live_net` mark would otherwise run silently in the
 # offline suite and make real external API calls. Never `-n` here (the
 # pytest-xdist note above); CI passes it on its own command line.
-addopts = [ "--strict-markers" ]
+# -rs: the summary lists every skip and its reason, so an offline run shows
+# which live legs it did not run.
+addopts = [ "--strict-markers", "-rs" ]
 markers = [
   "live: requires a running local Zotero (set RV_LIVE=1)",
   "live_net: hits real external APIs (set RV_LIVE_NET=1 and RV_MAILTO)",

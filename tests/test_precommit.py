@@ -193,7 +193,7 @@ def test_hook_refuses_when_the_fixer_changed_a_file_and_never_stages(
 
 def test_hook_documents_escape_hatch_and_replay_and_is_executable():
     text = HOOK.read_text()
-    assert HOOK.stat().st_mode & os.X_OK
+    assert os.access(HOOK, os.X_OK)
     subprocess.run(["sh", "-n", str(HOOK)], check=True)
     assert "git commit --no-verify" in text
     assert (
