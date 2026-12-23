@@ -71,7 +71,9 @@ that does not prove a file was read or that a quote is accurate.
 
 A frozen brief and a review are held to the checklist items that their
 `Checklist:` version had, and may hold later ones. An open brief answers for
-every item, so one under another version than this checker's is a defect.
+every item, so one under another version than this checker's is a defect. A
+review checked with --draft is a current pass, so another version is a defect
+there too.
 
 A review with --draft verifies current-pass evidence against the supplied draft,
 retaining the shape-only check for earlier reviews when no draft is supplied.
@@ -286,7 +288,9 @@ PASSES = ("pass", "pass narrowly")
 FAILING = ("fail", "fail (waived)", "not confirmed")
 DRAFT_CHECKER_PAUSED = re.compile(r"\bDraft checker not run: \S")
 ABSENCE = re.compile(
-    r"\b(?:not found|never|no mention|absent|missing)\b", re.IGNORECASE
+    # "missing data" is a subject, item 11.15's, and no claim of absence
+    r"\b(?:not found|never|no mention|absent|missing(?![ -]data\b))\b",
+    re.IGNORECASE,
 )
 SEARCHED = re.compile(r"\(searched [^()]+\)")
 DRAFT_CHECKER_STATUS = re.compile(r"\bDraft checker exit status: [01](?:\.|$)")
@@ -739,23 +743,28 @@ def _older_than_shape(version: str, shape: tuple[int, ...] = SHAPE_VERSION) -> b
     return parts[: len(shape)] < shape
 
 
-def stale_version_defect(add: Adder, header: Sequence[str], version: str) -> None:
-    """An open brief answers for every item, so its version is the running one."""
+def stale_version_defect(
+    add: Adder,
+    header: Sequence[str],
+    version: str,
+    subject: str = "the brief is open",
+    adds: str = "settle the items it adds",
+) -> None:
+    """An open brief and a review's current pass answer for every item, so their
+    version is the running one."""
     running = running_version()
     if version != running:
         number = next(
             n for n, line in enumerate(header, 1) if HEADER_VERSION.match(line)
         )
-        advice = (
-            f": set the `Checklist:` line to {running} and settle the items it adds"
-        )
+        advice = f": set the `Checklist:` line to {running} and {adds}"
         if _older_than_shape(running, tuple(map(int, version.split(".")))):
             advice = (
                 ", which is older: update the plugin and keep the `Checklist:` line"
             )
         add(
             number,
-            f"header: the brief is open under checklist {version}; "
+            f"header: {subject} under checklist {version}; "
             f"this checker is {running}{advice}",
             "header-version-stale",
         )
@@ -1651,7 +1660,12 @@ def check_review(
         )
     by_name = {name: (start, end) for name, start, end in sections}
     rows: dict[str, ReviewRow] = {}
-    held = items_at(items, _checklist_version(header)).keys()
+    version = _checklist_version(header)
+    if draft is not None and version is not None:
+        stale_version_defect(
+            add, header, version, "the review is", "add the rows it adds"
+        )
+    held = items_at(items, version).keys()
     ordered = sorted(items, key=item_key)
     if "Items" in by_name:
         _review_rows(
@@ -4004,7 +4018,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         except (OSError, UnicodeDecodeError) as error:
             print(f"{args.draft}: cannot read: {error}", file=sys.stderr)
             return 2
-        defects = check_review(path, items, draft=draft_text)
+        try:
+            defects = check_review(path, items, draft=draft_text)
+        except ManifestError as error:
+            print(error, file=sys.stderr)
+            return 2
     elif args.numbers or args.placeholders or args.word_count:
         lines = path.read_text(encoding="utf-8").splitlines()
         if args.numbers:

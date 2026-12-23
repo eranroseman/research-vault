@@ -14,7 +14,7 @@ Checklist: experiment-proposal 0.4.2
 Checker: draft --sections "Abstract, Introduction, Related Work, Method, References, Appendix" --words 3000-6000 --review-section "Related Work" --abstract-words 150 --supervisor "Dr. Example"
 ```
 
-`Brief:` keeps the path of the brief the draft was checked against. `Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checker:` stores `draft` and every value applied, defaults included, without the path: `--words off` when the user turned the length check off, `--abstract-words off` when no abstract limit applies, and `--references` only when the template sets reference bounds. `Sources: <path>[, <path>]` names the source files a built draft is made from, where picked fixes go. An agent run that does not know them leaves the line out. `--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence. Item 12.3's supervision clause does not apply when the study has no supervisor; a missing option alone does not say so. An agent run without a carried `Checker:` line says in row 3.1 that the supervisor was not asked about.
+`Brief:` keeps the path of the brief the draft was checked against. `Draft:` ends with `(from the brief)` or `(named by the user)`. Update `Date:` each pass. `Checklist:` carries the running version: with `--draft`, which checks the current pass, the checker reports any other. Without `--draft` an earlier review stays valid under its own version. `Checker:` stores `draft` and every value applied, defaults included, without the path: `--words off` when the user turned the length check off, `--abstract-words off` when no abstract limit applies, and `--references` only when the template sets reference bounds. `Sources: <path>[, <path>]` names the source files a built draft is made from, where picked fixes go. An agent run that does not know them leaves the line out. `--supervisor` is there only when the study has a supervisor; without it the checker looks for no supervision sentence. Item 12.3's supervision clause does not apply when the study has no supervisor; a missing option alone does not say so. An agent run without a carried `Checker:` line says in row 3.1 that the supervisor was not asked about.
 
 ## Sections
 
@@ -67,5 +67,5 @@ End each pass’s reply with the lines `check_proposal.py handoff defend <draft 
 ```text
 /oss:research-wayfinder interview defend proposal/draft.md
 Then check that each listed work exists and its DOI points to it: /oss:citation-check proposal/draft.md, citation style: ACM reference format, numbered [n] citations
-Seed list: <each waiver>; could someone run a session from the Method alone?; <each substance test passed narrowly, with its doubt>.
+Seed list: <each waiver, one held in a failing row's text included>; could someone run a session from the Method alone?; <each substance test passed narrowly, with its doubt>.
 ```

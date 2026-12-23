@@ -1513,7 +1513,9 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "check_proposal.py handoff idea" in text
     assert "research-grill" not in text
     assert "installed_plugins.json" not in text  # the script reads it
-    assert "never a direction, a claim or a bound of your own" in text
+    assert (
+        "never a direction, a claim, a bound or a smallest effect of your own" in text
+    )
     assert "rejoins the frontier as `weak`" in text
     steps = text.split("## Steps", 1)[1]
     numbered = re.split(r"\n(?=\d+\. \*\*)", steps)
@@ -1731,7 +1733,8 @@ ANALYSIS_ITEMS = {
         ("6.2", "11.12"),
         (
             "Smallest effect: each confirmatory outcome, the primary one included when "
-            "it tests a hypothesis, has a smallest effect of interest, with its source; "
+            "it tests a hypothesis, has a smallest effect of interest, with its source, "
+            "which may be the researcher's own judgement with the reason for it; "
             'for a "no worse" or "equivalent" claim it is the bound of item 6.2.'
         ),
     ),
@@ -1822,8 +1825,9 @@ def test_item_6_1_lets_a_no_worse_or_equivalent_claim_be_a_hypothesis():
         '"equivalent" claim, and a research question where it cannot.'
     )
     assert (
-        "For items 6.1 and 6.2 use the material or a looked-up fact, never a "
-        "direction, a claim or a bound of your own." in _design_step(3)
+        "For items 6.1, 6.2 and 6.8 use the material or a looked-up fact, never a "
+        "direction, a claim, a bound or a smallest effect of your own."
+        in _design_step(3)
     )
 
 
@@ -1847,6 +1851,36 @@ def test_an_item_about_hypotheses_a_study_lacks_holds():
         "item that asks nothing else, the brief entry says there is none and why, and "
         "the review row passes by quoting the research questions or the outcome labels "
         "that show it.\n" in how.split("\n## ", 1)[0]
+    )
+
+
+def test_the_seed_list_holds_a_waiver_kept_in_a_failing_row():
+    """Issue #404: such a waiver has no Waivers entry to be read from."""
+    assert (
+        "(each waiver, one held in a failing row's text included; "
+        '"could someone run a session from the Method alone?"' in _review_step(7)
+    )
+    reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    assert (
+        "Seed list: <each waiver, one held in a failing row's text included>; could "
+        "someone" in reference.split("\n## Hand-off\n", 1)[1]
+    )
+
+
+def test_the_review_reference_and_the_readme_say_which_version_a_pass_carries():
+    """Issue #404."""
+    reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    header = reference.split("\n## Header\n", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "`Checklist:` carries the running version: with `--draft`, which checks the "
+        "current pass, the checker reports any other. Without `--draft` an earlier "
+        "review stays valid under its own version." in header
+    )
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    assert (
+        "The checker rejects an open brief, or a review checked with `--draft`, under "
+        "any version but the running one (`header-version-stale`); a frozen brief or an "
+        "earlier review is held only to the items its version had." in readme
     )
 
 
@@ -2261,7 +2295,9 @@ def test_a_section_an_item_names_is_its_place_in_the_template():
         "- A section an item names means its place in the confirmed template, such as "
         "a subsection of Method for Participants, Materials, Procedure or Design, "
         "Related Work for the Literature Review, or wherever the draft states them "
-        "for hypotheses and research questions." in how
+        "for hypotheses and research questions. In a template with no Method section, "
+        "Method means the sections that do its work, such as Participants, Materials, "
+        "Procedure and Design." in how
     )
     deviations = text.split("## Deviations", 1)[1].split("\n## ", 1)[0]
     for phrase in (
@@ -2819,9 +2855,8 @@ def test_the_references_say_which_version_a_brief_answers_for():
     )
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
     assert (
-        "The checker rejects an open brief under any version but the running one "
-        "(`header-version-stale`); a frozen brief or a review is held only to the "
-        "items its version had." in readme
+        "a frozen brief or an earlier review is held only to the items its version "
+        "had." in readme
     )
 
 

@@ -27,7 +27,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 - **scope** is `design-tree` (`design` elicits it, in rounds ordered by `depends on`) or `review-only` (checked against the draft only).
 - **depends on** lists the items that must be settled before this one is asked or checked; `none` when there are none. For `design`'s rounds only `design-tree` dependencies block a question.
 - **since**, where present, is the plugin version that introduced the item; an item without it is older than this record. A brief frozen or a review written under an earlier version is not held to the item; an open brief is held to every item.
-- A section an item names means its place in the confirmed template, such as a subsection of Method for Participants, Materials, Procedure or Design, Related Work for the Literature Review, or wherever the draft states them for hypotheses and research questions.
+- A section an item names means its place in the confirmed template, such as a subsection of Method for Participants, Materials, Procedure or Design, Related Work for the Literature Review, or wherever the draft states them for hypotheses and research questions. In a template with no Method section, Method means the sections that do its work, such as Participants, Materials, Procedure and Design.
 - A list after `such as` gives examples; none of them is a required part of the item.
 - `Each` means every one. An item about each hypothesis, variable or confound holds only when every clause of its text holds for every one of them; what is missing is named clause by clause and one by one, so a gap never stops at the first.
 - When a study has no hypothesis, or no confirmatory outcome, what an item asks of each of them holds, and the rest of the item still applies. For an item that asks nothing else, the brief entry says there is none and why, and the review row passes by quoting the research questions or the outcome labels that show it.
@@ -87,7 +87,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 - **6.5** (draft-checked; design-tree; depends on 6.1) Each "it might depend" idea is stated as an interaction hypothesis that names the interacting variables.
 - **6.6** (draft-checked; review-only; depends on 6.2) Each hypothesis's possible outcomes, including a non-significant one, are listed, and each is interpretable.
 - **6.7** (draft-checked; design-tree; depends on 6.2, 6.5, 6.8, 11.14; since 0.5.0) Decision rule: each hypothesis says which result supports it, which contradicts it and which is inconclusive.
-- **6.8** (draft-checked; design-tree; depends on 6.2, 11.12; since 0.5.0) Smallest effect: each confirmatory outcome, the primary one included when it tests a hypothesis, has a smallest effect of interest, with its source; for a "no worse" or "equivalent" claim it is the bound of item 6.2.
+- **6.8** (draft-checked; design-tree; depends on 6.2, 11.12; since 0.5.0) Smallest effect: each confirmatory outcome, the primary one included when it tests a hypothesis, has a smallest effect of interest, with its source, which may be the researcher's own judgement with the reason for it; for a "no worse" or "equivalent" claim it is the bound of item 6.2.
 
 ## Step 7: design
 

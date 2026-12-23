@@ -217,6 +217,7 @@ def check(
     command: str = "brief",
     running: str | None = None,
     as_json: bool = False,
+    options: Sequence[str] = (),
 ) -> subprocess.CompletedProcess[str]:
     """`run` in-process on `text`, written to `path`, against `items` (the shipped
     checklist by default), by a checker whose version is `running`: by default the
@@ -232,7 +233,9 @@ def check(
     ):
         patch.setattr(checker, "running_version", lambda: running)
         patch.setattr(checker, "read_checklist", lambda: items or ITEMS)
-        code = checker.main([*(["--json"] if as_json else []), command, str(path)])
+        code = checker.main(
+            [*(["--json"] if as_json else []), command, str(path), *options]
+        )
     return subprocess.CompletedProcess([], code, out.getvalue(), err.getvalue())
 
 
@@ -1750,6 +1753,121 @@ def test_the_rounds_ask_the_analysis_items_before_the_count():
     assert rounds == ROUNDS
 
 
+RUNNING = pytest.mark.parametrize("running", ["0.4.2", "0.5.0"])
+
+
+def _pass_under(running: str) -> str:
+    """What `review` writes: the running version and a row for every item."""
+    text = mutate(valid_review("0.5.0"), "proposal 0.5.0", f"proposal {running}")
+    text = mutate(text, _row("3.1"), _row("3.1") + ". Draft checker exit status: 0.")
+    return mutate(
+        text, _row("13.5"), _row("13.5") + ". Pending items in steps 1-12: 0."
+    )
+
+
+@RUNNING
+def test_a_first_and_a_second_pass_under_the_running_version_are_clean(
+    tmp_path, running
+):
+    """Issue #404: the version check rejects no correct pass."""
+    second = mutate(
+        _pass_under(running),
+        _row("7.5"),
+        '- **7.5** pass (fix 1 applied): "a quoted passage" (Design, para 2)',
+    )
+    second = mutate(second, "Fixes proposed: 0.", "Fixes proposed: 1.")
+    first = mutate(
+        _pass_under(running),
+        _row("7.5"),
+        '- **7.5** fail: the order is undecided. fix 1: add to Design, "AB or BA."',
+    )
+    first = mutate(first, "- **13.5** pass", "- **13.5** fail")
+    first = mutate(first, "steps 1-12: 0.", "steps 1-12: 1.")
+    first = mutate(first, "Pass: 74. Fail: 0.", "Pass: 72. Fail: 2.")
+    first = mutate(first, "Fixes proposed: 0.", "Fixes proposed: 1.")
+    for text in (first, second):
+        result = _review_and_draft(tmp_path, text, running)
+        assert (result.returncode, result.stdout) == (0, "")
+
+
+@pytest.mark.parametrize(
+    ("version", "running", "advice"),
+    [
+        (
+            "0.4.2",
+            "0.5.0",
+            ": set the `Checklist:` line to 0.5.0 and add the rows it adds",
+        ),
+        (
+            "0.5.0",
+            "0.4.2",
+            ", which is older: update the plugin and keep the `Checklist:` line",
+        ),
+    ],
+)
+def test_a_current_pass_under_another_version_is_reported(
+    tmp_path, version, running, advice
+):
+    """Issue #404: an old header cannot skip new rows. An earlier review, checked
+    without the draft, stays valid."""
+    text = _pass_under(version)
+    result = _review_and_draft(tmp_path, text, running)
+    path = tmp_path / "review.md"
+    line = _line_of(text, f"Checklist: experiment-proposal {version}")
+    assert result.stdout == (
+        f"{path}:{line}: header: the review is under checklist {version}; this "
+        f"checker is {running}{advice} [header-version-stale; item none]\n"
+    )
+    earlier = check(path, text, command="review", running=running)
+    assert (earlier.returncode, earlier.stdout) == (0, "")
+
+
+@RUNNING
+def test_a_pass_from_the_seed_review_ends_clean(tmp_path, running):
+    """Issue #404: scenario 5's agent run starts from a review under 0.4.2."""
+    seed = (FIXTURES / "proposal-with-defects.review.md").read_text(encoding="utf-8")
+    draft = ("--draft", str(FIXTURES / "proposal-with-defects.md"))
+
+    def rules(text: str) -> list[str]:
+        path = tmp_path / "review.md"
+        return rules_of(
+            check(path, text, command="review", running=running, options=draft)
+        )
+
+    stale = [] if running == "0.4.2" else ["header-version-stale"]
+    evidence = ["draft-checker-status", "readiness-count"]
+    assert rules(seed) == [*stale, *evidence]
+    rows = dict(re.findall(r"^(- \*\*([\d.]+)\*\* .+)$", seed, re.MULTILINE))
+    by_item = {item: row for row, item in rows.items()}
+    order = [i for i in sorted(ITEMS, key=checker.item_key) if i not in SUBSTANCE]
+    full = []
+    for item in order:
+        like = "5.2" if ITEMS[item].kind == "attested" else "1.1"
+        row = by_item.get(item, by_item[like].replace(f"**{like}**", f"**{item}**"))
+        full.append(row)
+    pending = sum(checker.item_key(item)[0] <= 12 for item in order)
+    block = "\n".join(full)
+    block = mutate(
+        block, by_item["3.1"], by_item["3.1"] + ". Draft checker exit status: 1."
+    )
+    block = mutate(
+        block,
+        by_item["13.5"],
+        by_item["13.5"] + f" Pending items in steps 1-12: {pending}.",
+    )
+    head, rest = seed.split("## Items\n\n", 1)
+    text = (
+        head + "## Items\n\n" + block + "\n\n## Cross" + rest.split("\n## Cross", 1)[1]
+    )
+    text = mutate(text, "proposal 0.4.2", f"proposal {running}")
+    text = mutate(
+        text,
+        "Items checked: 65. Pass: 0. Fail: 65.",
+        "Items checked: 74. Pass: 0. Fail: 74.",
+    )
+    assert rules(text) == []
+
+
 def test_the_running_version_is_the_manifest_s():
     """Issue #404."""
     manifest = PLUGIN / ".claude-plugin" / "plugin.json"
@@ -1771,7 +1889,7 @@ def test_the_running_version_is_the_manifest_s():
     ],
 )
 def test_an_unreadable_manifest_exits_2_naming_it(tmp_path, manifest):
-    """Issue #404: only an open brief needs the running version."""
+    """Issue #404: only an open brief and a current pass need the running version."""
     plugin = tmp_path / "plugin"
     for name in ("scripts/check_proposal.py", "references/checklist.md"):
         (plugin / name).parent.mkdir(parents=True)
@@ -1781,21 +1899,28 @@ def test_an_unreadable_manifest_exits_2_naming_it(tmp_path, manifest):
         (plugin / ".claude-plugin" / "plugin.json").write_text(manifest)
     path = tmp_path / "brief.md"
 
-    def call(text: str) -> subprocess.CompletedProcess[str]:
+    def call(text: str, *command: str) -> subprocess.CompletedProcess[str]:
         path.write_text(text, encoding="utf-8")
         script = str(plugin / "scripts" / "check_proposal.py")
+        name, *options = command or ("brief",)
         return subprocess.run(
-            [sys.executable, script, "brief", str(path)],
+            [sys.executable, script, name, str(path), *options],
             capture_output=True,
             text=True,
             check=False,
         )
 
-    result = call(valid_brief("open", "0.4.2"))
-    assert (result.returncode, result.stdout) == (2, "")
-    assert "plugin.json: the plugin's version is unreadable: " in result.stderr
-    assert "Traceback" not in result.stderr
+    draft = tmp_path / "draft.md"
+    draft.write_text("## Design\n\na quoted passage\n", encoding="utf-8")
+    for result in (
+        call(valid_brief("open", "0.4.2")),
+        call(valid_review(), "review", "--draft", str(draft)),
+    ):
+        assert (result.returncode, result.stdout) == (2, "")
+        assert "plugin.json: the plugin's version is unreadable: " in result.stderr
+        assert "Traceback" not in result.stderr
     assert call(valid_brief()).returncode == 0
+    assert call(valid_review(), "review").returncode == 0
 
 
 def test_the_usage_text_describes_the_item_versions():
@@ -1805,7 +1930,8 @@ def test_the_usage_text_describes_the_item_versions():
         "A frozen brief and a review are held to the checklist items that their "
         "`Checklist:` version had, and may hold later ones. An open brief answers for "
         "every item, so one "
-        "under another version than this checker's is a defect." in usage
+        "under another version than this checker's is a defect. A review checked with "
+        "--draft is a current pass, so another version is a defect there too." in usage
     )
 
 
@@ -1915,15 +2041,20 @@ def test_review_defects_are_named(tmp_path, old, new, message):
     assert message in result.stdout, result.stdout
 
 
-def _review_and_draft(tmp_path, review: str):
+def _review_and_draft(tmp_path, review: str, running: str | None = None):
+    """The review checked as a current pass, by its own version by default."""
     draft_path = tmp_path / "draft.md"
     draft_path.write_text(
         '## Design\n\na quoted passage\n\nThe monitor was 24" wide;\nparticipants selected targets.\n\n## Procedure\n\nSessions run in room 204 (Human Subjects Office checklist [HSO CHECKLIST PDF]). A second sentence stands alone. Next is [PENDING].\n\nDesign choices are documented. Sessions run [TBD]. Sessions run [TBD]. The monitor was 24" wide [TBD]. A repeated fragment. A repeated fragment [TBD].\n',
         encoding="utf-8",
     )
-    review_path = tmp_path / "review.md"
-    review_path.write_text(review, encoding="utf-8")
-    return run("review", str(review_path), "--draft", str(draft_path))
+    return check(
+        tmp_path / "review.md",
+        review,
+        command="review",
+        running=running,
+        options=("--draft", str(draft_path)),
+    )
 
 
 def _review_with_pass_evidence() -> str:
@@ -2041,6 +2172,39 @@ def test_a_waived_clause_is_carried_from_a_failing_row_to_a_waived_one(tmp_path)
         f"2.1 {waiver}",
     )
     assert output(mutate(carried, "Date: 2026-10-27", "Date: 2026-11-03")) == ""
+
+
+@pytest.mark.parametrize(
+    ("item", "evidence", "flagged"),
+    [
+        ("11.15", "the missing-data rule is not fixed in advance", False),
+        ("11.15", "the Missing data rules are left to the pilot", False),
+        (
+            "2.1",
+            (
+                "the session phases are undecided; waived for the missing-data rules, "
+                'reason: "the template has no analysis section" (2026-10-27). fix 1: '
+                'add to Procedure, "A session has four phases."'
+            ),
+            False,
+        ),
+        ("11.15", "missing: no exclusion rule", True),
+        (
+            "11.15",
+            "missing: no exclusion rule (searched Method, including trim)",
+            False,
+        ),
+        ("11.15", "the missing-data rule is absent", True),
+        ("9.3", "missing database fields", True),
+    ],
+)
+def test_missing_data_is_a_subject_and_no_absence_claim(
+    tmp_path, item, evidence, flagged
+):
+    """Issue #404: item 11.15 is about missing data, so its rows name it."""
+    text = mutate(_pass_under("0.5.0"), _row(item), f"- **{item}** fail: {evidence}")
+    result = _review_and_draft(tmp_path, text)
+    assert (f"[row-searched; item {item}]" in result.stdout) is flagged
 
 
 def test_readiness_cannot_pass_with_an_unconfirmed_required_item(tmp_path):
