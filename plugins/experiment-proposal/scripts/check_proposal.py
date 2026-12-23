@@ -4161,8 +4161,12 @@ def locate(cwd: Path, named: str | None = None, *, new: bool = False) -> dict[st
 
 def shell_path(path: str) -> str:
     """Format a path for one labeled line of locate --shell."""
-    if any(char in path for char in "\r\n\0"):
-        raise ValueError("locate --shell needs a path on one line without NUL")
+    try:
+        _require_single_line(path)
+    except _OptionError:
+        raise ValueError(
+            "locate --shell needs a path on one line without NUL"
+        ) from None
     return _quote_path(path)
 
 

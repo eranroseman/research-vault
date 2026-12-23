@@ -977,6 +977,28 @@ def _with_confound_reference(text: str, target: str = "7.7") -> str:
     )
 
 
+def test_legacy_open_confound_reference_needs_resolution_before_migration(tmp_path):
+    text = _with_confound_reference(valid_brief("open", "0.5.1"))
+    before, entry = text.split("### 7.7 ", 1)
+    entry = mutate(entry, "a decision.", "Pilot will decide which weeks to use.")
+    text = (
+        before + "### 7.7 " + mutate(entry, "Status: settled", "Status: pilot settles")
+    )
+    path = tmp_path / "brief.md"
+    assert check(path, text).returncode == 0
+    result = check(path, text, running="0.6.0", options=["--current"], as_json=True)
+    assert result.returncode == 0
+    rows = _by_item(json.loads(result.stdout))
+    assert rows["7.9"]["status"] == "settled"
+    assert rows["7.9"]["decision"] == "History: covered by item 7.7."
+    assert rows["7.7"]["status"] == "pilot settles"
+    assert rows["7.7"]["decision"] == "Pilot will decide which weeks to use."
+    migrated = mutate(text, "0.5.1", "0.6.0")
+    for brief in (text, migrated):
+        assert checker.frontier_report(brief.splitlines(), ITEMS)["frontier"] == []
+    assert rules_of(check(path, migrated, running="0.6.0")) == ["confound-reference"]
+
+
 def test_confound_reference_without_recorded_decision_is_a_defect(tmp_path):
     text = _without_entry(_with_confound_reference(valid_brief("open", "0.6.0")), "7.7")
     result = check(tmp_path / "brief.md", text, as_json=True)
@@ -6147,16 +6169,18 @@ def test_without_citation_check_the_hand_off_is_exactly_as_before(
     assert result.stdout.splitlines() == expected
 
 
-def test_the_style_option_reaches_the_line(home, project):
+@pytest.mark.parametrize(
+    ("args", "style"),
+    [(("--style", "APA 7"), "APA 7"), (("--style=-APA 7",), "-APA 7")],
+)
+def test_the_style_option_reaches_the_line(home, project, args, style):
     """Issue #418: the skill assumes a style of its own unless the line names one."""
     _plugin(home, WAYFINDER_HINT)
     command = _install_citation_check(home, project, "claude", "plugin")
-    result = handoff(project, "defend", "proposal/draft.md", "--style", "APA 7")
+    result = handoff(project, "defend", "proposal/draft.md", *args)
     assert result.stdout.splitlines() == [
         PLUGIN_DEFEND,
-        CITATION_CHECK_LINE.format(
-            command=f"{command} proposal/draft.md", style="APA 7"
-        ),
+        CITATION_CHECK_LINE.format(command=f"{command} proposal/draft.md", style=style),
     ]
 
 
@@ -9460,9 +9484,13 @@ def test_locate_shell_several_briefs_and_json_conflict(studies):
 
 
 @pytest.mark.parametrize("several", [False, True])
-def test_locate_shell_rejects_multiline_without_partial_output(studies, several):
-    name = "study\nb/design-brief.md"
-    write_brief(studies, "study\nb")
+@pytest.mark.parametrize("boundary", [*"\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029", "\r\n"])
+def test_locate_shell_rejects_multiline_without_partial_output(
+    studies, several, boundary
+):
+    folder = f"study{boundary}b"
+    name = f"{folder}/design-brief.md"
+    write_brief(studies, folder)
     if several:
         write_brief(studies, "another")
     result = locate(studies, "--shell")
@@ -9888,6 +9916,23 @@ def _emitted_options(result):
         line for line in result.stderr.splitlines() if line.startswith("Checker:")
     ]
     return checker.parse_checker_options(line)
+
+
+def test_review_dash_leading_values_survive_direct_and_carried_options(tmp_path):
+    args = shlex.split("--review-section='-Overview' --supervisor='-Dr Example'")
+    result = _draft_run(tmp_path, chi_draft(), "--emit-checker", *args)
+    options = _emitted_options(result)
+    assert options.review_section == "-Overview"
+    assert options.supervisor == "-Dr Example"
+    review = tmp_path / "review.md"
+    line = next(
+        line for line in result.stderr.splitlines() if line.startswith("Checker:")
+    )
+    review.write_text(_review_with_options(line), encoding="utf-8")
+    carried = _draft_run(
+        tmp_path, chi_draft(), "--emit-checker", "--from-review", str(review)
+    )
+    assert _emitted_options(carried) == options
 
 
 def test_checker_options_accept_literal_punctuation_and_round_trip(tmp_path):

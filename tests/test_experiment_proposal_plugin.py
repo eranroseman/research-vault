@@ -1837,7 +1837,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "each time you print the hand-off" in text
     assert "check_proposal.py draft <draft token>" in text
     assert "review <review token> --draft" in text
-    assert "--supervisor <name token>" in text
+    assert "--supervisor=<name token>" in text
     for note in (
         "sections to item 3.2",
         "words to item 13.5",
@@ -2850,11 +2850,11 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     """Issue #409: a line that leaves a default out changes meaning with the
     defaults, as those written before 0.5.0 did."""
     assert (
-        "The mechanics options are `--sections <section list token>`, "
-        "`--words A-B` or `--words off`, `--abstract-words N`, or `--abstract-words off` "
+        "The mechanics options are `--sections=<section list token>`, "
+        "`--words=A-B` or `--words=off`, `--abstract-words=N`, or `--abstract-words=off` "
         "when the section list has no Abstract and the template gives no limit, or the "
-        "user says there is none, and `--review-section "
-        "<review heading token>`, with `--references A-B` only when the "
+        "user says there is none, and `--review-section="
+        "<review heading token>`, with `--references=A-B` only when the "
         "template sets reference bounds." in _review_step(2)
     )
     assert "else the CHI-based defaults" in _review_step(2)
@@ -2899,8 +2899,10 @@ def test_review_uses_stored_options_as_data_before_running_mechanics():
         "`--no-references`",
         "draft <draft token> --emit-checker",
         "literal arguments or individually shell-quoted tokens",
+        "Attach each option value with `=` so even a leading dash stays part of the value, as in `--review-section='-Overview'`.",
     ):
         assert phrase in mechanics
+    assert "--placeholder-list=<heading token>" in _skill_text("review")
     assert "copy the emitted `Checker:` line verbatim from stderr" in write
     assert "Never insert a `Checker:` line into a command" in write
     for document in ("references/review.md", "README.md"):
@@ -3104,7 +3106,7 @@ def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
     step_7 = text.split("\n7. **", 1)[1]
     for sentence in (
         (
-            "the lines `check_proposal.py handoff defend <draft token> --style "
+            "the lines `check_proposal.py handoff defend <draft token> --style="
             "<citation style token>` prints, as printed, run each "
             "time you print the hand-off"
         ),
@@ -3117,7 +3119,7 @@ def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
     ):
         assert sentence in step_7, sentence
     files = text.split("## Files", 1)[1].split("\n## ", 1)[0]
-    assert "`handoff defend <draft token> --style <citation style token>`" in files
+    assert "`handoff defend <draft token> --style=<citation style token>`" in files
 
 
 def test_review_offers_the_style_the_hand_off_defaults_to():
@@ -3133,7 +3135,7 @@ def test_the_review_reference_and_the_readme_describe_the_citation_check_line():
     section = reference.split("\n## Hand-off\n", 1)[1]
     for sentence in (
         (
-            "the lines `check_proposal.py handoff defend <draft token> --style "
+            "the lines `check_proposal.py handoff defend <draft token> --style="
             "<citation style token>` prints, then the seed list"
         ),
         (
@@ -3622,12 +3624,24 @@ def test_design_moves_a_resumed_brief_to_the_running_version():
     sentences = (
         "On resume, if an open brief's `Checklist:` line names a later version than the "
         "running one, leave it, stop in either mode and tell the user to update the "
-        "plugin. Otherwise set the line to the running version, so the rounds also ask "
-        "the items added since."
+        "plugin."
     )
     assert sentences in step
     assert step.index("Resume an open brief with its path") < step.index(sentences)
-    assert step.index(sentences) < step.index("Otherwise resume at step 3.")
+    checks = [
+        "For a frozen brief go to step 8.",
+        sentences,
+        "In either mode, before changing `Checklist:` or writing anything, run `check_proposal.py brief <brief token> --current`.",
+        "For settled 7.9, check that each cited prevention is actually recorded in another applicable item's settled decision.",
+        "If any prevention is missing, leave the whole brief unchanged until resolved.",
+        "An agent run names the threat, the owning item and the exact prevention decision needed, then stops without waiting or inventing an answer.",
+        "Interactively, ask for the missing decision at its owner and get approval before changing either entry or migrating the brief.",
+        "Then set the line to the running version, so the rounds also ask the items added since.",
+        "Add the files read on a later resume",
+        "Otherwise resume at step 3.",
+    ]
+    positions = [step.index(check) for check in checks]
+    assert positions == sorted(positions)
 
 
 def test_a_carried_review_moves_to_the_running_version():
@@ -4051,7 +4065,10 @@ def test_every_path_in_a_command_is_a_literal_argument_or_a_complete_token(path)
             }, span
         for match in re.finditer(r"<[^<>]+ token>", span):
             before, after = span[: match.start()], span[match.end() :]
-            assert not before or before.endswith((" ", "[")), span
+            if match[0] == "<citation style token>":
+                assert before.endswith(" --style="), span
+            else:
+                assert not before or before.endswith((" ", "[")), span
             if match[0] == "<notes token>":
                 assert after == "/round-1.yaml", span
             else:
