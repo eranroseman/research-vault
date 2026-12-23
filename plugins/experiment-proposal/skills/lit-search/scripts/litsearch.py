@@ -23,12 +23,12 @@ lit-search-judged.txt in the study's notes folder when it exists: the folder
 --exclude FILE selects another file; --no-exclude disables filtering; either
 skips that lookup. The
 judged file may start with # target: N to cap managed keeps. It has
-one record per line `<DOI or title> | <kept or rejected> | <reason>`. The
-exclusion reads only the first field: every record whose DOI or title it holds
-is dropped, except, in search mode, a record whose title is the query itself
-(compared normalized): that search is the title lookup for a source's DOI, and
-the source is in the judged file by its title. A managed round also reads the
-second field: each `kept` counts toward the target. A third status, `library`,
+one record per line `<DOI or title> | <kept or rejected> | <reason>`. Only the
+wrapper appends # aliases: comments pairing a DOI and normalized title seen
+together. A title linked to exactly one DOI identifies the same paper. The
+first verdict per paper governs, and each distinct kept paper fills one slot.
+Search excludes known papers except for an exact normalized title lookup.
+A third status, `library`,
 marks a source the user's library already holds: it is excluded like the rest
 and counts as neither kept nor rejected. A verdict record-round takes on such a
 source adds its own line, which counts. --out writes the records to that file
@@ -219,22 +219,38 @@ def ledger_statuses(lines: Sequence[str]) -> list[str]:
     ]
 
 
+def decode_key(key: str) -> str:
+    key = key.strip()
+    if key.startswith('"'):
+        with contextlib.suppress(json.JSONDecodeError):
+            decoded = json.loads(key)
+            if isinstance(decoded, str):
+                return decoded
+    return key
+
+
+def ledger_rows(lines: Sequence[str]) -> Iterator[tuple[str, str]]:
+    for line in lines:
+        key, _, rest = line.partition("|")
+        key = key.strip()
+        if key and not key.startswith("#"):
+            yield key, rest.partition("|")[0].strip()
+
+
+def normalized_doi(key: str) -> str | None:
+    doi = common.clean_doi(seed_doi(key))
+    return doi if doi and re.fullmatch(r"10\.[0-9]+/\S+", doi) else None
+
+
 def read_exclude(lines: Sequence[str]) -> tuple[set[str], set[str]]:
-    """The first field of every record line, read as a DOI and as a title."""
+    """Individual keys already present, for seed-bib's one line per key."""
     dois: set[str] = set()
     titles: set[str] = set()
-    for raw in lines:
-        first = raw.split("|", 1)[0].strip()
-        if not first or first.startswith("#"):
-            continue
-        if first.startswith('"'):
-            with contextlib.suppress(json.JSONDecodeError):
-                decoded = json.loads(first)
-                if isinstance(decoded, str):
-                    first = decoded
-        if doi := common.clean_doi(first):
+    for key, _ in ledger_rows(lines):
+        first = decode_key(key)
+        if doi := normalized_doi(first):
             dois.add(doi)
-        if title := title_key(first):
+        elif title := title_key(first):
             titles.add(title)
     return dois, titles
 
@@ -245,22 +261,77 @@ def title_key(title: str) -> str:
     return common.normalize_title(title) or " ".join(title.casefold().split())
 
 
-def excluded(record: dict, dois: set[str], titles: set[str]) -> bool:
-    doi = common.clean_doi(record.get("DOI"))
-    title = title_key(record.get("title", ""))
-    return (doi is not None and doi in dois) or (bool(title) and title in titles)
+def record_alias(record: dict) -> tuple[str, str] | None:
+    doi = normalized_doi(record.get("DOI") or "")
+    title = title_key(record.get("title") or "")
+    return (doi, title) if doi and title else None
+
+
+def checked_alias(pair: object) -> tuple[str, str]:
+    if (
+        not isinstance(pair, list)
+        or len(pair) != 2
+        or not all(isinstance(value, str) and value for value in pair)
+        or normalized_doi(pair[0]) != pair[0]
+        or title_key(pair[1]) != pair[1]
+    ):
+        raise ValueError("invalid aliases: expected a normalized DOI and title")
+    return pair[0], pair[1]
+
+
+def ledger_aliases(lines: Sequence[str]) -> set[tuple[str, str]]:
+    aliases = set()
+    for index, raw in enumerate(lines, 1):
+        line = raw.lstrip()
+        if line.startswith("# aliases:"):
+            try:
+                aliases.add(checked_alias(json.loads(line.removeprefix("# aliases:"))))
+            except ValueError as error:
+                raise ValueError(
+                    f"invalid # aliases: on line {index}: {error}"
+                ) from error
+    return aliases
+
+
+def alias_comments(pairs: set[tuple[str, str]]) -> list[str]:
+    return ["# aliases: " + json.dumps(pair) for pair in sorted(pairs)]
+
+
+def source_identity(key: str, aliases: set[tuple[str, str]]) -> tuple[str, str]:
+    first = decode_key(key)
+    if doi := normalized_doi(first):
+        return "doi", doi
+    title = title_key(first)
+    matches = [doi for doi, alias in aliases if alias == title]
+    if len(matches) == 1:
+        return "doi", matches[0]
+    return "title", title
+
+
+def ledger_verdicts(
+    lines: Sequence[str], aliases: set[tuple[str, str]]
+) -> dict[tuple[str, str], str]:
+    verdicts: dict[tuple[str, str], str] = {}
+    for key, status in ledger_rows(lines):
+        if status in ("kept", "rejected"):
+            verdicts.setdefault(source_identity(key, aliases), status)
+    return verdicts
 
 
 def apply_exclude(
-    records: Sequence[dict], dois: set[str], titles: set[str], searched: str
+    records: Sequence[dict],
+    lines: Sequence[str],
+    aliases: set[tuple[str, str]],
+    searched: str,
 ) -> tuple[list[dict], list[dict]]:
     """The records the exclude leaves, and among them those it names but keeps:
     a record whose normalized title is `searched`, the normalized query of a
     search (empty for a snowball), is the paper a title lookup is for."""
+    excluded = {source_identity(key, aliases) for key, _ in ledger_rows(lines)}
     kept: list[dict] = []
     despite: list[dict] = []
     for record in records:
-        if not excluded(record, dois, titles):
+        if not excluded or source_identity(record_key(record), aliases) not in excluded:
             kept.append(record)
         elif searched and title_key(record.get("title", "")) == searched:
             kept.append(record)
@@ -432,7 +503,9 @@ def judge_lock(judged: Path) -> Iterator[None]:
 
 
 def record_key(item: dict) -> str:
-    key = common.clean_doi(item.get("DOI")) or " ".join(item.get("title", "").split())
+    key = normalized_doi(item.get("DOI") or "") or " ".join(
+        item.get("title", "").split()
+    )
     if not key:
         raise ValueError("a candidate has neither a DOI nor a title")
     quoted = scalar(key)
@@ -657,7 +730,18 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
     if not isinstance(state, dict) or state.get("round") != round_id:
         raise ValueError("round ID does not match the pending judgments")
     keys = state.get("keys")
-    if not isinstance(keys, list) or any(not isinstance(key, str) for key in keys):
+    if (
+        not isinstance(keys, list)
+        or not keys
+        or any(
+            not isinstance(key, str)
+            or not decode_key(key).strip()
+            or key.lstrip().startswith("#")
+            or "|" in key
+            or key.splitlines() != [key]
+            for key in keys
+        )
+    ):
         raise ValueError(
             "the pending round does not contain a list of candidate identifiers"
         )
@@ -668,12 +752,13 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
     with judged.open(encoding="utf-8", newline="") as stream:
         original = stream.read()
     lines = original.removeprefix("\ufeff").splitlines()
-    # A library line is no judgment, so a verdict on its key still gets a line.
-    existing = {
-        line.partition("|")[0].strip()
-        for line in lines
-        if ledger_statuses([line]) != [LIBRARY]
-    }
+    stored = ledger_aliases(lines)
+    pairs = state.get("aliases", [])
+    if not isinstance(pairs, list):
+        raise ValueError("invalid pending aliases: expected a list")
+    aliases = stored | {checked_alias(pair) for pair in pairs}
+    verdicts = ledger_verdicts(lines, aliases)
+    kept = list(verdicts.values()).count("kept")
     additions: list[str] = []
     for key, judgment in zip(keys, judgments, strict=True):
         if (
@@ -686,16 +771,15 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
             raise ValueError(
                 "each judgment must be [kept or rejected, one-line reason]"
             )
-        if key not in existing:
+        identity = source_identity(key, aliases)
+        if identity not in verdicts:
             reason = scalar(" ".join(judgment[1].split()))[1:-1]
             additions.append(f"{key} | {judgment[0]} | {reason}")
-            existing.add(key)
+            verdicts[identity] = judgment[0]
 
     target = keep_target(lines)
-    statuses = ledger_statuses(lines)
-    added_statuses = ledger_statuses(additions)
-    kept, rejected = statuses.count("kept"), statuses.count("rejected")
-    new_kept = added_statuses.count("kept")
+    statuses = list(verdicts.values())
+    new_kept = statuses.count("kept") - kept
     target_summary = ""
     if target is not None:
         slots = max(0, target - kept)
@@ -706,7 +790,9 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
             )
         target_summary = f"; target {target}, {slots - new_kept} left"
     kept += new_kept
-    rejected += added_statuses.count("rejected")
+    rejected = statuses.count("rejected")
+    recorded = len(additions)
+    additions.extend(alias_comments(aliases - stored))
 
     if additions:
         # A failed write leaves all judgments pending, and a retry of an already
@@ -714,7 +800,7 @@ def record_round(judged: Path, round_id: str, judgments_json: str) -> None:
         append_lines(judged, original, additions)
     pending.unlink()
     print(
-        f"recorded {len(additions)} judgments; judged file: "
+        f"recorded {recorded} judgments; judged file: "
         f"{kept + rejected} records ({kept} kept, {rejected} rejected){target_summary}",
         file=sys.stderr,
     )
@@ -891,22 +977,30 @@ def search_round(args: argparse.Namespace, pending: Path | None) -> int:
             file=sys.stderr,
         )
         return 2
-    dois: set[str] = set()
-    titles: set[str] = set()
+    lines: list[str] = []
+    aliases: set[tuple[str, str]] = set()
+    original = ""
     if args.exclude is not None:
         try:
-            lines = args.exclude.read_text(encoding="utf-8-sig").splitlines()
+            with args.exclude.open(encoding="utf-8", newline="") as stream:
+                original = stream.read()
+            lines = original.removeprefix("\ufeff").splitlines()
+            aliases = ledger_aliases(lines)
             target = keep_target(lines) if args.judge else None
             if (
                 target is not None
-                and (count := ledger_statuses(lines).count("kept")) >= target
+                and (
+                    count := list(ledger_verdicts(lines, aliases).values()).count(
+                        "kept"
+                    )
+                )
+                >= target
             ):
                 print(
                     f"target reached: {count} kept of {target}; start no new round",
                     file=sys.stderr,
                 )
                 return 3
-            dois, titles = read_exclude(lines)
         except (OSError, ValueError) as error:
             print(f"{args.exclude}: cannot read: {error}", file=sys.stderr)
             return 2
@@ -916,7 +1010,12 @@ def search_round(args: argparse.Namespace, pending: Path | None) -> int:
             run_search(args) if args.command == "search" else run_snowball(args)
         )
     searched = title_key(args.query) if args.command == "search" else ""
-    kept, despite = apply_exclude(records, dois, titles, searched)
+    observed = {pair for record in records if (pair := record_alias(record))}
+    try:
+        kept, despite = apply_exclude(records, lines, aliases | observed, searched)
+    except ValueError as error:
+        print(f"cannot filter candidates: {error}", file=sys.stderr)
+        return 2
     default_query = args.query if args.command == "search" else args.doi
     for line in source_lines(queries, records, kept, default_query):
         print(line, file=sys.stderr)
@@ -927,6 +1026,8 @@ def search_round(args: argparse.Namespace, pending: Path | None) -> int:
         print(KEPT_SEARCHED.format(title=scalar(title)), file=sys.stderr)
     print(f"candidates: {len(records)} (after exclude: {len(kept)})", file=sys.stderr)
     if not kept:
+        if args.judge and observed - aliases:
+            append_lines(args.exclude, original, alias_comments(observed - aliases))
         print("no candidates left this round", file=sys.stderr)
         return 1
     text = to_yaml(kept, compact=not args.full)
@@ -935,7 +1036,12 @@ def search_round(args: argparse.Namespace, pending: Path | None) -> int:
         try:
             keys = [record_key(item) for item in kept]
             round_id = secrets.token_hex(8)
-            replace_text(pending, json.dumps({"round": round_id, "keys": keys}))
+            replace_text(
+                pending,
+                json.dumps(
+                    {"round": round_id, "keys": keys, "aliases": sorted(observed)}
+                ),
+            )
         except (OSError, ValueError) as error:
             print(f"cannot save pending judgments: {error}", file=sys.stderr)
             return 2

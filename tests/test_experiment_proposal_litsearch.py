@@ -6,6 +6,7 @@ here reaches a socket (the suite's socket block would raise if one did)."""
 import email.message
 import importlib.util
 import io
+import json
 import os
 import shutil
 import socket
@@ -51,6 +52,9 @@ RECORD = {
     "container-title": "A Journal",
     "abstract": "x" * 400,
 }
+RECORD_ALIAS = (
+    '# aliases: ["10.1000/xyz123", "a title split across lines with a colon"]'
+)
 SECOND = {
     "type": "paper-conference",
     "title": "Second Title",
@@ -642,6 +646,7 @@ def test_managed_rounds_require_all_judgments_before_the_next_search(
     assert judged.read_text().splitlines()[1:] == [
         "10.1000/xyz123 | kept | supports the claim",
         "Second Title | rejected | outside scope",
+        RECORD_ALIAS,
     ]
     assert wrapper.main(command) == 1
     assert "candidates: 2 (after exclude: 0)" in capsys.readouterr().err
@@ -732,7 +737,11 @@ def test_managed_record_locks_ledger_across_atomic_replace(
     monkeypatch.setattr(Path, "replace", competing_record)
     assert wrapper.main(record) == 0
     assert len(replacements) == 1
-    assert len(judged.read_text().splitlines()) == 2
+    assert judged.read_text().splitlines() == [
+        "10.1000/xyz123 | kept | supports the claim",
+        "Second Title | rejected | outside scope",
+        RECORD_ALIAS,
+    ]
 
 
 def test_record_round_rejects_judgments_from_an_earlier_round(
@@ -765,9 +774,13 @@ def test_record_round_rejects_judgments_from_an_earlier_round(
     assert second != first
     assert record(first) == 2
     assert "round ID does not match" in capsys.readouterr().err
-    assert len(judged.read_text().splitlines()) == 1
+    first_lines = ["10.1000/xyz123 | kept | supports the claim", RECORD_ALIAS]
+    assert judged.read_text().splitlines() == first_lines
     assert record(second) == 0
-    assert len(judged.read_text().splitlines()) == 2
+    assert judged.read_text().splitlines() == [
+        *first_lines,
+        "Second Title | kept | supports the claim",
+    ]
 
 
 def test_interrupted_pending_publication_leaves_no_marker(
@@ -998,6 +1011,7 @@ def test_record_round_uses_the_default_judged_file(judged_project, capsys):
     assert judged_project.read_text().splitlines() == [
         "10.1000/xyz123 | kept | supports claim",
         "Second Title | rejected | outside scope",
+        RECORD_ALIAS,
     ]
 
 
@@ -1579,7 +1593,10 @@ def test_a_verdict_on_a_library_source_is_recorded_once(
     record_round = ["record-round", *judge, "--round", round_id, verdict]
     assert wrapper.main(record_round) == 0
     text = seed.judged.read_text()
-    assert text == f"{seeded}10.1/second | {status} | claim\n"
+    assert (
+        text == f"{seeded}10.1/second | {status} | claim\n"
+        '# aliases: ["10.1/second", "second title"]\n'
+    )
     counts = "1 kept, 0 rejected" if status == "kept" else "0 kept, 1 rejected"
     err = capsys.readouterr().err
     assert f"recorded 1 judgments; judged file: 1 records ({counts})" in err
@@ -1602,3 +1619,204 @@ def test_seed_bib_makes_no_network_call(seed, monkeypatch):
     monkeypatch.setattr(socket, "create_connection", blocked)
     monkeypatch.setattr(wrapper.common, "_get", blocked)
     assert seed(_BIB)[0] == 0
+
+
+@pytest.mark.parametrize("first", ["doi", "title"])
+def test_doi_and_title_judgments_fill_one_slot(tmp_path, monkeypatch, capsys, first):
+    ledger = tmp_path / "judged.txt"
+    doi, title = "10.1145/1", "Study paper"
+    ledger.write_text("# target: 2\n")
+    both = {"DOI": doi, "title": title, "_source": "crossref"}
+    title_only = {"title": title, "_source": "crossref"}
+    rounds = iter([both, title_only] if first == "doi" else [title_only, both])
+    monkeypatch.setattr(wrapper.search, "federate", lambda *a: [next(rounds)])
+    options = ["--exclude", str(ledger)]
+    for _ in range(2):
+        assert wrapper.main(["search", title, *options, "--judge"]) == 0
+        round_id = _round_id(capsys.readouterr().err)
+        assert (
+            wrapper.main(
+                ["record-round", *options, "--round", round_id, '[["kept", "claim"]]']
+            )
+            == 0
+        )
+        assert "(1 kept, 0 rejected); target 2, 1 left" in capsys.readouterr().err
+    assert wrapper.ledger_statuses(ledger.read_text().splitlines()) == ["kept"]
+    assert (doi, "study paper") in wrapper.ledger_aliases(
+        ledger.read_text().splitlines()
+    )
+
+
+def test_alias_discovery_on_an_excluded_result_is_durable(
+    tmp_path, monkeypatch, capsys
+):
+    ledger = tmp_path / "judged.txt"
+    ledger.write_text("# target: 2\n10.1145/1 | kept | seed\n")
+    observations = iter(
+        [
+            {"DOI": "10.1145/1", "title": "Study paper", "_source": "crossref"},
+            {"title": "Study paper", "_source": "arxiv"},
+        ]
+    )
+    monkeypatch.setattr(wrapper.search, "federate", lambda *a: [next(observations)])
+    command = ["search", "q", "--exclude", str(ledger), "--judge"]
+    assert wrapper.main(command) == 1
+    capsys.readouterr()
+    assert wrapper.main(command) == 1
+    assert not wrapper.pending_path(ledger).exists()
+    assert wrapper.ledger_statuses(ledger.read_text().splitlines()) == ["kept"]
+
+
+def test_definite_distinct_dois_are_not_joined_by_an_ambiguous_title():
+    pairs = {("10.1145/1", "study paper"), ("10.1145/2", "study paper")}
+    assert wrapper.source_identity("10.1145/1", pairs) != wrapper.source_identity(
+        "10.1145/2", pairs
+    )
+    assert wrapper.source_identity("Study paper", pairs) == ("title", "study paper")
+
+
+@pytest.mark.parametrize("second", ["kept", "rejected"])
+def test_old_judgments_join_only_when_linked(second):
+    lines = [
+        "10.1145/1 | kept | first",
+        f"Study Paper! | {second} | second",
+        "Other | kept | unrelated",
+        "10.1145/2 | rejected | different",
+        "bare",
+        "Title | library | seed",
+    ]
+    assert len(wrapper.ledger_verdicts(lines, set())) == 4
+    lines.append('# aliases: ["10.1145/1", "study paper"]')
+    assert wrapper.ledger_verdicts(lines, wrapper.ledger_aliases(lines)) == {
+        ("doi", "10.1145/1"): "kept",
+        ("title", "other"): "kept",
+        ("doi", "10.1145/2"): "rejected",
+    }
+
+
+def test_pending_aliases_survive_retry_and_legacy_rounds(tmp_path, monkeypatch, capsys):
+    ledger = tmp_path / "judged.txt"
+    original = b"# target: 2\r\nStudy paper | kept | first"
+    ledger.write_bytes(original)
+    both = {"DOI": "10.1145/1", "title": "Study paper", "_source": "crossref"}
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: [both])
+    options = ["--exclude", str(ledger)]
+    assert wrapper.main(["search", "Study paper", *options, "--judge"]) == 0
+    pending = wrapper.pending_path(ledger)
+    state = json.loads(pending.read_bytes())
+    assert state["keys"] == ["10.1145/1"]
+    assert state["aliases"] == [["10.1145/1", "study paper"]]
+    record = [
+        "record-round",
+        *options,
+        "--round",
+        _round_id(capsys.readouterr().err),
+        '[["kept","claim"]]',
+    ]
+    for bad in (
+        {"aliases": [["broken", "title"]]},
+        {"aliases": {}},
+        {"keys": ["bad\nkey"]},
+    ):
+        damaged = json.dumps(state | bad).encode()
+        pending.write_bytes(damaged)
+        assert wrapper.main(record) == 2
+        assert pending.read_bytes() == damaged
+        assert ledger.read_bytes() == original
+    for _ in range(2):
+        pending.write_text(json.dumps(state))
+        assert wrapper.main(record) == 0
+        assert "recorded 0 judgments" in capsys.readouterr().err
+        assert (
+            ledger.read_bytes()
+            == original + b'\n# aliases: ["10.1145/1", "study paper"]\n'
+        )
+    pending.write_text(json.dumps({"round": state["round"], "keys": ["Other"]}))
+    assert wrapper.main(record) == 0
+    assert "recorded 1 judgments" in capsys.readouterr().err
+
+
+def test_target_preflight_uses_distinct_keeps(tmp_path, monkeypatch, capsys):
+    ledger = tmp_path / "judged.txt"
+    ledger.write_text(
+        '# target: 2\n10.1145/1 | kept | first\nStudy paper | kept | second\n# aliases: ["10.1145/1", "study paper"]\n'
+    )
+    rounds = iter([[SECOND]])
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: next(rounds))
+    options = ["--exclude", str(ledger)]
+    command = ["search", "q", *options, "--judge"]
+    assert wrapper.main(command) == 0
+    assert (
+        wrapper.main(
+            [
+                "record-round",
+                *options,
+                "--round",
+                _round_id(capsys.readouterr().err),
+                '[["kept","claim"]]',
+            ]
+        )
+        == 0
+    )
+    assert "(2 kept, 0 rejected); target 2, 0 left" in capsys.readouterr().err
+    assert wrapper.main(command) == 3
+
+
+def test_an_alias_comment_uses_one_line_and_unicode_title_keys(
+    tmp_path, monkeypatch, capsys
+):
+    ledger = tmp_path / "judged.txt"
+    ledger.write_text("doi:10.1145/AbC\n")
+    records = [
+        {
+            "DOI": "https://doi.org/10.1145/ABC",
+            "title": "東京 | 京都",
+            "_source": "crossref",
+        },
+        {"title": "東京  | 京都", "_source": "arxiv"},
+    ]
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: records)
+    command = ["search", "q", "--exclude", str(ledger)]
+    assert wrapper.main(command) == 1
+    assert ledger.read_text() == "doi:10.1145/AbC\n"
+    assert wrapper.main([*command, "--judge"]) == 1
+    lines = ledger.read_text().splitlines()
+    assert len(lines) == 2
+    pairs = wrapper.ledger_aliases(lines)
+    assert pairs == {("10.1145/abc", "東京 | 京都")}
+    assert wrapper.source_identity(wrapper.record_key(records[1]), pairs) == (
+        "doi",
+        "10.1145/abc",
+    )
+    ledger.write_text("# aliases: invalid\n")
+    assert wrapper.main(command) == 2
+    assert "aliases" in capsys.readouterr().err
+
+
+def test_pending_includes_excluded_evidence_and_caps_distinct_keeps(
+    tmp_path, monkeypatch, capsys
+):
+    ledger = tmp_path / "judged.txt"
+    ledger.write_text("# target: 2\n10.1000/xyz123 | kept | first\nSecond Title\n")
+    records = [RECORD, SECOND, SECOND | {"DOI": "10.1/new"}]
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: records)
+    options = ["--exclude", str(ledger)]
+    assert wrapper.main(["search", "Second title", *options, "--judge"]) == 0
+    pending = json.loads(wrapper.pending_path(ledger).read_bytes())
+    assert pending["keys"] == ["Second Title", "10.1/new"]
+    assert pending["aliases"] == [
+        ["10.1/new", "second title"],
+        ["10.1000/xyz123", "a title split across lines with a colon"],
+    ]
+    record = ["record-round", *options, "--round", _round_id(capsys.readouterr().err)]
+    assert wrapper.main([*record, '[["kept","claim"],["kept",""]]']) == 2
+    assert wrapper.main([*record, '[["kept","claim"],["kept","duplicate"]]']) == 0
+    assert (
+        "recorded 1 judgments; judged file: 2 records (2 kept, 0 rejected); target 2, 0 left"
+        in capsys.readouterr().err
+    )
+    assert ledger.read_text().splitlines()[-3:] == [
+        "Second Title | kept | claim",
+        '# aliases: ["10.1/new", "second title"]',
+        RECORD_ALIAS,
+    ]

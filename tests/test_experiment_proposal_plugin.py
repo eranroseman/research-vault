@@ -3142,6 +3142,17 @@ def test_the_readme_describes_the_numbers_scope_and_its_coverage_line():
         assert sentence in text, sentence
 
 
+def test_lit_search_counts_distinct_papers():
+    skill = _skill_text("lit-search")
+    for text in (skill, (PLUGIN / "README.md").read_text(encoding="utf-8")):
+        assert "only the wrapper adds `# aliases:` comments" in text.lower()
+        assert "each distinct kept paper fills one target slot" in text
+    assert (
+        "one `[verdict, reason]` pair per candidate in output order. Include repeated candidates in that order even when they fill no new slot."
+        in skill
+    )
+
+
 def test_lit_search_seeds_the_judged_file_from_a_bib():
     """#414: the script reads the `.bib`, after the file exists with its target,
     and writes the `library` status, which the skill, the docstring and the
