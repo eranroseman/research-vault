@@ -31,7 +31,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 - A list after `such as` gives examples; none of them is a required part of the item.
 - `Each` means every one. An item about each hypothesis, variable or confound holds only when every clause of its text holds for every one of them; what is missing is named clause by clause and one by one, so a gap never stops at the first.
 - When a study has no hypothesis, or no confirmatory outcome, what an item asks of each of them holds, and the rest of the item still applies. For an item that asks nothing else, the brief entry says there is none and why, and the review row passes by quoting the research questions or the outcome labels that show it.
-- An item that opens `Applies when` is asked only when its condition holds. Otherwise its entry reads `Decision: Does not apply: <why>` with status `settled`, and its review row passes by quoting the passage that shows it; the draft needs no sentence saying so.
+- `design` asks an item that opens `Applies when` when its condition holds, and when no words show whether it does: silence shows nothing. When the condition does not hold, its entry reads `Decision: Does not apply: <why>` with status `settled`, and its review row passes by quoting the passage that shows it; the draft needs no sentence saying so.
 - Cite an item anywhere as `item 7.4`, or several as `items 7.1, 7.2 and 7.5`.
 
 ## Deviations from the guide
@@ -104,8 +104,8 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 - **7.7** (draft-checked; design-tree; depends on 7.1) Each control variable has an operational definition (how it is set or checked) and a justification that weighs the internal validity it buys against the external validity it costs.
 - **7.8** (draft-checked; design-tree; depends on 7.1) The random variables are listed.
 - **7.9** (draft-checked; design-tree; depends on 7.1) Each confound, including history, maturation and instrumentation, is listed with how it will be prevented.
-- **7.10** (draft-checked; design-tree; depends on 7.6; since 0.5.0) Applies when a person or a model codes or labels data: the coding scheme and its source, who codes, the agreement statistic and its minimum, and how much is coded twice are stated. When a model codes, its result is reported as agreement with human coding, never as inter-rater reliability.
-- **7.11** (draft-checked; design-tree; depends on 7.1, 7.6; since 0.5.0) Applies when a model is a stimulus, a coder or a labeller in the study: the model and its version, the project files that hold the saved prompts and settings, and how its output is checked before the study are stated. When a model produces the manipulation, that check shows that the conditions differ as intended. AI used to design the study is item 11.18's.
+- **7.10** (draft-checked; design-tree; depends on 7.6; since 0.5.0) Applies when a person or a model codes or labels data for the study, not as a participant's task: the coding scheme and its source, who codes, the agreement statistic and its minimum, and how much is coded twice are stated. When a model codes, its result is reported as agreement with human coding, never as inter-rater reliability.
+- **7.11** (draft-checked; design-tree; depends on 7.1, 7.6; since 0.5.0) Applies when a model is a stimulus, a coder or a labeller in the study: the model and its version, the project files that hold the saved prompts and settings, and how its output is checked before the study are stated. When a model produces the manipulation, that check shows that the conditions differ as intended. AI used to design the study is item 11.18's, and a statistical model is item 11.13's.
 
 ## Step 8: participants
 

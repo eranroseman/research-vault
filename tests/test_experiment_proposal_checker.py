@@ -4319,6 +4319,9 @@ def test_a_key_says_which_items_do_not_apply_to_its_material(name, item):
     row = rf"^\| {re.escape(item)} *\| settled *\| (.+?) *\|$"
     (why,) = re.findall(row, key, re.MULTILINE)
     assert why.startswith("does not apply: ")
+    if item == "6.9":
+        # words that set out the questions, not the silence of items 1.1 and 6.1
+        assert re.search(r"sets out|our only questions", why)
     assert _quotes(why)
     for quote in _quotes(why):
         assert quote in material
@@ -4407,6 +4410,7 @@ def test_the_coded_key_plants_a_gap_in_each_item(item):
     key = (FIXTURES / "material-coded.key.md").read_text(encoding="utf-8")
     statuses = dict(_key_statuses("material-coded"))
     assert [statuses[i] for i in ("7.1", "7.6", item)] == ["settled", "settled", "weak"]
+    assert [statuses["7.7"], statuses["7.9"]] == ["weak", "weak"]
     (row,) = [x for x in key.splitlines() if x.startswith(f"| {item} ")]
     for passage in CODED_GIVEN[item]:
         assert passage in material
@@ -4441,10 +4445,10 @@ def test_the_coded_key_s_model_brief_passes_the_checker(tmp_path):
     """Issue #420: the bar asks for nothing the brief's shape refuses, and the files
     the entry names do not have to exist."""
     key = (FIXTURES / "material-coded.key.md").read_text(encoding="utf-8")
-    partials = re.findall(r"^\d\. (Item 7\.1[01] partial: .+)$", key, re.MULTILINE)
+    partials = re.findall(r"^\d\. (Item 7\.\d+ partial: .+)$", key, re.MULTILINE)
     entries = re.findall(r"^(### 7\.1[01] .+?)```", key, re.DOTALL | re.MULTILINE)
-    assert [len(partials), len(entries)] == [2, 2]
-    for passages, partial in zip(CODED_GIVEN.values(), partials, strict=True):
+    assert [len(partials), len(entries)] == [4, 2]
+    for passages, partial in zip(CODED_GIVEN.values(), partials[2:], strict=True):
         for passage in passages:
             assert passage in partial
     for fact in ("Desk Study C", "Ines", "Marek", "kappa", "0.70", "every fourth"):
@@ -4455,14 +4459,13 @@ def test_the_coded_key_s_model_brief_passes_the_checker(tmp_path):
     text = _open_with(settled).replace("Material: none", "Material: material-coded.md")
     numbered = "\n".join(f"{n}. {line}" for n, line in enumerate(partials, 1))
     opened = mutate(
-        text, "## Open items\n\n1. Run", f"## Open items\n\n{numbered}\n3. Run"
+        text, "## Open items\n\n1. Run", f"## Open items\n\n{numbered}\n5. Run"
     )
     path = tmp_path / "brief.md"
     assert check(path, opened, running="0.5.0").stdout == ""
     report = checker.frontier_report(opened.splitlines(), ITEMS)
     gaps = {q["item"]: q["gap"] for q in report["frontier"]}
-    assert gaps["7.10"]
-    assert gaps["7.11"]
+    assert all(gaps[item] for item in ("7.7", "7.9", "7.10", "7.11"))
     answered = mutate(text, "### 8.3 ", "\n".join((*entries, "### 8.3 ")))
     assert check(path, answered, running="0.5.0").stdout == ""
 
@@ -4500,13 +4503,17 @@ def test_an_answer_sheet_answers_every_design_tree_item(name):
     assert [item for item, _ in _table(f"{name}.md")] == DESIGN_TREE
 
 
-def test_the_restarted_sheet_says_when_design_asks_an_applies_when_item():
-    """Issues #419 and #420: on a resumed brief with no entry, `design` asks it."""
-    sheet = (FIXTURES / "from-scratch-partial.md").read_text(encoding="utf-8")
+@pytest.mark.parametrize("name", ["from-scratch-answers", "from-scratch-partial"])
+def test_a_sheet_says_which_applies_when_items_design_asks(name):
+    """Issues #419 and #420: silence settles none of them."""
+    sheet = (FIXTURES / f"{name}.md").read_text(encoding="utf-8")
     assert (
-        "and rows 6.9 (#419), 7.10 and 7.11 (#420), each of which `design` settles "
-        "without a question unless the restart comes before its entry is written; "
-        "then it asks." in sheet
+        "and rows 6.9 (#419), 7.10 and 7.11 (#420). `design` asks item 6.9, because no "
+        "other answer sets out all the questions. It asks items 7.10 and 7.11 too, "
+        "unless the answers to items 7.1 and 7.6 show that they do not apply." in sheet
+    )
+    assert dict(_table(f"{name}.md"))["6.9"].startswith(
+        '"Those are all my questions." '
     )
 
 

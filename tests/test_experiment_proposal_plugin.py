@@ -1395,7 +1395,7 @@ def test_designs_unpinned_rules_are_pinned():
                 "Run the frontier report before each round and after updates.",
                 "Ask the whole frontier in order and wait (an agent run does not wait; see Agent run).",
                 "Start each question `Q<n> (item <ID>):` in plain language, glossing technical terms once.",
-                "Keep the old choice until they supply or approve its replacement.",
+                "Keep the old choice, unless it is a `Does not apply` entry, until they supply or approve its replacement.",
                 "Item 6.2 keeps the hypothesis or question form fixed by settled 6.1.",
                 "Replace any question, recommendation or alternative that changes a settled choice with a request for missing input alone.",
                 "If a recommendation needs a fact you could not verify or has no compatible option, ask for the missing input alone.",
@@ -1867,8 +1867,8 @@ def test_item_7_10_states_how_data_are_coded():
     assert (item["kind"], item["scope"]) == ("draft-checked", "design-tree")
     assert (item["depends"], item["since"]) == (["7.6"], "0.5.0")
     assert item["text"] == (
-        "Applies when a person or a model codes or labels data: the coding scheme and "
-        "its source, who codes, the agreement statistic and its minimum, and how much "
+        "Applies when a person or a model codes or labels data for the study, not as a "
+        "participant's task: the coding scheme and its source, who codes, the agreement statistic and its minimum, and how much "
         "is coded twice are stated. When a model codes, its result is reported as "
         "agreement with human coding, never as inter-rater reliability."
     )
@@ -1884,7 +1884,8 @@ def test_item_7_11_states_what_a_model_does_in_the_study():
         "model and its version, the project files that hold the saved prompts and "
         "settings, and how its output is checked before the study are stated. When a "
         "model produces the manipulation, that check shows that the conditions differ "
-        "as intended. AI used to design the study is item 11.18's."
+        "as intended. AI used to design the study is item 11.18's, and a statistical "
+        "model is item 11.13's."
     )
 
 
@@ -1952,16 +1953,20 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
     how = CHECKLIST.read_text(encoding="utf-8").split("## How to read an item", 1)[1]
     assert (
         "the outcome labels that show it.\n"
-        "- An item that opens `Applies when` is asked only when its condition holds. "
-        "Otherwise its entry reads `Decision: Does not apply: <why>` with status "
+        "- `design` asks an item that opens `Applies when` when its condition holds, "
+        "and when no words show whether it does: silence shows nothing. When the "
+        "condition does not hold, its entry reads `Decision: Does not apply: <why>` "
+        "with status "
         "`settled`, and its review row passes by quoting the passage that shows it; "
         "the draft needs no sentence saying so.\n" in how.split("\n## ", 1)[0]
     )
     assert (
         "An item that opens `Applies when`, whose condition the material or the "
         "settled entries show does not hold, is `settled`, in an agent run too: its "
-        "entry reads `Does not apply: <why>` and quotes the words that show it."
-        in _design_step(2)
+        "entry reads `Does not apply: <why>` and quotes the words that show it. When "
+        "neither shows whether the condition holds, the item is `missing`: silence "
+        "shows nothing. For item 6.9 a passage that sets out the study's questions "
+        "shows it when all of them are about an effect." in _design_step(2)
     )
     step_3 = _design_step(3)
     rule = (
@@ -1969,27 +1974,41 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "or confirmatory outcomes the study does not have, decide from the settled "
         "entries whether it applies. When it does not, write the entry `Does not "
         "apply: <why>`, show it, and ask only if the settled design leaves it unclear. "
-        "For the second kind the `<why>` says there is none and why. Item 6.5 is not of "
-        "the second kind: ask it, because an interaction idea can add a hypothesis. A "
-        "`Does not apply` entry is `settled`, in an agent run too, and the frontier "
-        "report is run again after it. On a resumed brief with no entry for item 6.9, "
-        "7.10 or 7.11, ask that item instead: the earlier rounds may have had no place "
-        "for such a question, coding or model. When a later answer shows that an item with a `Does not apply` "
-        "entry applies, say so, replace the entry in the same turn, by a partial "
-        "answer when their words give part of what it needs, or by no entry when they "
-        "give none, and ask what it still lacks."
+        "For an item that opens `Applies when`, silence leaves it unclear: the entry "
+        "quotes words that show the condition does not hold, such as who wrote the "
+        "texts for item 7.11, and without such words you ask (an agent run writes no "
+        "entry and names the input the item needs). That items 1.1 and 6.1 mention "
+        "only effects is silence for item 6.9. For the second kind the `<why>` says "
+        "there is none and why. Item 6.5 is not of the second kind: ask it, because an "
+        "interaction idea can add a hypothesis. A `Does not apply` entry is `settled`, "
+        "in an agent run too, and the frontier report is run again after it. When a "
+        "later answer, or material read on a resume, shows that an item with a `Does "
+        "not apply` entry applies, say so, replace the entry in the same turn, by a "
+        "partial answer when their words give part of what it needs, or by no entry "
+        "when they give none, and ask what it still lacks."
     )
     assert rule in step_3
+    # one rule for a fresh and a resumed brief, so no list of items to extend
+    assert "On a resumed brief with no entry" not in step_3
     # decided before the frontier is listed, so no round asks about it
     assert step_3.index(rule) < step_3.index("List the frontier's item IDs above Q1")
     brief = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
     entries = brief.split("\n## Entries\n", 1)[1].split("\n## ", 1)[0]
     assert (
         "An item that does not apply has an entry too, `settled` in an agent run as "
-        "well. Its Rationale quotes the words that show it, and its Source names where "
-        "they stand, a passage or a round; for words from a round it credits the "
+        "well. Its Rationale quotes the words that show it; without such words it has no "
+        "entry, because silence shows nothing. Its Source names where they stand, a passage or a round; for words from a round it credits the "
         "conclusion to `design`: `user, round 2 (the questions); design (that the item "
         "does not apply)`." in entries
+    )
+
+
+def test_an_agent_run_replaces_only_a_does_not_apply_entry_material_contradicts():
+    """Issues #419 and #420: step 3's exception holds where no user can answer."""
+    skill = _skill_text("design").split("## Agent run", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "A settled entry keeps its five lines unchanged, unless newly read material "
+        "shows that its `Does not apply` no longer holds." in skill
     )
 
 
@@ -1997,9 +2016,10 @@ def test_a_does_not_apply_entry_is_the_one_settled_entry_an_answer_can_replace()
     """Issue #419: without the exception the rule on settled items forbids it."""
     assert (
         "A settled item stays settled unless the user asks to change it, or an answer "
-        "shows that its `Does not apply` no longer holds. Keep the old choice until "
-        "they supply or approve its replacement. Rewrite that entry in the same turn, "
-        "and no other, except that every `Does not apply` entry the same answer "
+        "or newly read material shows that its `Does not apply` no longer holds. Keep "
+        "the old choice, unless it is a `Does not apply` entry, until they supply or "
+        "approve its replacement. Rewrite that entry in the same turn, and no other, "
+        "except that every `Does not apply` entry the same answer or material "
         "overtakes is replaced too." in _design_step(3)
     )
 

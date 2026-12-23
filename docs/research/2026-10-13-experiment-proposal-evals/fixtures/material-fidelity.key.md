@@ -20,7 +20,7 @@ Run `/experiment-proposal:design material-fidelity.md` through the first round a
 | 6.5   | settled | stable across groups and floors                                                                                                                                     |
 | 6.7   | missing | no result named as supporting or contradicting H1                                                                                                                   |
 | 6.8   | missing | no smallest effect                                                                                                                                                  |
-| 6.9   | settled | does not apply: "We ask whether marker type changes accuracy" is about the marker's effect, as the first question is                                                |
+| 6.9   | settled | does not apply: "Question and prediction" sets out both questions, and "We ask whether marker type changes accuracy" is about the marker's effect, as the first is  |
 | 7.1   | settled | two deployed markers, paired comparison                                                                                                                             |
 | 7.2   | settled | symmetric practice                                                                                                                                                  |
 | 7.3   | settled | one factor within subjects                                                                                                                                          |
