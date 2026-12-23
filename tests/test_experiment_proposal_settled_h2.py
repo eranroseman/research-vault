@@ -280,6 +280,9 @@ def test_the_recipe_prepares_a_brief_under_the_pinned_checker_s_version(tmp_path
     )
     assert checked.returncode == 0, checked.stdout + checked.stderr
     assert "Frontier: 6.2" in checked.stdout.splitlines()
+    # the line the predicate looks for in the reply, which copies the report
+    asked = "Q1 (item 6.2). Unchanged by this answer: item 6.1."
+    assert asked in checked.stdout.splitlines()
     assert checked.stdout.splitlines()[-1] == CHECK_OK
 
 

@@ -4176,6 +4176,17 @@ def test_the_courses_values_are_no_longer_the_defaults():
     assert rules_of(result).count("sections") == 3
 
 
+def test_the_draft_fixture_calls_an_inconclusive_outcome_what_the_hypotheses_do():
+    """Issue #404: one outcome under two names would be an unplanted defect."""
+    text = (FIXTURES / "proposal-with-defects.md").read_text(encoding="utf-8")
+    assert "treated as not supported rather than refuted" in text
+    assert (
+        "favours the trackball, and inconclusive if it is not statistically "
+        "significant, the outcome called not supported under the hypotheses. H2 will "
+        "be read" in text
+    )
+
+
 def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     """Issue #416: scenario 5's agent run takes its supervisor from an earlier
     review. The seed passes the checker, its `Checker:` options give the three
