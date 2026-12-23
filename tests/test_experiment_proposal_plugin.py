@@ -916,12 +916,30 @@ PLUGIN_ROOT_PATH = re.compile(r"\$\{CLAUDE_PLUGIN_ROOT\}/([A-Za-z0-9_./-]+)")
 
 
 def _skill_text(name: str) -> str:
+    """The main file, which every run loads."""
     return (SKILLS_DIR / name / "SKILL.md").read_text(encoding="utf-8")
+
+
+def _whole_skill_text(name: str) -> str:
+    """The main file, then every Markdown file beside it that it points at."""
+    main = SKILLS_DIR / name / "SKILL.md"
+    others = sorted(p for p in main.parent.glob("*.md") if p != main)
+    return "\n".join(p.read_text(encoding="utf-8") for p in (main, *others))
+
+
+def _design_text() -> str:
+    """Issue #403: `design`'s main file and both of its branch files."""
+    return _whole_skill_text("design")
+
+
+def _design_branch(name: str) -> str:
+    """Issue #403: one branch file of `design`, `agent-run.md` or `amend.md`."""
+    return (SKILLS_DIR / "design" / name).read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("name", ["design", "review"])
 def test_every_item_the_skill_cites_exists(name):
-    missing = _cited_ids(_skill_text(name)) - set(_checklist_items())
+    missing = _cited_ids(_whole_skill_text(name)) - set(_checklist_items())
     assert not missing, f"{name} cites items that do not exist: {sorted(missing)}"
 
 
@@ -930,7 +948,7 @@ def test_every_plugin_root_path_a_skill_names_exists(skill_dir):
     """`${CLAUDE_PLUGIN_ROOT}/<path>` in skill text must resolve inside the
     plugin folder; the Codex fallback moves files, and this is what keeps the
     skill text honest when it does."""
-    text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+    text = _whole_skill_text(skill_dir.name)
     named = {m.group(1).rstrip(".,;:)") for m in PLUGIN_ROOT_PATH.finditer(text)}
     assert named, f"{skill_dir.name} names no plugin path (did the path shape change?)"
     missing = sorted(p for p in named if not (PLUGIN / p).exists())
@@ -1253,6 +1271,69 @@ def _design_step(n: int) -> str:
     return step.split("\n\n", 1)[0]
 
 
+def test_designs_two_branches_are_their_own_files():
+    """Issue #403: a run reads a branch only when it reaches it, and a missed pointer
+    cannot make an agent run wait."""
+    main = _skill_text("design")
+    for name in ("agent-run.md", "amend.md"):
+        assert (SKILLS_DIR / "design" / name).is_file()
+        assert (
+            f"`${{CLAUDE_PLUGIN_ROOT}}/skills/design/{name}` (`{name}` beside this file)"
+            in main
+        )
+    section = main.split("## Agent run", 1)[1].split("\n## ", 1)[0]
+    assert "whose first argument is the token `agent`" in section
+    assert '"no human will answer"' in section
+    # The general rule, its exception and the pointer, in that order, before the steps.
+    # An interactive run never opens agent-run.md, so the first is not in it.
+    waits = "Steps 3, 7 and 8 wait for the user and say so."
+    assert (
+        f"{waits} In an agent run no step waits and no numbered question is printed. "
+        "In an agent run, read `${CLAUDE_PLUGIN_ROOT}/skills/design/agent-run.md` "
+        "(`agent-run.md` beside this file) before step 1 and follow it." in section
+    )
+    assert waits not in _design_branch("agent-run.md")
+    supported = "Only a supported recommendation compatible with all settled decisions"
+    assert supported not in main
+    assert supported in _design_branch("agent-run.md")
+    assert "Append the amendment under `## Amendments`" not in main
+    assert "Append the amendment under `## Amendments`" in _design_branch("amend.md")
+    assert "check_proposal.py handoff idea" in main  # the hand-off stays
+    # A frozen brief reaches amend.md from step 1, in both modes.
+    assert "For a frozen brief go to step 8." in _design_step(1)
+    assert _design_step(8) == (
+        "8. **Amend.** For a frozen brief, follow "
+        "`${CLAUDE_PLUGIN_ROOT}/skills/design/amend.md` (`amend.md` beside this file) "
+        "(an agent run does not wait; see Agent run). Done when the amendment is "
+        "committed."
+    )
+    assert (
+        'On a frozen brief it stops at step 8 with "frozen brief; amendments need the '
+        'user".' in _design_branch("agent-run.md")
+    )
+
+
+def test_the_rounds_step_groups_its_rules_under_headings():
+    """Issue #403. Each heading opens a line; one rule shows what it holds. The step
+    has no blank line, at which `_design_step` would cut it."""
+    lines = [line.strip() for line in _design_step(3).splitlines()]
+    groups = (
+        ("3. **Rounds.** ", "Take every count you report from the frontier report."),
+        ("**Which items apply.** ", "One day settles all four;"),
+        ("**The question.** ", "Follow with `Why this matters:`"),
+        ("**Settled items.** ", "Keep the old choice,"),
+        ("**Attribution.** ", "Credit each contribution separately,"),
+        # Before the partial answers: "write no entry" is when one is preserved.
+        ("**Statuses.** ", "Mark `settled` once the answer covers"),
+        ("**Partial answers.** ", "Preserve any confirmed part in Open items"),
+        ("Rewrite the brief after every round ", "Done when every item has an entry"),
+    )
+    assert len(lines) == len(groups)
+    for line, (opening, rule) in zip(lines, groups, strict=True):
+        assert line.startswith(opening), opening
+        assert rule in line, rule
+
+
 def test_the_delegated_prompt_carries_what_the_user_settled_and_confirmed():
     """Issue #350, ruled 2026-12-22: all seven reaches at dd01e0e7 came from the subagent's answer."""
     step4 = _design_step(4)
@@ -1364,7 +1445,8 @@ def test_designs_unpinned_rules_are_pinned():
     deletions left this file green (48 of 117 at b86db84f). Every one that states a
     rule is here, under the part of the skill that holds it; the rest are listed with
     a reason in `design-skill-pins.md`, in the evals folder. The "Done when" sentences
-    are here too: another test counts them and does not read what they say."""
+    are here too: another test counts them and does not read what they say. The rules
+    the split moved are read from their branch file."""
     design = _skill_text("design")
     closing = design.split("\n8. **Amend.**", 1)[1].split("\n\n", 1)[1]
     rules = (
@@ -1385,8 +1467,11 @@ def test_designs_unpinned_rules_are_pinned():
         ),
         (
             design.split("## Agent run", 1)[1].split("## Steps", 1)[0],
+            ("A headless session is not an agent run as such.",),
+        ),
+        (
+            _design_branch("agent-run.md"),
             (
-                "A headless session is not an agent run as such.",
                 "Process each unanswered frontier item once, including a partial answer's gap.",
                 "Only a supported recommendation compatible with all settled decisions earns a `provisional` entry.",
                 "Keep the confirmed part verbatim.",
@@ -1475,12 +1560,11 @@ def test_designs_unpinned_rules_are_pinned():
             ),
         ),
         (
-            _design_step(8),
+            _design_branch("amend.md"),
             (
                 "On a frozen brief, treat every entry as settled and ask only what the user wants to change",
                 "A new draft path named at review time is `review`'s to note; the brief stays unchanged.",
                 "A brief frozen under an older checklist is checked on its header and amendments only.",
-                "Done when the amendment is committed.",
             ),
         ),
         (
@@ -1533,19 +1617,24 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "$ARGUMENTS" in text
     assert "the token `agent`" in text
     assert "whose first argument is the token `agent`" in text
-    assert "Skill tool" not in text  # disable-model-invocation: true
+    assert "Skill tool" not in _design_text()  # disable-model-invocation: true
     assert '"no human will answer"' in text
-    assert "Source: agent run, <date>" in text
-    assert "Rationale: recommendation: <basis>" in text
-    assert (
-        "brief open, N provisional; the user freezes it with /experiment-proposal:design"
-        in text
-    )
-    assert "frozen brief; amendments need the user" in text
+    # Issue #403 moved the agent run's own rules behind the section's pointer, so the
+    # order above holds for the detection, and these are read from the branch file.
+    agent_run = _design_branch("agent-run.md")
+    for phrase in (
+        "Source: agent run, <date>",
+        "Rationale: recommendation: <basis>",
+        "brief open, N provisional; the user freezes it with /experiment-proposal:design",
+        "frozen brief; amendments need the user",
+        "keeps its five lines",
+        "write no entry and name the item and the input it needs",
+    ):
+        assert phrase in agent_run, phrase
     assert "write no recommended research question" in text
     assert "check_proposal.py handoff idea" in text
-    assert "research-grill" not in text
-    assert "installed_plugins.json" not in text  # the script reads it
+    assert "research-grill" not in _design_text()
+    assert "installed_plugins.json" not in _design_text()  # the script reads it
     assert (
         "never a direction, a claim, a bound or a smallest effect of your own" in text
     )
@@ -1587,8 +1676,6 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
         "only when the material marks the replacement",
         "a date alone leaves it `weak`",
         "Would change if: Not stated in the material.",
-        "keeps its five lines",
-        "write no entry and name the item and the input it needs",
         "start no fork or other agent in its place",
         "A sensitivity analysis the user reports",
     ):
@@ -2140,8 +2227,7 @@ def test_design_asks_about_the_days_once():
         "otherwise as the question of the first of the four there (an agent run names "
         "that number as the input each of them needs). One day settles all four; more "
         "than one day settles none, and each is then asked in its turn. "
-        f"{ADD_THE_LENGTHS} {ONLY_A_LENGTH} "
-        "What a `provisional` entry recommends shows nothing. "
+        f"{ADD_THE_LENGTHS} {ONLY_A_LENGTH}\n"
     )
     assert rule in step_3
     general = step_3.index("For an item that opens `Applies when`, silence leaves it")
@@ -2223,7 +2309,8 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "For an item that opens `Applies when`, silence leaves it unclear: the entry "
         "quotes words that show the condition does not hold, such as who wrote the "
         "texts and who codes the data for item 7.11, and without such words you ask (an agent run writes no "
-        "entry and names the input the item needs). The user's answer to that question "
+        "entry and names the input the item needs). What a `provisional` entry "
+        "recommends shows nothing. The user's answer to that question "
         'is such words, however short: a bare "no" settles the item, and the Rationale '
         "gives what was asked with it, `asked whether a model is used in the study: "
         '"no"`. A bare "yes" to a recommendation that the item does not apply settles '
@@ -2260,10 +2347,10 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
 
 def test_an_agent_run_replaces_only_a_does_not_apply_entry_material_contradicts():
     """Issues #419 and #420: step 3's exception holds where no user can answer."""
-    skill = _skill_text("design").split("## Agent run", 1)[1].split("\n## ", 1)[0]
     assert (
         "A settled entry keeps its five lines unchanged, unless newly read material "
-        "shows that its `Does not apply` no longer holds." in skill
+        "shows that its `Does not apply` no longer holds."
+        in _design_branch("agent-run.md")
     )
 
 
@@ -2333,7 +2420,7 @@ def test_an_amendment_that_makes_an_item_apply_asks_what_it_needs():
     assert (
         "(an agent run does not wait; see Agent run). "
         "One exception: when the change shows that an item whose current entry reads `Does not apply` now applies, name every such item and ask what it needs. For a second day that is items 1.4, 8.10, 10.6 and 11.19, and item 2.2's lengths. Give each its whole decision in an amendment. If the user can't answer yet, say that `review` will report the item. The reverse too: when the change shows that an item whose current entry says it applies no longer does, name every such item and, with the user's OK, give it the decision `Does not apply: <why>` in an amendment; one amendment may name them all. An item the brief has no entry for, because it was frozen under an earlier version, is not asked about; say that `review` checks the draft for it."
-        in _design_step(8)
+        in _design_branch("amend.md")
     )
 
 
@@ -2344,7 +2431,7 @@ def test_lit_search_finds_a_source_for_any_prediction_item_6_2_accepts():
         'worse" or "equivalent" claim), or similar studies' in _skill_text("lit-search")
     )
     for name in ("design", "lit-search"):
-        assert "hypothesis direction" not in _skill_text(name)
+        assert "hypothesis direction" not in _whole_skill_text(name)
 
 
 def test_an_item_about_hypotheses_a_study_lacks_holds():
@@ -2485,7 +2572,6 @@ def test_the_checklist_introduces_a_general_tool_and_its_analysis_step():
 
 def test_design_asks_the_analysis_items_and_computes_nothing():
     """Issue #404."""
-    design = _skill_text("design")
     assert (
         "items 7.7 and 7.9 (controls, validity threats and confounds), item 11.13 "
         "(the model or test) and item 8.5 (the reason for the count), and wherever"
@@ -2500,7 +2586,7 @@ def test_design_asks_the_analysis_items_and_computes_nothing():
         "Never compute a sample size or a power figure, a sensitivity analysis included, and never ask `hci-researcher` for one.",
     ):
         assert sentence in step5, sentence
-    lowered = design.lower()
+    lowered = _design_text().lower()
     for word in ("rscript", "simr", "power.r", "blocked"):
         assert word not in lowered, word
 
@@ -3129,7 +3215,7 @@ def test_the_brief_shape_shows_an_amendment_that_names_several_items():
 
 def test_design_asks_what_data_had_been_seen_before_it_amends():
     """Issue #405."""
-    step = _skill_text("design").split("8. **Amend.**", 1)[1].split("\n\n", 1)[0]
+    step = _design_branch("amend.md")
     sentences = (
         "Append the amendment under `## Amendments`",
         (
@@ -3377,7 +3463,7 @@ def test_the_references_say_which_version_a_brief_answers_for():
 
 def test_design_records_the_material_it_read():
     """Issue #408."""
-    assert "the folder it points at" not in _skill_text("design")
+    assert "the folder it points at" not in _design_text()
     assert (
         "Add the files read on a later resume to its `Material:` lines, replacing "
         "`Material: none`." in _design_step(1)
@@ -3477,7 +3563,7 @@ def test_no_skill_text_names_the_default_folder_outside_the_vendored_default(
 ):
     """Issue #406: the script prints `proposal/`; the ethics board names it once,
     as the default without a brief."""
-    text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+    text = _whole_skill_text(skill_dir.name)
     text = text.replace("~/.config/thesis-proposal/", "")
     if skill_dir.name == "the-ethics-board":
         assert text.count(ETHICS_BODY_EDIT[0]) == 1
@@ -3531,7 +3617,7 @@ def test_design_commits_and_writes_only_the_located_brief():
     )
     assert (
         'git commit -m "Amend the design brief: item 7.1" -- "<the brief\'s path>"'
-        in _design_step(8)
+        in _design_branch("amend.md")
     )
     design = _skill_text("design")
     assert "Write only the brief." in design.split("\n8. **Amend.**", 1)[1]
@@ -3539,7 +3625,7 @@ def test_design_commits_and_writes_only_the_located_brief():
     assert 'check_proposal.py" brief "<the brief\'s path>"`' in files
     # Issue #406 rules out a procedure of its own for a follow-up study.
     for word in ("follow-up study", "followup", "carry over", "carry-over", "reopen"):
-        assert word not in design.lower(), word
+        assert word not in _design_text().lower(), word
 
 
 def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_path():
