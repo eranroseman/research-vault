@@ -357,7 +357,14 @@ def test_study_handoff_key_names_both_studies_and_mechanics_value(tmp_path):
     current = run(
         "review", *cli, "brief", "--current", f"{selected}/design-brief.md"
     ).stdout
-    assert "7.7: right-handed, 20 to 29" in current
+    controls = "right-handed, 18 to 22; same display, software, pointer settings, room, script."
+    amendments = (tmp_path / "review" / selected / "design-brief.md").read_text()
+    assert re.findall(r"^- New decision: (.*)$", amendments, re.MULTILINE) == [
+        f"{controls} Pointer acceleration {setting} on both devices."
+        for setting in ("disabled", "enabled")
+    ]
+    assert f"7.7: {controls} Pointer acceleration enabled on both devices." in current
+    assert "8.3: right-handed, 18 to 22" in current
     assert "earlier: 2026-10-12" in current
     review = f"{selected}/review.md"
     draft = f"{selected}/draft.md"
@@ -368,7 +375,12 @@ def test_study_handoff_key_names_both_studies_and_mechanics_value(tmp_path):
     assert options["review_section"] == "Cost ($)"
     assert options["sections"].split(", ")[1] == "Cost ($)"
     assert options["words"] == "off"
-    assert "## Cost ($)\n" in (tmp_path / "review" / draft).read_text()
+    draft_text = (tmp_path / "review" / draft).read_text()
+    assert "## Cost ($)\n" in draft_text
+    assert "both with pointer acceleration disabled" in draft_text
+    assert "displayed command and the command stored in Open items" in key
+    assert "Replay the stored command" in key
+    assert "pointer acceleration disabled" in key.split("**Agent review**")[1]
     mechanics = run(
         "review",
         *cli,
