@@ -128,7 +128,7 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 ## Step 11: planned analysis
 
 - **11.12** (draft-checked; design-tree; depends on 6.2, 7.6; since 0.5.0) Outcome roles: one outcome is named primary, and each other outcome is labelled confirmatory or exploratory.
-- **11.13** (draft-checked; design-tree; depends on 7.3, 11.12; since 0.5.0) Model or test: each hypothesis has a model or test that fits the design and its outcome's measurement scale; for repeated measures a mixed-effects model is the suggested default, and no package, model family or inference method is required.
+- **11.13** (draft-checked; design-tree; depends on 6.5, 7.3, 11.12; since 0.5.0) Model or test: each hypothesis has a model or test that fits the design and its outcome's measurement scale; for repeated measures a mixed-effects model is the suggested default, and no package, model family or inference method is required.
 - **11.14** (draft-checked; design-tree; depends on 11.13; since 0.5.0) Inference: the plan states tests with a significance level and a multiplicity policy, or estimation with how the intervals are read.
 - **11.15** (draft-checked; design-tree; depends on 11.12; since 0.5.0) Exclusions and missing data: the exclusion, trimming, missing-data and dropout rules are fixed in advance.
 - **11.16** (draft-checked; review-only; depends on 11.14; since 0.5.0) Preregistration: the draft says where and when the plan is preregistered, and what is frozen with it.

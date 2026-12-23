@@ -1426,7 +1426,7 @@ def test_designs_unpinned_rules_are_pinned():
             _design_step(6),
             (
                 "Write the brief in the shape `references/brief.md` gives: the three header lines and the `Material:` lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
-                "`/experiment-proposal:lit-search` for each gap or hypothesis direction that needs a source",
+                '`/experiment-proposal:lit-search` for each gap or hypothesis prediction (a direction, or a "no worse" or "equivalent" claim) that needs a source',
                 "`/experiment-proposal:the-ethics-board` once items 1.2, 1.3 and 12.3 can be told as a consent story",
                 "Run the checker and fix every line it reports.",
                 "Done when the checker exits 0",
@@ -1743,7 +1743,7 @@ ANALYSIS_ITEMS = {
         ),
     ),
     "11.13": (
-        ("7.3", "11.12"),
+        ("6.5", "7.3", "11.12"),
         (
             "Model or test: each hypothesis has a model or test that fits the design and "
             "its outcome's measurement scale; for repeated measures a mixed-effects model "
@@ -1825,6 +1825,16 @@ def test_item_6_1_lets_a_no_worse_or_equivalent_claim_be_a_hypothesis():
         "For items 6.1 and 6.2 use the material or a looked-up fact, never a "
         "direction, a claim or a bound of your own." in _design_step(3)
     )
+
+
+def test_lit_search_finds_a_source_for_any_prediction_item_6_2_accepts():
+    """Issue #404."""
+    assert (
+        'the gap, a hypothesis prediction to justify (item 6.2: a direction, or a "no '
+        'worse" or "equivalent" claim), or similar studies' in _skill_text("lit-search")
+    )
+    for name in ("design", "lit-search"):
+        assert "hypothesis direction" not in _skill_text(name)
 
 
 def test_an_item_about_hypotheses_a_study_lacks_holds():

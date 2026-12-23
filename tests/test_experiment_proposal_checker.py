@@ -1698,13 +1698,14 @@ def test_the_outcome_roles_open_the_analysis(tmp_path):
     assert not later_items & set(frontier)
 
 
-def test_the_decision_rule_waits_for_the_interaction_hypotheses():
-    """Issue #404: item 6.5 can add a hypothesis, and material can settle item
-    11.14 before it."""
-    others = [item for item in DESIGN_TREE if item not in ("6.5", "6.7", "8.5")]
+@pytest.mark.parametrize("waiting", ["6.7", "11.13"])
+def test_an_item_on_each_hypothesis_waits_for_the_interaction_hypotheses(waiting):
+    """Issue #404: item 6.5 can add a hypothesis, and material can settle items
+    11.14 and 7.3 before it."""
+    others = [item for item in DESIGN_TREE if item not in ("6.5", waiting)]
     report = checker.frontier_report(_open_with(others).splitlines(), ITEMS)
     assert [question["item"] for question in report["frontier"]] == ["6.5"]
-    assert report["waiting"][0] == {"item": "6.7", "waits_for": ["6.5"]}
+    assert report["waiting"] == [{"item": waiting, "waits_for": ["6.5"]}]
 
 
 ROUNDS = [
