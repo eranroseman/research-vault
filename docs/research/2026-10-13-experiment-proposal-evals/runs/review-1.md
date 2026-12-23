@@ -1,6 +1,6 @@
 # review scenario, run 1
 
-Date: 2026-10-14. Plugin commit: `16f7bb6`. Scenario 5 (`review` on the proposal with 12 planted defects). Fixtures: `fixtures/proposal-with-defects.md`, `.brief.md`, `.key.md`. Scratch project: `<scratch>`, outside the repository.
+Date: 2026-10-14. Plugin commit: `2fe7099`. Scenario 5 (`review` on the proposal with 12 planted defects). Fixtures: `fixtures/proposal-with-defects.md`, `.brief.md`, `.key.md`. Scratch project: `<scratch>`, outside the repository.
 
 ## Commands
 

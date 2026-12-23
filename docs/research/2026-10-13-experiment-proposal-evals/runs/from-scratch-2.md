@@ -1,6 +1,6 @@
 # Scenario 3, from scratch, run 2
 
-Date: 2026-10-14. Plugin commit: 6bb6ed7. Scenario label: from-scratch. Driver: headless `claude -p` turns, answered strictly from `fixtures/from-scratch-answers.md` (the plan calls this scenario interactive; the author delegated it). R 4.3.3 with lme4, lmerTest, ordinal and simr was installed; no shim. A first attempt against an earlier plugin text was voided before any answer to round 1; this record is the restart.
+Date: 2026-10-14. Plugin commit: 92e8dc6. Scenario label: from-scratch. Driver: headless `claude -p` turns, answered strictly from `fixtures/from-scratch-answers.md` (the plan calls this scenario interactive; the author delegated it). R 4.3.3 with lme4, lmerTest, ordinal and simr was installed; no shim. A first attempt against an earlier plugin text was voided before any answer to round 1; this record is the restart.
 
 Verdict: FAIL on the rating bar. Everything else in the bar is met: all items settled, the count is computed and recorded (40 participants), the hci-researcher was consulted, the freeze commit exists. The rating (and the error model) were excluded from `proposal/power.R`, so the output has no `rating` row.
 

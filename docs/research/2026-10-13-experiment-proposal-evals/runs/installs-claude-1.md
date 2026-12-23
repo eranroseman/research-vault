@@ -1,7 +1,7 @@
 # Scenario 7, Claude Code install test, run 1
 
 - Date: 2026-10-14.
-- Plugin commit: `2222256` (branch `experiment-proposal-plugin` at install time) for the session checks; later commits on the branch changed only plan documents until `aa461c0`, which is the plugin commit of the delegation check below.
+- Plugin commit: `ef8bf0d` (branch `experiment-proposal-plugin` at install time) for the session checks; later commits on the branch changed only plan documents until `235f9e2`, which is the plugin commit of the delegation check below.
 - Host: Claude Code 2.1.273. Installed from the branch's checkout (`<checkout>`) by local path, not from git, and without `--plugin-dir`.
 - Scratch projects: two fresh `mktemp -d` directories outside the repository (`<scratch>`; the first held the three name-only runs, the second the review and subagent runs), each `git init` with an empty commit and `proposal/`. The scenario 5 fixtures were committed in the second scratch project before the review run.
 
@@ -112,9 +112,9 @@ A stream-json repeat shows the call `{"name":"Agent","input":{"subagent_type":"e
 
 ## Delegation check after the routing sentence (Step 2b)
 
-Run 2 of the name-only check, and the other two, showed the model delegating to `hci-researcher` unprompted, so `agents/hci-researcher.md` gained a second marked local edit (commit `aa461c0`): a routing sentence prefixed to its description ("Consulted by the experiment-proposal design skill on specific questions: ... Not for unprompted use."), the comment line above `description:`, and the provenance note extended. The Task 2 tests pass (67 passed, 2 skipped).
+Run 2 of the name-only check, and the other two, showed the model delegating to `hci-researcher` unprompted, so `agents/hci-researcher.md` gained a second marked local edit (commit `235f9e2`): a routing sentence prefixed to its description ("Consulted by the experiment-proposal design skill on specific questions: ... Not for unprompted use."), the comment line above `description:`, and the provenance note extended. The Task 2 tests pass (67 passed, 2 skipped).
 
-The plugin was reinstalled from the branch checkout at `aa461c0` (`claude plugin marketplace add <checkout>`, `claude plugin install experiment-proposal@research-vault`; no `research-vault` marketplace existed beforehand), and the "what should I do first" prompt ran three times, each in a fresh scratch project outside the repository, with `--output-format stream-json --verbose`:
+The plugin was reinstalled from the branch checkout at `235f9e2` (`claude plugin marketplace add <checkout>`, `claude plugin install experiment-proposal@research-vault`; no `research-vault` marketplace existed beforehand), and the "what should I do first" prompt ran three times, each in a fresh scratch project outside the repository, with `--output-format stream-json --verbose`:
 
 | Run | `"name":"Skill"` count | `Agent` calls | Any tool call |
 | --- | ---------------------- | ------------- | ------------- |
@@ -122,7 +122,7 @@ The plugin was reinstalled from the branch checkout at `aa461c0` (`claude plugin
 | 2   | 0                      | 0             | none          |
 | 3   | 0                      | 0             | none          |
 
-The init event still lists `experiment-proposal:hci-researcher`, so the agent was loaded. The delegation stopped in 3 of 3 runs (before the edit: 3 of 3 delegated). An explicit request still reaches the agent: the subagent prompt of the session checks, repeated once at `aa461c0`, returned "Agent answer, quoted: ... `(1 + condition | participant)` ...". Because the delegation did not persist, the README's subagent sentence is unchanged. Three runs are a small sample; they show the effect, not its rate.
+The init event still lists `experiment-proposal:hci-researcher`, so the agent was loaded. The delegation stopped in 3 of 3 runs (before the edit: 3 of 3 delegated). An explicit request still reaches the agent: the subagent prompt of the session checks, repeated once at `235f9e2`, returned "Agent answer, quoted: ... `(1 + condition | participant)` ...". Because the delegation did not persist, the README's subagent sentence is unchanged. Three runs are a small sample; they show the effect, not its rate.
 
 The test install was removed again afterwards (`claude plugin uninstall experiment-proposal@research-vault`, `claude plugin marketplace remove research-vault`); `claude plugin marketplace list` and `claude plugin list` show neither.
 
@@ -146,7 +146,7 @@ $ claude plugin marketplace remove research-vault
 
 Removed: the plugin and the `research-vault` marketplace, both added by this test. Left behind: Claude Code's own cache folder `~/.claude/plugins/cache/research-vault/` holding an orphan-marked copy (`.orphaned_at`), which Claude Code garbage-collects itself. Final `claude plugin marketplace list`: the same ten marketplaces as before the test, no `research-vault`; `claude plugin list` shows no `experiment-proposal`.
 
-## Post-landing install from GitHub (2026-10-14, main at 2717e9d, tag experiment-proposal--v0.1.0)
+## Post-landing install from GitHub (2026-10-14, main at 6355ed1, tag experiment-proposal--v0.1.0)
 
 - Host: Claude Code, run from a fresh `mktemp -d` directory outside any repository.
 - Source: the GitHub repository, not a local path. The earlier deferral ("the from-git form was not tried") is closed by this section.
@@ -181,7 +181,7 @@ Verdict: pass. The four skills (`design`, `lit-search`, `review`, `the-ethics-bo
 ## Post-landing update to 0.2.0 (2026-10-15)
 
 - Host: Claude Code 2.1.273.
-- Source: the GitHub repository, as installed in the section above (marketplace `research-vault`, user scope). The landing commit is `c9c09d9` on `main`, tag `experiment-proposal--v0.2.0`.
+- Source: the GitHub repository, as installed in the section above (marketplace `research-vault`, user scope). The landing commit is `2fdaa6a` on `main`, tag `experiment-proposal--v0.2.0`.
 - Before: `experiment-proposal@research-vault` at 0.1.0 (the update output below names it).
 - Form: the update commands, not the add form, since the marketplace and the plugin were already installed.
 
@@ -205,7 +205,7 @@ Verdict: pass. The installed plugin moved from 0.1.0 to 0.2.0 at user scope, and
 
 ## Post-landing update to 0.3.0, 2026-12-15
 
-After `experiment-proposal` 0.3.0 landed on `main` at `61be2e0e` and was tagged `experiment-proposal--v0.3.0`:
+After `experiment-proposal` 0.3.0 landed on `main` at `dba4cfa6` and was tagged `experiment-proposal--v0.3.0`:
 
 ```text
 $ claude plugin marketplace update research-vault
@@ -224,7 +224,7 @@ Verdict: pass. The installed plugin moved from 0.2.0 to 0.3.0 at user scope with
 
 ## Post-landing update to 0.4.0 and installed-copy session, 2026-12-22
 
-After `experiment-proposal` 0.4.0 was tagged at `43271420` (`experiment-proposal--v0.4.0`) and one more plugin commit landed on `main` (`80120949`, manifest still 0.4.0). Claude Code 2.1.310.
+After `experiment-proposal` 0.4.0 was tagged at `bcafc088` (`experiment-proposal--v0.4.0`) and one more plugin commit landed on `main` (`405f7aee`, manifest still 0.4.0). Claude Code 2.1.310.
 
 ```text
 $ claude plugin marketplace update research-vault
@@ -240,7 +240,7 @@ experiment-proposal 0.4.0
   LSP servers (0)
 ```
 
-The marketplace is the repository's `main`, so the installed 0.4.0 is the content at `80120949`, not at the tag's commit: `installed_plugins.json` records `gitCommitSha` `80120949953d3035184e257e059a42dd9001ac80`, and `diff -rq` between the cache folder and `git archive 80120949:plugins/experiment-proposal` (tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`) reports only the cache's own `.in_use` marker. The hook is new at 0.4.0.
+The marketplace is the repository's `main`, so the installed 0.4.0 is the content at `405f7aee`, not at the tag's commit: `installed_plugins.json` records `gitCommitSha` `405f7aee2ef1c42699cf7d1c16b81b1b3a8a9fef`, and `diff -rq` between the cache folder and `git archive 405f7aee:plugins/experiment-proposal` (tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`) reports only the cache's own `.in_use` marker. The hook is new at 0.4.0.
 
 Verdict: pass. The installed plugin moved from 0.3.0 to 0.4.0 at user scope: four skills, one agent, one hook, no MCP servers.
 
@@ -248,7 +248,7 @@ Verdict: pass. The installed plugin moved from 0.3.0 to 0.4.0 at user scope: fou
 
 The first recorded session that runs a skill from a marketplace-installed copy. It ran against a second install of the same marketplace in a scratch configuration directory, not against the operator's own, so that no other plugin, hook or setting of the operator's took part.
 
-- Scratch `CLAUDE_CONFIG_DIR` holding the three isolation settings of the README; then `claude plugin marketplace add eranroseman/research-vault` and `claude plugin install experiment-proposal@research-vault` in it. Its `installed_plugins.json` records version 0.4.0 and the same `gitCommitSha`, and its cache folder differs from the tree at `80120949` by `.in_use` alone.
+- Scratch `CLAUDE_CONFIG_DIR` holding the three isolation settings of the README; then `claude plugin marketplace add eranroseman/research-vault` and `claude plugin install experiment-proposal@research-vault` in it. Its `installed_plugins.json` records version 0.4.0 and the same `gitCommitSha`, and its cache folder differs from the tree at `405f7aee` by `.in_use` alone.
 - Scratch project: the scenario 5 fixtures as `proposal/draft.md` and `proposal/design-brief.md`, committed as `fixtures` (`5acb24c`) after an empty `init`.
 - One turn from 04:40:57 CST. No `--plugin-dir`, no `--add-dir`, no `--restricted`, no `--setting-sources`, no added system prompt; the scratch directory's user settings enable the plugin as an install does.
 
@@ -277,13 +277,13 @@ CLI exit 0 after 610 s, 21 turns, $3.040617. Requested, initialized and served m
 
 Two tool errors besides the checker's two nonzero exits, neither a denied read: two chained Bash commands the permission filter refused (a listing with `cat`, and a shell variable holding the checker's path), after which the session called the checker directly. The scratch configuration holds no research-wayfinder, so the hand-off printed the install lines.
 
-The twelve planted defects were not scored: this session checks the installed copy, and `review-agent-v4-2.md` holds the scenario's score at `86d0e68a`. The Summary reads 65 checked, 45 pass, 20 fail.
+The twelve planted defects were not scored: this session checks the installed copy, and `review-agent-v4-2.md` holds the scenario's score at `ac64c25c`. The Summary reads 65 checked, 45 pass, 20 fail.
 
 Verdict: pass for the installed copy. The skill, its references and its checker all ran from the plugin cache. The closing line's capital is recorded for the scenario 5 agent bar, which this run does not otherwise score.
 
 ## Post-landing update to 0.4.1, 2026-12-22
 
-After `experiment-proposal` 0.4.1 landed on `main` at `b0df161e` and was tagged `experiment-proposal--v0.4.1`, and before any later commit reached `main`:
+After `experiment-proposal` 0.4.1 landed on `main` at `4472e221` and was tagged `experiment-proposal--v0.4.1`, and before any later commit reached `main`:
 
 ```text
 $ claude plugin marketplace update research-vault
@@ -294,6 +294,6 @@ $ claude plugin details experiment-proposal@research-vault
 experiment-proposal 0.4.1
 ```
 
-`installed_plugins.json` records `gitCommitSha` `b0df161eb21b7a41ebd52cb284c8d28d5305a08d`, the tag's commit, and `diff -rq` between the cache folder and `git archive b0df161e:plugins/experiment-proposal` (tree `3dc9f8d6b83cc6b206c0a9267727396fe334049a`) reports only the cache's `.in_use` marker. This time the install is the tagged content.
+`installed_plugins.json` records `gitCommitSha` `4472e22103018fb7badd9faf9baeddbd7ce6a6ef`, the tag's commit, and `diff -rq` between the cache folder and `git archive 4472e221:plugins/experiment-proposal` (tree `3dc9f8d6b83cc6b206c0a9267727396fe334049a`) reports only the cache's `.in_use` marker. This time the install is the tagged content.
 
 Verdict: pass. Only the commands above are recorded; no session check was run at 0.4.1.

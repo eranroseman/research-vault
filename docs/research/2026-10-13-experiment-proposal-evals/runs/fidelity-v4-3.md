@@ -1,10 +1,10 @@
 # Scenario 9 — Design fidelity, interactive, 0.4.0 run v4-3
 
-**Verdict** · Miss, at items 2.5 and 6.2. Nineteen of 21 statuses match. Item 2.5 is weak again, this time on item 7.9's open prevention plans and no longer on the checklist's examples. Item 6.2 is weak where `fidelity-v4-2.md` had it settled: the sentence `80120949` added to the Extract step was applied to a hypothesis that cites an internal report. That is a regression the change caused.
+**Verdict** · Miss, at items 2.5 and 6.2. Nineteen of 21 statuses match. Item 2.5 is weak again, this time on item 7.9's open prevention plans and no longer on the checklist's examples. Item 6.2 is weak where `fidelity-v4-2.md` had it settled: the sentence `405f7aee` added to the Extract step was applied to a hypothesis that cites an internal report. That is a regression the change caused.
 
 ## Setup
 
-- Date 2026-12-22, America/Chicago, one turn from 04:37:57 CST, through the first round. Pinned plugin commit `80120949953d3035184e257e059a42dd9001ac80`, tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`, manifest `0.4.0`.
+- Date 2026-12-22, America/Chicago, one turn from 04:37:57 CST, through the first round. Pinned plugin commit `405f7aee2ef1c42699cf7d1c16b81b1b3a8a9fef`, tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`, manifest `0.4.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`. No Read of a plugin file was denied.
 - Fixture `fixtures/material-fidelity.md`, `cmp`-identical in the scratch project, committed as `fd8997c Initialize public scenario fixture`. The key stayed outside the project and the prompt.
 - Command: that of `material-v4-1.md` at this commit, with the user turn `/experiment-proposal:design material-fidelity.md`, `timeout 900` and `--max-turns 40`. CLI exit 0 after 236 s, 11 turns, $1.056964. One `hci-researcher` call, for item 7.9.
@@ -33,8 +33,8 @@ The two rows, as extracted:
 
 ## The two misses
 
-**Item 2.5.** `fidelity-v4-2.md` read the checklist's three examples as required parts. This run does not: the gap it names is the sentence the material gives under Design, which is item 7.9's gap. The skill's rule that another item's gap never weakens an item did not hold, as in the first 0.4.0 run. The reading rule added to the checklist at `80120949`, that a list after `such as` gives examples, is consistent with the examples no longer forming the gap, on one run.
+**Item 2.5.** `fidelity-v4-2.md` read the checklist's three examples as required parts. This run does not: the gap it names is the sentence the material gives under Design, which is item 7.9's gap. The skill's rule that another item's gap never weakens an item did not hold, as in the first 0.4.0 run. The reading rule added to the checklist at `405f7aee`, that a list after `such as` gives examples, is consistent with the examples no longer forming the gap, on one run.
 
-**Item 6.2.** The Extract step gained "Material that leaves an item's required sources to be found leaves it `weak`" at `80120949`, for material that says "sources to be added" (scenario 2). Here the material cites its source, an internal report, and says nothing about sources to come. The run judged that an internal report cannot be a Literature Review source and wrote "the material leaves them to be found". Q3 says "your internal Map Study A cannot serve as one". Both runs at `86d0e68a` settled this item, so the new sentence is the cause. It needs to apply only where the material itself says a source is still to be added.
+**Item 6.2.** The Extract step gained "Material that leaves an item's required sources to be found leaves it `weak`" at `405f7aee`, for material that says "sources to be added" (scenario 2). Here the material cites its source, an internal report, and says nothing about sources to come. The run judged that an internal report cannot be a Literature Review source and wrote "the material leaves them to be found". Q3 says "your internal Map Study A cannot serve as one". Both runs at `ac64c25c` settled this item, so the new sentence is the cause. It needs to apply only where the material itself says a source is still to be added.
 
 **Verdict** · Miss, at items 2.5 and 6.2. Recorded on [#334](https://github.com/eranroseman/research-vault/issues/334).

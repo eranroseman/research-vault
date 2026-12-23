@@ -230,7 +230,7 @@ def test_log_shape_reads_a_log_whose_frontmatter_does_not_parse_as_all_body():
 
 def test_check_tree_reports_each_nested_directory_under_literature(tmp_path):
     """Residual 3: every literature reader ignores a nested directory (flat
-    since 4c6eca9), so a `literature/<dir>/` is a tree finding — one row per
+    since b3c33d2), so a `literature/<dir>/` is a tree finding — one row per
     stray directory, beside the existing tree row; the id stays `tree`."""
     from research_vault import scaffold
 

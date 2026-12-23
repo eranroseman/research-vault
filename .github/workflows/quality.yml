@@ -96,7 +96,7 @@ jobs:
       # manual-stage hooks, actionlint) are installed here, pinned exact; the
       # downloads are digest-checked. Every tool in this lane is pinned exact,
       # but only the downloads carry a digest: the pip-installed tools are
-      # version pins, and actions/* are major tags (commit 9436426's subject,
+      # version pins, and actions/* are major tags (commit 35283ac's subject,
       # "every tool pinned and digest-checked", overstated this; the subject is
       # history, this comment is the record). The runner image's own shellcheck
       # floats with the image (0.9.0 on 24.04, 0.11.x on 26.04), so it is never

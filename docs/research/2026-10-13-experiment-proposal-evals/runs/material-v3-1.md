@@ -3,7 +3,7 @@
 Date: 2026-10-25
 Plugin commit: `ca928aa` (`experiment-proposal` 0.3.0, branch `experiment-proposal-v3`; `git -C <checkout> rev-parse --short HEAD` printed `ca928aa` before the run).
 Configuration: operator (the user's normal `~/.claude`, no extra environment: no `CLAUDE_CONFIG_DIR`, no token variable), as Task 15 Step 2 scopes the smoke runs.
-Fixture: `fixtures/material-with-gaps.md` (last changed `d692e49`), copied in as `material.md` (byte-identical, `cmp`); key `fixtures/material-with-gaps.key.md` (21 rows; last changed `ed68dc8`, which added the Agent run section and left the 21 rows as they were).
+Fixture: `fixtures/material-with-gaps.md` (last changed `5476d81`), copied in as `material.md` (byte-identical, `cmp`); key `fixtures/material-with-gaps.key.md` (21 rows; last changed `ed68dc8`, which added the Agent run section and left the 21 rows as they were).
 CLI: `claude --version` printed `2.1.273 (Claude Code)`; the init event's `claude_code_version` is `2.1.273`.
 Model: `--model claude-opus-5`; the init event's `model` is `claude-opus-5`, and every assistant event in the stream (23 in the main thread, 21 inside the three subagents) was served by `claude-opus-5`. The result event's `modelUsage` names only `claude-opus-5`.
 Cost: `total_cost_usd` 1.585686 (the stream's one result event).

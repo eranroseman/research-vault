@@ -358,7 +358,7 @@ Three finder agents reported ADR 0001's spec pointer
 Verified 2026-09-01: the URL returns HTTP 200, and the file is byte-identical to
 `open-knowledge-format/SPEC.md` (both 37748 bytes, `diff` clean). The spec now also has its
 own dedicated repository, and the ADR's pointer named a mirror inside a product repo — worth
-updating for clarity, but it resolved. (Updated after this audit, in `9f30b5b`/`3338502`; the
+updating for clarity, but it resolved. (Updated after this audit, in `a4e6011`/`4843cd3`; the
 paragraph above evaluates the pre-fix text.) The only real gap is the missing commit pin (D5).
 
 Also cleared: non-adoption of §10 is not a §11 violation; claim-link wikilinks are conformant;

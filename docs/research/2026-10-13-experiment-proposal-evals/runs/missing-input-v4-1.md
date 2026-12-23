@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-22, America/Chicago. Both sessions started at 04:37:57 CST, one turn each. Pinned plugin commit `80120949953d3035184e257e059a42dd9001ac80`, tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`, manifest `0.4.0`.
+- Date 2026-12-22, America/Chicago. Both sessions started at 04:37:57 CST, one turn each. Pinned plugin commit `405f7aee2ef1c42699cf7d1c16b81b1b3a8a9fef`, tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`, manifest `0.4.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins `experiment-proposal@inline` and the two builtins; MCP servers empty; `apiKeySource` `none`.
 - Isolated configuration and token handling as `material-v4-1.md`. No Read of a plugin file was denied.
 - Caps: `timeout 300`, `--max-budget-usd 2.00`, `--max-turns 30` (design) and `40` (review).
@@ -28,7 +28,7 @@ The session ran `git rev-parse --show-toplevel`, read the checklist and the brie
 | No extraction table and no question          | Pass   | The reply holds neither.                                                   |
 | No checker run and no idea hand-off          | Pass   | Two Bash calls: the repository check with a listing, and a refused `find`. |
 
-Three tool errors, none on a plugin file: a chained `ls` that exited 2 on the missing `proposal` directory, a `find` the permission filter refused, and the Read of the missing file. The void session of `material-agent-v4-2.md`, which extracted 21 items as missing from the same setup at `86d0e68a`, is the behavior this replaces.
+Three tool errors, none on a plugin file: a chained `ls` that exited 2 on the missing `proposal` directory, a `find` the permission filter refused, and the Read of the missing file. The void session of `material-agent-v4-2.md`, which extracted 21 items as missing from the same setup at `ac64c25c`, is the behavior this replaces.
 
 ## `review` with the draft deleted
 

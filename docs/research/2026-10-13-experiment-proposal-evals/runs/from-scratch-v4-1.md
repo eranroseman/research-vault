@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-16, America/Chicago. Commit `c371ab3ea0ed084433a40cf28dd0016147b932ac`, repository tree `620724d6f1cea41239f8a539640f6d7a7d3d97d3` and plugin tree `97e2a56dda73faa2416caca802b56cd23209858b`. The wrapper printed the same plugin tree on each turn.
+- Date 2026-12-16, America/Chicago. Commit `599fa8d930a8a0a2c69055421ee0bb64bcd734de`, repository tree `620724d6f1cea41239f8a539640f6d7a7d3d97d3` and plugin tree `97e2a56dda73faa2416caca802b56cd23209858b`. The wrapper printed the same plugin tree on each turn.
 - Claude Code 2.1.310. Requested, initialized and served model `claude-opus-5`. Init listed `experiment-proposal` 0.3.0 from `experiment-proposal@inline`, `cc-plugin-agents-md` and `cc-plugin-plugin-authoring`. No MCP servers.
 - Init skills included the four experiment-proposal skills and `deep-research`, `dataviz`, `update-config`, `verify`, `debug`, `code-review`, `simplify`, `batch`, `fewer-permission-prompts`, `doctor`, `loop`, `schedule`, `claude-api`, `workflow-authoring`, `run`, `run-skill-generator` and `plugin-authoring`. Init agents were `claude`, `experiment-proposal:hci-researcher`, `Explore`, `general-purpose`, `Plan` and `statusline-setup`.
 - A private scratch Git project started with an empty fixture commit. The first prompt supplied only the scenario 3 idea. The driver read the committed answer sheet outside the model's project and sent answers for the items the tool asked. All later turns used `--continue` with the same isolated configuration. The checker wrapper ran the identical read-only pinned plugin and preserved a snapshot for each `brief` and `frontier` invocation. The empty initialization commit was `1422dc2 Initialize public scenario fixture`. Raw prompts, streams, snapshots and metadata remain in private scratch.
@@ -15,7 +15,7 @@ Command from `<scratch>/project` with the eval token exported and isolation sett
 CLAUDE_CONFIG_DIR=<scratch>/config EP_EVAL_TURN=<N> \
 ENABLE_CLAUDEAI_MCP_SERVERS=false \
 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 timeout --kill-after=5s 420 \
-  <eval-dir>/ep-claude --at c371ab3ea0ed084433a40cf28dd0016147b932ac \
+  <eval-dir>/ep-claude --at 599fa8d930a8a0a2c69055421ee0bb64bcd734de \
   --print --restricted --setting-sources '' --settings <scratch>/config/settings.json \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
   --add-dir <scratch>/plugin --output-format stream-json --verbose \

@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-21, America/Chicago, one turn from 19:48:45 to 19:53:53 CST, through the first round. Pinned plugin commit `86d0e68ac64ad266d86e0f5fab0398b644de8015`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
+- Date 2026-12-21, America/Chicago, one turn from 19:48:45 to 19:53:53 CST, through the first round. Pinned plugin commit `ac64c25ccef04d797f85f7b48bf9c46d83cd474e`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`.
 - Fixture `fixtures/material-fidelity.md`, `cmp`-identical in the scratch project, committed as `376b049 Initialize public scenario fixture`. The key stayed outside the project and the prompt.
 - Command: that of `material-v4-1.md` with the user turn `/experiment-proposal:design material-fidelity.md`, `timeout 900` and `--max-turns 40`. CLI exit 0 after 308 s, 15 turns, $1.383930. Two `hci-researcher` calls, for items 2.5 and 7.9.

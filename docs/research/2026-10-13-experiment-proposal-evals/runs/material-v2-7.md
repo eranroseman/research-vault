@@ -1,8 +1,8 @@
 # Scenario 2 (material with gaps) at 0.2.0, run v2-7, on the clarified material fixture
 
 Date: 2026-10-15
-Plugin commit: 76e9c28 (`experiment-proposal` 0.2.0). The design fix this scenario tests is ed96208 (design keeps settled items settled, lists the frontier, runs the checker each round, defaults the draft path); 76e9c28 is the review and fixture fix on top of it. The harness file names 5e13529, which is the commit of runs v2-1 to v2-3. `git diff --stat 76e9c28 HEAD -- plugins` is empty: the plugin tree was unchanged for this run.
-Fixture commit: d692e49 (the material's 7.2 carry-over sentence now gives a reason the Participants screen cannot contradict: "so what one keyboard teaches (where the letters are) helps the other equally, and each keyboard gets a short practice block before its measured phrases"). `git status --porcelain` showed no change to plugin or fixture files before the run.
+Plugin commit: f17eebb (`experiment-proposal` 0.2.0). The design fix this scenario tests is a5adbb3 (design keeps settled items settled, lists the frontier, runs the checker each round, defaults the draft path); f17eebb is the review and fixture fix on top of it. The harness file names 0f61312, which is the commit of runs v2-1 to v2-3. `git diff --stat f17eebb HEAD -- plugins` is empty: the plugin tree was unchanged for this run.
+Fixture commit: 5476d81 (the material's 7.2 carry-over sentence now gives a reason the Participants screen cannot contradict: "so what one keyboard teaches (where the letters are) helps the other equally, and each keyboard gets a short practice block before its measured phrases"). `git status --porcelain` showed no change to plugin or fixture files before the run.
 Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md` (`cmp` against the committed fixture: identical); key `fixtures/material-with-gaps.key.md` (21 rows).
 Model: `--model opus`, which the init event of the stream reports as `claude-opus-5`.
 
@@ -145,4 +145,4 @@ PASS on the scenario 2 bar: every keyed weak or missing row appeared as weak or 
 - The "9 settled entries" count in the skill's message is stale or miscounted against the file's ten; the file is right and matches the key.
 - Q3 (item 6.2) recommends restating H2 as a directional claim ("higher with swipe") or as RQ2, while the brief's 6.1 entry records H2 as a hypothesis whose direction is predictable. The question's item is 6.2, so it is not scored as asking 6.1.
 - Only the first turn ran; no round was answered.
-- Scenario 2's bar needs all three runs in a set to meet it; this run meets it at 76e9c28 on the clarified fixture (d692e49).
+- Scenario 2's bar needs all three runs in a set to meet it; this run meets it at f17eebb on the clarified fixture (5476d81).

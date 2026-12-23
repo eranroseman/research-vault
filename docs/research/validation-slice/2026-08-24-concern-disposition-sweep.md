@@ -105,8 +105,8 @@ Both from Task 4, both genuine, neither with a home outside the report.
 
 The controller's relay states that this reviewer routed the three 17b round-0 concerns to the
 issue tracker. That is a misattribution, and it matters here because this sweep exists to fix a
-record-keeping failure. This session reviewed the batch ledger (`bd64dcb`), the two
-addenda `91dfa70`/`1ed029c`, and re-ran the boundary SHA-walk (`6e871d9`). It did not review Task
+record-keeping failure. This session reviewed the batch ledger (`a48d6aa`), the two
+addenda `06a193f`/`98b0f77`, and re-ran the boundary SHA-walk (`3ce43ad`). It did not review Task
 17b. The routing was promised by the **17b task reviewer** — `task-17b-review.md:216-217`, "per
 AGENTS.md this repo tracks work in GitHub Issues; it should be filed, not left as a paragraph in a
 report file that nothing reads again" — and the implementer's report then recorded it as

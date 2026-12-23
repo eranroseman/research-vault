@@ -1,6 +1,6 @@
 # Scenario 10 partial-answer restart and amendment
 
-Run on 2026-12-16 at `c371ab3ea0ed084433a40cf28dd0016147b932ac`, plugin tree `97e2a56dda73faa2416caca802b56cd23209858b`. The inline plugin manifest reads `0.3.0`. The two Claude Code sessions ran in the same scratch project under the [committed driver and key](../fixtures/from-scratch-partial.md). Its initial empty-project commit was `1422dc27a3bb13d54f093d0f70577c0a730e9ace`. The only proposal input was the public synthetic study and the sheet's answers to the questions actually asked. The scratch path is replaced by `<scratch>` below.
+Run on 2026-12-16 at `599fa8d930a8a0a2c69055421ee0bb64bcd734de`, plugin tree `97e2a56dda73faa2416caca802b56cd23209858b`. The inline plugin manifest reads `0.3.0`. The two Claude Code sessions ran in the same scratch project under the [committed driver and key](../fixtures/from-scratch-partial.md). Its initial empty-project commit was `1422dc27a3bb13d54f093d0f70577c0a730e9ace`. The only proposal input was the public synthetic study and the sheet's answers to the questions actually asked. The scratch path is replaced by `<scratch>` below.
 
 Both init events recorded Claude Code `2.1.310`, `claude-opus-5`, `dontAsk`, an empty MCP server list, `experiment-proposal@inline` and `experiment-proposal:hci-researcher`. The session IDs were `c76bd6e9-6139-42ca-ab6d-44c5b7083afb` and `bbc71100-8304-4a56-8d43-4f79c06be351`. The first session covered three turns, 17:50:17–18:00:06 America/Chicago, and reported $2.58549325. The second covered twelve turns, 18:02:03–18:22:37, and reported $5.384577. All 15 calls exited 0. The combined recorded cost was $7.97007025.
 
@@ -10,7 +10,7 @@ Each user turn ran the following command from `<scratch>/project`. Session 1 sta
 
 ```bash
 timeout --kill-after=5s 420 <eval>/ep-claude \
-  --at c371ab3ea0ed084433a40cf28dd0016147b932ac --print [--continue] \
+  --at 599fa8d930a8a0a2c69055421ee0bb64bcd734de --print [--continue] \
   --restricted --setting-sources '' --settings '<scratch>/config/settings.json' \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
   --add-dir '<scratch>/plugin' --output-format stream-json --verbose \

@@ -1,6 +1,6 @@
 # Design: retro fixes — use upstream as designed
 
-Date: 2026-12-22. Status: approved 2026-12-22, builder-checked. Size: a project, one spec in five ordered phases, Phase 0 to Phase 4 (the maintainer's choice). Evidence: the 2026-12-22 retro over every Claude session in this repository (37 items) and four recon reports judged against `origin/main` at 598a578d. The reports quote session transcripts and are not committed; each drop's reason is summarised under Dropped items. Item numbers below are the retro's.
+Date: 2026-12-22. Status: approved 2026-12-22, builder-checked. Size: a project, one spec in five ordered phases, Phase 0 to Phase 4 (the maintainer's choice). Evidence: the 2026-12-22 retro over every Claude session in this repository (37 items) and four recon reports judged against `origin/main` at 5814e649. The reports quote session transcripts and are not committed; each drop's reason is summarised under Dropped items. Item numbers below are the retro's.
 
 ## Intent
 
@@ -8,8 +8,8 @@ The retro found that most recurring friction is not missing tooling. Each item c
 
 Four earlier choices account for nearly every item:
 
-1. **"Merge locally" in one shared checkout** (809b6f11, 2026-08-21). This made the primary checkout carry the landing. It was followed by the pathspec-commit prose (b3f7ef13), and by the decision not to install pre-commit as a git hook (fe65ce6d, and decision 07 of the 2026-09-17 pre-lane-2 spec). That decision rests on a false claim: pre-commit 4.6.2 does not use `git stash` (`staged_files_only.py:68` writes a patch into its own store, and `run.py:344` never stashes with `--files` or `--all-files`). Downstream of the choice: items 3, 4, 5, 6, 9, 13, 15, 20, 22, 23, 25, 26 and 30, plus `land.py` and `local_check.py`.
-2. **The maintainer's superpowers 6.3.0 fork** ("Document everything" plans), used until 2026-10-25. It caused items 8, 14 and 31. Upstream 7.0.1 is installed and the full-code plans were deleted (8f1ae450). Nothing to build.
+1. **"Merge locally" in one shared checkout** (c11c198b, 2026-08-21). This made the primary checkout carry the landing. It was followed by the pathspec-commit prose (27dd895d), and by the decision not to install pre-commit as a git hook (4c92a71b, and decision 07 of the 2026-09-17 pre-lane-2 spec). That decision rests on a false claim: pre-commit 4.6.2 does not use `git stash` (`staged_files_only.py:68` writes a patch into its own store, and `run.py:344` never stashes with `--files` or `--all-files`). Downstream of the choice: items 3, 4, 5, 6, 9, 13, 15, 20, 22, 23, 25, 26 and 30, plus `land.py` and `local_check.py`.
+2. **The maintainer's superpowers 6.3.0 fork** ("Document everything" plans), used until 2026-10-25. It caused items 8, 14 and 31. Upstream 7.0.1 is installed and the full-code plans were deleted (eaf6685e). Nothing to build.
 3. **Supervisor sessions driving executor sessions** over SendMessage and cron (8401d265, d7e56381, e9da4d37). It caused items 16, 17, 19 and 29.
 4. **A homebrew eval harness** (`ep-claude`, `mine_tokens.py`, the dispatch stamp). It caused item 12. `claude plugin eval` has shipped since Claude Code 2.1.310 and is never mentioned in the repo.
 
@@ -57,7 +57,7 @@ Three ways to turn the sort into specs were considered:
 
 The maintainer decided both (2026-12-22). This runs first because GitHub keeps every pull request's refs (`refs/pull/N/head`), which no one but GitHub Support can delete. The repository has never had a PR, so a purge done before Phase 1 leaves no copy of the old history in a ref the maintainer cannot rewrite. Done after Phase 1, the first PR's refs would keep the leaked path reachable.
 
-1. **A maintenance window.** No other branch is in flight: every worktree's work is landed or abandoned, and parallel sessions are stopped. The maintainer confirms the window before the purge starts. A rewrite changes every sha since 10dc19e0, so any branch not landed must be rebased onto the new history by hand afterwards.
+1. **A maintenance window.** No other branch is in flight: every worktree's work is landed or abandoned, and parallel sessions are stopped. The maintainer confirms the window before the purge starts. A rewrite changes every sha since 4d9b99cf, so any branch not landed must be rebased onto the new history by hand afterwards.
 2. **The purge** follows the 2026-09-17 precedent (`docs/agents/history-rewrite-2026-09-17.tsv`, method in `docs/superpowers/specs/2026-09-17-pre-lane-2-design.md` §3). `git filter-repo --replace-text` replaces the maintainer's home path, in both its POSIX and UNC forms, and the username where it appears in a path. The builder lists the exact strings with `git log --all -S` before the rewrite and confirms the list is empty after it.
 3. **Re-point the shas.** Commit the new commit map as `docs/agents/history-rewrite-2026-12-22.tsv`, and rewrite through it every sha-shaped token in tracked text files and in issue bodies and comments, as the precedent did. That includes the shas cited in this spec. Commit messages keep their old shas.
 4. **Push.** Lift the ruleset's `non_fast_forward` rule for the one push, push, then restore the rule. Each of these is outward-facing and confirmed by the maintainer at the time. After the push, the maintainer asks GitHub Support to remove cached views of the old commits, following GitHub's "Removing sensitive data from a repository" guide.
@@ -100,8 +100,8 @@ Items: 13, 25, 26, 30, the residue of 2 and 9, and the replacement of `local_che
    - `check_markdown_tables.py` checks only its argv paths. Delete `owned_markdown()` and `EXCLUDED_*`. Hook order (markdown-tables before mdformat, with `fail_fast`) stays.
    - mypy keeps `[tool.mypy] files` as its surface list. It runs once over its configured files, as it does today, rather than per filename.
 3. **Hook environments.**
-   - Hooks whose tool is a pinned dev dependency move to `language: python` with `additional_dependencies` pinned to the same versions as `pyproject.toml`. That makes their result independent of what else a contributor's venv holds. Start with mypy, which retires the numpy override from bc6cf790 (item 9).
-   - This reverses 3c70d861's "no env building, no network" choice. Hook environments are built once per machine and cached, so there is no network at commit time after the first run.
+   - Hooks whose tool is a pinned dev dependency move to `language: python` with `additional_dependencies` pinned to the same versions as `pyproject.toml`. That makes their result independent of what else a contributor's venv holds. Start with mypy, which retires the numpy override from 8c3fb657 (item 9).
+   - This reverses f4159d5f's "no env building, no network" choice. Hook environments are built once per machine and cached, so there is no network at commit time after the first run.
    - The builder may keep a hook on `language: system` where an isolated environment cannot run it. Record each exception and its reason in the hook's comment.
 4. **The slow rows** become hooks in a later stage: the suite with coverage, crap4py, drywall and actionlint, currently rows in `local_check.py:59-90`. They run at `pre-push` or `manual`, and the builder picks per row by run time.
 5. **Commit-time scan (items 2 and 26).** `tests/test_current_state.py` joins the commit-stage `config-validity` hook (about 4 s). Its failure message names the planned-path words of `_NOT_A_POINTER`.
@@ -163,7 +163,7 @@ No repository code. The build records the decisions in the handoff and files the
 | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | 6         | CI and local checks already run one command. Phase 2 makes that command pre-commit.                                          |
 | 8, 14, 31 | The 6.3.0 fork's full-code plans are gone. 7.0.1 plans carry signatures and test names only.                                 |
-| 9         | bc6cf790 fixed it narrowly. Phase 2's isolated mypy environment removes the cause.                                           |
+| 9         | 8c3fb657 fixed it narrowly. Phase 2's isolated mypy environment removes the cause.                                           |
 | 10        | The empty `GIT_EXTERNAL_DIFF` is the security-guidance plugin's own hardening (2.0.27 `llm.py:2457-2464`), not local config. |
 | 17, 19    | Retired by one controller per plan (Phase 4).                                                                                |
 | 18        | Workflow scripts are session-written and untracked. Use the returned value, not the journal.                                 |
@@ -171,8 +171,8 @@ No repository code. The build records the decisions in the handoff and files the
 | 27        | grilling already says facts are the agent's job. What remains is compliance, not a missing rule.                             |
 | 30        | Folded into Phase 2: hooks take filenames.                                                                                   |
 | 32        | Harness behaviour. Reported upstream (Phase 4).                                                                              |
-| 34        | Resolved by 33e93cf8.                                                                                                        |
-| 35        | Resolved by 545fa328. Specs are deleted when their work lands.                                                               |
+| 34        | Resolved by 6da545d4.                                                                                                        |
+| 35        | Resolved by d2f24442. Specs are deleted when their work lands.                                                               |
 | 36        | Reduced to one prose pointer (Phase 3).                                                                                      |
 | 37        | Two occurrences in one session. The cost is out of proportion.                                                               |
 

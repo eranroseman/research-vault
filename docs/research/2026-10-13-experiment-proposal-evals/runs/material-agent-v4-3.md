@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-22, America/Chicago, one turn from 04:37:57 CST. Pinned plugin commit `80120949953d3035184e257e059a42dd9001ac80`, tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`, manifest `0.4.0`.
+- Date 2026-12-22, America/Chicago, one turn from 04:37:57 CST. Pinned plugin commit `405f7aee2ef1c42699cf7d1c16b81b1b3a8a9fef`, tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`, manifest `0.4.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`. No Read of a plugin file was denied.
 - Fixture `fixtures/material-with-gaps.md` as `material.md`, `cmp`-identical, committed as `7d1f95a Initialize public scenario fixture`.
 - Command: that of `material-v4-1.md` at this commit, with the user turn `/experiment-proposal:design agent material.md`, `timeout 900` and `--max-turns 40`. CLI exit 0 after 522 s, $2.898313. The stream holds three result events (14, 3 and 16 turns), one for each return from the background `hci-researcher` calls, and the cost is the session's total.
@@ -65,4 +65,4 @@ The key's check on the first open brief, outside the agent-run bar. That brief h
 
 The 6.2 gap leaves out the evidence for H2's direction, and the 7.6 gap leaves out the ease rating's operational definition. Both rows were incomplete in the first 0.4.0 agent run as well.
 
-**Verdict** · Pass on the agent-run bar. The sentence added to the Extract step at `80120949` held item 6.2 weak here; `fidelity-v4-3.md` records what the same sentence did to scenario 9.
+**Verdict** · Pass on the agent-run bar. The sentence added to the Extract step at `405f7aee` held item 6.2 weak here; `fidelity-v4-3.md` records what the same sentence did to scenario 9.

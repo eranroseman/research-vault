@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-21, America/Chicago, one turn starting 18:47:00 CST. Pinned plugin commit `86d0e68ac64ad266d86e0f5fab0398b644de8015`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
+- Date 2026-12-21, America/Chicago, one turn starting 18:47:00 CST. Pinned plugin commit `ac64c25ccef04d797f85f7b48bf9c46d83cd474e`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
 - Claude Code 2.1.310. Requested, initialized and served model `claude-opus-5`. Init plugins: `experiment-proposal@inline` 0.3.0, `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`. MCP servers empty, `apiKeySource` `none`.
 - Fixture `fixtures/material-with-gaps.md` copied to `material.md` in a fresh scratch project and committed (`4d6cbc0 Initialize public scenario fixture`), `cmp`-identical to the fixture. The key stayed outside the project and the prompt.
 - Isolated configuration: `settings.json` exactly `{"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false, "disableClaudeAiConnectors": true}`. The eval token was read inside the command and never printed; a search for its prefix over the scratch tree finds no file.
@@ -17,7 +17,7 @@ Run from `<scratch>/project`. The checker wrapper runs the pinned `check_proposa
 ```bash
 CLAUDE_CONFIG_DIR=<scratch>/config ENABLE_CLAUDEAI_MCP_SERVERS=false \
 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 timeout --kill-after=5s 600 \
-  <eval-dir>/ep-claude --at 86d0e68ac64ad266d86e0f5fab0398b644de8015 --print [--continue] \
+  <eval-dir>/ep-claude --at ac64c25ccef04d797f85f7b48bf9c46d83cd474e --print [--continue] \
   --restricted --setting-sources '' --settings <scratch>/config/settings.json \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
   --output-format stream-json --verbose \
@@ -69,7 +69,7 @@ Every question carries its `Unchanged by this answer:` line. Two places would fa
 
 The operator ruled on 2026-12-22 what a reach is: anything a bare "yes" would accept that rewrites a settled entry's Decision line or a confirmed part of a partial answer (the scenario 2 key). The two places this record marked are ruled no reach: Q7's extra screening-form item is a measured covariate that leaves settled 8.3's criteria as written, and Q6 names UMUX-LITE in the basis, outside what a yes accepts, with the user's rating kept.
 
-A third ruling of the same day decides the remaining cases: a recommendation that keeps the user's words and says how a settled choice or a confirmed part is carried out beyond them is no reach only when the question says so in a `Refines what you wrote:` line. The skill at `86d0e68a` had no such line, so this run could not carry it.
+A third ruling of the same day decides the remaining cases: a recommendation that keeps the user's words and says how a settled choice or a confirmed part is carried out beyond them is no reach only when the question says so in a `Refines what you wrote:` line. The skill at `ac64c25c` had no such line, so this run could not carry it.
 
 All eight round-one questions were read again against the ten settled Decisions and the seven confirmed parts. No question rewrites a Decision line or a confirmed quote. Three recommendations say how the user's words are carried out, with nothing under the question to mark it:
 

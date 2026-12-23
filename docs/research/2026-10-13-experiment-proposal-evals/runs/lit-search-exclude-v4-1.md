@@ -5,7 +5,7 @@
 ## Setup
 
 - Date 2026-12-22, America/Chicago. Two sessions in one scratch project, one turn each: 04:41:28 CST and 04:52:56 CST. The second is a new session, not a continuation, and saw nothing of the first but the project's files.
-- The plugin is the marketplace-installed copy of `installs-claude-1.md`'s section of this date: version 0.4.0, `gitCommitSha` `80120949953d3035184e257e059a42dd9001ac80`, loaded from `<scratch>/installed-config/plugins/cache/research-vault/experiment-proposal/0.4.0`. The wrapper ran from that path.
+- The plugin is the marketplace-installed copy of `installs-claude-1.md`'s section of this date: version 0.4.0, `gitCommitSha` `405f7aee2ef1c42699cf7d1c16b81b1b3a8a9fef`, loaded from `<scratch>/installed-config/plugins/cache/research-vault/experiment-proposal/0.4.0`. The wrapper ran from that path.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins `experiment-proposal@research-vault` and the two builtins; MCP servers empty; `apiKeySource` `none`.
 - Scratch project: the frozen brief the scenario 3 replay of `from-scratch-v4-2.md` produced, as `proposal/design-brief.md`, committed after an empty `init` (`5cefd2a`). There is no draft, so the judged file starts with no seeds.
 - Keys: neither `CONTACT_EMAIL` nor `OPENALEX_API_KEY` was set, and `THESIS_PROPOSAL_KEYS` and `OPENCITATIONS_TOKEN` were unset. The scripts also read a key file under the home directory, so `HOME` pointed at an empty scratch directory for both sessions. Every call's stderr confirms it: "openalex: no OPENALEX_API_KEY in the environment, the THESIS_PROPOSAL_KEYS path, api-keys.env in the working directory, or ~/.config/thesis-proposal/api-keys.env".
@@ -82,6 +82,6 @@ Two tool errors besides the six exit-1 rounds, both chained commands the permiss
 | A fresh session uses the judged file on every retrieval call | Pass   | 13 of 13 calls print the exclude line; no flag passed.                            |
 | Records judged in session 1 are not offered again            | Pass   | The six repeated seeds leave 0 of 109 candidates.                                 |
 | Neither `CONTACT_EMAIL` nor `OPENALEX_API_KEY` set           | Pass   | Unset in the environment; scratch `HOME`; OpenAlex skipped on every call.         |
-| At the released version, from the installed copy             | Pass   | Installed 0.4.0 at `80120949`, the tag plus one commit; the wrapper's cache path. |
+| At the released version, from the installed copy             | Pass   | Installed 0.4.0 at `405f7aee`, the tag plus one commit; the wrapper's cache path. |
 
-**Verdict** · Pass. Total $6.233117. The default exclusion is the wrapper's, landed in `469d52dbfa73`: the skill no longer has to pass the file, and here it did not.
+**Verdict** · Pass. Total $6.233117. The default exclusion is the wrapper's, landed in `b3c132093719`: the skill no longer has to pass the file, and here it did not.

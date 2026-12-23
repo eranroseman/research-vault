@@ -73,7 +73,7 @@ ROWS = (
             "--cov-report=lcov:lcov.info",
         ),
     ),
-    # The ceiling is 30 and stays 30 (9fadfcb); reads the tests row's lcov.
+    # The ceiling is 30 and stays 30 (16b6d38); reads the tests row's lcov.
     Row(
         "crap", ("crap4py", "research_vault", "--lcov", "lcov.info", "--max-crap", "30")
     ),

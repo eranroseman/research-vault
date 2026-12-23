@@ -1,7 +1,7 @@
 # Scenario 7, Codex install test, run 1
 
 - Date: 2026-10-14.
-- Plugin commit: `2222256` (branch `experiment-proposal-plugin` at install time). A later commit on the branch (`4bf2597`) changed only a plan document; nothing under `plugins/` changed.
+- Plugin commit: `ef8bf0d` (branch `experiment-proposal-plugin` at install time). A later commit on the branch (`1f27ed0`) changed only a plan document; nothing under `plugins/` changed.
 - Host: codex-cli 0.147.0 (model `gpt-5.6-terra`, sandbox `workspace-write`, approval `on-request`). Installed from the branch's checkout (`<checkout>`) by local path.
 - Scratch project: a fresh `mktemp -d` directory outside the repository (`<scratch>`), `git init` with an empty commit and `proposal/`. Every `codex exec` ran with `</dev/null` (without it Codex prints "Reading additional input from stdin..."). The scenario 5 fixtures were committed in the scratch project before the review run.
 
@@ -110,7 +110,7 @@ Removed marketplace `research-vault`.
 
 Removed: the plugin and the `research-vault` marketplace, both added by this test, and the empty `~/.codex/plugins/cache/research-vault/` folder left behind. Final `codex plugin marketplace list`: `caveman`, `eranroseman`, `jrjsmrtn-skills`, `obsidian-skills`, `ponytail`, `openai-curated`; no `research-vault`.
 
-## Post-landing install from GitHub (2026-10-14, main at 2717e9d, tag experiment-proposal--v0.1.0)
+## Post-landing install from GitHub (2026-10-14, main at 6355ed1, tag experiment-proposal--v0.1.0)
 
 - Host: codex-cli 0.147.0, run from a fresh `mktemp -d` directory outside any repository.
 - Source: the GitHub repository, not a local path. The earlier deferral ("the from-git form was not tried") is closed by this section.
@@ -140,7 +140,7 @@ Verdict: pass. The marketplace was read from `.claude-plugin/marketplace.json`, 
 ## Post-landing update to 0.2.0 (2026-10-15)
 
 - Host: codex-cli 0.147.0.
-- Source: the GitHub repository, as installed in the section above (marketplace `research-vault`). The landing commit is `c9c09d9` on `main`, tag `experiment-proposal--v0.2.0`.
+- Source: the GitHub repository, as installed in the section above (marketplace `research-vault`). The landing commit is `2fdaa6a` on `main`, tag `experiment-proposal--v0.2.0`.
 - Before: `experiment-proposal@research-vault` installed at 0.1.0; the `research-vault` marketplace was already configured, so no `marketplace add` was run.
 
 ```text

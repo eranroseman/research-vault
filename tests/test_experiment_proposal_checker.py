@@ -5162,7 +5162,7 @@ def _tree(*roots: Path) -> dict[str, bytes]:
 
 
 def test_an_absolute_target_inside_the_project_is_printed_relative(home, project):
-    # Scenario 5 at cb521b9d, run 2: the session passed the draft's absolute path,
+    # Scenario 5 at 42869222, run 2: the session passed the draft's absolute path,
     # and the hand-off named <scratch>/proposal/draft.md for a new session to use.
     _plugin(home, WAYFINDER_HINT)
     absolute = str((project / "proposal" / "draft.md").resolve())
@@ -7412,7 +7412,7 @@ def test_pilot_source_spares_briefs_frozen_before_the_rule(tmp_path, version, fl
 
 
 def test_the_agent_run_entry_of_issue_386_is_rejected(tmp_path):
-    # Scenario 2 agent run at b1af814d: item 2.2 extracted as weak, then
+    # Scenario 2 agent run at be81bcf6: item 2.2 extracted as weak, then
     # written `pilot settles` from the material alone.
     entry = (
         "### 2.2 Conditions, trials and session length\n"

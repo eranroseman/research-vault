@@ -4,11 +4,11 @@
 
 ## Setup
 
-- Named by the operator on 2026-12-22: "Run at dd01e0e7: scenario 2 interactive ×3. Ceiling $7."
-- Date 2026-12-22, America/Chicago; three sessions of one turn each, started together at 11:22:57 CST. Pinned plugin commit `dd01e0e7c9696f0b2e9f96cbd7bfce871fbec0a2`, tree `567651dc81386671e5735b3d56e0815a0a06ed97`, manifest `0.4.2`.
+- Named by the operator on 2026-12-22: "Run at 3d155850: scenario 2 interactive ×3. Ceiling $7."
+- Date 2026-12-22, America/Chicago; three sessions of one turn each, started together at 11:22:57 CST. Pinned plugin commit `3d155850981ba215849a688422da88352ccf93a0`, tree `567651dc81386671e5735b3d56e0815a0a06ed97`, manifest `0.4.2`.
 - Claude Code 2.1.310. Requested, initialized and served model `claude-opus-5` in each. Init plugins: `experiment-proposal` 0.4.2, `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`. MCP servers empty, `apiKeySource` `none`.
 - Fixture `fixtures/material-with-gaps.md` copied to `material.md` in three fresh scratch projects and committed, each `cmp`-identical to the fixture. The key stayed outside the projects and the prompt.
-- The command is the one [the run at 0.4.0](material-v4-1.md#command) records, with `--at dd01e0e7c9696f0b2e9f96cbd7bfce871fbec0a2` and `--max-budget-usd 2.30`; the prompt is `/experiment-proposal:design material.md`. The eval token was read inside the command and never printed; a search for its prefix over the three scratch trees finds no file.
+- The command is the one [the run at 0.4.0](material-v4-1.md#command) records, with `--at 3d155850981ba215849a688422da88352ccf93a0` and `--max-budget-usd 2.30`; the prompt is `/experiment-proposal:design material.md`. The eval token was read inside the command and never printed; a search for its prefix over the three scratch trees finds no file.
 
 | Run | CLI exit | Seconds | Turns | Cost      | `hci-researcher` calls | Stream sha256 (first 16) |
 | --- | -------- | ------- | ----- | --------- | ---------------------- | ------------------------ |

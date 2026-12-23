@@ -1,7 +1,7 @@
 # Scenario 3 (design from scratch) at 0.2.0, run v2-3
 
 Date: 2026-10-15
-Plugin commit: 5e13529 (`experiment-proposal` 0.2.0; `git diff 5e13529 -- plugins/experiment-proposal` is empty at the end of the run)
+Plugin commit: 0f61312 (`experiment-proposal` 0.2.0; `git diff 0f61312 -- plugins/experiment-proposal` is empty at the end of the run)
 Fixture: `fixtures/from-scratch-answers.md`; no material file. Scratch project `S=/tmp/ep-eval/from-scratch-v2-3` (a repository whose only commit before the freeze is `init`; `proposal/` did not exist, the session created it).
 Model: `--model opus`, which the init event of every turn reports as `claude-opus-5`.
 
@@ -307,7 +307,7 @@ Questions asked in all: round 1 asked 1.1; round 2 asked 1.2, 1.3, 6.1, 7.1, 7.6
 
 ## Verdict
 
-PASS: the bar criteria hold at plugin commit 5e13529 on this run, with the 429 interruption of turn 4 recorded above as a harness event and no 429 in any turn this resumption ran.
+PASS: the bar criteria hold at plugin commit 0f61312 on this run, with the 429 interruption of turn 4 recorded above as a harness event and no 429 in any turn this resumption ran.
 
 ## Observations beyond the bar (possible plugin defects, not scored)
 

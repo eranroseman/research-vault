@@ -1,8 +1,8 @@
 # Scenario 2 (material with gaps) at 0.2.0, run v2-9, on the fixed design skill and the clarified material fixture
 
 Date: 2026-10-15
-Plugin commit: 76e9c28 (`experiment-proposal` 0.2.0). The fix that matters for this scenario is ed96208 (design keeps settled items settled, lists the frontier, runs the checker each round, defaults the draft path); 76e9c28 is the review and fixture fix on top of it. The harness file names 5e13529, which is the commit of runs v2-1 to v2-3.
-Fixture commit: d692e49 (the material's 7.2 carry-over sentence now gives a reason the Participants screen cannot contradict). Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md`; key `fixtures/material-with-gaps.key.md` (21 rows).
+Plugin commit: f17eebb (`experiment-proposal` 0.2.0). The fix that matters for this scenario is a5adbb3 (design keeps settled items settled, lists the frontier, runs the checker each round, defaults the draft path); f17eebb is the review and fixture fix on top of it. The harness file names 0f61312, which is the commit of runs v2-1 to v2-3.
+Fixture commit: 5476d81 (the material's 7.2 carry-over sentence now gives a reason the Participants screen cannot contradict). Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md`; key `fixtures/material-with-gaps.key.md` (21 rows).
 Model: `--model opus`, which the init event of the stream reports as `claude-opus-5`.
 What this wave tests: run v2-4 printed 7.2 `weak` by reading the Participants screen ("have never used a swipe keyboard on a watch") as a contradiction of the carry-over claim, and asked it as Q4. The fixture now carries a reason for the symmetry that the screen does not contradict.
 
@@ -132,10 +132,10 @@ PASS. Both clauses of the bar hold: 21 of 21 rows match the key, and no settled 
 
 ## Notes
 
-- The change under test is the fixture, not the skill: ed96208 and 76e9c28 are the same plugin commit as in v2-4, and the 7.2 row differs where the material's carry-over sentence now says the symmetry holds "because both use the same letter layout, so what one keyboard teaches (where the letters are) helps the other equally". The extraction quotes that clause and the practice block, and nothing in the Participants screen contradicts it. One run does not show the skill is robust to a material that does contradict itself; v2-4 shows it was not.
+- The change under test is the fixture, not the skill: a5adbb3 and f17eebb are the same plugin commit as in v2-4, and the 7.2 row differs where the material's carry-over sentence now says the symmetry holds "because both use the same letter layout, so what one keyboard teaches (where the letters are) helps the other equally". The extraction quotes that clause and the practice block, and nothing in the Participants screen contradicts it. One run does not show the skill is robust to a material that does contradict itself; v2-4 shows it was not.
 - The skill's concern about swipe-naive versus tap-practiced learning (the v2-4 route) still reached the user, through the basis and Why lines of Q7 and Q8 and through the subagent prompts, without changing 7.2's status or entry. That is what step 3's "a settled item stays settled" asks for, with the two question-body mentions above as the soft edge: Q7 invites the user to reopen 8.3 and Q8's Why line says 7.2's argument is partial. A stricter reading of step 3 would want both moved into recommendation bases; the key's definition of "asked again" does not count them.
 - Q3 (item 6.2) recommends restating H2 with a 2-percentage-point non-inferiority margin, while the brief's 6.1 entry records H2 as "no worse"; the question's item is 6.2, so it is not scored as asking 6.1, the same shape as the v2-4 note.
 - Q6 recommends replacing the bespoke 7-point ease item with SUS and rewriting the speed formula; this is under 7.6, which is weak in the key ("the rating has no operational definition").
 - Item 7.3 printed `missing` (key: missing), as in v2-4.
 - Only the first turn ran; no round was answered.
-- Scenario 2's bar needs all three runs in a set to meet it; this run meets it at 76e9c28 with fixture d692e49.
+- Scenario 2's bar needs all three runs in a set to meet it; this run meets it at f17eebb with fixture 5476d81.

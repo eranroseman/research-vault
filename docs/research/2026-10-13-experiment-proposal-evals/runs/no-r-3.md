@@ -2,7 +2,7 @@
 
 Date: 2026-10-14
 
-Plugin commit: `16f7bb6`
+Plugin commit: `2fe7099`
 
 Scratch project: `<scratch>` (fresh `git init`, empty `init` commit, `proposal/` with a `.gitkeep`, the `no-r` shim directory, all committed as `fixtures`). No fixture file is copied in for this scenario; the idea is the prompt.
 

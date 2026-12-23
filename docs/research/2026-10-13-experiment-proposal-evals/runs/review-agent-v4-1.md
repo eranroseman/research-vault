@@ -1,6 +1,6 @@
 # Scenario 5 review replay, agent
 
-Run on 2026-12-16, 17:49:26 to 17:55:46 America/Chicago (379.3 seconds). The candidate commit was `c371ab3ea0ed084433a40cf28dd0016147b932ac` and the plugin tree was `97e2a56dda73faa2416caca802b56cd23209858b`. The inline manifest names version 0.3.0.
+Run on 2026-12-16, 17:49:26 to 17:55:46 America/Chicago (379.3 seconds). The candidate commit was `599fa8d930a8a0a2c69055421ee0bb64bcd734de` and the plugin tree was `97e2a56dda73faa2416caca802b56cd23209858b`. The inline manifest names version 0.3.0.
 
 Claude Code `2.1.310` initialized model `claude-opus-5`. The assistant message models were `claude-opus-5`. The run used no MCP servers and the `dontAsk` permission mode. The init plugin list and its advertised skills and agents were as follows.
 
@@ -68,7 +68,7 @@ The command ran in the scratch project. Paths below are relative placeholders fo
 ENABLE_CLAUDEAI_MCP_SERVERS=false CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
 CLAUDE_CONFIG_DIR="<run>/config" \
 timeout --kill-after=5 420 "<eval-dir>/ep-claude" \
-  --at c371ab3ea0ed084433a40cf28dd0016147b932ac --print \
+  --at 599fa8d930a8a0a2c69055421ee0bb64bcd734de --print \
   --restricted --setting-sources '' --settings "<run>/config/settings.json" \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
   --add-dir "<run>/checker" --no-session-persistence \

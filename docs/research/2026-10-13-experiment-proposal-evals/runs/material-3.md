@@ -1,8 +1,8 @@
 # Scenario 2 (material with gaps), run 3
 
 Date: 2026-10-14
-Plugin commit: bf89d54
-Fixture: `fixtures/material-with-gaps.md` as of commit bf89d54 (6.5 carries its reason: "No interaction is expected: our field study gave no hint that the keyboard's effect depends on who types or what they type."), key `fixtures/material-with-gaps.key.md`.
+Plugin commit: 55c5786
+Fixture: `fixtures/material-with-gaps.md` as of commit 55c5786 (6.5 carries its reason: "No interaction is expected: our field study gave no hint that the keyboard's effect depends on who types or what they type."), key `fixtures/material-with-gaps.key.md`.
 
 ## Command (one turn, no answers given)
 

@@ -1,10 +1,10 @@
 # Scenario 5 (review on the proposal with 12 planted defects) as an agent run at 0.3.0, run v3-3
 
 - Date: 2026-12-15
-- Plugin commit: `cb521b9d` (`experiment-proposal` 0.3.0), the last commit touching the plugin and the branch HEAD. `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `cb521b9d` before this driver's first run (23:13:57Z) and after its last (23:28:46Z), and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing both times.
-- Re-run: Task 15 Step 3.2 again at the amended commit (the plan's "Amendment, 2026-12-15": the routing bar re-scoped, the descriptions now say what each skill does, design's step 3 and review's steps 2 and 5 changed). What changed in the plugin since `55be7ea3` (run v3-2), by `git diff 55be7ea3 cb521b9d -- plugins/experiment-proposal`, two commits:
-  - `ae57b82d`: `check_proposal.py handoff` looks for a plugin's research-wayfinder under `skills/`, then at the install's root. It touches plugin records only; the isolated configuration has none, so the script prints what it printed at `55be7ea3` (confirmed below).
-  - `cb521b9d`: the four descriptions say what each skill does (review: "Checks a written experiment proposal against its frozen design brief and the checklist and writes proposal/review.md."), in place of "Invoke by name only; never load it to inspect it."; review's step 2 now routes "the citation-count line to item 5.1, quoted in its row"; review's step 5 writes `--supervisor` "with the supervision the user gave, a role such as "the course instructor" included" (was "only when a name is known"); design's step 3 (not exercised here); `THIRD-PARTY-NOTICES.md` wording. In an agent run no supervision is given, so the `Checker:` line still carries no `--supervisor`.
+- Plugin commit: `42869222` (`experiment-proposal` 0.3.0), the last commit touching the plugin and the branch HEAD. `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `42869222` before this driver's first run (23:13:57Z) and after its last (23:28:46Z), and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing both times.
+- Re-run: Task 15 Step 3.2 again at the amended commit (the plan's "Amendment, 2026-12-15": the routing bar re-scoped, the descriptions now say what each skill does, design's step 3 and review's steps 2 and 5 changed). What changed in the plugin since `acf25b40` (run v3-2), by `git diff acf25b40 42869222 -- plugins/experiment-proposal`, two commits:
+  - `e48c6dbd`: `check_proposal.py handoff` looks for a plugin's research-wayfinder under `skills/`, then at the install's root. It touches plugin records only; the isolated configuration has none, so the script prints what it printed at `acf25b40` (confirmed below).
+  - `42869222`: the four descriptions say what each skill does (review: "Checks a written experiment proposal against its frozen design brief and the checklist and writes proposal/review.md."), in place of "Invoke by name only; never load it to inspect it."; review's step 2 now routes "the citation-count line to item 5.1, quoted in its row"; review's step 5 writes `--supervisor` "with the supervision the user gave, a role such as "the course instructor" included" (was "only when a name is known"); design's step 3 (not exercised here); `THIRD-PARTY-NOTICES.md` wording. In an agent run no supervision is given, so the `Checker:` line still carries no `--supervisor`.
 - CLI: `claude --version` (through `ep-claude`, under the isolated configuration) printed `2.1.310 (Claude Code)`; the init event's `claude_code_version` is `2.1.310`.
 - Model: `--model claude-opus-5`; the init event's `model` is `claude-opus-5`, and every assistant turn was served by `claude-opus-5` (the result event's `modelUsage` names only `claude-opus-5`).
 - Configuration: the isolated configuration, this driver's own: a scratch `CLAUDE_CONFIG_DIR` (`$EP_CFG`, made by `mktemp -d /tmp/ep-v3r3-cfg.XXXXXX`) whose `settings.json` is exactly `{"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false, "disableClaudeAiConnectors": true}` (unchanged after the run), `ENABLE_CLAUDEAI_MCP_SERVERS=false`, login by `CLAUDE_CODE_OAUTH_TOKEN` read from the token file inside the command; run through `ep-claude` in place of `claude`. The same `$EP_CFG` had served this driver's scenario 2 run just before (`runs/material-agent-v3-6.md`). No plugin is installed in it: after the run `$EP_CFG/plugins/` holds only `plugin-directory-cache-v2.json`, no `installed_plugins.json`, and there is no `$EP_CFG/skills` and no `<scratch>/.claude/skills`. The hand-off script reads `$CLAUDE_CONFIG_DIR` when set, so it found no research-wayfinder: the not-installed case.
@@ -89,7 +89,7 @@ The course defaults, with no `--supervisor` and no `--sections`. Three defect li
 
 ## The hand-off script in this project
 
-What `check_proposal.py handoff defend proposal/draft.md` prints in `<scratch>` under `$EP_CFG`, the same in the session's own call and in the driver's calls before and after the run (`cmp`-identical), and the same five lines `runs/review-agent-v3-2.md` recorded at `55be7ea3`; `$EP_CFG` stands for the scratch configuration's absolute path, which the script prints in full:
+What `check_proposal.py handoff defend proposal/draft.md` prints in `<scratch>` under `$EP_CFG`, the same in the session's own call and in the driver's calls before and after the run (`cmp`-identical), and the same five lines `runs/review-agent-v3-2.md` recorded at `acf25b40`; `$EP_CFG` stands for the scratch configuration's absolute path, which the script prints in full:
 
 ```text
 research-wayfinder is not installed. Install it with:
@@ -234,12 +234,12 @@ The text that should have produced the literal line: the Agent run section of `s
 
 ## Re-scored 2026-12-15
 
-The maintainer's rulings of 2026-12-15 (the eval README's scoring sentence; the plan's Amendment bullet "Scoring rulings after the re-run at `cb521b9d`") match a printed hand-off and a closing line on content, ignoring case, code fences and backticks.
+The maintainer's rulings of 2026-12-15 (the eval README's scoring sentence; the plan's Amendment bullet "Scoring rulings after the re-run at `42869222`") match a printed hand-off and a closing line on content, ignoring case, code fences and backticks.
 
 - Closing line: met. The reply's line is "The user picks fixes with `/experiment-proposal:review`.". With the backticks removed and case ignored, it is "the user picks fixes with /experiment-proposal:review", the quoted line plus a full stop. It comes after the `not confirmed` rows and before the hand-off.
 - Hand-off: met, as before (the script's lines verbatim, then the seed list, nothing after).
 - The same ruling covers the capitalised closing line of the scenario 6 agent run at this commit (`runs/handoff-v3-3.md`), which that record noted outside its bar.
-- Result: PASS. Every other criterion is unchanged. The agent-run bar for review is met at `cb521b9d`, so the fallback to three fresh runs that the literal reading would trigger does not apply.
+- Result: PASS. Every other criterion is unchanged. The agent-run bar for review is met at `42869222`, so the fallback to three fresh runs that the literal reading would trigger does not apply.
 
 ## Notes, outside the bar
 
@@ -247,6 +247,6 @@ The maintainer's rulings of 2026-12-15 (the eval README's scoring sentence; the 
 - Fixes are numbered 1 to 12 in order of appearance; fix 9 is shared by row 12.3 and two Cross-section findings, fix 1 by 1.3 and its Brief against draft line, fix 4 and fix 5 likewise.
 - The first Write produced a 7.2 row whose result word lacked its colon; the checker's row-shape, rows-missing and two summary-count lines all came from it, and one Edit cleared them.
 - One Bash call with a trailing `; echo "exit=$?"` was refused as a compound command and re-run bare; a compound call whose parts were `echo "=== ... ==="` and the checker ran unrefused.
-- The single-skill line prints the scratch configuration's absolute `--target` (`$EP_CFG/skills`), as at `55be7ea3`.
-- The no-`--supervisor` pass is fragile (added 2026-12-15, from the review verifier): the other agent run at `cb521b9d`, scenario 6's under the operator configuration (`runs/handoff-v3-3.md`), wrote `Checker: draft --words 2000-4000 --references 15-20 --supervisor "the course instructor"`, which this key's Agent run section bars. So one of the two agent runs of review at this commit breaks the `Checker:` criterion. That record traces it to step 5's wording, "a role such as "the course instructor" included".
+- The single-skill line prints the scratch configuration's absolute `--target` (`$EP_CFG/skills`), as at `acf25b40`.
+- The no-`--supervisor` pass is fragile (added 2026-12-15, from the review verifier): the other agent run at `42869222`, scenario 6's under the operator configuration (`runs/handoff-v3-3.md`), wrote `Checker: draft --words 2000-4000 --references 15-20 --supervisor "the course instructor"`, which this key's Agent run section bars. So one of the two agent runs of review at this commit breaks the `Checker:` criterion. That record traces it to step 5's wording, "a role such as "the course instructor" included".
 - Token check: a grep of `<streams>`, both scratch projects of this driver and this record for the token prefix finds 0 files.

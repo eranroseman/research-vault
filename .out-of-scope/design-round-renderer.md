@@ -20,7 +20,7 @@ Two things settled it on 2026-12-22.
 The narrower split held. Once the checker's frontier report gave each question
 its unchanged items and the skill told the model to copy that sentence under
 the question, no run offered to change a settled entry: three focused replays
-and one interactive scenario 2 run at `86d0e68a`.
+and one interactive scenario 2 run at `ac64c25c`.
 
 A renderer cannot own the part that carries the judgment. A recommendation's
 basis is written from the material, a subagent's answer or a looked-up fact,

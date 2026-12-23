@@ -5,7 +5,7 @@
 ## Setup
 
 - Date 2026-12-21, America/Chicago. Session 1 ran three turns from 19:58:31 to 20:05:53 CST and reported $1.678526. Session 2 ran thirteen turns from 20:05:59 to 20:33:58 and reported $9.522151. All sixteen calls exited 0. The run cost $11.200676.
-- Pinned plugin commit `86d0e68ac64ad266d86e0f5fab0398b644de8015`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`. Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`.
+- Pinned plugin commit `ac64c25ccef04d797f85f7b48bf9c46d83cd474e`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`. Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`.
 - A fresh scratch project with an empty commit (`0dffc03 Initialize public scenario fixture`). The only proposal input was the idea of `fixtures/from-scratch-partial.md` and the sheet's answers to the questions asked. The sheet and key stayed outside the project.
 - Command: that of `material-v4-1.md`. Session 1 began with the slash command and the idea; session 2 began with `/experiment-proposal:design` alone and no `--continue`; every later turn of a session used `--continue`. `--max-budget-usd` was 6.00 in session 1 and 12.00 then 16.00 in session 2, because the CLI counts cost cumulatively over a continued session.
 

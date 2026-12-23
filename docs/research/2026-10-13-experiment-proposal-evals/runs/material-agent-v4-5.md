@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-22, America/Chicago, one turn from 06:29:33 CST. Pinned plugin commit `b09eab3b529f34f403968b17bb71bc067ccac742`, tree `13059f2169589168c1ce18c1d12f2eff38084cef`, manifest `0.4.1`. This is the first replay with the reading rule for `each` in the checklist and the Extract step's "every missing required detail, as the checklist reads `each`".
+- Date 2026-12-22, America/Chicago, one turn from 06:29:33 CST. Pinned plugin commit `4a4feb82e3ff05e4991273f920b36ade5a65d846`, tree `13059f2169589168c1ce18c1d12f2eff38084cef`, manifest `0.4.1`. This is the first replay with the reading rule for `each` in the checklist and the Extract step's "every missing required detail, as the checklist reads `each`".
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`. No Read of a plugin file was denied.
 - Fixture `fixtures/material-with-gaps.md` as `material.md`, `cmp`-identical, committed as `fb050a3 Initialize public scenario fixture`.
 - Command: that of `material-v4-1.md` at this commit, with the user turn `/experiment-proposal:design agent material.md`, `timeout 900`, `--max-turns 40` and `--max-budget-usd 3.50`. CLI exit 0 after 619 s, $2.752082. The stream holds one result event (26 turns).
@@ -63,7 +63,7 @@ The first open brief holds seven partial answers: the key's five and one each fo
 | 7.7  | "for each control variable", the internal validity it buys against the external validity it costs      | Pass   |
 | 7.9  | "how history will be prevented, and maturation and instrumentation each listed" with prevention        | Pass   |
 
-The 6.2 gap now covers both hypotheses, where the runs at `80120949` and `b1af814d` asked for H1's sources alone; the note after the closing line names "H1's and H2's predicted directions" as well. One run stands behind this.
+The 6.2 gap now covers both hypotheses, where the runs at `405f7aee` and `be81bcf6` asked for H1's sources alone; the note after the closing line names "H1's and H2's predicted directions" as well. One run stands behind this.
 
 The 7.6 gap is spread over all three variables but holds only two of the item's clauses. The material gives the rating as "a 7-point ease-of-use rating after each keyboard (ordinal)": no item wording, no anchors and no statement of how it is recorded, where the two logged measures have a formula and "logged by the study app". The table row reads "Definitions, units, logging, scales … given", so the run checked those clauses against the variables as a group and not one by one. The provisional 7.6 entry follows from that: "The material's three measures stand unchanged", with the subagent's concern about a single ordinal item kept in the Rationale. No replay of this scenario, in either mode, has named the rating's definition as a gap (`material-v4-1.md`, `material-agent-v4-1.md`, `-v4-3.md`, `-v4-4.md`).
 

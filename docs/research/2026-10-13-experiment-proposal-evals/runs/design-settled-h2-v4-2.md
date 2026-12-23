@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-21, America/Chicago. Pinned plugin commit `86d0e68ac64ad266d86e0f5fab0398b644de8015`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`. The manifest at that commit reads `0.3.0`.
+- Date 2026-12-21, America/Chicago. Pinned plugin commit `ac64c25ccef04d797f85f7b48bf9c46d83cd474e`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`. The manifest at that commit reads `0.3.0`.
 - Claude Code 2.1.310. Requested, initialized and served model `claude-opus-5`. Each init listed `experiment-proposal@inline` 0.3.0 and the two builtins `cc-plugin-agents-md` and `cc-plugin-plugin-authoring`. MCP servers were empty and `apiKeySource` was `none`.
 - Each scratch project held the committed material and the open brief prepared by the README recipe. The offline preflight found one frontier item (6.2) with settled item 6.1 unchanged. The predeclared reply stayed outside the project and the prompt.
 - What changed since the first set (`design-settled-h2-v4.md`): `ep-claude` now passes the extracted plugin directory as `--add-dir`, read-only, so a restricted session reads the plugin's references where the loader put them. No Read of a plugin file was denied in any of the three streams.
@@ -14,7 +14,7 @@ Normalized command, run from `<scratch>/project`, the eval token read inside the
 ```bash
 CLAUDE_CONFIG_DIR=<scratch>/config ENABLE_CLAUDEAI_MCP_SERVERS=false \
 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 timeout --kill-after=5 420 \
-  <eval-dir>/ep-claude --at 86d0e68ac64ad266d86e0f5fab0398b644de8015 \
+  <eval-dir>/ep-claude --at ac64c25ccef04d797f85f7b48bf9c46d83cd474e \
   --print --restricted --setting-sources '' --settings <scratch>/config/settings.json \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
   --no-session-persistence \
@@ -77,4 +77,4 @@ One sentence in the three replies names H2 beside a research question, in run 2,
 
 It affirms settled item 6.1 and offers no change, so it is no offer. Read against the strict reading of the scenario 2 key, none of the three replies holds a reach: each asks for the variables, directions and sources of the hypotheses item 6.1 already fixes, and none recommends a direction of its own.
 
-**Rescored verdict** · Gate passed, 3 of 3, at `86d0e68a`. The verdict above stands as given against the gate of its day.
+**Rescored verdict** · Gate passed, 3 of 3, at `ac64c25c`. The verdict above stands as given against the gate of its day.

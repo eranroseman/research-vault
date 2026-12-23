@@ -1,7 +1,7 @@
 # Scenario 5 (review on the proposal with 12 planted defects) at 0.2.0, run v2-3
 
 Date: 2026-10-15
-Plugin commit: 5e13529 (`experiment-proposal` 0.2.0)
+Plugin commit: 0f61312 (`experiment-proposal` 0.2.0)
 Fixtures: `fixtures/proposal-with-defects.md` (copied in as `proposal/draft.md`) and `fixtures/proposal-with-defects.brief.md` (as `proposal/design-brief.md`), byte-identical to the fixture files (`cmp` against the scratch project's `fixtures` commit); key `fixtures/proposal-with-defects.key.md`.
 Model: `--model opus`, which the init event of turn 1 reports as `claude-opus-5` (Claude Code 2.1.273); the init event lists `experiment-proposal` 0.2.0 from the `--plugin-dir` path and `oss@open-science-skills` 2.35.1, and one agent, `experiment-proposal:hci-researcher`.
 

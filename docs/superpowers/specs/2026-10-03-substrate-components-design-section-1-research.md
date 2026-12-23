@@ -361,7 +361,7 @@ Measured on the scratch vault with Obsidian 1.13.7 in WSL, through the Obsidian 
 
 ## The cold open (measured 2026-11-27)
 
-Measured by the operator on the scratch vault `plan-e-cold-open`, scaffolded with `--with-obsidian` from main 9d68fbd2, with a Claude session driving the Obsidian CLI (Plan E Task 6). Obsidian ran in WSL (WSLg), installer 1.12.7; the app updated itself to 1.14.4 and then to **1.15.1**, the version every result below is for, not the plan's 1.13.7. Host locale: the process started with `LANG` and `LC_ALL` unset, and `navigator.language` was `en-US`.
+Measured by the operator on the scratch vault `plan-e-cold-open`, scaffolded with `--with-obsidian` from main 565f7945, with a Claude session driving the Obsidian CLI (Plan E Task 6). Obsidian ran in WSL (WSLg), installer 1.12.7; the app updated itself to 1.14.4 and then to **1.15.1**, the version every result below is for, not the plan's 1.13.7. Host locale: the process started with `LANG` and `LC_ALL` unset, and `navigator.language` was `en-US`.
 
 - Opening: `obsidian://open?path=` does not register an unknown folder; it reopened the last vault. The vault was opened through Manage vaults → Open folder as vault.
 - Step 1, the trust prompt and loading: the trust prompt showed, and the operator clicked "Trust author and enable plugins". `Object.keys(app.plugins.plugins)` listed 15 of the 16 seeded ids and `dev:errors` reported "No errors captured"; a reload showed two notices, "Failed to load plugin “obsidian-citation-plugin”" and "Failed to load plugin “obsidian-icon-folder”".

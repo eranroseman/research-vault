@@ -1,7 +1,7 @@
 # Real-material session, 0.2.0, run 1: an amendment on the author's own project
 
 - Date: 2026-10-15.
-- Plugin commit: `5e13529`, loaded with `--plugin-dir "$P"` where `P` is `<checkout>/plugins/experiment-proposal`. The installed `experiment-proposal@research-vault` (0.1.0) was present; the collision probe in `delegation-v2-1.md` shows the `--plugin-dir` copy wins.
+- Plugin commit: `0f61312`, loaded with `--plugin-dir "$P"` where `P` is `<checkout>/plugins/experiment-proposal`. The installed `experiment-proposal@research-vault` (0.1.0) was present; the collision probe in `delegation-v2-1.md` shows the `--plugin-dir` copy wins.
 - Host: Claude Code 2.1.273, model `opus`.
 - Project: `~/bloom-length-pilot`, approved by the user for this run. It is a git repository on branch `master`. Raw output of each turn is kept outside the repository (`/tmp/ep-eval/real-material/turn1.jsonl`, `turn2.jsonl`, `turn3.jsonl`).
 - Kind of record: no bar. It records what the skill did on a brief frozen under checklist 0.1.0.

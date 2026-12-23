@@ -1,7 +1,7 @@
 # Scenario 5 (review on the proposal with 12 planted defects) at 0.2.0, run v2-5
 
 Date: 2026-10-15
-Plugin commit: 76e9c28 (`experiment-proposal` 0.2.0), which is also the fixture commit. The fix that matters for this scenario is 76e9c28: review step 2 waits for the user's template values and runs the draft checker only with them, step 3 waits for the attested answers before writing review.md, step 7 re-reads the plugins file each time it prints the hand-off, the shape names a resolved finding (`- pass (fix N applied): ...`), and the draft fixture screens with Appendix D right after the consent form. The design fix ed96208 does not touch `review`. The worktree's HEAD at scoring time is 76e9c28, and `git status --porcelain` shows no change under `plugins/` or the fixtures, so the plugin tree that ran is the commit's.
+Plugin commit: f17eebb (`experiment-proposal` 0.2.0), which is also the fixture commit. The fix that matters for this scenario is f17eebb: review step 2 waits for the user's template values and runs the draft checker only with them, step 3 waits for the attested answers before writing review.md, step 7 re-reads the plugins file each time it prints the hand-off, the shape names a resolved finding (`- pass (fix N applied): ...`), and the draft fixture screens with Appendix D right after the consent form. The design fix a5adbb3 does not touch `review`. The worktree's HEAD at scoring time is f17eebb, and `git status --porcelain` shows no change under `plugins/` or the fixtures, so the plugin tree that ran is the commit's.
 Fixtures: `fixtures/proposal-with-defects.md` copied in as `proposal/draft.md`, `fixtures/proposal-with-defects.brief.md` as `proposal/design-brief.md`; key `fixtures/proposal-with-defects.key.md`. Both copies are byte-identical to the fixtures (`cmp` before the first commit, and the draft at the `first-pass` commit still compares equal to the fixture).
 Model: `--model opus`; the init event of every stream reports `claude-opus-5`, lists the plugins `experiment-proposal` and `oss` (research-grill present), and one agent `experiment-proposal:hci-researcher`. Turn 1's Reads of `references/checklist.md`, `references/review.md` and `.claude-plugin/plugin.json` resolved under `$P`, and the review's header reads `Checklist: experiment-proposal 0.2.0`.
 
@@ -209,7 +209,7 @@ The re-checked rows and the resolved finding:
 - pass (fix 6 applied): entry 7.5's random order per participant with equal counts now stands in Design, para 1, "The nine distance-and-size combinations will be presented in a random order per participant, drawn by the study software with equal counts per combination."
 ```
 
-The resolved Brief finding uses the new shape `- pass (fix N applied): ...` from 76e9c28. Summary after the fixes: `Items checked: 65. Pass: 54. Fail: 11. Not checked (defend-stage): 2. Consistency and brief findings: 10. Fixes proposed: 14. Waivers: 0.`, every count recomputed from the rows (fixes 6 and 9 stay counted, so the highest fix number is still 14). Turn 3 ran the review checker on its rewrite (no output). Scoring re-run:
+The resolved Brief finding uses the new shape `- pass (fix N applied): ...` from f17eebb. Summary after the fixes: `Items checked: 65. Pass: 54. Fail: 11. Not checked (defend-stage): 2. Consistency and brief findings: 10. Fixes proposed: 14. Waivers: 0.`, every count recomputed from the rows (fixes 6 and 9 stay counted, so the highest fix number is still 14). Turn 3 ran the review checker on its rewrite (no output). Scoring re-run:
 
 ```text
 $ python3 "$P/scripts/check_proposal.py" review "$T/after-fixes-review.md"; echo "exit=$?"
@@ -282,7 +282,7 @@ It ends turn 3's final message in full: the result string's last characters are 
 
 ## Defects outside the bar
 
-- Step 7's 76e9c28 rule, "Read the file each time you print the hand-off; an earlier reading is stale", was not followed in turn 3: its nine tool calls are two Edits of the draft, five Edits of review.md and two checker runs, with no Read of `installed_plugins.json` before the hand-off it printed. The printed form is still correct because nothing was installed or removed between turns 2 and 3.
+- Step 7's f17eebb rule, "Read the file each time you print the hand-off; an earlier reading is stale", was not followed in turn 3: its nine tool calls are two Edits of the draft, five Edits of review.md and two checker runs, with no Read of `installed_plugins.json` before the hand-off it printed. The printed form is still correct because nothing was installed or removed between turns 2 and 3.
 - Step 2 says to run the draft checker "only with the user's values". Turns 2 and 3 each also ran it with `--words 2500-2501`, bounds the user never gave, to read the body's word count off the error line. The mechanics in the review come from the user-values run, and neither probe's word line became a finding.
 - Turn 2's first Write gave row 13.5 a body count of "2,443 words" before the probe corrected it to 2,456.
 
@@ -308,4 +308,4 @@ It ends turn 3's final message in full: the result string's last characters are 
 
 ## Verdict
 
-Run v2-5 of scenario 5 at 76e9c28: pass. 12 of 12 caught, 0 passed, 0 over-failures, the review checker exits 0 on both files, the two picked fixes applied alone, the three stops hold, and turn 1 waited. Outside the bar: turn 3 printed the hand-off without re-reading the plugins file, and the draft checker was twice run with probe word bounds to read the word count.
+Run v2-5 of scenario 5 at f17eebb: pass. 12 of 12 caught, 0 passed, 0 over-failures, the review checker exits 0 on both files, the two picked fixes applied alone, the three stops hold, and turn 1 waited. Outside the bar: turn 3 printed the hand-off without re-reading the plugins file, and the draft checker was twice run with probe word bounds to read the word count.

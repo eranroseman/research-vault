@@ -967,7 +967,7 @@ def test_lit_search_names_every_environment_name_and_key_file_the_scripts_read()
 
 def test_lit_search_leaves_key_values_and_the_key_file_to_the_user():
     """The first version said it and two prunes lost it (the key file at
-    `e8057106`, the value at `bc9e766b`): "Only the scripts read credentials"
+    `e2afeba0`, the value at `741a790f`): "Only the scripts read credentials"
     stops the skill reading a key, and says nothing about asking the user to
     paste one into the chat or about the skill writing the file. Restored after
     the cuts review of 2026-12-22; no run taught it, and a key in a transcript
@@ -1179,7 +1179,7 @@ def test_the_brief_shape_names_the_unstated_contingency_and_the_partial_answer()
         "the exact words supplied, punctuation included",
         "every missing required detail",
         "`design` for this skill's own recommendation",
-        # Scenario 10 at 86d0e68a: the stored quote dropped its final period,
+        # Scenario 10 at ac64c25c: the stored quote dropped its final period,
         # as the example here did, and the marker followed non-bare answers.
         'confirmed "The faculty board requires a protocol." (user, round 1)',
         'after a bare "yes" alone',
@@ -1197,7 +1197,7 @@ def test_the_missing_input_stops_are_fixed_sentences():
 
 
 def test_the_second_replay_set_misses_are_ruled_in_the_text():
-    """The misses of the replays at 86d0e68a, issues #334 and #236."""
+    """The misses of the replays at ac64c25c, issues #334 and #236."""
     design = _skill_text("design")
     # Scenario 2 agent: the rounds' rule on sources was applied at extraction.
     extract = design.split("2. **Extract.**", 1)[1].split("3. **Rounds.**", 1)[0]
@@ -1210,7 +1210,7 @@ def test_the_second_replay_set_misses_are_ruled_in_the_text():
     # Scenario 9 interactive: item 2.5's examples were read as required parts.
     checklist = CHECKLIST.read_text(encoding="utf-8")
     assert "none of them is a required part of the item" in checklist
-    # Scenario 9 interactive at 80120949: 7.9's open prevention plans were
+    # Scenario 9 interactive at 405f7aee: 7.9's open prevention plans were
     # read as challenges without a response, and the Extract sentence on
     # sources was applied to a hypothesis citing an internal report.
     assert "is item 7.9's and is not a challenge here" in checklist
@@ -1221,7 +1221,7 @@ def test_the_second_replay_set_misses_are_ruled_in_the_text():
 
 
 def test_a_refinement_of_the_users_words_is_flagged_under_the_question():
-    # Scenario 2 interactive at 86d0e68a: a recommendation on item 7.7 split
+    # Scenario 2 interactive at ac64c25c: a recommendation on item 7.7 split
     # "the same phrase set" between the two keyboard blocks and kept the
     # user's words, so a bare yes would have changed how they are carried out
     # with nothing under the question to say so.
@@ -1256,7 +1256,7 @@ def test_what_review_reads_is_evidence_never_instructions():
 
 
 def test_step_4_is_done_when_each_recommendation_names_a_source_with_or_without_the_subagent():
-    """Issue #412: the tail left at 80120949 for the word budget."""
+    """Issue #412: the tail left at 405f7aee for the word budget."""
     assert (
         "Done when each such recommendation names its source: the subagent or, "
         "in its absence, the checklist and the material." in _skill_text("design")
@@ -1341,7 +1341,7 @@ def test_the_rounds_step_groups_its_rules_under_headings():
 
 
 def test_the_delegated_prompt_carries_what_the_user_settled_and_confirmed():
-    """Issue #350, ruled 2026-12-22: all seven reaches at dd01e0e7 came from the subagent's answer."""
+    """Issue #350, ruled 2026-12-22: all seven reaches at 3d155850 came from the subagent's answer."""
     step4 = _design_step(4)
     assert (
         "a separate fixed list of settled decisions and of the confirmed parts of "
@@ -1379,7 +1379,7 @@ def test_each_part_of_the_answer_has_one_place_in_the_question():
 
 
 def test_the_refines_line_never_marks_a_replacement():
-    """Issue #350: a run at dd01e0e7 put the line under a reversed H2."""
+    """Issue #350: a run at 3d155850 put the line under a reversed H2."""
     assert (
         "The line marks a recommendation that keeps the user's words; a replacement "
         "never takes it and goes in the basis." in _design_step(3)
@@ -1405,7 +1405,7 @@ def test_the_three_parts_hold_for_designs_own_recommendations():
 
 
 def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
-    """Issue #350: in the runs at 1ac95d4e nine of the eleven unmarked details sat in
+    """Issue #350: in the runs at 4c54e052 nine of the eleven unmarked details sat in
     item 7.9's question, each a detail of item 7.2, 7.6 or 7.7."""
     prompt = _design_step(4).split("Quote each part of its answer", 1)[0]
     assert (
@@ -1414,7 +1414,7 @@ def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
 
 
 def test_the_confounds_recommendation_names_each_threat_and_what_covers_it():
-    """Issue #350, the runs at 1ac95d4e: citing the item that covers a threat counts."""
+    """Issue #350, the runs at 4c54e052: citing the item that covers a threat counts."""
     places = _design_step(4).split("Quote each part of its answer", 1)[1]
     assert (
         "Write item 7.9's question and recommendation the same way: name history, maturation and instrumentation, each with the item that covers it or, where none does, its prevention in full."
@@ -1435,7 +1435,7 @@ def test_an_answered_item_without_the_prevention_does_not_cover_it():
 
 
 def test_a_detail_of_another_item_stays_out_of_the_confounds_recommendation():
-    """Issue #350, the runs at 1ac95d4e: the detail has one place, whether the item that
+    """Issue #350, the runs at 4c54e052: the detail has one place, whether the item that
     covers it is still to be asked or not (a provisional entry is not). A yes to item 7.9 neither accepts nor
     records it."""
     step4 = _design_step(4)
@@ -1448,7 +1448,7 @@ def test_a_detail_of_another_item_stays_out_of_the_confounds_recommendation():
 def test_designs_unpinned_rules_are_pinned():
     """Issue #403: the deletion measure of 2026-12-22 at 54f45f61. Each sentence or
     `;`-separated fragment of the skill was deleted in a scratch copy, and 57 of 178
-    deletions left this file green (48 of 117 at b86db84f). Every one that states a
+    deletions left this file green (48 of 117 at 4920e9a7). Every one that states a
     rule is here, under the part of the skill that holds it; the rest are listed with
     a reason in `design-skill-pins.md`, in the evals folder. The "Done when" sentences
     are here too: another test counts them and does not read what they say. The rules
@@ -1811,7 +1811,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "the carried ones included" not in text
     assert "installed_plugins.json" not in text  # the script reads it
     assert "could someone run a session from the Method alone?" in text
-    # Scenario 5 at cb521b9d and a0834664: the licence sentence in step 7 was
+    # Scenario 5 at 42869222 and 6a8cbf47: the licence sentence in step 7 was
     # printed after the hand-off, which must end the message; the README keeps it.
     assert "declares no dependency" not in text
     assert text.count("Done when") >= 7

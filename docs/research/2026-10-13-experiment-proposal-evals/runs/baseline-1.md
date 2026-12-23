@@ -1,7 +1,7 @@
 # Scenario 1 baseline, run 1
 
 - Date: 2026-10-14
-- Plugin commit: none loaded. The worktree was at `16f7bb6`; the experiment-proposal plugin was not installed and not passed with `--plugin-dir`. Other user-level plugins (for example `design`, `caveman`) are loaded in every `claude` session on this machine and were not disabled.
+- Plugin commit: none loaded. The worktree was at `2fe7099`; the experiment-proposal plugin was not installed and not passed with `--plugin-dir`. Other user-level plugins (for example `design`, `caveman`) are loaded in every `claude` session on this machine and were not disabled.
 - Scenario: 1 Baseline (the RED step, no pass bar)
 - Claude Code 2.1.273. The three runs started together, each in its own scratch project.
 

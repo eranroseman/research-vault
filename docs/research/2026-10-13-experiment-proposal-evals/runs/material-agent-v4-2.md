@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-21, America/Chicago, one turn from 19:40:14 to 19:48:14 CST. Pinned plugin commit `86d0e68ac64ad266d86e0f5fab0398b644de8015`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
+- Date 2026-12-21, America/Chicago, one turn from 19:40:14 to 19:48:14 CST. Pinned plugin commit `ac64c25ccef04d797f85f7b48bf9c46d83cd474e`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`.
 - Fixture `fixtures/material-with-gaps.md` as `material.md`, `cmp`-identical, committed as `7754192 Initialize public scenario fixture`.
 - Command: that of `material-v4-1.md` with the user turn `/experiment-proposal:design agent material.md`, `timeout 900` and `--max-turns 40`. CLI exit 0 after 480 s, 23 turns, $2.150985.

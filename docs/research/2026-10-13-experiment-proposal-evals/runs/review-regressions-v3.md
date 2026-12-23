@@ -5,7 +5,7 @@
 ## Setup
 
 - **Date** 2026-12-15, America/Chicago. The live CLI was Claude Code 2.1.310, serving `claude-opus-5-5` on every turn.
-- **Source** Integration commit `7683fd37a70375c4813ad7e96c269611953020ae`. Run 1 loaded the clean integration checkout at start. Its before-and-after plugin digests differed only for `skills/design/SKILL.md`. The review skill, review reference, checker, and fixture files matched the pinned revision. Runs 2 and 3 used read-only archives of that commit with identical before-and-after plugin digests.
+- **Source** Integration commit `8112c8456fad348ae271de8832f45c5f76df9237`. Run 1 loaded the clean integration checkout at start. Its before-and-after plugin digests differed only for `skills/design/SKILL.md`. The review skill, review reference, checker, and fixture files matched the pinned revision. Runs 2 and 3 used read-only archives of that commit with identical before-and-after plugin digests.
 - **Isolation** A separate scratch project held the committed public scenario 5 brief and draft in each run. Claude used its authenticated profile with empty setting sources, disabled hooks and cloud sync, and strict MCP configuration. Every init listed only the inline experiment-proposal plugin and two builtins, with zero MCP servers. A scratch wrapper gave the checker its own empty configuration for hand-off discovery. Session persistence was disabled.
 - **Bounds** Each run had a 420-second timeout, a 22-turn CLI cap per user input, and a $4 budget. One streamed Claude session received four user turns. Raw streams, checker output, and first-pass snapshots were retained outside the repository.
 

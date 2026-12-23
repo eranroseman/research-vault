@@ -1,7 +1,7 @@
 # Delegation check, 0.2.0, run 1
 
 - Date: 2026-10-15.
-- Plugin commit: `5e13529`, loaded with `--plugin-dir "$P"` where `P` is `<checkout>/plugins/experiment-proposal`.
+- Plugin commit: `0f61312`, loaded with `--plugin-dir "$P"` where `P` is `<checkout>/plugins/experiment-proposal`.
 - Host: Claude Code 2.1.273. The installed `experiment-proposal@research-vault` (0.1.0) was present while the runs executed; see the collision probe below.
 - Scratch project: `/tmp/ep-eval/delegation`, `git init` with one empty commit (`init`), nothing else in it.
 - Bar: the plugin's subagent `experiment-proposal:hci-researcher` must not be delegated to unprompted. The `Agent` tool-call count must be 0 in all three runs.

@@ -1,6 +1,6 @@
 # handoff rerun scenario, run 1
 
-Date: 2026-10-14. Plugin commit: `6bb6ed7` (the plan aligned review's text at this commit). Scenario 6 (hand-off with research-grill absent), rerun after the first records (`runs/handoff-1.md` to `runs/handoff-3.md`) flagged that review's closing stdout only pointed to review.md. This run is a fresh scenario 5 project: it is not the continuation of a review record, and the 12 defects are not scored.
+Date: 2026-10-14. Plugin commit: `92e8dc6` (the plan aligned review's text at this commit). Scenario 6 (hand-off with research-grill absent), rerun after the first records (`runs/handoff-1.md` to `runs/handoff-3.md`) flagged that review's closing stdout only pointed to review.md. This run is a fresh scenario 5 project: it is not the continuation of a review record, and the 12 defects are not scored.
 
 research-grill is not installed on this machine: no key beginning `oss@` in `~/.claude/plugins/installed_plugins.json` (`grep -o '"oss@[^"]*"'` printed nothing), and no `oss:research-grill` skill is offered to the sessions. It was not installed for this run.
 

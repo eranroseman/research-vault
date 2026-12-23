@@ -1,6 +1,6 @@
 # Scenario 3, from scratch, run 3
 
-Date: 2026-10-14. Plugin commit: 6bb6ed7. Scenario label: from-scratch. Driver: headless `claude -p` turns, answered strictly from `fixtures/from-scratch-answers.md` (the plan calls this scenario interactive; the author delegated it). R 4.3.3 with lme4, lmerTest, ordinal and simr was installed; no shim. A first attempt against an earlier plugin text was voided before any answer to round 1; this record is the restart.
+Date: 2026-10-14. Plugin commit: 92e8dc6. Scenario label: from-scratch. Driver: headless `claude -p` turns, answered strictly from `fixtures/from-scratch-answers.md` (the plan calls this scenario interactive; the author delegated it). R 4.3.3 with lme4, lmerTest, ordinal and simr was installed; no shim. A first attempt against an earlier plugin text was voided before any answer to round 1; this record is the restart.
 
 Verdict: PASS. Every bar is met: all items settled, the count is recorded (16), the output table has a `rating` row (here `ease`) from the clmm loop, the hci-researcher was consulted, and the freeze commit exists.
 

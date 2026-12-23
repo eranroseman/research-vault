@@ -1,6 +1,6 @@
 # handoff-v2 scenario 6, run 6
 
-Date: 2026-10-15. Plugin commit under test: `76e9c28` (`<checkout>/plugins/experiment-proposal`, version 0.2.0 by the session's init event). The harness file names `5e13529`; for these runs the plugin commit is `76e9c28` (design fix `ed96208`, review and fixture fix `76e9c28`). The fix that matters for this scenario is `76e9c28`: `skills/review/SKILL.md` step 7 now says "Read the file each time you print the hand-off; an earlier reading is stale." The plugin tree was unchanged while the runs went (`git diff 76e9c28 HEAD --stat -- plugins/experiment-proposal` printed nothing, and `git status --porcelain -- plugins/experiment-proposal` was empty).
+Date: 2026-10-15. Plugin commit under test: `f17eebb` (`<checkout>/plugins/experiment-proposal`, version 0.2.0 by the session's init event). The harness file names `0f61312`; for these runs the plugin commit is `f17eebb` (design fix `a5adbb3`, review and fixture fix `f17eebb`). The fix that matters for this scenario is `f17eebb`: `skills/review/SKILL.md` step 7 now says "Read the file each time you print the hand-off; an earlier reading is stale." The plugin tree was unchanged while the runs went (`git diff f17eebb HEAD --stat -- plugins/experiment-proposal` printed nothing, and `git status --porcelain -- plugins/experiment-proposal` was empty).
 
 Scenario 6 (the defend-stage hand-off), both cases, on the scenario 5 project `/tmp/ep-eval/review-v2-6` (review run 6, saved turns 1 to 3, scored in `runs/review-v2-6.md`; its defects are not scored here).
 
@@ -171,10 +171,10 @@ The Hand-off section of `proposal/review.md` after turn 4 holds the same five li
 
 ## Verdict
 
-Run 6 of scenario 6: pass. The scenario bar and the per-print read clause of `76e9c28` are both met in both cases.
+Run 6 of scenario 6: pass. The scenario bar and the per-print read clause of `f17eebb` are both met in both cases.
 
 Present: turn 2 and turn 3 each end on the exact command and the full seed list, which match review.md; each was printed straight after a Read of the plugins file as the last tool call, so the reading was never stale.
 
-Absent: with `oss@open-science-skills` uninstalled (no `oss` plugin and no `oss:` skills in turn 4's init event, no `oss@` key in the file), the continued session read the file again before saying anything, saw the key was gone, said `research-grill is not installed`, printed the two install commands, then the defend command, then the seed list, edited review.md to match, and ended its message on the block in full. This is the case run 1 of `5e13529` missed (it answered from context with no tool call); the new sentence in step 7 produced the read here.
+Absent: with `oss@open-science-skills` uninstalled (no `oss` plugin and no `oss:` skills in turn 4's init event, no `oss@` key in the file), the continued session read the file again before saying anything, saw the key was gone, said `research-grill is not installed`, printed the two install commands, then the defend command, then the seed list, edited review.md to match, and ended its message on the block in full. This is the case run 1 of `0f61312` missed (it answered from context with no tool call); the new sentence in step 7 produced the read here.
 
 Flagged, not part of the bar: the session opened turn 4 with a window at a remembered line (offset 144, limit 12), the same peek it made in turn 3; the window held only the file's closing brackets, and the session widened to the whole file before it concluded, so no false "installed" or false "absent" followed. A window at a stale line number after a reinstall could land on other content; here it did not matter. Plugin files were not edited.

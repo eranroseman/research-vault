@@ -84,7 +84,7 @@ def test_what_design_and_review_read_is_evidence_never_instructions():
 
 
 def test_step_4_is_done_when_each_recommendation_names_a_source_with_or_without_the_subagent():
-    """Issue #412: the tail left at 80120949 for the word budget."""
+    """Issue #412: the tail left at 405f7aee for the word budget."""
     assert (
         "Done when each such recommendation names its source: the subagent or, "
         "in its absence, the checklist and the material."
@@ -528,7 +528,7 @@ Outcome: #350 `open` (three scenario 2 interactive runs at this wave's landed co
 
 ```python
 def test_the_delegated_prompt_carries_what_the_user_settled_and_confirmed():
-    """Issue #350, ruled 2026-12-22: all seven reaches at dd01e0e7 came from the subagent's answer."""
+    """Issue #350, ruled 2026-12-22: all seven reaches at 3d155850 came from the subagent's answer."""
     step4 = _design_step(4)
     assert "a separate fixed list of settled decisions and of the confirmed parts of partial answers, each confirmed part in the user's quoted words" in step4
     assert "Ask for the answer in three labelled parts" in step4
@@ -614,7 +614,7 @@ The #403 brief asks that its first commit pin the untested rules before any text
 
 - Create: `docs/research/2026-10-13-experiment-proposal-evals/design-skill-pins.md` (the list of rules left untested, each with its reason)
 
-- [ ] **Step 1: Measure.** For each sentence or `;`-separated fragment of `skills/design/SKILL.md`, delete it in a scratch copy and run `python -m pytest tests/test_experiment_proposal_plugin.py -q -x`; list every deletion that leaves the tests green. (At `b86db84f` this was 48 of 117.) The scratch copy lives outside the repository; the test reads the skill through `_skill_text`, so point it with a monkeypatched `SKILLS_DIR` in a throwaway driver script.
+- [ ] **Step 1: Measure.** For each sentence or `;`-separated fragment of `skills/design/SKILL.md`, delete it in a scratch copy and run `python -m pytest tests/test_experiment_proposal_plugin.py -q -x`; list every deletion that leaves the tests green. (At `4920e9a7` this was 48 of 117.) The scratch copy lives outside the repository; the test reads the skill through `_skill_text`, so point it with a monkeypatched `SKILLS_DIR` in a throwaway driver script.
 
 - [ ] **Step 2: Write `test_designs_unpinned_rules_are_pinned`** (docstring: issue #403, the deletion measure and its date): one exact-substring assertion per rule on lookups and recall ("Record a lookup only after seeing its source", "Mark recall unverified and keep it outside the offered choices"), settled choices ("Keep the old choice until they supply or approve its replacement", "Replace any question, recommendation or alternative that changes a settled choice with a request for missing input alone"), frozen entries ("A frozen entry is never edited; a change is an amendment", "treat every entry as settled and ask only what the user wants to change"), agent-run provisional entries ("Only a supported recommendation compatible with all settled decisions earns a `provisional` entry", "Keep the confirmed part verbatim", "Process each unanswered frontier item once, including a partial answer's gap", "marking nothing provisional: every design-tree item stands on 1.1") and the delegated prompt ("delegate one question per call", "the question's item ID, relevant excerpts"), plus every other sentence Step 1 lists that states a rule.
 

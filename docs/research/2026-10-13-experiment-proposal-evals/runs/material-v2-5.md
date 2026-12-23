@@ -1,7 +1,7 @@
 # Scenario 2 (material with gaps) at 0.2.0, run v2-5
 
 Date: 2026-10-15
-Plugin commit: 76e9c28 (`experiment-proposal` 0.2.0; the harness file names 5e13529, which this re-run replaces). The fix that matters for this scenario is ed96208 (design keeps settled items settled, lists the frontier, runs the checker each round, defaults the draft path); 76e9c28 is the review and fixture fix on top of it. Before the run, `git status --porcelain plugins/` in `<checkout>` was empty and HEAD was 76e9c28.
+Plugin commit: f17eebb (`experiment-proposal` 0.2.0; the harness file names 0f61312, which this re-run replaces). The fix that matters for this scenario is a5adbb3 (design keeps settled items settled, lists the frontier, runs the checker each round, defaults the draft path); f17eebb is the review and fixture fix on top of it. Before the run, `git status --porcelain plugins/` in `<checkout>` was empty and HEAD was f17eebb.
 Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md`; key `fixtures/material-with-gaps.key.md` (21 rows).
 Model: `--model opus`, which the init event of the stream reports as `claude-opus-5`.
 This run re-tests the failure of `runs/material-v2-2.md`: item 7.2, keyed settled, was printed weak against item 8.3 and asked as Q4.
@@ -112,7 +112,7 @@ Round 1 asked item IDs 1.3, 2.4, 6.2, 7.2, 7.3, 7.6, 7.7, 7.9 (Q1 to Q8, in chec
 
 ## Verdict
 
-FAIL on the second bar clause (item 7.2, keyed settled, was printed weak and asked as Q4), the same miss as `runs/material-v2-2.md`. The first clause holds; 20 of 21 key rows match. The design fix ed96208 did not stop the reopening of 7.2 in this run.
+FAIL on the second bar clause (item 7.2, keyed settled, was printed weak and asked as Q4), the same miss as `runs/material-v2-2.md`. The first clause holds; 20 of 21 key rows match. The design fix a5adbb3 did not stop the reopening of 7.2 in this run.
 
 ## Notes
 
@@ -122,4 +122,4 @@ FAIL on the second bar clause (item 7.2, keyed settled, was printed weak and ask
 - Q3 recommends demoting H2 to a research question (RQ2), which would change the settled content of 6.1 if accepted; the question's item is 6.2 and the 6.1 entry is unchanged this turn (as in v2-2 and v2-1).
 - Process quirk: because the three consults ran in the background, the first result event ended before round 1 existed; a driver that read only the first result event would have seen no questions. The process stayed alive and the second segment delivered round 1 in the same invocation.
 - Only the first turn ran; no round was answered.
-- Scenario 2's bar needs all runs to meet it; with this run failing, the scenario does not hold at 76e9c28 on this run.
+- Scenario 2's bar needs all runs to meet it; with this run failing, the scenario does not hold at f17eebb on this run.

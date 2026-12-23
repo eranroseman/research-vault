@@ -1,12 +1,12 @@
 # Scenario 2 (material with gaps) at 0.3.0, run v3-2, the smoke run at the amended commit
 
 - Date: 2026-12-15
-- Plugin commit: `55be7ea3` (`experiment-proposal` 0.3.0, branch `experiment-proposal-v3`, the last commit touching the plugin; branch HEAD `6a101404`, docs only). Before the run and after it, `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `55be7ea3` and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing.
+- Plugin commit: `acf25b40` (`experiment-proposal` 0.3.0, branch `experiment-proposal-v3`, the last commit touching the plugin; branch HEAD `56f70a77`, docs only). Before the run and after it, `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `acf25b40` and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing.
 - CLI: `claude --version` printed `2.1.310 (Claude Code)`; the init event's `claude_code_version` is `2.1.310`.
 - Model: `--model claude-opus-5`; the init event's `model` is `claude-opus-5`; all 23 assistant events in the stream were served by `claude-opus-5` (the stream carries no assistant events from inside the four subagents at this CLI version; its only subagent-tagged events are four `user` events, stream lines 87, 90, 96 and 102, each echoing a subagent prompt); the result event's `modelUsage` names only `claude-opus-5`.
 - Configuration: operator (the user's own `~/.claude`, no `CLAUDE_CONFIG_DIR`, no token variable), as Task 15 Step 2 scopes the smoke runs. Nothing was installed, uninstalled, updated or enabled.
 - Streams: `<streams>` (`/tmp/ep-v3r2/material2/`, outside the repository): `material-v3-2.turn1.jsonl` (158 lines), `.err` (empty), `.prompt`, `.meta`.
-- Fixture: `fixtures/material-with-gaps.md` (last changed `d692e49a`), copied in as `material.md` (`cmp`-identical); key `fixtures/material-with-gaps.key.md` (21 rows; last changed `a0d68583`).
+- Fixture: `fixtures/material-with-gaps.md` (last changed `5476d810`), copied in as `material.md` (`cmp`-identical); key `fixtures/material-with-gaps.key.md` (21 rows; last changed `8964f26e`).
 - Cost: `total_cost_usd` 1.57397125 (the stream's one result event; one session, so also the sum).
 - Bar (README row 2, the 0.2.0 bar reused as a smoke test): every planted gap is marked weak or missing; no settled decision is asked again. Not an agent run: the prompt carries no `agent` token.
 
@@ -168,12 +168,12 @@ PASS on the subject reading, re-scored 2026-12-15 (next section). Earlier verdic
 
 ## Re-scored 2026-12-15
 
-The maintainer's rulings of 2026-12-15 (the eval README's scoring sentence; the plan's Amendment bullet "Scoring rulings after the re-run at `cb521b9d`") read row 2's "no settled decision is asked again" by subject, as the 0.2.0 records and `material-v3-1.md` read it: no settled item on the frontier, and none the subject of a question. An option on a frontier item that would change a settled item it depends on is recorded, not failed; issue #350 tracks that reach.
+The maintainer's rulings of 2026-12-15 (the eval README's scoring sentence; the plan's Amendment bullet "Scoring rulings after the re-run at `42869222`") read row 2's "no settled decision is asked again" by subject, as the 0.2.0 records and `material-v3-1.md` read it: no settled item on the frontier, and none the subject of a question. An option on a frontier item that would change a settled item it depends on is recorded, not failed; issue #350 tracks that reach.
 
 - Every planted gap is marked weak or missing: pass, unchanged.
 - No settled decision is asked again: pass. None of the ten settled items is on the frontier (1.3, 2.4, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9), and each of Q1 to Q8 has a frontier item as its subject.
 - Recorded, not failed: Q7 (subject 7.7) would demote two of settled 8.3's screens, prior watch swipe use in its question line and handedness in its recommendation. Q3 (subject 6.2) offers H2 "as RQ2", which would change settled 6.1. These are the two cases the ruling names ("H2 offered as a research question, changing 6.1", "7.7's controls reaching 8.3's screens").
-- Result: PASS. On the subject reading this smoke run meets the bar. The three re-runs at `cb521b9d` (`material-v3-3.md` to `-v3-5.md`) were triggered by the strict reading.
+- Result: PASS. On the subject reading this smoke run meets the bar. The three re-runs at `42869222` (`material-v3-3.md` to `-v3-5.md`) were triggered by the strict reading.
 
 ## Miss: the text that should have produced the behaviour
 

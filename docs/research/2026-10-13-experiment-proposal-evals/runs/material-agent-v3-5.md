@@ -1,7 +1,7 @@
 # Scenario 2 (material with gaps) as an agent run at 0.3.0, run v3-5
 
 - Date: 2026-12-15
-- Plugin commit: `55be7ea3` (`experiment-proposal` 0.3.0), the last commit touching the plugin; the branch HEAD was `6a101404` (docs only). `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `55be7ea3` before the run and again after it, and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing both times.
+- Plugin commit: `acf25b40` (`experiment-proposal` 0.3.0), the last commit touching the plugin; the branch HEAD was `56f70a77` (docs only). `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `acf25b40` before the run and again after it, and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing both times.
 - Re-run: Task 15 Step 3.1 again at the amended commit (the plan's "Amendment, 2026-12-15", last bullet: every skill changed, so the two agent-run bars re-run). The design skill's changes since `39cb410` (run v3-4): the description "Invoke by name only; never load it to inspect it.", step 4's fresh-context subagent, step 3's done condition (every fact a recommendation needs looked up), the checker's `looked-up-line` rule, and the idea-stage hand-off through `check_proposal.py handoff idea` in place of reading `installed_plugins.json`.
 - Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md` (`cmp`-identical; `sha256sum` `1f7e6f1b...dacf`, as in v3-4); key `fixtures/material-with-gaps.key.md`, its Agent run (0.3.0) section.
 - CLI: `claude --version` (through `ep-claude`, under the isolated configuration) printed `2.1.310 (Claude Code)`; the init event's `claude_code_version` is `2.1.310`.

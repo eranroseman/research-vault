@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-21, America/Chicago, ten turns of one session from 18:52:54 to 19:16:16 CST. Pinned plugin commit `86d0e68ac64ad266d86e0f5fab0398b644de8015`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
+- Date 2026-12-21, America/Chicago, ten turns of one session from 18:52:54 to 19:16:16 CST. Pinned plugin commit `ac64c25ccef04d797f85f7b48bf9c46d83cd474e`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`.
 - A fresh scratch project with an empty commit (`53ea419 Initialize public scenario fixture`). The only proposal input was the idea of `fixtures/from-scratch-answers.md` and the sheet's answers to the questions asked. The sheet stayed outside the project.
 - What changed since `from-scratch-v4-1.md`: the sheet's 6.2 row states H2's margin (2 percentage points), and `design` lets an answer that leaves only sources for `lit-search` settle its item.

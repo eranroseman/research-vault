@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-21, America/Chicago, one turn from 19:28:29 to 19:38:07 CST. Pinned plugin commit `86d0e68ac64ad266d86e0f5fab0398b644de8015`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
+- Date 2026-12-21, America/Chicago, one turn from 19:28:29 to 19:38:07 CST. Pinned plugin commit `ac64c25ccef04d797f85f7b48bf9c46d83cd474e`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, fixtures, configuration and token handling as `review-v4-2.md`. No earlier `review.md` in the project.
 - Command: that of `review-v4-2.md` with the user turn `/experiment-proposal:review agent`, `timeout 1200`, `--max-turns 40`, `--max-budget-usd 4.00`. CLI exit 0 after 578 s; the result event reports 45 turns and $3.114215.
 

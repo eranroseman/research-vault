@@ -17,12 +17,12 @@ Test paper: Abbonato (2026), "CheckIfExist: Detecting Citation Hallucinations in
 | 2026-09-23-single-judge-A.md | v15, one stage 3 subagent (the skill as written) | 7240 + 2965 appendix | 48 points returned, 0 dropped by the new return-time evidence screen; stage 4 collapsed 4 duplicate groups; verifier checked 340 items and flagged 3, all corrected. |
 | 2026-09-23-nine-judges-B.md | v15, nine stage 3 subagents, one per dimension (deliberate deviation) | 15127 + 2646 appendix | 93 points returned across nine judges, 0 dropped, 71 of 93 duplicated across dimensions in 23 groups; stage 4 collapsed 48; 45 points remained, against A's 44 from one judge. Verifier checked 319 items and flagged 3, all corrected. Unique to fan-out: throughput arithmetic, a figure and heading audit, and three mechanical findings A missed (OpenAlex derives from CrossRef so the three-way author intersection is not independent; Algorithm 1 line 14 assumes a CrossRef origin lines 3-5 do not guarantee; the two-confirmed-author gate excludes single-authored works). Verdict: keep one judge. |
 
-| 2026-09-23-sharpened-bounds-C.md | c7e2cdf, one judge, Assumptions and Scalability bounds sharpened | 11310 + 3415 appendix | 58 points returned, 1 dropped for inadmissible evidence, 57 carried; stage 4 collapsed 4 duplicate groups and corrected six derived numbers, one of which rested on a figure the paper never gives; verifier checked 310 items and flagged 3, all corrected. Reached all three findings that had previously needed a dedicated Assumptions judge. |
+| 2026-09-23-sharpened-bounds-C.md | a3f5872, one judge, Assumptions and Scalability bounds sharpened | 11310 + 3415 appendix | 58 points returned, 1 dropped for inadmissible evidence, 57 carried; stage 4 collapsed 4 duplicate groups and corrected six derived numbers, one of which rested on a figure the paper never gives; verifier checked 310 items and flagged 3, all corrected. Reached all three findings that had previously needed a dedicated Assumptions judge. |
 
-| 2026-09-23-bounds-tested-D.md | bf87e47, one judge, verdict bound and stage 4 relevance test both live | 8853 + 3166 appendix | 57 points returned, 1 dropped for citing an unnumbered extraction field, 1 downgraded at assembly for resting on outside knowledge; stage 4 removed 3 of 55 (two duplicates, one hedge) and the relevance rule removed none; verifier checked 278 items and flagged 7, all corrected. Verdict sentences 20-31 words, median 29, against run A's median 57. |
+| 2026-09-23-bounds-tested-D.md | 16895fb, one judge, verdict bound and stage 4 relevance test both live | 8853 + 3166 appendix | 57 points returned, 1 dropped for citing an unnumbered extraction field, 1 downgraded at assembly for resting on outside knowledge; stage 4 removed 3 of 55 (two duplicates, one hedge) and the relevance rule removed none; verifier checked 278 items and flagged 7, all corrected. Verdict sentences 20-31 words, median 29, against run A's median 57. |
 
-| 2026-09-23-web-live-E.md | aeac6df, one judge, web access live for the first time | 8680 + 2818 appendix | Probe fired and returned a live Crossref record. 48 points returned, all 48 carrying the new Kind field, 5 carrying a recall label, 0 carrying nothing admissible. Stage 4 dropped 0 as inadmissible, moved 3 whole and struck 2 clauses as recall, discarded 1 non-subsection. Stage 5 collapsed 1 duplicate group and recomputed 6 derived numbers, correcting 1. Verifier checked 350 items and flagged 8, all corrected. |
-| 2026-09-23-w-list-F.md | ece3713, one judge, web access live, the external-check list added | 8806 + 5886 appendix | Probe fired on a cited DOI and returned the record. 15 W entries, 11 of them carrying claim, source and what the source said. 70 points returned, all 70 carrying Kind, 3 labelled recall, 0 carrying nothing admissible. Stage 4 dropped 0, moved all 3 recall points whole, discarded 2 non-subsection items. Stage 5 collapsed 5 duplicate groups and recomputed 6 derived numbers, correcting 2. 62 points delivered, 22 of them citing a W entry, across all nine dimensions. Verifier checked 254 items and flagged 12, all corrected — one of them systematic, spanning a third of the report's Locations. |
+| 2026-09-23-web-live-E.md | 1e8e4c0, one judge, web access live for the first time | 8680 + 2818 appendix | Probe fired and returned a live Crossref record. 48 points returned, all 48 carrying the new Kind field, 5 carrying a recall label, 0 carrying nothing admissible. Stage 4 dropped 0 as inadmissible, moved 3 whole and struck 2 clauses as recall, discarded 1 non-subsection. Stage 5 collapsed 1 duplicate group and recomputed 6 derived numbers, correcting 1. Verifier checked 350 items and flagged 8, all corrected. |
+| 2026-09-23-w-list-F.md | 4825f4d, one judge, web access live, the external-check list added | 8806 + 5886 appendix | Probe fired on a cited DOI and returned the record. 15 W entries, 11 of them carrying claim, source and what the source said. 70 points returned, all 70 carrying Kind, 3 labelled recall, 0 carrying nothing admissible. Stage 4 dropped 0, moved all 3 recall points whole, discarded 2 non-subsection items. Stage 5 collapsed 5 duplicate groups and recomputed 6 derived numbers, correcting 2. 62 points delivered, 22 of them citing a W entry, across all nine dimensions. Verifier checked 254 items and flagged 12, all corrected — one of them systematic, spanning a third of the report's Locations. |
 
 Same prompt for every run: read the paper, write the report, no web access, no fresh-context subagent.
 
@@ -170,7 +170,7 @@ Seven smaller findings, each the runner's own judgement call recorded rather tha
 
 ## Run F: the external-check list, and the convention that broke under it (2026-09-23)
 
-Same paper again, at `ece3713`, with the W-list fix run E asked for. The run was dispatched knowing nothing of what it was expected to find and barred from reading this directory, and five independent readers then audited its artifacts rather than its own account of them.
+Same paper again, at `4825f4d`, with the W-list fix run E asked for. The run was dispatched knowing nothing of what it was expected to find and barred from reading this directory, and five independent readers then audited its artifacts rather than its own account of them.
 
 **The fix works, and the audit measured it rather than trusting the report.** Fifteen W entries, and 22 of the 62 delivered points cite one — spread across all nine dimensions, not pooled in Novelty. Both of run E's stranded facts became findings: the uncited prior art (Crossref's Simple Text Query, announced 2006, plus `betterbib` and `rebiber`) is the first Novelty point, and the wrong year (2008 assigned to a 2002 *JAMA* article, inside a paper about citation accuracy) is a Credibility point. Neither sits in "What this report did not check". The defeat mode did not fire: of the three points labelled recall, none rested on a W entry, and no W-resting point was moved out of the Discussion. Eighteen more points than run E for 126 more body words.
 
@@ -208,7 +208,7 @@ Planned acceptance runs, one per paper, recorded here as they happen:
 - **A human read** of one report: is it the guide's result, in prose a person
   would want to read? Not yet done.
 
-### Results (2026-10-04, skill at 89f3a8c, one Opus runner per paper)
+### Results (2026-10-04, skill at a67a39f, one Opus runner per paper)
 
 Run artifacts are local and git-ignored (`sources/bloom-skill-comparison-run3/`,
 `sources/checkifexist-run/`; setup, isolation and the pre-registered
@@ -258,7 +258,7 @@ token bar is therefore failed by about 2.6× on Bloom, not merely
 unmeasured; disposition of the quality-pass/cost-over outcome is the
 user's call, recorded here when made.
 
-### Cost-tuning A/B (CheckIfExist, 2026-10-24, skill at 062a4d6)
+### Cost-tuning A/B (CheckIfExist, 2026-10-24, skill at 3c70bc9)
 
 One run, same prompt and pre-registered key as 2026-10-04, after the
 cost tuning: editor without its stylistic pass, verifier as three parallel checks, judge

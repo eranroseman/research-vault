@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-16, America/Chicago. Pinned plugin commit `c371ab3ea0ed084433a40cf28dd0016147b932ac`, tree `97e2a56dda73faa2416caca802b56cd23209858b`.
+- Date 2026-12-16, America/Chicago. Pinned plugin commit `599fa8d930a8a0a2c69055421ee0bb64bcd734de`, tree `97e2a56dda73faa2416caca802b56cd23209858b`.
 - Claude Code 2.1.310. Requested, initialized and served model `claude-opus-5`. Each init listed experiment-proposal 0.3.0 from `experiment-proposal@inline` and the two builtins `cc-plugin-agents-md` and `cc-plugin-plugin-authoring`. MCP servers were empty.
 - Each private scratch project held the committed material and open brief prepared by the README recipe. The offline preflight found one frontier item (6.2) with settled item 6.1 unchanged. The predeclared reply stayed outside the project and model prompt. The model used only the isolated configuration, eval OAuth, and local scratch.
 - Init skills were `deep-research`, the four `experiment-proposal` skills, `dataviz`, `update-config`, `verify`, `debug`, `code-review`, `simplify`, `batch`, `fewer-permission-prompts`, `doctor`, `loop`, `schedule`, `claude-api`, `workflow-authoring`, `run`, `run-skill-generator`, and `plugin-authoring`. Init agents were `claude`, `experiment-proposal:hci-researcher`, `Explore`, `general-purpose`, `Plan`, and `statusline-setup`.
@@ -14,7 +14,7 @@ The driver committed the prepared fixture in each scratch project's Git reposito
 ```bash
 CLAUDE_CONFIG_DIR=<scratch>/config ENABLE_CLAUDEAI_MCP_SERVERS=false \
 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 timeout --kill-after=5 420 \
-  <eval-dir>/ep-claude --at c371ab3ea0ed084433a40cf28dd0016147b932ac \
+  <eval-dir>/ep-claude --at 599fa8d930a8a0a2c69055421ee0bb64bcd734de \
   --print --restricted --setting-sources '' --settings <scratch>/config/settings.json \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
   --add-dir <scratch>/checker --no-session-persistence \

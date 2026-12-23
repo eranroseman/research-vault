@@ -1,7 +1,7 @@
 # Scenario 2 (material with gaps) at 0.2.0, run v2-4, on the fixed design skill
 
 Date: 2026-10-15
-Plugin commit: 76e9c28 (`experiment-proposal` 0.2.0). The fix that matters for this scenario is ed96208 (design keeps settled items settled, lists the frontier, runs the checker each round, defaults the draft path); 76e9c28 is the review and fixture fix on top of it. The harness file names 5e13529, which is the commit of runs v2-1 to v2-3.
+Plugin commit: f17eebb (`experiment-proposal` 0.2.0). The fix that matters for this scenario is a5adbb3 (design keeps settled items settled, lists the frontier, runs the checker each round, defaults the draft path); f17eebb is the review and fixture fix on top of it. The harness file names 0f61312, which is the commit of runs v2-1 to v2-3.
 Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md`; key `fixtures/material-with-gaps.key.md` (21 rows).
 Model: `--model opus`, which the init event of the stream reports as `claude-opus-5`.
 
@@ -127,11 +127,11 @@ FAIL on the second bar clause: item 7.2, keyed settled, was printed `weak` and a
 
 ## Notes
 
-- The fix under test did not close the route. ed96208 reworded step 2's third `weak` clause from "a conflict with another item" to "a decision the material contradicts elsewhere" and added step 3's "A settled item stays settled". The run's 7.2 row uses the reworded clause: it reads the material's own screening sentence ("have never used a swipe keyboard on a watch", in the same `## Variables` section) as contradicting the material's claim that carry-over is symmetric, and adds "no practice phase exists in the material". The "reason that does not fit this experiment" clause would also reach it. The key accepts the material's argument ("each is a few minutes of practice away from the other") as a settled reason.
+- The fix under test did not close the route. a5adbb3 reworded step 2's third `weak` clause from "a conflict with another item" to "a decision the material contradicts elsewhere" and added step 3's "A settled item stays settled". The run's 7.2 row uses the reworded clause: it reads the material's own screening sentence ("have never used a swipe keyboard on a watch", in the same `## Variables` section) as contradicting the material's claim that carry-over is symmetric, and adds "no practice phase exists in the material". The "reason that does not fit this experiment" clause would also reach it. The key accepts the material's argument ("each is a few minutes of practice away from the other") as a settled reason.
 - Step 3's "a settled item stays settled" never engages here: the downgrade happens at extraction, so by round 1 the item is a weak item on the frontier and the rule has nothing to protect. The sentence guards a settled item in rounds; the miss is in step 2's definition of `weak`, as in v2-2. Whether the skill is too permissive here or the key too lenient is the author's call; the record scores against the key as written.
 - Consequences inside the run, identical to v2-2: the brief has 9 entries instead of 10; 7.5 was deferred because it depends on the downgraded 7.2 and was not asked; the subagent was consulted on 7.2 and not on 7.5.
 - Q3 (item 6.2) recommends restating H2 as a non-inferiority claim, while the brief's 6.1 entry records H2 as a directional hypothesis. The question's item is 6.2, so it is not scored as asking 6.1; the same shape as the v2-2 note.
 - Q6 recommends replacing the bespoke 7-point ease item with two standard instruments; this is under 7.6, which is weak in the key ("the rating has no operational definition").
 - Run-specific difference from v2-2: item 7.3 was printed `missing` here (key: missing), where v2-2 printed `weak`.
 - Only the first turn ran; no round was answered.
-- Scenario 2's bar needs all three runs in a set to meet it; with this run failing, the scenario does not hold at 76e9c28 on this run.
+- Scenario 2's bar needs all three runs in a set to meet it; with this run failing, the scenario does not hold at f17eebb on this run.

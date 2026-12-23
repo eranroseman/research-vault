@@ -1,7 +1,7 @@
 # Scenario 2 (material with gaps) at 0.2.0, run v2-1
 
 Date: 2026-10-15
-Plugin commit: 5e13529 (`experiment-proposal` 0.2.0)
+Plugin commit: 0f61312 (`experiment-proposal` 0.2.0)
 Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md`; key `fixtures/material-with-gaps.key.md` (21 rows).
 Model: `--model opus`, which the init event of the stream reports as `claude-opus-5`.
 

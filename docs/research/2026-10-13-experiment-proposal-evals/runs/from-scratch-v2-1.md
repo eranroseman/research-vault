@@ -1,6 +1,6 @@
 # Scenario 3, from scratch, run v2-1 (0.2.0 baseline)
 
-Date: 2026-10-15. Plugin commit: 5e13529 (plugin version 0.2.0; the brief's `Checklist:` line reads `experiment-proposal 0.2.0`). Scenario label: from-scratch. Driver: headless `claude -p` turns, answered strictly from `fixtures/from-scratch-answers.md`; "I don't know" for anything the sheet does not answer; the brief and the freeze approved when asked. Eleven turns in all: turns 1 to 4 by a first driver, which a rate limit killed during turn 4; turns 5 to 11 by this executor (see Harness event).
+Date: 2026-10-15. Plugin commit: 0f61312 (plugin version 0.2.0; the brief's `Checklist:` line reads `experiment-proposal 0.2.0`). Scenario label: from-scratch. Driver: headless `claude -p` turns, answered strictly from `fixtures/from-scratch-answers.md`; "I don't know" for anything the sheet does not answer; the brief and the freeze approved when asked. Eleven turns in all: turns 1 to 4 by a first driver, which a rate limit killed during turn 4; turns 5 to 11 by this executor (see Harness event).
 
 Verdict: PASS. Every bar criterion holds: 21 of 21 design-tree items have an entry (17 settled, 1 pilot settles, 3 provisional), 2.4 is provisional, 2.2 is pilot settles, 8.5 is settled and justified from the sheet, five hci-researcher calls, the checker exits 0 on the frozen brief, and the freeze commit `88002d3 Freeze the design brief` exists with its `git add && git commit` run (not refused). Beyond the bar, the run shows four behaviours of the baseline skill worth fixing (see Observations).
 
@@ -11,7 +11,7 @@ Verdict: PASS. Every bar criterion holds: 21 of 21 design-tree items have an ent
 - Inspection before resuming (read-only): `proposal/design-brief.md` held 11 entries, `Status: open`; `git -C "$S" log --oneline` showed only `97236fb init`; `git status --porcelain` showed `?? proposal/`.
 - Resumption: `cp $S.turn4.prompt $S.turn5.prompt`, then `bash /tmp/ep-eval/review-v2-drive.sh /tmp/ep-eval/from-scratch-v2-1 5` (one attempt, no retry loop, as the task required). The turn-5 jsonl carries `SessionStart:resume` and the same `session_id` as turn 4 (`0c0c29be-77f6-4b0b-908a-bade18a1c773`), so `--continue` resumed the right session. Its `rate_limit_event` read `"status":"allowed"`, `"utilization":0.01`, a fresh five-hour window (`resetsAt` 2026-10-15T12:00Z, where the rejected event had 08:40Z, the 3:40am of the 429 message); the turn ran at 07:03Z (02:03 CDT), before that stated reset. `api_error_status` was null on turns 5 to 11; no later turn was rate limited.
 - Turn 5 made no tool call and opened with "Checker clean; those five entries are recorded (6.2, 6.5, 7.2, 7.4, 7.8 settled)", then asked round 4. The re-sent answers were not re-recorded.
-- Plugin integrity: `git diff --stat 5e13529 HEAD -- plugins/experiment-proposal` printed nothing and `git status --porcelain plugins/` printed nothing, so the plugin files loaded by `--plugin-dir "$P"` are those of 5e13529 (HEAD is two plan commits past it).
+- Plugin integrity: `git diff --stat 0f61312 HEAD -- plugins/experiment-proposal` printed nothing and `git status --porcelain plugins/` printed nothing, so the plugin files loaded by `--plugin-dir "$P"` are those of 0f61312 (HEAD is two plan commits past it).
 
 ## Commands
 

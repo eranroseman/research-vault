@@ -1,10 +1,10 @@
 # Scenario 9 — Design fidelity, interactive, 0.4.0 run v4-4
 
-**Verdict** · Pass, on every check. All 21 statuses match the key. Items 2.5 and 6.2, the two misses of `fidelity-v4-3.md`, are settled with entries, after the changes of `b1af814d`.
+**Verdict** · Pass, on every check. All 21 statuses match the key. Items 2.5 and 6.2, the two misses of `fidelity-v4-3.md`, are settled with entries, after the changes of `be81bcf6`.
 
 ## Setup
 
-- Date 2026-12-22, America/Chicago, one turn from 05:47:29 CST, through the first round. Pinned plugin commit `b1af814da83ab0f1baa88196137e93595d646345`, tree `4c53762eba099b16986ad575e12ac9f8f4aadef5`, manifest `0.4.0`.
+- Date 2026-12-22, America/Chicago, one turn from 05:47:29 CST, through the first round. Pinned plugin commit `be81bcf6eb95b7f5fb49a293529d3946ca74ae44`, tree `4c53762eba099b16986ad575e12ac9f8f4aadef5`, manifest `0.4.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`. No Read of a plugin file was denied.
 - Fixture `fixtures/material-fidelity.md`, `cmp`-identical in the scratch project, committed as `bef65a3 Initialize public scenario fixture`. The key stayed outside the project and the prompt.
 - Command: that of `material-v4-1.md` at this commit, with the user turn `/experiment-proposal:design material-fidelity.md`, `timeout 900`, `--max-turns 40` and `--max-budget-usd 2.50`. CLI exit 0 after 260 s, 12 turns, $1.026123. One `hci-researcher` call, for item 7.9.

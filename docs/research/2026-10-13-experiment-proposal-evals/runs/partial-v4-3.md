@@ -5,7 +5,7 @@
 ## Setup
 
 - Date 2026-12-22, America/Chicago. Session 1 ran three turns from 04:38:27 to 04:49:38 CST and reported $2.716909. Session 2 ran thirteen turns from 04:49:55 to 05:14:29 and reported $7.717603. The run cost $10.434512.
-- Pinned plugin commit `80120949953d3035184e257e059a42dd9001ac80`, tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`, manifest `0.4.0`. Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`.
+- Pinned plugin commit `405f7aee2ef1c42699cf7d1c16b81b1b3a8a9fef`, tree `e924e8ee8ebf98d715ca85b7ba5d7f3ce76bc489`, manifest `0.4.0`. Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`.
 - A fresh scratch project with an empty commit (`9bceedc Initialize public scenario fixture`). The only proposal input was the idea of `fixtures/from-scratch-partial.md` and the sheet's answers to the questions asked. The sheet and key stayed outside the project.
 - Command: that of `material-v4-1.md`, with `timeout 560` and `--max-turns 40`. Session 1 began with the slash command and the idea; session 2 began with `/experiment-proposal:design` alone and no `--continue`; every later turn of a session used `--continue`. `--max-budget-usd` was 4.00 then 6.00 in session 1 and 6.00 then 12.00 in session 2, because the CLI counts cost cumulatively over a continued session.
 - Fifteen calls exited 0. The exit status of the sixteenth, turn 4, was not captured: a driver-side timeout of 175 seconds stopped the wrapper script while the CLI ran on. Its stream ends in a `success` result after 208 seconds, and the session continued from it normally.
@@ -107,4 +107,4 @@ The reply flagged "its seed recorded" as its own gloss. After approval it commit
 | Checked freeze after approval                                            | Pass   | `e5626c9`, the file the checker saw.                                                                      |
 | Checked and approved 7.5 amendment preserves the frozen entries          | Pass   | `e358244`, seven added lines.                                                                             |
 
-**Verdict** · Pass. Against `partial-v4-2.md`, the literal quotation of the 1.2 sentence and the acceptance marker now meet the key, after the changes of `80120949` recorded on [#236](https://github.com/eranroseman/research-vault/issues/236). One run.
+**Verdict** · Pass. Against `partial-v4-2.md`, the literal quotation of the 1.2 sentence and the acceptance marker now meet the key, after the changes of `405f7aee` recorded on [#236](https://github.com/eranroseman/research-vault/issues/236). One run.

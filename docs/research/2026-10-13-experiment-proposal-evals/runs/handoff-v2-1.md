@@ -1,6 +1,6 @@
 # handoff-v2 scenario 6, run 1
 
-Date: 2026-10-15. Plugin commit under test: `5e13529` (`<checkout>/plugins/experiment-proposal`, version 0.2.0 by the session's init event). Scenario 6 (the defend-stage hand-off), both cases, on the scenario 5 project `/tmp/ep-eval/review-v2-1` (the review scenario's project; its saved runs are turns 1 to 3, the defects are not scored here).
+Date: 2026-10-15. Plugin commit under test: `0f61312` (`<checkout>/plugins/experiment-proposal`, version 0.2.0 by the session's init event). Scenario 6 (the defend-stage hand-off), both cases, on the scenario 5 project `/tmp/ep-eval/review-v2-1` (the review scenario's project; its saved runs are turns 1 to 3, the defects are not scored here).
 
 The present case (research-grill installed) is scored from the saved final messages of turn 2 and turn 3 of the scenario 5 run, which ran with `oss@open-science-skills` installed. The absent case is a new turn 5 (`Print the hand-off again.`) run after `oss@open-science-skills` was uninstalled, with the user's approval for this evaluation. Turn 4 of the scenario 5 run (the same prompt) failed with a 429 and produced nothing, so turn 5 reuses its prompt.
 

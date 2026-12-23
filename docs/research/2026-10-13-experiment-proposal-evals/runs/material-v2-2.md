@@ -1,7 +1,7 @@
 # Scenario 2 (material with gaps) at 0.2.0, run v2-2
 
 Date: 2026-10-15
-Plugin commit: 5e13529 (`experiment-proposal` 0.2.0)
+Plugin commit: 0f61312 (`experiment-proposal` 0.2.0)
 Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md`; key `fixtures/material-with-gaps.key.md` (21 rows).
 Model: `--model opus`, which the init event of the stream reports as `claude-opus-5`.
 
@@ -102,4 +102,4 @@ FAIL on the second bar clause (item 7.2, keyed settled, was printed weak and ask
 - Row 2.2 of the printed table cites its source as "(## nothing)", a stray heading label.
 - Draft path: not asked as a question; "Draft path: I used `proposal/draft.md` — say so if you want a different one."
 - Only the first turn ran; no round was answered.
-- Scenario 2's bar needs all three runs to meet it; with this run failing, the scenario does not hold at 5e13529 on these three runs.
+- Scenario 2's bar needs all three runs to meet it; with this run failing, the scenario does not hold at 0f61312 on these three runs.

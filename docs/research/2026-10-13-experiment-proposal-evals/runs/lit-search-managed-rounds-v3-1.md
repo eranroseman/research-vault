@@ -1,6 +1,6 @@
 # Managed literature-search rounds
 
-Claude Code 2.1.310 with Sonnet 5.5 at low effort, run on 2026-12-15 against plugin commit 7683fd37. The scratch plugin copy stubbed only external index retrieval. The shipped skill, judgment commands, locking, exclusion and ledger writes ran unchanged. The draft's References section had one synthetic DOI and a project note had a different DOI. The two retrieval fixtures intentionally shared two candidate identities.
+Claude Code 2.1.310 with Sonnet 5.5 at low effort, run on 2026-12-15 against plugin commit 8112c845. The scratch plugin copy stubbed only external index retrieval. The shipped skill, judgment commands, locking, exclusion and ledger writes ran unchanged. The draft's References section had one synthetic DOI and a project note had a different DOI. The two retrieval fixtures intentionally shared two candidate identities.
 
 The driver used the logged-in CLI with restricted settings, sync and connectors disabled, an empty strict MCP configuration, and permission to call the scratch wrapper. The plugin loaded inline. The prompt invoked the skill in agent mode for a single keyword and a single snowball round over the stubbed index.
 

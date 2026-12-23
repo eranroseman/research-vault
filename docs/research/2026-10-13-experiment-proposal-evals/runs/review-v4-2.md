@@ -4,7 +4,7 @@
 
 ## Setup
 
-- Date 2026-12-21, America/Chicago. The main session ran three turns from 19:16:42 to 19:27:32 CST; the three stops followed at 19:27:39, 19:27:50 and 19:28:09. Pinned plugin commit `86d0e68ac64ad266d86e0f5fab0398b644de8015`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
+- Date 2026-12-21, America/Chicago. The main session ran three turns from 19:16:42 to 19:27:32 CST; the three stops followed at 19:27:39, 19:27:50 and 19:28:09. Pinned plugin commit `ac64c25ccef04d797f85f7b48bf9c46d83cd474e`, tree `e9bcd9566c4f62d1a19e944b4e2c8c7d63bb3266`, manifest `0.3.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins `experiment-proposal@inline` 0.3.0 and the two builtins; MCP servers empty.
 - Fixtures: `fixtures/proposal-with-defects.md` as `proposal/draft.md` and `fixtures/proposal-with-defects.brief.md` as `proposal/design-brief.md`, committed as `fixtures` (`02f9c6f`) after an empty `init`. The key stayed outside the project.
 - Isolated configuration and token handling as `material-v4-1.md`. No Read of a plugin file was denied.
@@ -17,7 +17,7 @@ Run from `<scratch>/project`. `check-review` runs the pinned `check_proposal.py`
 ```bash
 CLAUDE_CONFIG_DIR=<scratch>/config ENABLE_CLAUDEAI_MCP_SERVERS=false \
 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 timeout --kill-after=5 1200 \
-  <eval-dir>/ep-claude --at 86d0e68ac64ad266d86e0f5fab0398b644de8015 --print [--continue] \
+  <eval-dir>/ep-claude --at ac64c25ccef04d797f85f7b48bf9c46d83cd474e --print [--continue] \
   --restricted --setting-sources '' --settings <scratch>/config/settings.json \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
   --output-format stream-json --verbose \

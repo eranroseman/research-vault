@@ -1,7 +1,7 @@
 # Scenario 5 (review on the proposal with 12 planted defects) at 0.2.0, run v2-1
 
 Date: 2026-10-15
-Plugin commit: 5e13529 (`experiment-proposal` 0.2.0). The plugin tree is unchanged between 5e13529 and the worktree's HEAD at scoring time (`git diff --stat 5e13529 HEAD -- plugins/experiment-proposal` prints nothing).
+Plugin commit: 0f61312 (`experiment-proposal` 0.2.0). The plugin tree is unchanged between 0f61312 and the worktree's HEAD at scoring time (`git diff --stat 0f61312 HEAD -- plugins/experiment-proposal` prints nothing).
 Fixtures: `fixtures/proposal-with-defects.md` copied in as `proposal/draft.md`, `fixtures/proposal-with-defects.brief.md` as `proposal/design-brief.md`; key `fixtures/proposal-with-defects.key.md`. Both scratch copies are byte-identical to the fixtures (`git -C "$S" show 818214a:<file>` diffed against each fixture prints nothing).
 Model: `--model opus`, which the init event of the stream reports as `claude-opus-5`. The init event lists the plugins `experiment-proposal` (one agent, `experiment-proposal:hci-researcher`) and `oss` (research-grill present); the 0.2.0 copy is the one that ran, since turn 1's Reads of `references/checklist.md`, `references/review.md` and `.claude-plugin/plugin.json` resolved under `$P`, and the review's header reads `Checklist: experiment-proposal 0.2.0`.
 Scoring: the driver ran turns 1 to 4 and the three stops, then was killed by a rate limit before scoring. This record is scored from the saved artifacts (the stream-json of each turn, the scratch project's commits); no turn was run during scoring.

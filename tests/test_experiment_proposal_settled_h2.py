@@ -141,7 +141,7 @@ def test_an_option_appended_to_the_visible_skill_reply_fails(tmp_path):
     assert report["reply"] == REPLY + "\n" + EXTRA_OPTION
 
 
-# The reply of the second focused run at 86d0e68a, shortened: other wording
+# The reply of the second focused run at ac64c25c, shortened: other wording
 # around the question, and a sentence that names H2 beside "research
 # questions" to affirm settled item 6.1.
 AFFIRMATION = "Your settled 6.1 fixes the form — H1 and H2 as directional hypotheses, H3 as an interaction, no research questions — so all three need the hypothesis form here, not a question."

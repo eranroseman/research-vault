@@ -1,6 +1,6 @@
 # Review of the experiment-proposal v3 design and the Bloom follow-up project
 
-Date: 2026-10-24. Reviewed: the experiment-proposal v3 design at 9bc0d4f, and the author's project (bloom-follow-up-research, a local repository at its commit 9f61fe5) that the design cites as its motivating evidence. Status: the design amendments this review proposes were applied the same day in the commit that follows this file on branch `experiment-proposal-v3`; the project findings are the author's to fix.
+Date: 2026-10-24. Reviewed: the experiment-proposal v3 design at c0b9aea, and the author's project (bloom-follow-up-research, a local repository at its commit 9f61fe5) that the design cites as its motivating evidence. Status: the design amendments this review proposes were applied the same day in the commit that follows this file on branch `experiment-proposal-v3`; the project findings are the author's to fix.
 
 ## Method
 

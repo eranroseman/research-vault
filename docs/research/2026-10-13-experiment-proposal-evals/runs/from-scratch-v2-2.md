@@ -1,7 +1,7 @@
 # Scenario 3 (design from scratch) at 0.2.0, run v2-2
 
 Date: 2026-10-15
-Plugin commit: 5e13529 (`experiment-proposal` 0.2.0)
+Plugin commit: 0f61312 (`experiment-proposal` 0.2.0)
 Fixture: `fixtures/from-scratch-answers.md`; no material file. Scratch project `S=/tmp/ep-eval/from-scratch-v2-2` (a repository whose only commit is the empty `init`; `proposal/` did not exist, the session created it).
 Model: `--model opus`, which the init event of every turn reports as `claude-opus-5`.
 
@@ -241,7 +241,7 @@ Counting the 21 numbered questions: round 1 asked 1.2, 1.3, 6.1, 7.1, 7.6; round
 
 ## Verdict
 
-PASS: the five bar criteria hold at plugin commit 5e13529 on this run.
+PASS: the five bar criteria hold at plugin commit 0f61312 on this run.
 
 ## Observations beyond the bar (possible plugin defects, not scored)
 

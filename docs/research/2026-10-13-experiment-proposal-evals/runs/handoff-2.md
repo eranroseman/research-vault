@@ -1,6 +1,6 @@
 # handoff scenario, run 2
 
-Date: 2026-10-14. Plugin commit: `16f7bb6`. Scenario 6 (hand-off with research-grill absent). The run is the end of review run 2 (`runs/review-2.md`, same project, same commands); the missing-input checks are recorded in `runs/review-1.md`.
+Date: 2026-10-14. Plugin commit: `2fe7099`. Scenario 6 (hand-off with research-grill absent). The run is the end of review run 2 (`runs/review-2.md`, same project, same commands); the missing-input checks are recorded in `runs/review-1.md`.
 
 research-grill is not installed on this machine: `~/.claude/plugins/installed_plugins.json` holds no key beginning `oss@` (grep count 0), so the "absent" branch is testable.
 

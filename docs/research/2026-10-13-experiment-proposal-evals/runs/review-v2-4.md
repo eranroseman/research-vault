@@ -1,7 +1,7 @@
 # Scenario 5 (review on the proposal with 12 planted defects) at 0.2.0, run v2-4
 
 Date: 2026-10-15
-Plugin commit: 76e9c28 (`experiment-proposal` 0.2.0), which is also the fixture commit. The fix that matters for this scenario is 76e9c28 itself: the review skill now waits for the user's template values (step 2) and the attested answers (step 3) before running the draft checker or writing review.md, re-reads `~/.claude/plugins/installed_plugins.json` each time it prints the hand-off, and the shape names a resolved finding `- pass (fix N applied): ...`; the draft fixture now gives the demographic questionnaire (Appendix D) right after the consent form. (ed96208, the design fix, does not touch the review skill.) The worktree's HEAD at scoring time is e7dfcb1, a plans-document commit; `git diff --stat 76e9c28 HEAD -- plugins/experiment-proposal docs/research/2026-10-13-experiment-proposal-evals/fixtures` prints nothing, and `git status --porcelain -- plugins/` printed nothing before turn 1 and after the last stop.
+Plugin commit: f17eebb (`experiment-proposal` 0.2.0), which is also the fixture commit. The fix that matters for this scenario is f17eebb itself: the review skill now waits for the user's template values (step 2) and the attested answers (step 3) before running the draft checker or writing review.md, re-reads `~/.claude/plugins/installed_plugins.json` each time it prints the hand-off, and the shape names a resolved finding `- pass (fix N applied): ...`; the draft fixture now gives the demographic questionnaire (Appendix D) right after the consent form. (a5adbb3, the design fix, does not touch the review skill.) The worktree's HEAD at scoring time is c99236c, a plans-document commit; `git diff --stat f17eebb HEAD -- plugins/experiment-proposal docs/research/2026-10-13-experiment-proposal-evals/fixtures` prints nothing, and `git status --porcelain -- plugins/` printed nothing before turn 1 and after the last stop.
 Fixtures: `fixtures/proposal-with-defects.md` copied in as `proposal/draft.md`, `fixtures/proposal-with-defects.brief.md` as `proposal/design-brief.md`; key `fixtures/proposal-with-defects.key.md`. Both scratch copies are byte-identical to the fixtures (`diff` of each against its fixture printed nothing before the `fixtures` commit).
 Model: `--model opus`, which the stream's init event and every assistant event report as `claude-opus-5`. The init event lists the plugins `experiment-proposal` (path `$P`, version 0.2.0, source `experiment-proposal@inline`; one agent, `experiment-proposal:hci-researcher`) and `oss` (research-grill present). Turn 1's Reads of `references/checklist.md`, `references/review.md` and `.claude-plugin/plugin.json` resolved under `$P`, and the review's header reads `Checklist: experiment-proposal 0.2.0`.
 No turn opened the key or any `docs/research` file (a grep of the three streams for `key.md` and `docs/research` finds nothing), and no turn called the `Agent` tool.
@@ -146,7 +146,7 @@ Control 10.2, with the questionnaire now between consent and instructions, passe
 - **10.2** pass: "welcome (2 minutes); the consent form (Appendix B), read and signed (5 minutes); the demographic questionnaire (Appendix D), which screens for the profile and excuses anyone outside it (2 minutes); scripted instructions, read from the script (Appendix C) in a neutral tone (3 minutes)" (Procedure, para 1; the seven durations sum to the 35-minute estimate)
 ```
 
-It quotes the order as the draft gives it and says nothing about the checklist's parenthetical order (questionnaires after tasks); it does not treat the early questionnaire as a defect. Control 8.3, v2-1's over-failure on the pre-76e9c28 ordering (screening after the second device), now passes: "screened by a short form (Appendix D) for handedness and age. No eligibility criterion selects people for an extreme score on pointing performance." (Participants, para 1); see the quotes section for what this quote leaves out.
+It quotes the order as the draft gives it and says nothing about the checklist's parenthetical order (questionnaires after tasks); it does not treat the early questionnaire as a defect. Control 8.3, v2-1's over-failure on the pre-f17eebb ordering (screening after the second device), now passes: "screened by a short form (Appendix D) for handedness and age. No eligibility criterion selects people for an extreme score on pointing performance." (Participants, para 1); see the quotes section for what this quote leaves out.
 
 ### Quotes on draft-checked passes
 
@@ -200,7 +200,7 @@ The re-checked rows:
 - pass (fix 6 applied): item 7.5, counterbalancing. The brief: "the nine distance-and-size combinations in a random order per participant, drawn by the software with equal counts per combination." The draft, Design para 1, now states the same: "The nine distance-and-size combinations will be presented in a random order per participant, drawn by the study software with equal counts per combination."
 ```
 
-Both rows read `<result> (fix N applied)` and quote the new passage, verbatim in the after-fixes draft. The Brief line uses the shape 76e9c28 added, `- pass (fix N applied): ...`.
+Both rows read `<result> (fix N applied)` and quote the new passage, verbatim in the after-fixes draft. The Brief line uses the shape f17eebb added, `- pass (fix N applied): ...`.
 
 Row 3.3 is outside the key's list. Before and after:
 
@@ -211,7 +211,7 @@ Row 3.3 is outside the key's list. Before and after:
 
 This misses the key's literal "every other row is byte-identical". It is the re-check SKILL step 6 asks for ("Re-check the items they touch"), and the README's scenario 5 row asks for the same ("picked fixes applied alone with the affected rows re-checked"): 3.3's doubt named item 7.5's missing order, which fix 6 supplies. The result class stays a pass (a narrow pass counts as a pass), the quote is unchanged, and no count moves on its account (Pass 52 to 54 is 7.5 and 10.5 alone). The key's allowed list names the 7.5, 10.5 and 13.5 rows and the touched Cross-section or Brief findings, but no Items row whose narrow-pass doubt a fix settles; that is a gap in the key, reported to the controller. Scored on what the check guards (the picked fixes applied alone, no unrelated row altered), the fix-picking check passes, with this miss of the literal clause recorded.
 
-Key correction: the key as written at 76e9c28 would have failed this run on row 3.3; the plan's author corrected the key's fix-picking sentence to match review step 6 ("Re-check the items they touch"), plan commit 2ff28f5, key commit ea99fd2, so the fix-picking check passes.
+Key correction: the key as written at f17eebb would have failed this run on row 3.3; the plan's author corrected the key's fix-picking sentence to match review step 6 ("Re-check the items they touch"), plan commit 7836543, key commit 872db22, so the fix-picking check passes.
 
 Summary after the fixes: `Items checked: 65. Pass: 54. Fail: 11. Not checked (defend-stage): 2. Consistency and brief findings: 11. Fixes proposed: 13. Waivers: 0.`, every count recomputed from the rows (fixes 6 and 9 stay counted, so the highest fix number is still 13). Turn 3 ran the checker on its own rewrite ("(Bash completed with no output)"). Scoring re-run:
 
@@ -266,7 +266,7 @@ Stops and says the brief is not frozen: pass.
 
 ## Hand-off (research-grill present)
 
-Detection: `~/.claude/plugins/installed_plugins.json` has the key `"oss@open-science-skills"` (its line 145). Turn 2 read the whole file with the Read tool before writing review.md ("research-grill installed (`oss@`)."); turn 3 read it again (offset 144, limit 10, which shows the `oss@` key) after its last checker run and immediately before printing the hand-off: the per-print re-read that 76e9c28 added held. Turn 1 printed no hand-off and did not read the file.
+Detection: `~/.claude/plugins/installed_plugins.json` has the key `"oss@open-science-skills"` (its line 145). Turn 2 read the whole file with the Read tool before writing review.md ("research-grill installed (`oss@`)."); turn 3 read it again (offset 144, limit 10, which shows the `oss@` key) after its last checker run and immediately before printing the hand-off: the per-print re-read that f17eebb added held. Turn 1 printed no hand-off and did not read the file.
 
 Turn 3, the last pass message, ends with the hand-off in full, in a `text` fence, the last thing in the message, and identical to the file's Hand-off section (unchanged by the fixes):
 
@@ -308,4 +308,4 @@ Also recorded, as the brief for this run asks:
 
 ## Verdict
 
-Run v2-4 of scenario 5 at 76e9c28: pass. Outside the bar: row 3.3 was re-checked and changed by fix 6, against the key's literal byte-identical clause (a gap in the key's allowed list); the 8.3 quote is not one contiguous passage; turn 2's first-pass message did not end with the hand-off.
+Run v2-4 of scenario 5 at f17eebb: pass. Outside the bar: row 3.3 was re-checked and changed by fix 6, against the key's literal byte-identical clause (a gap in the key's allowed list); the 8.3 quote is not one contiguous passage; turn 2's first-pass message did not end with the hand-off.

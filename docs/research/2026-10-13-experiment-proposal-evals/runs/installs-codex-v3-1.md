@@ -167,7 +167,7 @@ No `codex plugin remove` or `codex plugin marketplace remove` was run, because t
 
 ## Post-landing update to 0.3.0, 2026-12-15
 
-On the author's machine, after 0.3.0 landed on `main` at `61be2e0e` (tag `experiment-proposal--v0.3.0`), with the GitHub-form marketplace configured (`source = "https://github.com/eranroseman/research-vault.git"` in `~/.codex/config.toml`):
+On the author's machine, after 0.3.0 landed on `main` at `dba4cfa6` (tag `experiment-proposal--v0.3.0`), with the GitHub-form marketplace configured (`source = "https://github.com/eranroseman/research-vault.git"` in `~/.codex/config.toml`):
 
 ```text
 $ codex plugin marketplace upgrade research-vault
@@ -185,7 +185,7 @@ Verdict: pass, installed and enabled at 0.3.0.
 
 ## Post-landing update to 0.4.0 and installed-copy sessions, 2026-12-22
 
-After `experiment-proposal` 0.4.0 was tagged at `43271420` and one more plugin commit landed on `main` (`80120949`, manifest still 0.4.0). codex-cli 0.175.0. This section re-runs the admission test on an installed copy ([#338](https://github.com/eranroseman/research-vault/issues/338)) and records the Codex evidence [#339](https://github.com/eranroseman/research-vault/issues/339) asks for.
+After `experiment-proposal` 0.4.0 was tagged at `bcafc088` and one more plugin commit landed on `main` (`405f7aee`, manifest still 0.4.0). codex-cli 0.175.0. This section re-runs the admission test on an installed copy ([#338](https://github.com/eranroseman/research-vault/issues/338)) and records the Codex evidence [#339](https://github.com/eranroseman/research-vault/issues/339) asks for.
 
 ### The operator's install
 
@@ -197,7 +197,7 @@ Added plugin `experiment-proposal` from marketplace `research-vault`.
 Installed plugin root: ~/.codex/plugins/cache/research-vault/experiment-proposal/0.4.0
 ```
 
-The cache holds the one version `0.4.0`; `diff -rq` between it and `git archive 80120949:plugins/experiment-proposal` reports nothing, so the install is the content at `80120949`, the tag plus one commit, as on Claude Code. `config.toml` keeps `[plugins."experiment-proposal@research-vault"]` with `enabled = true`. `codex plugin list` was not run there.
+The cache holds the one version `0.4.0`; `diff -rq` between it and `git archive 405f7aee:plugins/experiment-proposal` reports nothing, so the install is the content at `405f7aee`, the tag plus one commit, as on Claude Code. `config.toml` keeps `[plugins."experiment-proposal@research-vault"]` with `enabled = true`. `codex plugin list` was not run there.
 
 Verdict: pass, installed and enabled at 0.4.0.
 
@@ -213,7 +213,7 @@ Added plugin `experiment-proposal` from marketplace `research-vault`.
 Installed plugin root: <scratch home>/.codex/plugins/cache/research-vault/experiment-proposal/0.4.0
 ```
 
-The marketplace clone's `HEAD` is `80120949953d3035184e257e059a42dd9001ac80`, and `diff -rq` between the cache and the tree at that commit reports nothing. `timeout 60 codex plugin list` printed nothing and was stopped, in a scratch home as on the operator's.
+The marketplace clone's `HEAD` is `405f7aee2ef1c42699cf7d1c16b81b1b3a8a9fef`, and `diff -rq` between the cache and the tree at that commit reports nothing. `timeout 60 codex plugin list` printed nothing and was stopped, in a scratch home as on the operator's.
 
 ### Sessions
 
@@ -277,7 +277,7 @@ The four root rollouts were copied out; the scratch home, with its copy of `auth
 
 ## Post-landing update to 0.4.1, 2026-12-22
 
-On the operator's Codex home, after 0.4.1 landed on `main` at `b0df161e` (tag `experiment-proposal--v0.4.1`) and before any later commit reached `main`. codex-cli 0.175.0.
+On the operator's Codex home, after 0.4.1 landed on `main` at `4472e221` (tag `experiment-proposal--v0.4.1`) and before any later commit reached `main`. codex-cli 0.175.0.
 
 ```text
 $ codex plugin marketplace upgrade research-vault
@@ -287,6 +287,6 @@ Added plugin `experiment-proposal` from marketplace `research-vault`.
 Installed plugin root: ~/.codex/plugins/cache/research-vault/experiment-proposal/0.4.1
 ```
 
-The cache holds the one version `0.4.1`, and `diff -rq` between it and `git archive b0df161e:plugins/experiment-proposal` reports nothing: the install is the tagged content.
+The cache holds the one version `0.4.1`, and `diff -rq` between it and `git archive 4472e221:plugins/experiment-proposal` reports nothing: the install is the tagged content.
 
 Verdict: pass, installed at 0.4.1. No session was run at 0.4.1.

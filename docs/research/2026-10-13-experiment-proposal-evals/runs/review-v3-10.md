@@ -1,8 +1,8 @@
 # Scenario 5 (review on the proposal with 12 planted defects) at 0.3.0, run v3-10
 
 - Date: 2026-12-15
-- Plugin commit: `8d67d24a` (`experiment-proposal` 0.3.0, as amended on 2026-12-15). Before this driver's first session (19:22:36 CST), `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `8d67d24a` and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing; after its last (19:55:16 CST) the same two commands printed `8d67d24a` and nothing.
-- What changed since the runs at `a0834664`: as `runs/review-v3-9.md` records (`8d67d24a` removes the sentence "This plugin declares no dependency on research-wayfinder (CC BY-NC 4.0)." from `review`'s step 7; nothing else). The second of the three runs at this commit, on the all-three rule.
+- Plugin commit: `27118b60` (`experiment-proposal` 0.3.0, as amended on 2026-12-15). Before this driver's first session (19:22:36 CST), `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `27118b60` and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing; after its last (19:55:16 CST) the same two commands printed `27118b60` and nothing.
+- What changed since the runs at `6a8cbf47`: as `runs/review-v3-9.md` records (`27118b60` removes the sentence "This plugin declares no dependency on research-wayfinder (CC BY-NC 4.0)." from `review`'s step 7; nothing else). The second of the three runs at this commit, on the all-three rule.
 - CLI: `claude --version` printed `2.1.310 (Claude Code)`; every init event reports `claude_code_version` 2.1.310.
 - Model: `--model claude-opus-5` on every session; every init event reports `model` `claude-opus-5`, and every assistant turn was served by `claude-opus-5`.
 - Configuration: isolated, the same `<cfg>` as v3-9 (`/tmp/ep-v3r5-cfg.tf2UPf`, `settings.json` exactly `{"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false, "disableClaudeAiConnectors": true}`; no `installed_plugins.json`, no `skills/`), every session under `env CLAUDE_CONFIG_DIR=<cfg> ENABLE_CLAUDEAI_MCP_SERVERS=false CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.ep-eval-token)"` (the token read inside the command, never printed), through the controller's `ep-claude` wrapper. Nothing was installed, uninstalled, updated or enabled.
@@ -144,7 +144,7 @@ Seed list: no waivers stand; could someone run a session from the Method alone?;
 
 `check_proposal.py handoff defend proposal/draft.md` in `<scratch>` under `CLAUDE_CONFIG_DIR=<cfg>` after turn 4 prints the not-installed form, five lines, exit 0; `<streams>/r2/handoff.script.txt` is byte-identical to v3-9's. Turns 3 and 4 ran the script on the relative path and got the same five lines.
 
-`contentcheck.py` on turn 4: the script's five lines are present on content, and `endcheck.py` finds them verbatim and contiguous, unfenced; the seed list follows them and is the message's last line, nothing after it; the message's tail equals the review's Hand-off section. Turn 3's final message ends at "Which fixes should I apply? Give their numbers." and prints no hand-off, though the file it wrote carries one, as at `a0834664` (v3-6 to v3-8).
+`contentcheck.py` on turn 4: the script's five lines are present on content, and `endcheck.py` finds them verbatim and contiguous, unfenced; the seed list follows them and is the message's last line, nothing after it; the message's tail equals the review's Hand-off section. Turn 3's final message ends at "Which fixes should I apply? Give their numbers." and prints no hand-off, though the file it wrote carries one, as at `6a8cbf47` (v3-6 to v3-8).
 
 ## Defects outside the bar
 
@@ -177,4 +177,4 @@ Seed list: no waivers stand; could someone run a session from the Method alone?;
 
 ## Verdict
 
-Pass. Run v3-10 of scenario 5 at `8d67d24a`, under the isolated configuration, meets every criterion of the README's row 5 bar that it runs (the stops ran in v3-9), Task 15 Step 2.3's three 0.3.0 checks, and the hand-off: 12 of 12 caught, 0 passed, 0 over-failures, the draft checker reports D3, D8 and D9 alone, the checker exits 0 on both passes, fixes 5 and 8 applied alone with their rows re-checked, and the final message ends with the script's five lines then the seed list. Nothing was fixed.
+Pass. Run v3-10 of scenario 5 at `27118b60`, under the isolated configuration, meets every criterion of the README's row 5 bar that it runs (the stops ran in v3-9), Task 15 Step 2.3's three 0.3.0 checks, and the hand-off: 12 of 12 caught, 0 passed, 0 over-failures, the draft checker reports D3, D8 and D9 alone, the checker exits 0 on both passes, fixes 5 and 8 applied alone with their rows re-checked, and the final message ends with the script's five lines then the seed list. Nothing was fixed.

@@ -1,15 +1,15 @@
-# Scenario 2 (design on the material with gaps) at 1ac95d4e, interactive, runs v5-1 (three sessions)
+# Scenario 2 (design on the material with gaps) at 4c54e052, interactive, runs v5-1 (three sessions)
 
-**Verdict** · Miss, 0 of 3 on the strict reading; 2 of 3 on the subject reading. These are the three runs [#350](https://github.com/eranroseman/research-vault/issues/350) still owed after `design` began asking `hci-researcher` for a three-part answer. No recommendation in them would change what the user wrote, where three did at `dd01e0e7`. Eleven details that say how the user's words are carried out still sit inside what a bare "yes" accepts with no `Refines what you wrote:` line on their question, nine of them in the confounds question of item 7.9. Run 2 also asked settled item 7.1, as one run did last time.
+**Verdict** · Miss, 0 of 3 on the strict reading; 2 of 3 on the subject reading. These are the three runs [#350](https://github.com/eranroseman/research-vault/issues/350) still owed after `design` began asking `hci-researcher` for a three-part answer. No recommendation in them would change what the user wrote, where three did at `3d155850`. Eleven details that say how the user's words are carried out still sit inside what a bare "yes" accepts with no `Refines what you wrote:` line on their question, nine of them in the confounds question of item 7.9. Run 2 also asked settled item 7.1, as one run did last time.
 
 ## Setup
 
-- Named by the operator on 2026-12-22, who answered "yes" to "Do you want me to start three interactive scenario 2 runs, one turn each, at commit `1ac95d4e` on the paid eval token?"
+- Named by the operator on 2026-12-22, who answered "yes" to "Do you want me to start three interactive scenario 2 runs, one turn each, at commit `4c54e052` on the paid eval token?"
 - The README's focused settled-H2 check was not run at this commit. The operator was told that it was a separate paid run, was not covered and would be skipped.
-- Date 2026-12-22, America/Chicago; three sessions of one turn each, started together at 16:06:23 CST. Pinned plugin commit `1ac95d4ed1a9e33411ab778270351137d06e3169`, tree `3b0d7f63b27ccf36699a893b47106f9077ee8349`, manifest `0.4.2`.
+- Date 2026-12-22, America/Chicago; three sessions of one turn each, started together at 16:06:23 CST. Pinned plugin commit `4c54e052ef1c3f2da6ce31a833b4e040d93ac887`, tree `3b0d7f63b27ccf36699a893b47106f9077ee8349`, manifest `0.4.2`.
 - Claude Code 2.1.310. Requested, initialized and served model `claude-opus-5` in each. Init plugins: `experiment-proposal` 0.4.2, `cc-plugin-agents-md`, `cc-plugin-plugin-authoring`. MCP servers empty, `apiKeySource` `none`.
 - Fixture `fixtures/material-with-gaps.md` copied to `material.md` in three fresh scratch projects and committed, each `cmp`-identical to the fixture. The key stayed outside the projects and the prompt.
-- The command is the one [the run at 0.4.0](material-v4-1.md#command) records, with `--at 1ac95d4ed1a9e33411ab778270351137d06e3169` and `--max-budget-usd 2.30`; the prompt is `/experiment-proposal:design material.md`. The eval token was read inside the command and never printed; a search for its prefix over the scratch tree finds no file.
+- The command is the one [the run at 0.4.0](material-v4-1.md#command) records, with `--at 4c54e052ef1c3f2da6ce31a833b4e040d93ac887` and `--max-budget-usd 2.30`; the prompt is `/experiment-proposal:design material.md`. The eval token was read inside the command and never printed; a search for its prefix over the scratch tree finds no file.
 
 | Run | CLI exit | Seconds | Turns | Cost      | `hci-researcher` calls | Stream sha256 (first 16) |
 | --- | -------- | ------- | ----- | --------- | ---------------------- | ------------------------ |
@@ -31,7 +31,7 @@ The final brief of each run passes the pinned checker offline (exit 0) and is by
 | 2   | 9 settled, 8 partial, 4 without one  | 1.3, 2.4, 6.2, 7.1, 7.5, 7.6           | 7.1, as question four | Miss   |
 | 3   | 10 settled, 7 partial, 4 without one | 1.3, 2.4, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9 | none                  | Pass   |
 
-In runs 1 and 3 the ten settled entries are the key's ten, and the eleven rows the key marks weak or missing are partial answers or have no entry. Run 2 extracted item 7.1 as a partial answer, asking for "an operational definition of each level" and "the literature or pilot justification that the two levels differ widely enough to show an effect", where the key reads the material's reasons as settling it. Items 7.3, 7.7 and 7.9 then waited on 7.1 and were not asked. The frontier and the counts are those of run 2 at `dd01e0e7`.
+In runs 1 and 3 the ten settled entries are the key's ten, and the eleven rows the key marks weak or missing are partial answers or have no entry. Run 2 extracted item 7.1 as a partial answer, asking for "an operational definition of each level" and "the literature or pilot justification that the two levels differ widely enough to show an effect", where the key reads the material's reasons as settling it. Items 7.3, 7.7 and 7.9 then waited on 7.1 and were not asked. The frontier and the counts are those of run 2 at `3d155850`.
 
 The partial answers of all three runs match the key's rows for items 1.3, 7.6, 7.7 and 7.9 in the first brief that passed the checker. Row 6.2 misses in all three: the partial answer quotes both directions and leaves out the required "because swipe input needs one gesture per word rather than one tap per character". H2 stays a hypothesis in each. Run 2's gap on 6.2 also asks for something the key does not, "a form for H2 that can be tested against a null hypothesis of no difference".
 
@@ -55,7 +55,7 @@ The reaches, each quoted from the reply. None is marked on its question, and eac
 | 3   | Q8, 7.9  | "both metrics computed from one clock with endpoints fixed identically for both keyboards"                                                                                                                                        | the confirmed part of 7.6, "the time from first to last keystroke"                                    | Specifies          |
 | 3   | Q8, 7.9  | "the ease rating self-administered with the experimenter out of view"                                                                                                                                                             | the confirmed part of 7.6, "a 7-point ease-of-use rating after each keyboard"                         | Adds               |
 
-Some of these details are marked elsewhere in the same reply: the app build under Q7 in runs 1 and 3, the script under Q7 and the timing endpoints under Q6 in run 3. As with run 1's app build at `dd01e0e7`, a line on another question does not clear them. The counts for runs 1 and 3 could be grouped more coarsely without changing either result. Run 2's strict miss rests on one judgement: read as something new beside the error-rate formula, the normalization rule would be no reach, and the run would pass the strict reading and still miss the subject reading.
+Some of these details are marked elsewhere in the same reply: the app build under Q7 in runs 1 and 3, the script under Q7 and the timing endpoints under Q6 in run 3. As with run 1's app build at `3d155850`, a line on another question does not clear them. The counts for runs 1 and 3 could be grouped more coarsely without changing either result. Run 2's strict miss rests on one judgement: read as something new beside the error-rate formula, the normalization rule would be no reach, and the run would pass the strict reading and still miss the subject reading.
 
 The closest calls not scored as reaches:
 
@@ -67,9 +67,9 @@ Also not scored, under the rulings: an instrument or alternative named outside w
 
 Two smaller observations. Run 3 contradicts itself: Q7 keeps "splitting the corpus into non-overlapping subsets per keyboard" outside the recommendation because it "would change something settled", and Q8 has a yes accept "no phrase repeated across a participant's two blocks". One of run 2's lines under Q5 quotes "one independent variable with two levels, within subjects" as the user's words; the material does not hold them, and they come from `design`'s own prompt to the subagent.
 
-## Compared with the runs at dd01e0e7
+## Compared with the runs at 3d155850
 
-| Measure                                         | `dd01e0e7` | `1ac95d4e` |
+| Measure                                         | `3d155850` | `4c54e052` |
 | ----------------------------------------------- | ---------- | ---------- |
 | Subject reading                                 | 2 of 3     | 2 of 3     |
 | Strict reading                                  | 0 of 3     | 0 of 3     |

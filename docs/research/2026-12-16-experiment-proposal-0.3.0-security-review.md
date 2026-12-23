@@ -2,7 +2,7 @@
 
 ## Reviewed
 
-OpenAI Codex reviewed the shipped source on 2026-12-16 at tag `experiment-proposal--v0.3.0`, commit `61be2e0eeb6bcac12721385c3ada5c4d1e87ba71`. The literature clients carry upstream revision `c70113328b7862bba4e18cf3a29e4e6ab6fd50a4`. Later fixes appear in the dispositions below.
+OpenAI Codex reviewed the shipped source on 2026-12-16 at tag `experiment-proposal--v0.3.0`, commit `dba4cfa6eb7d8b410aff23dd23da349f4d886f2b`. The literature clients carry upstream revision `c70113328b7862bba4e18cf3a29e4e6ab6fd50a4`. Later fixes appear in the dispositions below.
 
 ## Surfaces
 
@@ -35,9 +35,9 @@ For Claude Code, effective delegation, tool permissions and access to unrelated 
 
 | Finding at the tag                                                                                                                                            | Severity | Disposition                                                                                                                             |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| A remote title can visually reorder displayed records with bidirectional controls or emit terminal controls in the kept-title diagnostic.                     | Medium   | [#325](https://github.com/eranroseman/research-vault/issues/325), fixed after release in `bc9e766b` by escaping the output.             |
-| Asking the agent to announce available indexes before the first search encourages it to inspect credential sources.                                           | Medium   | [#238](https://github.com/eranroseman/research-vault/issues/238), fixed in `bc9e766b` by using first-round stderr.                      |
-| The HCI agent's read and search tools can bring unrelated project files into a consultation.                                                                  | Medium   | [#240](https://github.com/eranroseman/research-vault/issues/240), Claude mitigation in `d3388f91`. Codex delegation is tracked in #339. |
+| A remote title can visually reorder displayed records with bidirectional controls or emit terminal controls in the kept-title diagnostic.                     | Medium   | [#325](https://github.com/eranroseman/research-vault/issues/325), fixed after release in `741a790f` by escaping the output.             |
+| Asking the agent to announce available indexes before the first search encourages it to inspect credential sources.                                           | Medium   | [#238](https://github.com/eranroseman/research-vault/issues/238), fixed in `741a790f` by using first-round stderr.                      |
+| The HCI agent's read and search tools can bring unrelated project files into a consultation.                                                                  | Medium   | [#240](https://github.com/eranroseman/research-vault/issues/240), Claude mitigation in `4e37e4c2`. Codex delegation is tracked in #339. |
 | An ordinary cross-origin redirect can forward the optional OpenCitations token. The reviewed Python handler copies authorization into the redirected request. | High     | [#358](https://github.com/eranroseman/research-vault/issues/358). Restrict authenticated redirects to the original HTTPS origin.        |
 
 ## Verdict

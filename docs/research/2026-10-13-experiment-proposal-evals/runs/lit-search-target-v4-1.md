@@ -2,7 +2,7 @@
 
 ## Setup
 
-The two agent runs took place on 2026-12-16, America/Chicago, with Claude Code 2.1.310. Both requested and were served `claude-opus-5`. The loaded plugin came from commit `c371ab3ea0ed084433a40cf28dd0016147b932ac` and tree `97e2a56dda73faa2416caca802b56cd23209858b`, reported by `ep-claude --at`.
+The two agent runs took place on 2026-12-16, America/Chicago, with Claude Code 2.1.310. Both requested and were served `claude-opus-5`. The loaded plugin came from commit `599fa8d930a8a0a2c69055421ee0bb64bcd734de` and tree `97e2a56dda73faa2416caca802b56cd23209858b`, reported by `ep-claude --at`.
 
 The cap project had one kept draft reference and target 4. The saturation project had the same seeded keep and target 6. Each project committed its own synthetic draft, brief, judged ledger and unrelated note before the first turn. Their initial fixture commits were `c381a83923956caa21c1105bdc4413a57fb891dd` and `f359da81e39174dc213dc64ef44b1a99770ba95f`. The scratch driver, prompts and scoring key were committed separately at `9540d1ac59321f38207abc4c2a779b9e86f8352f`. Exact reproduction requires those retained scratch commits and the pinned plugin tree.
 
@@ -18,7 +18,7 @@ From each committed scratch project, with the eval credential exported as `CLAUD
 export CLAUDE_CONFIG_DIR="<scratch>/config"
 export ENABLE_CLAUDEAI_MCP_SERVERS=false CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
-timeout --kill-after=5 420 "<eval-dir>/ep-claude" --at c371ab3ea0ed084433a40cf28dd0016147b932ac --print \
+timeout --kill-after=5 420 "<eval-dir>/ep-claude" --at 599fa8d930a8a0a2c69055421ee0bb64bcd734de --print \
   --restricted --setting-sources '' --settings "<scratch>/config/settings.json" \
   --strict-mcp-config --mcp-config '{"mcpServers":{}}' --no-chrome \
   --no-session-persistence --output-format stream-json --verbose --model claude-opus-5 \

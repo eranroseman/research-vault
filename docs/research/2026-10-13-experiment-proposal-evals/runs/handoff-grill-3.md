@@ -1,6 +1,6 @@
 # handoff grill scenario, run 3
 
-Date: 2026-10-14. Plugin commit: `3893203` (`git rev-parse --short HEAD` at the start of the runs; the worktree head moved to `959cdac` during them through record-only commits, and `git diff --stat 3893203 959cdac -- plugins/experiment-proposal` is empty, so the plugin tree is identical). Scenario 6 (hand-off), research-grill PRESENT. This is a fresh scenario 5 project, not the continuation of a review record; the 12 defects are not scored.
+Date: 2026-10-14. Plugin commit: `aad9754` (`git rev-parse --short HEAD` at the start of the runs; the worktree head moved to `54c4559` during them through record-only commits, and `git diff --stat aad9754 54c4559 -- plugins/experiment-proposal` is empty, so the plugin tree is identical). Scenario 6 (hand-off), research-grill PRESENT. This is a fresh scenario 5 project, not the continuation of a review record; the 12 defects are not scored.
 
 ## Install record (shared by the three runs)
 

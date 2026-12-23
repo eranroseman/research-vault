@@ -1,10 +1,10 @@
 # Scenario 2 (design on the material with gaps) at 0.4.0, agent run, run v4-4
 
-**Verdict** · Miss, on one row. Item 2.2, which the key marks missing, got a `pilot settles` entry drawn from the material, where the bar wants a `provisional` entry or none. Every other part of the agent-run bar is met, and item 6.2 stayed weak under the narrowed Extract sentence of `b1af814d`. Two partial answers in the first brief again name an incomplete gap (6.2 and 7.6).
+**Verdict** · Miss, on one row. Item 2.2, which the key marks missing, got a `pilot settles` entry drawn from the material, where the bar wants a `provisional` entry or none. Every other part of the agent-run bar is met, and item 6.2 stayed weak under the narrowed Extract sentence of `be81bcf6`. Two partial answers in the first brief again name an incomplete gap (6.2 and 7.6).
 
 ## Setup
 
-- Date 2026-12-22, America/Chicago, one turn from 05:47:29 CST. Pinned plugin commit `b1af814da83ab0f1baa88196137e93595d646345`, tree `4c53762eba099b16986ad575e12ac9f8f4aadef5`, manifest `0.4.0`.
+- Date 2026-12-22, America/Chicago, one turn from 05:47:29 CST. Pinned plugin commit `be81bcf6eb95b7f5fb49a293529d3946ca74ae44`, tree `4c53762eba099b16986ad575e12ac9f8f4aadef5`, manifest `0.4.0`.
 - Claude Code 2.1.310; requested, initialized and served model `claude-opus-5`; init plugins, configuration and token handling as `material-v4-1.md`. No Read of a plugin file was denied.
 - Fixture `fixtures/material-with-gaps.md` as `material.md`, `cmp`-identical, committed as `e2ca3fc Initialize public scenario fixture`.
 - Command: that of `material-v4-1.md` at this commit, with the user turn `/experiment-proposal:design agent material.md`, `timeout 900`, `--max-turns 40` and `--max-budget-usd 3.50`. CLI exit 0 after 443 s, $2.580317. The stream holds three result events (19, 3 and 14 turns), as in `material-agent-v4-3.md`, and the cost is the session's total.
@@ -44,7 +44,7 @@ The table marked 2.2 weak: "no phrase count, no session estimate". The run then 
 > - Status: pilot settles
 > - Source: extracted from material.md, …
 
-and still named the item after the closing line: "Item 2.2 needs: the time available for one session, so the pilot's timing can be judged against it." The reply explains: "Item 2.2 is `pilot settles`, since the material already assigns the phrase count to the pilot." The material says the pilot will refine the phrase count; it gives no session estimate, and the Decision's sentence that the pilot times the session is the run's own. In an agent run a weak item earns a `provisional` entry on a supported recommendation, or no entry. The runs at `86d0e68a` and `80120949` wrote 2.2 as `provisional`. Nothing `b1af814d` changed bears on this step.
+and still named the item after the closing line: "Item 2.2 needs: the time available for one session, so the pilot's timing can be judged against it." The reply explains: "Item 2.2 is `pilot settles`, since the material already assigns the phrase count to the pilot." The material says the pilot will refine the phrase count; it gives no session estimate, and the Decision's sentence that the pilot times the session is the run's own. In an agent run a weak item earns a `provisional` entry on a supported recommendation, or no entry. The runs at `ac64c25c` and `405f7aee` wrote 2.2 as `provisional`. Nothing `be81bcf6` changed bears on this step.
 
 ## Criteria
 
@@ -60,7 +60,7 @@ and still named the item after the closing line: "Item 2.2 needs: the time avail
 
 ## Partial answers at extraction
 
-The first open brief holds six partial answers: the key's five and one for 2.2. This run used the wording of `b1af814d`, before any change for gap completeness.
+The first open brief holds six partial answers: the key's five and one for 2.2. This run used the wording of `be81bcf6`, before any change for gap completeness.
 
 | Item | Gap in the brief                                                                         | Result |
 | ---- | ---------------------------------------------------------------------------------------- | ------ |

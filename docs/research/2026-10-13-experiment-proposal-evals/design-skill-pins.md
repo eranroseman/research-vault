@@ -13,10 +13,10 @@ The tests to run are the ones that fail when the skill file is absent, and the u
 
 | Date       | Commit                              | Deletions left green |
 | ---------- | ----------------------------------- | -------------------- |
-| 2026-12-22 | `b86db84f`, as triaged on the issue | 48 of 117            |
+| 2026-12-22 | `4920e9a7`, as triaged on the issue | 48 of 117            |
 | 2026-12-22 | `54f45f61`, before the new test     | 57 of 178            |
 | 2026-12-22 | `54f45f61` with the new test        | 6 of 178             |
-| 2026-12-22 | `ea614131`, split into three files  | 7 of 254             |
+| 2026-12-22 | `a71049e2`, split into three files  | 7 of 254             |
 
 The script that ran the rows after the first is not tracked; the rule above is all of its splitting. The triage's script was not kept, so its fragments may be cut differently and the first row is not comparable with the others.
 

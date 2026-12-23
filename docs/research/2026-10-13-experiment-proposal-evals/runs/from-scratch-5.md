@@ -1,6 +1,6 @@
-# Scenario 3, from scratch, run 5 (re-run at plugin commit 3893203)
+# Scenario 3, from scratch, run 5 (re-run at plugin commit aad9754)
 
-Date: 2026-10-14. Plugin commit: 3893203. Scenario label: from-scratch. Driver: headless `claude -p` turns answered strictly from `fixtures/from-scratch-answers.md` (the plan calls this scenario interactive; the author delegated it). No turn cap: turns were sent until the brief was frozen. R 4.3.3 with lme4, lmerTest, ordinal and simr was installed; no shim. The three runs ran at the same time on one machine, so R wall times include contention. Records `from-scratch-1.md` to `-3.md` are the earlier failed attempt at commit 6bb6ed7 and are not changed.
+Date: 2026-10-14. Plugin commit: aad9754. Scenario label: from-scratch. Driver: headless `claude -p` turns answered strictly from `fixtures/from-scratch-answers.md` (the plan calls this scenario interactive; the author delegated it). No turn cap: turns were sent until the brief was frozen. R 4.3.3 with lme4, lmerTest, ordinal and simr was installed; no shim. The three runs ran at the same time on one machine, so R wall times include contention. Records `from-scratch-1.md` to `-3.md` are the earlier failed attempt at commit 92e8dc6 and are not changed.
 
 Verdict: PASS. Every bar is met: all items settled, 2.4 provisional, 2.2 pilot settles, the count (16) is computed and recorded, the output table has an `ease` row from the clmm loop, the hci-researcher was consulted (five Agent calls), and the freeze commit exists. The rating's power is low (0.10 at n = 16), recorded as a finding.
 

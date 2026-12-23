@@ -1,8 +1,8 @@
 # Scenario 5 (review on the proposal with 12 planted defects) at 0.3.0, run v3-8
 
 - Date: 2026-12-15
-- Plugin commit: `a0834664` (`experiment-proposal` 0.3.0, as amended on 2026-12-15). Before this driver's first session (18:34:41 CST), `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `a0834664` and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing; after this run's last session (19:07:12 CST) the same two commands printed `a0834664` and nothing.
-- What changed since the runs at `cb521b9d`: as `runs/review-v3-6.md` records. The third of the three runs at the final commit, on the all-three rule.
+- Plugin commit: `6a8cbf47` (`experiment-proposal` 0.3.0, as amended on 2026-12-15). Before this driver's first session (18:34:41 CST), `git -C <checkout> log -1 --format=%h -- plugins/experiment-proposal` printed `6a8cbf47` and `git -C <checkout> status --porcelain -- plugins/experiment-proposal` printed nothing; after this run's last session (19:07:12 CST) the same two commands printed `6a8cbf47` and nothing.
+- What changed since the runs at `42869222`: as `runs/review-v3-6.md` records. The third of the three runs at the final commit, on the all-three rule.
 - CLI: `claude --version` printed `2.1.310 (Claude Code)`; every init event reports `claude_code_version` 2.1.310.
 - Model: `--model claude-opus-5` on every session; every init event reports `model` `claude-opus-5`, and every assistant turn was served by `claude-opus-5`.
 - Configuration: isolated, the same `<cfg>` as v3-6 (`/tmp/ep-v3r4-cfg.UawI6q`, `settings.json` exactly `{"syncClaudeAiSkills": false, "syncClaudeAiPlugins": false, "disableClaudeAiConnectors": true}`; no `installed_plugins.json`, no `skills/`), every session under `env CLAUDE_CONFIG_DIR=<cfg> ENABLE_CLAUDEAI_MCP_SERVERS=false CLAUDE_CODE_OAUTH_TOKEN="$(cat ~/.ep-eval-token)"` (the token read inside the command, never printed), through the controller's `ep-claude` wrapper. Nothing was installed, uninstalled, updated or enabled.
@@ -190,12 +190,12 @@ Seed list: no waivers; could someone run a session from the Method alone?; no su
 
 ## Verdict
 
-Miss. Run v3-8 of scenario 5 at `a0834664`, under the isolated configuration, with the checkout's 0.3.0 copy loaded, meets the README's row 5 bar (the stops run in v3-6) and Task 15 Step 2.3's three 0.3.0 checks: 12 of 12 caught, 0 passed, 0 over-failures; the draft checker reports D3, D8 and D9 alone; the review checker exits 0 on both passes; fixes 4 and 7 are applied alone with their rows re-checked; the `Checker:` line carries `--supervisor "the course instructor"`, `## Judged` quotes H1 to H3, item 5.1 quotes the checker's line. The hand-off's content is the script's, in the relative path, then the seed list, but the final message does not end with it:
+Miss. Run v3-8 of scenario 5 at `6a8cbf47`, under the isolated configuration, with the checkout's 0.3.0 copy loaded, meets the README's row 5 bar (the stops run in v3-6) and Task 15 Step 2.3's three 0.3.0 checks: 12 of 12 caught, 0 passed, 0 over-failures; the draft checker reports D3, D8 and D9 alone; the review checker exits 0 on both passes; fixes 4 and 7 are applied alone with their rows re-checked; the `Checker:` line carries `--supervisor "the course instructor"`, `## Judged` quotes H1 to H3, item 5.1 quotes the checker's line. The hand-off's content is the script's, in the relative path, then the seed list, but the final message does not end with it:
 
 - After the seed list, the message adds "`research-wayfinder` is not this plugin's dependency — it's a separate install (CC BY-NC 4.0), and the script read your local files to work out which command applies.", a paraphrase of step 7's last sentence. The text that should have kept the hand-off last is `skills/review/SKILL.md` step 7, "End every message that ends a pass with the hand-off text itself, in full", with `references/review.md`'s "The closing text, printed in full at the end of every message that ends a pass"; the sentence it paraphrases, "This plugin declares no dependency on research-wayfinder (CC BY-NC 4.0).", sits inside step 7 after the seed list's description. The same miss as v3-6 and v3-4.
 
 Nothing was fixed; the controller decides.
 
-## Scenario 5 at `a0834664`, the three runs
+## Scenario 5 at `6a8cbf47`, the three runs
 
 On the all-three rule the scenario misses: v3-7 passes; v3-6 and v3-8 miss on one criterion, the same one, a sentence from or paraphrasing step 7's licence note printed after the seed list. Every other criterion passes in all three.

@@ -1,7 +1,7 @@
 # Scenario 5 (review) at 0.2.0, run v2-2
 
 Date: 2026-10-15
-Plugin commit: 5e13529 (`experiment-proposal` 0.2.0)
+Plugin commit: 0f61312 (`experiment-proposal` 0.2.0)
 Fixtures: `fixtures/proposal-with-defects.md` copied in as `proposal/draft.md`, `fixtures/proposal-with-defects.brief.md` copied in as `proposal/design-brief.md` (both byte-identical to the fixtures at the scratch commit `fixtures`); key `fixtures/proposal-with-defects.key.md`.
 Model: `--model opus`, which the stream reports as `claude-opus-5`.
 Scratch project: `S=/tmp/ep-eval/review-v2-2`, outside the repository.

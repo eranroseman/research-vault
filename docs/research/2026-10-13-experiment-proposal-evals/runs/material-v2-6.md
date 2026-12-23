@@ -1,10 +1,10 @@
 # Scenario 2 (material with gaps) at 0.2.0, run v2-6 (design fix re-run)
 
 Date: 2026-10-15
-Plugin commit: 76e9c28 (`experiment-proposal` 0.2.0). The fix commit that matters for this scenario is ed96208 (design: a settled item stays settled, the frontier is listed above Q1, the checker runs each round, the draft path defaults to `proposal/draft.md`); 76e9c28 is the review and fixture fix on top of it. The harness file names 5e13529, the commit of runs v2-1 to v2-3.
+Plugin commit: f17eebb (`experiment-proposal` 0.2.0). The fix commit that matters for this scenario is a5adbb3 (design: a settled item stays settled, the frontier is listed above Q1, the checker runs each round, the draft path defaults to `proposal/draft.md`); f17eebb is the review and fixture fix on top of it. The harness file names 0f61312, the commit of runs v2-1 to v2-3.
 Fixture: `fixtures/material-with-gaps.md`, copied in as `material.md`; key `fixtures/material-with-gaps.key.md` (21 rows).
 Model: `--model opus`, which the init event of the stream reports as `claude-opus-5`.
-What this run tests: run v2-2 at 5e13529 failed the second bar clause, because the extraction printed item 7.2 (carry-over, keyed settled) as `weak` and asked it as Q4. Step 2 now defines `weak` without the "conflict with another item" clause, and step 3 says "A settled item stays settled: a concern about it goes in the basis of a recommendation that bears on it, never into a question or a change to its entry."
+What this run tests: run v2-2 at 0f61312 failed the second bar clause, because the extraction printed item 7.2 (carry-over, keyed settled) as `weak` and asked it as Q4. Step 2 now defines `weak` without the "conflict with another item" clause, and step 3 says "A settled item stays settled: a concern about it goes in the basis of a recommendation that bears on it, never into a question or a change to its entry."
 
 ## Command (one turn, no answers given)
 
