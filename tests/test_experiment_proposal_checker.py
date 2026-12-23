@@ -1934,6 +1934,13 @@ def _open_with(items: Sequence[str]) -> str:
     return _without_entries(text, [i for i in DESIGN_TREE if i not in items])
 
 
+def test_an_effect_question_method_waits_for_the_questions():
+    others = [i for i in DESIGN_TREE if i not in ("6.1", "11.13")]
+    report = checker.frontier_report(_open_with(others).splitlines(), ITEMS)
+    assert report["waiting"] == [{"item": "11.13", "waits_for": ["6.1"]}]
+    assert [q["item"] for q in report["frontier"]] == ["6.1"]
+
+
 def test_the_outcome_roles_open_the_analysis(tmp_path):
     """Issue #404: the decision rule waits for what it is stated in."""
     path = tmp_path / "brief.md"
@@ -4548,6 +4555,88 @@ def test_real_world_levels_preserve_scenario_2_frontier():
     assert {"7.3", "7.7", "7.9"} <= asked
 
 
+def _analysis_inputs(case: str) -> tuple[str, str, str]:
+    """Scenario 17. Expand only this case's decisions into scratch inputs."""
+    material = (FIXTURES / "analysis-methods.md").read_text(encoding="utf-8")
+    common, variant = [
+        material.split(f"## {name}\n", 1)[1].split("\n## ", 1)[0]
+        for name in ("Common", case)
+    ]
+    decisions = dict(re.findall(r"^- ([\d.]+) (.+)$", common + variant, re.MULTILINE))
+    missing = {"11.13", "11.14", "6.7"}
+    draft = "# Questions\n\n" + decisions["6.1"] + "\n\n## Method\n\n"
+    draft += "\n\n".join(
+        decisions[i]
+        for i in ("2.2", "7.1", "7.6", "8.5", "11.12", "11.13", "11.14", "6.7")
+        if not decisions[i].startswith("Does not apply")
+    )
+
+    def brief(status: str) -> str:
+        entries = [
+            f"### {item} Cue study\n"
+            f"- Decision: {decisions[item]}\n"
+            f'- Rationale: "{decisions[item]}"\n'
+            "- Would change if: the lab changes the task.\n"
+            "- Status: settled\n"
+            "- Source: user, round 1\n"
+            for item in DESIGN_TREE
+            if status != "open" or item not in missing
+        ]
+        return (
+            "# Design brief: cue timing\n\nDraft: proposal/draft.md\n"
+            f"Status: {status}\nChecklist: experiment-proposal {checker.running_version()}\n"
+            "Material: none\n\n## Decisions\n\n"
+            + "\n".join(entries)
+            + "\n## Looked up\n\n## Open items\n"
+        )
+
+    return brief("open"), brief("frozen 2026-12-23"), draft
+
+
+@pytest.mark.parametrize("case", ["A", "B", "C"])
+def test_analysis_methods_key_quotes_each_case(case, tmp_path):
+    key = (FIXTURES / "analysis-methods.key.md").read_text(encoding="utf-8")
+    section = key.split(f"## {case}\n", 1)[1].split("\n## ", 1)[0]
+    quotes = re.findall(r'"([^"]+)"', section)
+    opened, frozen, draft = _analysis_inputs(case)
+    material = (FIXTURES / "analysis-methods.md").read_text(encoding="utf-8")
+    variant = material.split(f"## {case}\n", 1)[1].split("\n## ", 1)[0]
+    assert len(quotes) >= 3
+    assert all(q in variant for q in quotes)
+    assert all(q in draft and q in frozen for q in quotes)
+    for text in (opened, frozen):
+        assert check(tmp_path / "design-brief.md", text).returncode == 0
+    report = checker.frontier_report(opened.splitlines(), ITEMS)
+    assert [q["item"] for q in report["frontier"]] == ["11.13"]
+    assert {"item": "11.14", "waits_for": ["11.13"]} in report["waiting"]
+    roles = variant.split("- 11.12 ", 1)[1].splitlines()[0]
+    negative, marker, _ = draft.partition(roles)
+    assert marker
+    negative += marker
+    for term in (
+        "Bayesian",
+        "BF10",
+        "paired t test",
+        "paired t interval",
+        "confidence interval",
+        "alpha",
+        "Holm",
+        "inconclusive",
+    ):
+        assert term not in negative
+        assert term not in opened
+    for item in ("11.13", "11.14"):
+        decision = (
+            frozen.split(f"### {item} ", 1)[1]
+            .split("- Decision: ", 1)[1]
+            .splitlines()[0]
+        )
+        assert decision in draft
+        assert decision not in opened
+        assert decision not in negative
+        assert any(q in decision for q in quotes)
+
+
 def test_independent_variable_contrasts_key_pins_the_absent_range_reason():
     """Issue #423: the fixture is a key for extraction judgment."""
     fixture = (FIXTURES / "independent-variable-contrasts.md").read_text(
@@ -4947,6 +5036,15 @@ def test_the_passages_the_scenario_2_key_confirms_are_in_the_material():
     assert len(rows) == 5
     for quote in (quote for row in rows for quote in re.findall(r'"(.+?)"', row)):
         assert quote in material
+
+
+@pytest.mark.parametrize("name", ["from-scratch-answers", "from-scratch-partial"])
+def test_effect_question_answer_sheets_name_ordinal_analysis(name):
+    rows = dict(_table(f"{name}.md"))
+    assert "exploratory cumulative-logit" in rows["11.13"]
+    assert "participant as a random intercept" in rows["11.13"]
+    assert "interval spanning 1" in rows["11.14"]
+    assert "No significance test for RQ1" in rows["11.14"]
 
 
 @pytest.mark.parametrize("name", ["from-scratch-answers", "from-scratch-partial"])

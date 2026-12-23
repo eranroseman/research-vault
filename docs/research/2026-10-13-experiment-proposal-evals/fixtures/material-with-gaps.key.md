@@ -34,8 +34,8 @@ Expected extraction status per design-tree item (the plugin's checklist IDs). "S
 | 8.10  | missing  | nothing says on how many days a participant takes part; no starters or completers                                                                                                                            |
 | 10.6  | missing  | nothing says on how many days a participant takes part; no valid day or compliant participant                                                                                                                |
 | 11.12 | missing  | no outcome named primary, none labelled confirmatory or exploratory                                                                                                                                          |
-| 11.13 | missing  | no model or test for either hypothesis                                                                                                                                                                       |
-| 11.14 | missing  | no significance level or multiplicity policy, and no intervals                                                                                                                                               |
+| 11.13 | missing  | no analysis method for H1 and H2 or the effect question about ease rating                                                                                                                                    |
+| 11.14 | missing  | no inference method or result interpretation for H1 and H2 or the effect question about ease rating                                                                                                          |
 | 11.15 | missing  | no exclusion, trimming, missing-data or dropout rule; the pilot's unreported data are item 2.3's                                                                                                             |
 | 11.19 | missing  | nothing says on how many days a participant takes part; no rule for a sparse primary outcome                                                                                                                 |
 

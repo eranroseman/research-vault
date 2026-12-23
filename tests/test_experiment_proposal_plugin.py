@@ -1872,19 +1872,22 @@ ANALYSIS_ITEMS = {
         ),
     ),
     "11.13": (
-        ("6.5", "7.3", "11.12"),
+        ("6.1", "6.5", "7.3", "11.12"),
         (
-            "Model or test: each hypothesis has a model or test that fits the design and "
-            "its outcome's measurement scale; for repeated measures a mixed-effects model "
-            "is the suggested default, and no package, model family or inference method is "
+            "Model or test: each hypothesis and each research question about an "
+            "effect has an analysis method that fits the design and its outcome's "
+            "measurement scale; for repeated measures a mixed-effects model is the "
+            "suggested default, and no package, model family or inference method is "
             "required."
         ),
     ),
     "11.14": (
         ("11.13",),
         (
-            "Inference: the plan states tests with a significance level and a "
-            "multiplicity policy, or estimation with how the intervals are read."
+            "Inference: the plan states its inference method and how its result is "
+            "read: for significance testing, its significance level and multiplicity "
+            "policy; for estimation, how the intervals are read; or for another "
+            "method, its stated result and interpretation criteria."
         ),
     ),
     "11.15": (
@@ -1934,10 +1937,11 @@ def test_the_analysis_items_are_the_briefs_six_and_three():
         assert item["scope"] == scope
         kind = "attested" if item_id == "11.17" else "draft-checked"
         assert item["kind"] == kind
-    # the live 6.6 is unchanged, and no retired number comes back
     assert items["6.6"]["text"] == (
-        "Each hypothesis's possible outcomes, including a non-significant one, are "
-        "listed, and each is interpretable."
+        "Each hypothesis's possible outcomes appropriate to the stated analysis "
+        "are listed, and each is interpretable: include a non-significant result "
+        "when testing for statistical significance, or inconclusive and "
+        "practically small estimates when appropriate to estimation."
     )
     assert not {f"11.{n}" for n in range(1, 12)} & set(items)
     assert not {"8.6", "8.7"} & set(items)
@@ -2551,12 +2555,23 @@ def test_item_8_5_accepts_any_one_named_reason():
     )
 
 
-def test_item_2_1_decides_the_model_or_test():
-    """Issue #404: the clause came off with step 11 and returns with it."""
-    text = _checklist_items()["2.1"]["text"]
-    assert text.endswith(
-        "the session phases, and the model or test for each hypothesis."
+def test_effect_questions_require_a_method_decision():
+    assert _checklist_items()["2.1"]["text"] == (
+        "Every Method value is decided or marked as one the pilot will settle: "
+        "each independent variable with its levels and its within- or "
+        "between-subjects label, each dependent variable with its unit, the "
+        "number of participants, the materials, the session phases, and the "
+        "analysis method for each hypothesis and each research question about an "
+        "effect."
     )
+    assert (
+        "For item 11.13, ask how each hypothesis and each research question "
+        "about an effect is answered, including a study with no hypotheses."
+    ) in _design_step(3)
+    assert (
+        "A research question without a hypothesis still needs its analysis "
+        "under items 2.1 and 11.13."
+    ) in _review_step(3)
 
 
 def test_no_item_requires_a_package_or_one_inference_method():
