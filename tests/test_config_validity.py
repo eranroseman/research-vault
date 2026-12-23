@@ -1124,6 +1124,11 @@ def test_the_vendor_refresh_opens_a_pull_request_for_review_and_never_merges_it(
     assert "gh workflow run quality.yml" in script
 
 
+def test_project_settings_switch_off_the_stop_review():
+    settings = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
+    assert settings["env"] == {"ENABLE_STOP_REVIEW": "0"}
+
+
 @pytest.fixture
 def session_start_command():
     settings = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
