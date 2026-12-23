@@ -9368,6 +9368,29 @@ def test_locate_shell_brief_token_is_one_argument_in_each_design_command(studies
         ]
 
 
+def test_a_named_study_literature_command_is_a_valid_open_item(studies):
+    folder = "studies/watch $ comparison"
+    path = write_brief(studies, folder)
+    write_brief(studies, "other")
+    named = f"{folder}/design-brief.md"
+    result = locate(studies, "--shell", named)
+    assert result.returncode == 0, result.stderr
+    token = result.stdout.splitlines()[0].removeprefix("brief: ")
+    command = f'/experiment-proposal:lit-search {token} "the gap"'
+    assert token == shlex.quote(named)
+    assert shlex.split(command) == ["/experiment-proposal:lit-search", named, "the gap"]
+    old = valid_brief("open", checker.running_version())
+    new = mutate(
+        old,
+        "1. Run `/experiment-proposal:lit-search` for the gap",
+        f"1. Run `{command}`",
+    )
+    for text in (old, new):
+        path.write_text(text, encoding="utf-8")
+        checked = run("brief", str(path))
+        assert checked.returncode == 0, checked.stdout + checked.stderr
+
+
 def test_locate_shell_new_named_and_subdirectory_paths(studies):
     below = studies / "src"
     below.mkdir()

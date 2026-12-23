@@ -1280,6 +1280,17 @@ def _design_step(n: int) -> str:
     return step.split("\n\n", 1)[0]
 
 
+def test_design_lit_search_open_items_name_the_selected_brief():
+    """Issue #432: every new literature command selects a study and names the gap."""
+    for step in (3, 6):
+        assert "lit-search <brief token> <need token>" in _design_step(step)
+    brief_reference = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    assert (
+        "/experiment-proposal:lit-search <brief token> <need token>" in brief_reference
+    )
+    assert "agent <brief token> <need token>" in _skill_text("lit-search")
+
+
 def test_designs_two_branches_are_their_own_files():
     """Issue #403: a run reads a branch only when it reaches it, and a missed pointer
     cannot make an agent run wait."""
@@ -1565,7 +1576,7 @@ def test_designs_unpinned_rules_are_pinned():
                 "If a recommendation needs a fact you could not verify or has no compatible option, ask for the missing input alone.",
                 "Record a lookup only after seeing its source.",
                 "Mark recall unverified and keep it outside the offered choices.",
-                "Add literature gaps to Open items as lit-search commands.",
+                "Add literature gaps to Open items as `/experiment-proposal:lit-search <brief token> <need token>` commands.",
                 "Quote any words they add.",
                 '"I don\'t know" never means acceptance.',
                 "If the pilot will decide, record `pilot settles` and what it measures.",
@@ -1593,7 +1604,7 @@ def test_designs_unpinned_rules_are_pinned():
             _design_step(6),
             (
                 "Write the brief in the shape `references/brief.md` gives: the three header lines and the `Material:` lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
-                '`/experiment-proposal:lit-search` for each gap or hypothesis prediction (a direction, or a "no worse" or "equivalent" claim) that needs a source',
+                '`/experiment-proposal:lit-search <brief token> <need token>` for each gap or hypothesis prediction (a direction, or a "no worse" or "equivalent" claim) that needs a source',
                 "`/experiment-proposal:the-ethics-board` once items 1.2, 1.3 and 12.3, and item 1.4 when it applies, can be told as a consent story",
                 "Run the checker and fix every line it reports.",
                 "Done when the checker exits 0",
