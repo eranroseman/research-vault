@@ -1728,7 +1728,7 @@ ANALYSIS_ITEMS = {
         ),
     ),
     "6.8": (
-        ("11.12",),
+        ("6.2", "11.12"),
         (
             "Smallest effect: each confirmatory outcome, the primary one included when "
             "it tests a hypothesis, has a smallest effect of interest, with its source; "
@@ -1842,9 +1842,10 @@ def test_an_item_about_hypotheses_a_study_lacks_holds():
     how = CHECKLIST.read_text(encoding="utf-8").split("## How to read an item", 1)[1]
     assert (
         "so a gap never stops at the first.\n"
-        "- When a study has no hypothesis, or no confirmatory outcome, an item about "
-        "each of them holds: its brief entry says there is none and why, and its "
-        "review row passes by quoting the research questions or the outcome labels "
+        "- When a study has no hypothesis, or no confirmatory outcome, what an item "
+        "asks of each of them holds, and the rest of the item still applies. For an "
+        "item that asks nothing else, the brief entry says there is none and why, and "
+        "the review row passes by quoting the research questions or the outcome labels "
         "that show it.\n" in how.split("\n## ", 1)[0]
     )
 
@@ -1856,14 +1857,21 @@ def test_a_waiver_names_its_clause():
         "mark the row `fail (waived)`. A waiver on a row with several clauses names "
         "the clause it covers, such as the model or test in item 2.1 when the template "
         "leaves analysis out; while another clause fails unwaived the row stays "
-        "`fail`." in step_6
+        "`fail` and holds the waiver in its text, clause, reason and date, and the "
+        "Waivers entry is written once the row reads `fail (waived)`." in step_6
     )
     reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     waivers = reference.split("\n## Waivers\n", 1)[1].split("\n## ", 1)[0]
     assert (
         "On a row with several clauses the entry names the clause it covers, "
-        '`- 2.1 waived for the model or test, reason: "<the user\'s words>" (<date>)`.'
-        in waivers
+        '`- 2.1 waived for the model or test, reason: "<the user\'s words>" (<date>)`. '
+        "While another clause fails unwaived, the row stays `fail` and holds the waiver "
+        "in its text, with no entry here." in waivers
+    )
+    carried = reference.split("\n## Carrying an earlier review forward\n", 1)[1]
+    assert (
+        "Keep draft-checked waivers and dates, one held in a failing row's text "
+        "included;" in carried.split("\n## ", 1)[0]
     )
 
 
@@ -1928,6 +1936,7 @@ def test_the_checklist_introduces_a_general_tool_and_its_analysis_step():
         "- Step 11, planned analysis, is written in the plugin's own words (items 11.12 to 11.18, with items 6.7 and 6.8 in step 6) and replaces the guide's list.",
         "The plugin computes no power and prescribes no package, model family or inference method. Item 8.5 takes any one of five reasons for the count, where the guide asks for similar experiments and a power analysis or a reason for omitting one; it reads a calculation or a sensitivity analysis the researcher supplies.",
         "A template with no analysis section is handled by waivers; item 11.17 is still asked: it is about the analysis, not the template.",
+        '- Items 6.1 and 6.2 also accept a "no worse" or "equivalent" claim against a stated bound, where the guide asks for a predicted direction.',
         "- Item 11.18 is an addition. It follows the [ACM Policy on Authorship](https://www.acm.org/publications/policies/new-acm-policy-on-authorship), updated 14 May 2026, which asks for a detailed description in the methods section of AI used in the design and methodology of the research, and no longer for a statement about help with writing.",
     ):
         assert sentence in deviations, sentence

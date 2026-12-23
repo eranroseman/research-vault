@@ -147,7 +147,7 @@ def test_checklist_rejects_unplaceable_lines_inside_a_step(tmp_path, extra, mess
     [
         ("2.1", {"7.6", "11.13"}),
         ("13.10", {"7.6", "11.13"}),
-        ("8.5", {"6.7", "6.8", "7.3", "7.6"}),
+        ("8.5", {"6.7", "6.8", "7.3", "7.6", "11.14"}),
         ("6.6", {"6.2"}),
         ("13.7", {"6.6", "6.7"}),
         ("13.11", {"2.4", "11.15"}),
@@ -1698,14 +1698,18 @@ def test_the_outcome_roles_open_the_analysis(tmp_path):
     assert not later_items & set(frontier)
 
 
-@pytest.mark.parametrize("waiting", ["6.7", "11.13"])
-def test_an_item_on_each_hypothesis_waits_for_the_interaction_hypotheses(waiting):
-    """Issue #404: item 6.5 can add a hypothesis, and material can settle items
-    11.14 and 7.3 before it."""
-    others = [item for item in DESIGN_TREE if item not in ("6.5", waiting)]
+@pytest.mark.parametrize(
+    ("missing", "waiting"),
+    [("6.5", "6.7"), ("6.5", "11.13"), ("6.2", "6.8"), ("11.14", "8.5")],
+)
+def test_an_analysis_question_waits_for_what_it_uses(missing, waiting):
+    """Issue #404: material can settle the items between the two, so each needs a
+    dependency of its own: item 6.5 can add a hypothesis, item 6.2 holds the bound,
+    and item 11.14 the significance level a power reason stands on."""
+    others = [item for item in DESIGN_TREE if item not in (missing, waiting)]
     report = checker.frontier_report(_open_with(others).splitlines(), ITEMS)
-    assert [question["item"] for question in report["frontier"]] == ["6.5"]
-    assert report["waiting"] == [{"item": waiting, "waits_for": ["6.5"]}]
+    assert [question["item"] for question in report["frontier"]] == [missing]
+    assert report["waiting"] == [{"item": waiting, "waits_for": [missing]}]
 
 
 ROUNDS = [
@@ -1982,6 +1986,61 @@ def test_review_readiness_counts_failures_and_unconfirmed_items_but_not_waivers(
         ),
     )
     assert correct.returncode == 0, correct.stdout + correct.stderr
+
+
+def test_a_waived_clause_is_carried_from_a_failing_row_to_a_waived_one(tmp_path):
+    """Issue #404: item 2.1 with its model or test waived and its session phases
+    failing, then fixed, then carried into the next pass."""
+    waiver = (
+        'waived for the model or test, reason: "the template never asks for analysis" '
+        "(2026-10-27)"
+    )
+    clean_review = _review_with_pass_evidence()
+
+    def life(row: str, ready: str, counts: tuple[int, int, int], entry: str) -> str:
+        fixes, waivers, pending = counts
+        failing = 2 if ready == "fail" else 1
+        text = mutate(clean_review, _row("2.1"), row)
+        text = mutate(text, "- **13.5** pass", f"- **13.5** {ready}")
+        text = mutate(text, "steps 1-12: 0.", f"steps 1-12: {pending}.")
+        text = mutate(
+            text, "Pass: 65. Fail: 0.", f"Pass: {65 - failing}. Fail: {failing}."
+        )
+        text = mutate(text, "Fixes proposed: 0.", f"Fixes proposed: {fixes}.")
+        text = mutate(text, "Waivers: 0.", f"Waivers: {waivers}.")
+        return mutate(text, "## Waivers\n\n- none", f"## Waivers\n\n- {entry}")
+
+    def output(text: str) -> str:
+        return _review_and_draft(tmp_path, text).stdout
+
+    held = (
+        f"- **2.1** fail: the session phases are undecided; {waiver}. fix 1: add to "
+        'Procedure, "A session has four phases."'
+    )
+    failing = life(held, "fail", (1, 0, 1), "none")
+    assert output(failing) == ""
+    # an entry beside a failing row is a defect, so the row's text is its place
+    early = mutate(failing, "Waivers\n\n- none", f"Waivers\n\n- 2.1 {waiver}")
+    assert "[waiver-row; item 2.1]" in output(early)
+
+    fixed = life(
+        "- **2.1** fail (waived) (fix 1 applied): the model or test is undecided.",
+        "pass",
+        (1, 1, 0),
+        f"2.1 {waiver}",
+    )
+    assert output(fixed) == ""
+    unlisted = mutate(fixed, f"- 2.1 {waiver}", "- none")
+    assert "[waiver-entry; item 2.1]" in output(unlisted)
+
+    # the next pass: a new date, the marker gone, the waiver's own date kept
+    carried = life(
+        "- **2.1** fail (waived): the model or test is undecided.",
+        "pass",
+        (0, 1, 0),
+        f"2.1 {waiver}",
+    )
+    assert output(mutate(carried, "Date: 2026-10-27", "Date: 2026-11-03")) == ""
 
 
 def test_readiness_cannot_pass_with_an_unconfirmed_required_item(tmp_path):
@@ -6802,7 +6861,9 @@ def test_frontier_neighbors_counts_and_waits(tmp_path):
     path.write_text(text)
     out = run("frontier", str(path)).stdout
     assert "Frontier: 2.2, 6.2, 7.7" in out
-    assert "Q2 (item 6.2). Unchanged by this answer: items 6.1, 6.7 and 11.12." in out
+    assert (
+        "Q2 (item 6.2). Unchanged by this answer: items 6.1, 6.7, 6.8 and 11.12." in out
+    )
     assert "Q3 (item 7.7). Unchanged by this answer: items 7.1 and 8.3." in out
     report = json.loads(run("--json", "frontier", str(path)).stdout)
     assert report["waiting"] == [{"item": "2.3", "waits_for": ["2.2"]}]
@@ -6829,7 +6890,7 @@ def test_provisional_dependency_and_agent_entry(tmp_path):
             for q in json.loads(run("--json", "frontier", str(path)).stdout)["frontier"]
         }
         assert ("6.1" in rows) is agent
-        assert rows["6.2"]["unchanged"] == ["6.7", "11.12"]
+        assert rows["6.2"]["unchanged"] == ["6.7", "6.8", "11.12"]
     path.write_text(text.replace("### 6.1 A title", "### malformed"))
     assert run("frontier", str(path)).returncode == 0
 
@@ -6899,7 +6960,7 @@ def test_settled_agent_dependency_is_excluded_from_unchanged(tmp_path):
     )
     report = json.loads(run("--json", "frontier", str(path)).stdout)
     assert [q["item"] for q in report["frontier"]] == ["6.1", "6.2"]
-    assert report["frontier"][1]["unchanged"] == ["6.7", "11.12"]
+    assert report["frontier"][1]["unchanged"] == ["6.7", "6.8", "11.12"]
 
 
 # --------------------------------------------------------------------------
