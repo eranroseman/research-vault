@@ -8045,6 +8045,8 @@ def test_material_partial_command_and_order(tmp_path):
     assert question["source"] == "extracted from material.md, Participants"
     path.write_text(brief + part + "\n")
     assert "[open-order; item 1.3]" in run("brief", str(path)).stdout
+    path.write_text(brief.replace("1. Run", part.split("; needs:")[0] + "\n2. Run"))
+    assert "[open-partial-shape; item none]" in run("brief", str(path)).stdout
 
 
 def test_frozen_partial_requires_entry(tmp_path):
@@ -9368,8 +9370,17 @@ def test_locate_shell_brief_token_is_one_argument_in_each_design_command(studies
         ]
 
 
-def test_a_named_study_literature_command_is_a_valid_open_item(studies):
-    folder = "studies/watch $ comparison"
+@pytest.mark.parametrize(
+    ("folder", "delimiter"),
+    [
+        ("studies/watch $ comparison", "`"),
+        ("studies/partial: trial", "`"),
+        ("studies/watch `literal` comparison", "``"),
+    ],
+)
+def test_a_named_study_literature_command_is_a_valid_open_item(
+    studies, folder, delimiter
+):
     path = write_brief(studies, folder)
     write_brief(studies, "other")
     named = f"{folder}/design-brief.md"
@@ -9380,10 +9391,12 @@ def test_a_named_study_literature_command_is_a_valid_open_item(studies):
     assert token == shlex.quote(named)
     assert shlex.split(command) == ["/experiment-proposal:lit-search", named, "the gap"]
     old = valid_brief("open", checker.running_version())
+    span = f"{delimiter}{command}{delimiter}"
+    assert checker.INLINE_CODE.fullmatch(span)
     new = mutate(
         old,
         "1. Run `/experiment-proposal:lit-search` for the gap",
-        f"1. Run `{command}`",
+        f"1. Run {span}",
     )
     for text in (old, new):
         path.write_text(text, encoding="utf-8")

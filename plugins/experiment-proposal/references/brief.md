@@ -81,7 +81,7 @@ A partial answer preserves a confirmed part (the exact words supplied, punctuati
 
 A numbered list: first every provisional item, `1. Item 2.4 provisional, recommendation: <the recommendation>`, then partial answers, then each command the user should run, `` 2. Run `/experiment-proposal:lit-search <brief token> <need token>` ``. Every provisional entry appears here and every item named here is a provisional entry or a partial answer. Commands come after the items.
 
-Use the selected brief’s shell token and quote the specific literature need as one literal argument in every new literature command, even when the project holds one brief. For example, `/experiment-proposal:lit-search 'studies/watch comparison/design-brief.md' "studies of watch text entry"`, run from the working directory used for the lookup. For an agent invocation put `agent` before the brief token: `/experiment-proposal:lit-search agent <brief token> <need token>`. Previously stored commands without a brief path remain valid.
+Use the selected brief’s shell token and quote the specific literature need as one literal argument in every new literature command, even when the project holds one brief. For example, `/experiment-proposal:lit-search 'studies/watch comparison/design-brief.md' "studies of watch text entry"`, run from the working directory used for the lookup. For an agent invocation put `agent` before the brief token: `/experiment-proposal:lit-search agent <brief token> <need token>`. When a command contains backticks, enclose it in a Markdown code span with a longer backtick delimiter than any run in the command. Previously stored commands without a brief path remain valid.
 
 ## Frozen
 

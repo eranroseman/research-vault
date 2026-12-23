@@ -1057,7 +1057,16 @@ def open_items_defects(
         if not line:
             continue
         numbered = OPEN_LINE.match(line)
-        if numbered and "partial:" in numbered[1]:
+        # A command path or query can contain "partial:". An item-prefixed
+        # partial answer can likewise quote a command and still needs validation.
+        if (
+            numbered
+            and "partial:" in numbered[1]
+            and (
+                numbered[1].startswith(("Item ", "Items "))
+                or COMMAND not in numbered[1]
+            )
+        ):
             partial = partial_answer(numbered[1], design_tree)
             if partial is None:
                 add(
