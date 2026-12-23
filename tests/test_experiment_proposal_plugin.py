@@ -1438,7 +1438,7 @@ def test_designs_unpinned_rules_are_pinned():
                 "Otherwise for missing required details use a supported `provisional` recommendation for the remainder, keeping confirmed parts in the user's words.",
                 "Without one write no entry.",
                 "Replace that line when writing the entry.",
-                "Done when every item has an entry (see Agent run for omissions) and every recommendation rests on supplied or verified facts.",
+                'Done when every item has an entry (see Agent run for omissions; an item left without one after an "I don\'t know" is named as what the freeze still needs) and every recommendation rests on supplied or verified facts.',
             ),
         ),
         (
@@ -1460,7 +1460,7 @@ def test_designs_unpinned_rules_are_pinned():
             (
                 "Write the brief in the shape `references/brief.md` gives: the three header lines and the `Material:` lines, five lines per entry, Looked up, and Open items with provisional items and partial answers first and the commands last",
                 '`/experiment-proposal:lit-search` for each gap or hypothesis prediction (a direction, or a "no worse" or "equivalent" claim) that needs a source',
-                "`/experiment-proposal:the-ethics-board` once items 1.2, 1.3 and 12.3 can be told as a consent story",
+                "`/experiment-proposal:the-ethics-board` once items 1.2, 1.3 and 12.3, and item 1.4 when it applies, can be told as a consent story",
                 "Run the checker and fix every line it reports.",
                 "Done when the checker exits 0",
             ),
@@ -1879,7 +1879,8 @@ def test_item_6_9_lists_the_questions_that_are_not_about_an_effect():
         "and none is restated as a hypothesis. The labels are for questions; item "
         "11.12's confirmatory and exploratory are for outcomes, and an outcome that "
         "answers only questions listed here is exploratory, whichever label the "
-        "question has."
+        "question has. In a draft, the question may be reworded as long as it asks the "
+        "same thing."
     )
     opening = {i for i, it in items.items() if it["text"].startswith("Applies when")}
     assert opening == APPLIES_WHEN
@@ -2117,7 +2118,10 @@ def test_the_checklist_says_which_words_decide_the_items_on_days():
     )
 
 
-ADD_THE_LENGTHS = "When a participant takes part on more than one day and item 2.2 is already settled without each day's and the study's length, ask for those in the next round too and add them to its entry, keeping the rest of it; this is the one addition to a settled entry that needs no request from the user. Name any part of that entry the answer contradicts, such as \"one session\", and ask before changing it (an agent run leaves the entry as it is and names the lengths as the input item 2.2 needs)."
+ADD_THE_LENGTHS = (
+    "When a participant takes part on more than one day and item 2.2 is already settled without each day's and the study's length, ask for those in the next round too and add them to its entry, keeping the rest of it; this is the one addition to a settled entry that needs no request from the user. Name any part of that entry the answer contradicts, such as \"one session\", and ask before changing it (an agent run leaves the entry as it is and names the lengths as the input item 2.2 needs). "
+    "If they don't know a length, don't ask again: treat it as any missing detail, and the entry takes the status that gives, `pilot settles` or `provisional`; with neither, leave the entry and name the open length in the reply."
+)
 ONLY_A_LENGTH = "An answer to the question about the days that gives only a length, even one from welcome to debriefing, leaves the days open: ask for the number once more."
 
 
@@ -2129,7 +2133,8 @@ def test_design_asks_about_the_days_once():
         "Items 1.4, 8.10, 10.6 and 11.19 share one condition, that a participant takes "
         "part on more than one day, and the checklist says which words decide it. When "
         "words show that it does not hold, write all four entries at once, also for "
-        "those still waiting. When no words show it either way, ask once on how many "
+        "those still waiting; where one already has an entry that says the item applies, "
+        "name it and ask before replacing it. When no words show it either way, ask once on how many "
         "days a participant takes part, and keep the four items' own questions for a "
         "later round: ask it in item 2.2's question when that item is on the frontier, "
         "otherwise as the question of the first of the four there (an agent run names "
@@ -2183,6 +2188,11 @@ def test_design_extracts_a_question_that_is_not_about_an_effect():
     )
 
 
+# Wave 7 review: one rule for a user who cannot say whether an item applies.
+NOT_KNOWN = "After an \"I don't know\" to that question, don't ask it again in this conversation, also when the frontier report lists the item in a later round. When the settled design supports a recommendation that the item does not apply, write it as a `provisional` entry and list it under Open items, one entry each for items 1.4, 8.10, 10.6 and 11.19. Without that support write no entry, and name the item, or all four, as what the freeze still needs."
+NOT_KNOWN_ENTRY = 'After an "I don\'t know", a supported recommendation that the item does not apply is a `provisional` entry with `Source: design`, listed under Open items.'
+
+
 def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
     """Issue #419: a frozen brief has an entry for every design item."""
     how = CHECKLIST.read_text(encoding="utf-8").split("## How to read an item", 1)[1]
@@ -2191,9 +2201,10 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "- `design` asks an item that opens `Applies when` when its condition holds, "
         "and when no words show whether it does: silence shows nothing. When the "
         "condition does not hold, its entry reads `Decision: Does not apply: <why>` "
-        "with status "
-        "`settled`, and its review row passes by quoting the passage that shows it; "
-        "the draft needs no sentence saying so.\n" in how.split("\n## ", 1)[0]
+        'with status `settled` (`provisional` after an "I don\'t know" to `design`), '
+        "and its review row passes by quoting the passage that shows it; "
+        "the draft needs no sentence saying so, and for a silent one step 3 of `review` "
+        "names the passage to quote.\n" in how.split("\n## ", 1)[0]
     )
     assert (
         "An item that opens `Applies when`, whose condition the material or the "
@@ -2211,15 +2222,18 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "apply: <why>`, show it, and ask only if the settled design leaves it unclear. "
         "For an item that opens `Applies when`, silence leaves it unclear: the entry "
         "quotes words that show the condition does not hold, such as who wrote the "
-        "texts for item 7.11, and without such words you ask (an agent run writes no "
+        "texts and who codes the data for item 7.11, and without such words you ask (an agent run writes no "
         "entry and names the input the item needs). The user's answer to that question "
         'is such words, however short: a bare "no" settles the item, and the Rationale '
         "gives what was asked with it, `asked whether a model is used in the study: "
         '"no"`. A bare "yes" to a recommendation that the item does not apply settles '
-        'it too, recorded as any bare "yes" is. That items 1.1 and 6.1 mention '
+        'it too, recorded as any bare "yes" is. '
+        f"{NOT_KNOWN} "
+        "That items 1.1 and 6.1 mention "
         "only effects is silence for item 6.9. For the second kind the `<why>` says "
         "there is none and why. Item 6.5 is not of the second kind: ask it, because an "
-        "interaction idea can add a hypothesis. A `Does not apply` entry is `settled`, "
+        "interaction idea can add a hypothesis. "
+        'Except after an "I don\'t know", a `Does not apply` entry is `settled`, '
         "in an agent run too, and the frontier report is run again after it. When a "
         "later answer, or material read on a resume, shows that an item with a `Does "
         "not apply` entry applies, say so, replace the entry in the same turn, by a "
@@ -2238,6 +2252,7 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "well. Its Rationale quotes the words that show it, a short answer to the item's "
         "own question included, or reads `accepted recommendation: <its basis>` after "
         'a bare "yes"; with neither it has no entry, because silence shows nothing. '
+        f"{NOT_KNOWN_ENTRY} "
         "Its Source names where they stand, a passage or a round; for words from a round it credits the "
         "conclusion to `design`: `user, round 2 (the questions); design (that the item "
         "does not apply)`." in entries
@@ -2293,6 +2308,33 @@ def test_a_draft_silent_on_an_item_that_does_not_apply_is_no_departure():
         "flag each departure, where the draft differs or is silent, with the ID and "
         "both texts. An entry that reads `Does not apply: <why>` is a departure only "
         "when the draft shows that the item applies." in _review_step(4)
+    )
+
+
+def test_review_passes_a_draft_silent_on_an_item_the_brief_does_not_say_applies():
+    """Wave 7 review of issues #419 to #421: a sound draft need not say that no model
+    is used, and an item no entry covers shows the author the open point."""
+    step_3 = _review_step(3)
+    rule = "For an item that opens `Applies when`, a draft that says nothing either way does not fail when the brief's current entry reads `Does not apply` or the brief has no entry for the item. Quote the passage where the condition would show: the questions for item 6.9, how the measures are recorded for item 7.10, what participants see or how the measures are recorded for item 7.11, and the session for items 1.4, 8.10, 10.6 and 11.19. When the brief has no entry for the item, or a `provisional` one, the row also says after the location what the draft leaves open, such as `the draft does not say whether a model is used`. When the draft shows that the condition holds, judge the item as any other."
+    assert "naming what the author must supply. " + rule in step_3
+    review = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    rows = review.split("\n## Rows\n", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "On a passing row for an item that opens `Applies when`, step 3 of `review` says when the row adds, after the location, what the draft leaves open."
+        in rows
+    )
+    assert (
+        '- **7.11** pass: "The app will log each phrase and its time." (Materials, para 2); the draft does not say whether a model is used'
+        in rows
+    )
+
+
+def test_an_amendment_that_makes_an_item_apply_asks_what_it_needs():
+    """Wave 7 review of issues #419 to #421."""
+    assert (
+        "(an agent run does not wait; see Agent run). "
+        "One exception: when the change shows that an item whose current entry reads `Does not apply` now applies, name every such item and ask what it needs. For a second day that is items 1.4, 8.10, 10.6 and 11.19, and item 2.2's lengths. Give each its whole decision in an amendment. If the user can't answer yet, say that `review` will report the item. An item the brief has no entry for, because it was frozen under an earlier version, is not asked about; say that `review` checks the draft for it."
+        in _design_step(8)
     )
 
 
@@ -3067,7 +3109,10 @@ def test_the_brief_shape_shows_an_amendment_that_names_several_items():
             "`### 2026-11-02, items 7.1 and 8.3, <title>`, or `items 7.1, 8.3 and "
             "8.5` for three."
         ),
-        "New decision states the item's whole decision, not only the part that changed.",
+        (
+            "New decision states the item's whole decision, not only the part that changed. "
+            'For an item with no entry, write "Replaces: none; the brief has no entry for it".'
+        ),
         (
             "Its New decision applies to all of them, so it states the whole decision "
             "of each item its heading names; items that change separately take an "

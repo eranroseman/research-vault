@@ -1678,6 +1678,66 @@ def test_a_frozen_brief_may_say_that_the_items_on_days_do_not_apply(tmp_path):
     assert (result.returncode, result.stdout) == (0, "")
 
 
+def _unknown_days(status: str) -> str:
+    """The four entries after an "I don't know" the settled design can answer."""
+    text = _not_several_days(valid_brief(status, "0.5.0"))
+    for item in SEVERAL_DAYS:
+        before, entry = text.split(f"### {item} ", 1)
+        entry = mutate(entry, '"the user\'s words"', "recommendation: one short task")
+        entry = mutate(entry, "Status: settled", "Status: provisional")
+        entry = re.sub(r"- Source: .+", "- Source: design", entry, count=1)
+        text = f"{before}### {item} {entry}"
+    listed = "\n".join(
+        f"{n}. Item {item} provisional, recommendation: does not apply"
+        for n, item in enumerate(SEVERAL_DAYS, 1)
+    )
+    return mutate(text, "## Open items\n\n1. Run", f"## Open items\n\n{listed}\n5. Run")
+
+
+@pytest.mark.parametrize("status", ["open", "frozen 2026-12-22"])
+def test_an_unknown_number_of_days_can_be_frozen_and_is_not_asked_again(
+    tmp_path, status
+):
+    """Wave 7 review: a pin. Provisional entries that say the items do not apply."""
+    text = _unknown_days(status)
+    assert text.count("- Status: provisional\n") == 4
+    result = check(tmp_path / "brief.md", text, running="0.5.0")
+    assert (result.returncode, result.stdout) == (0, "")
+    assert checker.frontier_report(text.splitlines(), ITEMS)["frontier"] == []
+
+
+@pytest.mark.parametrize("item", ["1.4", "7.11"])
+def test_an_amendment_may_replace_no_entry(tmp_path, item):
+    """Wave 7 review: a pin. A brief frozen before the item existed has none."""
+    text = valid_brief(version="0.4.2")
+    assert f"### {item} " not in text
+    reference = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    (value,) = re.findall(r'write "(Replaces: none; [^"]+)"', reference)
+    text += (
+        f"\n## Amendments\n\n### 2026-12-22, item {item}, now stated\n"
+        '- New decision: a decision.\n- Reason: "we added it"\n'
+        f"- {value}\n- Data: none collected\n"
+    )
+    result = check(tmp_path / "brief.md", text)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_a_row_may_say_what_the_draft_leaves_open(tmp_path):
+    """Wave 7 review: a pin. The example row of references/review.md, on a draft
+    that is silent on a model."""
+    reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    (row,) = re.findall(r"^- \*\*7\.11\*\* pass: .+$", reference, re.MULTILINE)
+    assert row.endswith("; the draft does not say whether a model is used")
+    (quote,) = re.findall(r'"(.+?)"', row)
+    text = mutate(_pass_under("0.5.0"), _row("7.11"), row)
+    draft = tmp_path / "draft.md"
+    draft.write_text(f"## Design\n\na quoted passage\n\n{quote}\n")
+    options = ("--draft", str(draft))
+    path = tmp_path / "review.md"
+    result = check(path, text, command="review", running="0.5.0", options=options)
+    assert (result.returncode, result.stdout) == (0, "")
+
+
 def test_one_statement_about_the_days_settles_all_four_items_at_once(tmp_path):
     """Issue #421: `design` writes the four entries in one turn, also for an item
     whose dependency is still open, and no later round asks one of them."""

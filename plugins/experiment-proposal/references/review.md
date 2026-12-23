@@ -28,11 +28,12 @@ Under Items, one row per checklist item except the six substance tests, in check
 - **1.1** pass: "Is target selection faster with a mouse or a trackball?" (Introduction, para 1)
 - **5.2** not confirmed: earlier review.md read confirmed by the user, 2026-10-15
 - **7.5** fail: no order for the nine combinations (searched Design, Procedure, including "sequence", "counterbalanc"). fix 1: add to Design, "The nine combinations will be presented in a random order per participant."
+- **7.11** pass: "The app will log each phrase and its time." (Materials, para 2); the draft does not say whether a model is used
 - **8.9** fail: the extras count is the placeholder [NO-SHOW EXTRAS]. decide: how many extra bookings to allow.
 - **13.2** not checked: defend-stage
 ```
 
-The result is one of `pass`, `pass narrowly`, `fail`, `fail (waived)`, `not confirmed`, `not checked`. A draft-checked pass or narrow pass quotes at most two sentences verbatim, with location (heading and page or paragraph if available). A placeholder quote requires `fail` with a `decide:` fix, or `fail (waived)` with the reason. An attested pass carries `confirmed by the user, <date>`. If the user reports an unmet requirement, record `fail` with their words. Attested items (3.1, 5.2, 11.17, 13.1 and 13.4) read `not confirmed` on agent runs and skipped or unsure answers, counted under Fail. Only items 13.2 and 13.3 read `not checked`. A failure gives the reason and fix. For an absence, name the sections and synonyms searched.
+The result is one of `pass`, `pass narrowly`, `fail`, `fail (waived)`, `not confirmed`, `not checked`. A draft-checked pass or narrow pass quotes at most two sentences verbatim, with location (heading and page or paragraph if available). A placeholder quote requires `fail` with a `decide:` fix, or `fail (waived)` with the reason. An attested pass carries `confirmed by the user, <date>`. If the user reports an unmet requirement, record `fail` with their words. Attested items (3.1, 5.2, 11.17, 13.1 and 13.4) read `not confirmed` on agent runs and skipped or unsure answers, counted under Fail. Only items 13.2 and 13.3 read `not checked`. A failure gives the reason and fix. For an absence, name the sections and synonyms searched. On a passing row for an item that opens `Applies when`, step 3 of `review` says when the row adds, after the location, what the draft leaves open.
 
 Row 3.1 records `Draft checker exit status: N.` when mechanics ran. If a required value is missing, use `not confirmed` with `Draft checker not run: <the missing value>.` Row 13.5 includes `Pending items in steps 1-12: N.`, counting unwaived failures and unconfirmed items. A positive count prevents a pass.
 
