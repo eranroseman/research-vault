@@ -2494,6 +2494,25 @@ def test_design_moves_a_resumed_brief_to_the_running_version():
     assert sentence in step
     assert step.index("Resume an open brief with its path") < step.index(sentence)
     assert step.index(sentence) < step.index("Otherwise resume at step 3.")
+    later = (
+        "If that line names a later version, leave it, stop in either mode and tell the "
+        "user to update the plugin."
+    )
+    assert step.index(sentence) < step.index(later)
+    assert step.index(later) < step.index("Otherwise resume at step 3.")
+
+
+def test_a_carried_review_moves_to_the_running_version():
+    """Issue #404: under its old version a review would skip the later items."""
+    text = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    section = text.split("\n## Carrying an earlier review forward\n", 1)[1]
+    section = section.split("\n## ", 1)[0]
+    sentence = "Each pass sets `Checklist:` to the running version and has a row for every item."
+    assert sentence in section
+    # the earlier version is read first
+    assert section.index("under a Checklist version before 0.5.0") < section.index(
+        sentence
+    )
 
 
 def test_the_references_say_which_version_a_brief_answers_for():

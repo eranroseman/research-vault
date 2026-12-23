@@ -70,8 +70,8 @@ answer is extracted from must be on the list. Names are compared, nothing else:
 that does not prove a file was read or that a quote is accurate.
 
 A frozen brief and a review are held to the checklist items that their
-`Checklist:` version had. An open brief answers for every item, so one under
-another version than this checker's is a defect.
+`Checklist:` version had, and may hold later ones. An open brief answers for
+every item, so one under another version than this checker's is a defect.
 
 A review with --draft verifies current-pass evidence against the supplied draft,
 retaining the shape-only check for earlier reviews when no draft is supplied.
@@ -151,16 +151,19 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, NoReturn, Protocol
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Container, Iterable, Sequence
 
 CHECKLIST = Path(__file__).resolve().parents[1] / "references" / "checklist.md"
 MANIFEST = Path(__file__).resolve().parents[1] / ".claude-plugin" / "plugin.json"
 
 CHECKLIST_STEP = re.compile(r"^## Step (\d+):")
+# A version anywhere but in its field is no item line: read as text, it would
+# hold every earlier file to the item.
 ITEM = re.compile(
     r"^- \*\*(\d{1,2}\.\d{1,2})\*\* "
     r"\((draft-checked|attested|defend-stage); (design-tree|review-only); "
-    r"depends on ([^);]+)(?:; since (\d+)\.(\d+)\.(\d+))?\) (.+)$"
+    r"depends on (none|\d{1,2}\.\d{1,2}(?:, *\d{1,2}\.\d{1,2})*)"
+    r"(?:; since (\d+)\.(\d+)\.(\d+))?\) (?!\W*since\b)(.+)$"
 )
 # the first plugin version whose brief shape this checker checks; bump when the shape changes
 SHAPE_VERSION = (0, 2)
@@ -603,11 +606,14 @@ class ManifestError(ValueError):
 def running_version() -> str:
     """The version of the plugin this checker belongs to."""
     try:
-        return str(json.loads(MANIFEST.read_text(encoding="utf-8"))["version"])
+        version = json.loads(MANIFEST.read_text(encoding="utf-8"))["version"]
+        if not re.fullmatch(r"\d+\.\d+\.\d+", str(version)):
+            raise ValueError(f"{version!r} is not X.Y.Z")
     except (OSError, ValueError, KeyError, TypeError) as error:
         raise ManifestError(
             f"{MANIFEST}: the plugin's version is unreadable: {error!r}"
         ) from error
+    return str(version)
 
 
 def sections_of(lines: Sequence[str]) -> list[tuple[str, int, int]]:
@@ -740,11 +746,17 @@ def stale_version_defect(add: Adder, header: Sequence[str], version: str) -> Non
         number = next(
             n for n, line in enumerate(header, 1) if HEADER_VERSION.match(line)
         )
+        advice = (
+            f": set the `Checklist:` line to {running} and settle the items it adds"
+        )
+        if _older_than_shape(running, tuple(map(int, version.split(".")))):
+            advice = (
+                ", which is older: update the plugin and keep the `Checklist:` line"
+            )
         add(
             number,
-            f"header: the brief is open under checklist {version}; this checker is "
-            f"{running}: set the `Checklist:` line to {running} and settle the items "
-            "it adds",
+            f"header: the brief is open under checklist {version}; "
+            f"this checker is {running}{advice}",
             "header-version-stale",
         )
 
@@ -1230,8 +1242,11 @@ def _review_rows(
     section: tuple[int, int],
     name: str,
     expected: Sequence[str],
+    held: Container[str],
     rows: dict[str, ReviewRow],
 ) -> None:
+    """The rows of one section: `expected` are the items that belong there, in
+    order, and `held` the items whose row the review's version requires."""
     start, end = section
     found: list[str] = []
     duplicate = False
@@ -1318,13 +1333,14 @@ def _review_rows(
                         item_id,
                     )
                     break
-    missing = [i for i in expected if i not in found]
+    missing = [i for i in expected if i in held and i not in found]
     extra = [i for i in found if i not in expected]
     if missing:
         add(start, f"{name}: missing rows for {', '.join(missing)}", "rows-missing")
     if extra:
         add(start, f"{name}: unexpected rows {', '.join(extra)}", "rows-extra")
-    if not duplicate and not missing and not extra and found != list(expected):
+    in_order = [i for i in expected if i in found]
+    if not duplicate and not missing and not extra and found != in_order:
         add(start, f"{name}: rows are not in checklist order", "rows-order")
 
 
@@ -1635,8 +1651,8 @@ def check_review(
         )
     by_name = {name: (start, end) for name, start, end in sections}
     rows: dict[str, ReviewRow] = {}
-    held = items_at(items, _checklist_version(header))
-    ordered = sorted(held, key=item_key)
+    held = items_at(items, _checklist_version(header)).keys()
+    ordered = sorted(items, key=item_key)
     if "Items" in by_name:
         _review_rows(
             add,
@@ -1645,6 +1661,7 @@ def check_review(
             by_name["Items"],
             "Items",
             [i for i in ordered if i not in SUBSTANCE],
+            held,
             rows,
         )
     if "Substance tests" in by_name:
@@ -1654,7 +1671,8 @@ def check_review(
             items,
             by_name["Substance tests"],
             "Substance tests",
-            [i for i in SUBSTANCE if i in held],
+            [i for i in SUBSTANCE if i in items],
+            held,
             rows,
         )
     if draft is not None:

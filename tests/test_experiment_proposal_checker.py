@@ -1384,6 +1384,25 @@ def test_a_malformed_version_field_is_not_an_item_line(tmp_path, field):
 
 
 @pytest.mark.parametrize(
+    "line",
+    [
+        LATER_ITEM.replace("; since 9.9.0)", ", since 9.9.0)"),
+        LATER_ITEM.replace("; since 9.9.0)", ") (since 9.9.0)"),
+        LATER_ITEM.replace("; since 9.9.0)", ") since 9.9.0"),
+        LATER_ITEM.replace("; since 9.9.0)", " since 9.9.0)"),
+        LATER_ITEM.replace("on 1.1; since 9.9.0)", "on 1.1 and 1.2)"),
+        LATER_ITEM.replace("on 1.1; since 9.9.0)", "on 1.1, none)"),
+    ],
+)
+def test_a_misplaced_version_or_dependency_is_a_checklist_error(tmp_path, line):
+    """Issue #404: never an item that every version is held to."""
+    path = tmp_path / "checklist.md"
+    path.write_text(f"## Step 98: later\n\n{line}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=rf"{re.escape(str(path))}:3: not an item"):
+        checker.read_checklist(path)
+
+
+@pytest.mark.parametrize(
     ("version", "held"),
     [
         ("0.4.2", False),
@@ -1468,9 +1487,61 @@ def test_a_review_is_held_to_the_rows_its_version_had(tmp_path, later):
         )
 
     assert reviewed(with_the_row(current)) == []
-    assert reviewed(with_the_row(earlier)) == [
-        ("rows-extra", "Items: unexpected rows 98.1")
+    # an earlier review may hold it, in its place, as a frozen brief may
+    held = with_the_row(earlier)
+    assert reviewed(held) == []
+    row = next(line for line in held.splitlines() if line.startswith("- **98.1**"))
+    without = mutate(held, row + "\n", "")
+    misplaced = mutate(without, _row("1.1") + "\n", f"{_row('1.1')}\n{row}\n")
+    assert reviewed(misplaced) == [
+        ("rows-order", "Items: rows are not in checklist order")
     ]
+    elsewhere = mutate(without, _row("13.6") + "\n", f"{_row('13.6')}\n{row}\n")
+    assert reviewed(elsewhere) == [
+        ("rows-extra", "Substance tests: unexpected rows 98.1")
+    ]
+    unknown = mutate(held, "- **98.1**", "- **98.2**")
+    assert ("row-not-item", "row 98.2 is not a checklist item") in reviewed(unknown)
+
+
+def test_a_substance_row_follows_the_version_of_its_item(tmp_path):
+    """Issue #404: the six substance tests have their own section and item list."""
+    shipped = (PLUGIN / "references" / "checklist.md").read_text(encoding="utf-8")
+    line = next(n for n in shipped.splitlines() if n.startswith("- **13.11** ("))
+    path = tmp_path / "checklist.md"
+    later_line = line.replace(") ", "; since 9.9.0) ", 1)
+    path.write_text(mutate(shipped, line, later_line), encoding="utf-8")
+    items = checker.read_checklist(path)
+    assert items["13.11"].since == (9, 9, 0)
+
+    def messages(text: str) -> list[str]:
+        result = check(tmp_path / "review.md", text, items, command="review")
+        return [message_of(line) for line in result.stdout.splitlines()]
+
+    full = valid_review()
+    without = mutate(full, "\n" + _row("13.11"), "")
+    without = mutate(
+        without, "Items checked: 65. Pass: 65", "Items checked: 64. Pass: 64"
+    )
+    assert messages(full) == []
+    assert messages(without) == []
+    assert messages(mutate(without, "proposal 0.2.0", "proposal 9.9.0")) == [
+        "Substance tests: missing rows for 13.11"
+    ]
+
+
+def test_the_committed_earlier_review_may_hold_a_later_row(tmp_path, later):
+    """Issue #404: a pass that judges every item is not wrong for its header."""
+    text = (FIXTURES / "proposal-with-defects.review.md").read_text(encoding="utf-8")
+    assert "Checklist: experiment-proposal 0.4.2" in text.splitlines()
+    path = tmp_path / "review.md"
+    before = check(path, text, later, command="review")
+    assert (before.returncode, before.stdout) == (0, "")
+    row = "- **98.1** fail: not judged in this pass. decide: judge it.\n"
+    held = mutate(text, "\n## Cross-section", f"{row}\n## Cross-section")
+    assert set(rules_of(check(path, held, later, command="review"))) == {
+        "summary-count"  # the row is counted, and nothing else is wrong
+    }
 
 
 def test_an_open_brief_under_another_version_is_reported(tmp_path):
@@ -1485,11 +1556,25 @@ def test_an_open_brief_under_another_version_is_reported(tmp_path):
         "checker is 0.5.0: set the `Checklist:` line to 0.5.0 and settle the items "
         "it adds [header-version-stale; item none]\n"
     )
-    newer = check(path, valid_brief("open", "0.5.0"), running="0.4.2")
-    assert rules_of(newer) == ["header-version-stale"]
     assert rules_of(check(path, valid_brief("open", "0.5.0"), running="0.5.0")) == []
     frozen = check(path, valid_brief(version="0.4.2"), running="0.5.0")
     assert (frozen.returncode, frozen.stdout) == (0, "")
+
+
+@pytest.mark.parametrize(
+    ("version", "running"), [("0.5.0", "0.4.2"), ("0.10.0", "0.9.0")]
+)
+def test_an_open_brief_from_a_later_version_asks_for_a_plugin_update(
+    tmp_path, version, running
+):
+    """Issue #404: setting the line back would skip the items the brief has."""
+    path = tmp_path / "brief.md"
+    result = check(path, valid_brief("open", version), running=running)
+    assert rules_of(result) == ["header-version-stale"]
+    assert message_of(result.stdout.rstrip()) == (
+        f"header: the brief is open under checklist {version}; this checker is "
+        f"{running}, which is older: update the plugin and keep the `Checklist:` line"
+    )
 
 
 def test_an_open_brief_continues_after_an_upgrade_by_the_messages(tmp_path, later):
@@ -1518,7 +1603,19 @@ def test_the_running_version_is_the_manifest_s():
     assert checker.running_version() == version
 
 
-@pytest.mark.parametrize("manifest", [None, "{", "{}", "[]"])
+@pytest.mark.parametrize(
+    "manifest",
+    [
+        None,
+        "{",
+        "{}",
+        "[]",
+        '{"version": "0.5"}',
+        '{"version": "v0.5.0"}',
+        '{"version": "0.5.0-beta"}',
+        '{"version": null}',
+    ],
+)
 def test_an_unreadable_manifest_exits_2_naming_it(tmp_path, manifest):
     """Issue #404: only an open brief needs the running version."""
     plugin = tmp_path / "plugin"
@@ -1552,7 +1649,8 @@ def test_the_usage_text_describes_the_item_versions():
     usage = " ".join((checker.__doc__ or "").split())
     assert (
         "A frozen brief and a review are held to the checklist items that their "
-        "`Checklist:` version had. An open brief answers for every item, so one "
+        "`Checklist:` version had, and may hold later ones. An open brief answers for "
+        "every item, so one "
         "under another version than this checker's is a defect." in usage
     )
 
