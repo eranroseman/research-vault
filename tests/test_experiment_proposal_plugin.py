@@ -1570,7 +1570,8 @@ def test_designs_unpinned_rules_are_pinned():
             (
                 "On a frozen brief, treat every entry as settled and ask only what the user wants to change",
                 "A new draft path named at review time is `review`'s to note; the brief stays unchanged.",
-                "A brief frozen under an older checklist is checked on its header and amendments only.",
+                # Final review: 0.2.0 introduced the shape the checker reads.
+                "A brief frozen before 0.2.0 is checked on its header and amendments only; a later one is checked in full, against the items its version had.",
             ),
         ),
         (
