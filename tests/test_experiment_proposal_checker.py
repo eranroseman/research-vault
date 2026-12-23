@@ -5964,6 +5964,80 @@ def _reference_stub(references: str, cites: str = "Text [1].") -> str:
     return f"## Literature review\n\n{cites}\n\n## References\n\n{references}\n"
 
 
+@pytest.mark.parametrize(
+    "entry",
+    [
+        "Fitts, P. M. 1954. The information capacity of the human motor system. Journal, 47,\n3. pp. 381-391.",
+        "Fitts, P. M.\n1954. The information capacity of the human motor system. Journal, 47, 3. pp. 381-391.",
+    ],
+)
+def test_a_wrapped_plain_reference_keeps_its_entry(tmp_path, entry):
+    rest = "\n\nCard, S. K. 1978. Evaluation of mouse. Ergonomics.\n\nZhai, S. 2004. Characterizing. IJHCS."
+    expected = [
+        "3 entries in the list\n",
+        "entry Card (1978) is not cited\n",
+        "entry Zhai (2004) is not cited\n",
+        "the Literature review cites 1 of the list's 3 entries\n",
+    ]
+    for bound, rules in (("1-1", []), ("3-3", ["references-count"])):
+        for reference in (entry, entry.replace("\n", " ")):
+            result = _run_draft(
+                tmp_path,
+                _reference_stub(reference + rest, "Fitts (1954)."),
+                "--references",
+                bound,
+            )
+            assert _reference_rules(result) == rules
+            assert _without_rate(result.stderr).split("references: ")[1:] == expected
+
+
+@pytest.mark.parametrize("prefix", ["", "- ", "1. "])
+def test_plain_reference_labels_do_not_become_surnames(tmp_path, prefix):
+    entry = f"{prefix}[Kno84] Knuth, D. (1984). A paper."
+    assert checker.first_surname(entry) == "Knuth"
+    result = _run_draft(
+        tmp_path, _reference_stub(entry, "Knuth (1984)."), "--references", "1-1"
+    )
+    assert _reference_rules(result) == []
+    assert (
+        "references: the Literature review cites 1 of the list's 1 entries"
+        in result.stderr
+    )
+    assert "is not cited" not in result.stderr
+
+
+def test_a_real_numbered_list_can_interrupt_a_paragraph():
+    lines = ["Works cited:", "1. Fitts, P. 1954. Info.", "2. Card, S. 1978. Mouse."]
+    parsed = checker._reference_list(lines, 1)
+    assert parsed is not None
+    assert list(parsed.entries) == lines[1:]
+
+
+@pytest.mark.parametrize("prefix", ["", "- ", "1. "])
+def test_plain_reference_labels_preserve_a_bracketed_author(prefix):
+    assert (
+        checker.first_surname(f"{prefix}[Anonymous] (1984). A paper.") == "[Anonymous]"
+    )
+
+
+@pytest.mark.parametrize(
+    ("lead", "markers"),
+    [
+        (["Works cited:"], ["[1]", "[2]"]),
+        (["Works cited:"], ["-", "-"]),
+        (["Works cited:", ""], ["3.", "4."]),
+    ],
+)
+def test_real_list_markers_can_follow_prose(lead, markers):
+    entries = [
+        f"{markers[0]} Fitts, P. 1954. Info.",
+        f"{markers[1]} Card, S. 1978. Mouse.",
+    ]
+    parsed = checker._reference_list([*lead, *entries], 1)
+    assert parsed is not None
+    assert list(parsed.entries) == entries
+
+
 def _citeproc_draft(
     n: int,
     *,

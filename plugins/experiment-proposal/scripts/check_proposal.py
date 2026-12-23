@@ -2325,6 +2325,7 @@ def cited_numbers(text: str) -> set[int]:
 def first_surname(entry: str) -> str | None:
     """Read the first family name from a family-first or given-first entry."""
     entry = LIST_ITEM.sub("", entry, count=1).strip()
+    entry = re.sub(r"^\[(?!\d+\])[^\s\[\]]+\]\s+(?=[^\W\d_])", "", entry, count=1)
     delimiter = re.search(r"[,(]", entry)
     year = YEAR.search(entry)
     if delimiter and (year is None or delimiter.start() < year.start()):
@@ -2539,6 +2540,8 @@ def _reference_list(lines: Sequence[str], first: int) -> ReferenceList | None:
             if paragraphs is None:
                 return None
             return ReferenceList(numbered, [], paragraphs)
+    elif listed and _wrapped_marker(lines):
+        listed = []
     paragraphs = [para for para in "\n".join(lines).split("\n\n") if para.strip()]
     return ReferenceList(numbered, listed, listed or paragraphs)
 
