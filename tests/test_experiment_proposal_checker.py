@@ -168,8 +168,9 @@ def test_the_usage_text_names_every_exit_2_cause():
     out = " ".join(run("--help").stdout.split())
     assert (
         "Exit 2: a file could not be read, the arguments were malformed, "
-        "no brief exists at the path locate was given, or the interpreter is "
-        "older than 3.11." in out
+        "a draft is a complete HTML document (Markdown is required), no brief "
+        "exists at the path locate was given, or the interpreter is older than 3.11."
+        in out
     )
 
 
@@ -3889,6 +3890,97 @@ def _draft_run(tmp_path, text: str, *options: str) -> subprocess.CompletedProces
     path = tmp_path / "draft.md"
     path.write_text(text, encoding="utf-8")
     return run("draft", str(path), *options)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        '<!doctype html>\n<html><head><meta name="generator" content="pandoc"></head><body><h2>Design</h2>24 participants.</body></html>',
+        '\n<!-- saved by author -->\n<!-- second comment -->\n<HTML lang="en"><body><h2>Design</h2>24 participants.</body></HTML>',
+    ],
+)
+@pytest.mark.parametrize(
+    "option", [(), ("--numbers",), ("--word-count",), ("--placeholders",)]
+)
+@pytest.mark.parametrize("json_mode", [(), ("--json",)])
+def test_complete_html_document_is_not_a_markdown_draft(
+    tmp_path, document, option, json_mode
+):
+    path = tmp_path / "draft.md"
+    path.write_text(document, encoding="utf-8-sig")
+    result = run(*json_mode, "draft", str(path), *option)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert str(path) in result.stderr
+    assert "draft checker requires Markdown" in result.stderr
+    assert "not found after" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    "option", [(), ("--numbers",), ("--word-count",), ("--placeholders",)]
+)
+@pytest.mark.parametrize("json_mode", [(), ("--json",)])
+def test_initial_bom_is_invisible_to_draft_modes(tmp_path, option, json_mode):
+    path = tmp_path / "draft.md"
+    text = "## Abstract\n\n24 participants. TODO\n\n## References\n\nCard, S. 1978. Mouse.\n"
+    # Same path so even defect text can be compared exactly.
+    path.write_text(text, encoding="utf-8")
+    plain = run(*json_mode, "draft", str(path), *option)
+    path.write_text(text, encoding="utf-8-sig")
+    bom = run(*json_mode, "draft", str(path), *option)
+    assert (bom.returncode, bom.stdout, bom.stderr) == (
+        plain.returncode,
+        plain.stdout,
+        plain.stderr,
+    )
+    assert "`Abstract` not found" not in bom.stdout
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    ["", "<div>Fragment</div>\n\n", "<html-example>Fragment</html-example>\n\n"],
+)
+def test_a_markdown_draft_can_contain_an_html_example(tmp_path, prefix):
+    text = (
+        prefix
+        + "## Design\n\n24 participants use <em>two</em> keyboards.\n\n```html\n<!doctype html><html>\n```\n"
+    )
+    # Markdown remains valid even when the extension is not .md.
+    path = tmp_path / "draft.html"
+    path.write_text(text, encoding="utf-8")
+    result = run("draft", str(path), "--numbers")
+    assert result.returncode == 0
+    assert "24: 1 occurrence" in result.stdout
+
+
+def test_initial_bom_is_invisible_to_direct_draft_check(tmp_path):
+    path = tmp_path / "draft.md"
+    text = "## Abstract\n\n24 participants.\n"
+    options = (("Abstract",), None, None, None, "Related Work")
+    path.write_text(text, encoding="utf-8")
+    plain = checker.check_draft(path, *options)
+    path.write_text(text, encoding="utf-8-sig")
+    assert checker.check_draft(path, *options) == plain
+    path.write_text("<html></html>", encoding="utf-8")
+    with pytest.raises(checker.DraftInputError, match="requires Markdown"):
+        checker.check_draft(path, *options)
+    # A caller that already validated the text need not read the path again.
+    assert checker.check_draft(path, *options, content=text) == plain
+
+
+@pytest.mark.parametrize("json_mode", [(), ("--json",)])
+def test_complete_html_document_is_rejected_as_review_evidence(tmp_path, json_mode):
+    review = tmp_path / "review.md"
+    review.write_text(valid_review(checker.running_version()), encoding="utf-8")
+    draft = tmp_path / "draft.md"
+    draft.write_text(
+        "<!-- saved by author -->\n<!DOCTYPE HTML>\n<html></html>", encoding="utf-8"
+    )
+    result = run(*json_mode, "review", str(review), "--draft", str(draft))
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert str(draft) in result.stderr
+    assert "draft checker requires Markdown" in result.stderr
 
 
 def test_with_no_values_the_chi_defaults_apply_and_are_printed(tmp_path):

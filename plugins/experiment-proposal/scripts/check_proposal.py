@@ -20,8 +20,9 @@ Usage:
 
 Exit 0: clean. Exit 1: defects, one per line as `<file>:<line>: <message>`
 (a JSON list with --json). Exit 2: a file could not be read, the arguments
-were malformed, no brief exists at the path locate was given, or the
-interpreter is older than 3.11. Exit 3: several design briefs and none named.
+were malformed, a draft is a complete HTML document (Markdown is required),
+no brief exists at the path locate was given, or the interpreter is older than
+3.11. Exit 3: several design briefs and none named.
 
 locate prints the paths of one study's files, relative to the working
 directory, as `<key>: <path>`: brief, review, ethics-review, notes and draft.
@@ -2921,6 +2922,22 @@ def _check_references(
         )
 
 
+class DraftInputError(ValueError):
+    """A draft has an unsupported input format."""
+
+
+def read_draft_text(path: Path) -> str:
+    content = path.read_text(encoding="utf-8-sig")
+    leading = content.lstrip()
+    while comment := HTML_COMMENT.match(leading):
+        leading = leading[comment.end() :].lstrip()
+    if re.match(r"<!doctype\s+html\b|<html(?=\s|/?>)", leading, re.IGNORECASE):
+        raise DraftInputError(
+            "draft checker requires Markdown; this is an HTML document"
+        )
+    return content
+
+
 def check_draft(
     path: Path,
     sections: Sequence[str],
@@ -2929,8 +2946,10 @@ def check_draft(
     supervisor: str | None,
     review_section: str,
     abstract_words: int | None = 150,
+    *,
+    content: str | None = None,
 ) -> list[Defect]:
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = (read_draft_text(path) if content is None else content).splitlines()
     defects: list[Defect] = []
 
     def add(line: int, message: str, rule: str, item: str | None = None) -> None:
@@ -4064,8 +4083,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     path = Path(args.path)
     try:
-        content = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
+        content = (
+            read_draft_text(path)
+            if args.command == "draft"
+            else path.read_text(encoding="utf-8")
+        )
+    except (OSError, UnicodeDecodeError, DraftInputError) as error:
         print(f"{path}: cannot read: {error}", file=sys.stderr)
         return 2
     try:
@@ -4102,12 +4125,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 2
     elif args.command == "review":
         try:
-            draft_text = (
-                args.draft.read_text(encoding="utf-8")
-                if args.draft is not None
-                else None
-            )
-        except (OSError, UnicodeDecodeError) as error:
+            draft_text = read_draft_text(args.draft) if args.draft is not None else None
+        except (OSError, UnicodeDecodeError, DraftInputError) as error:
             print(f"{args.draft}: cannot read: {error}", file=sys.stderr)
             return 2
         try:
@@ -4116,7 +4135,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(error, file=sys.stderr)
             return 2
     elif args.numbers or args.placeholders or args.word_count:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = content.splitlines()
         if args.numbers:
             try:
                 numbers, coverage = numbers_report(
@@ -4176,6 +4195,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.supervisor,
             args.review_section,
             abstract_words,
+            content=content,
         )
     if args.json:
         print(json.dumps([asdict(d) for d in defects], indent=2))
