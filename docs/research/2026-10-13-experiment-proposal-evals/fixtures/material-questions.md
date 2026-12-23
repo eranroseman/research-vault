@@ -12,7 +12,7 @@ How often do people go back to an earlier step? That one is descriptive, and the
 
 On 3 November our review board confirmed that its standing approval for usability sessions covers this study, because it involves only adults and ordinary tablet use.
 
-The interview is sound-recorded so that we can quote people exactly, and signed consent forms hold names because the board requires a signature. Only the two authors can open either. Both are destroyed one year after the report, when its last checks are over. The app's log holds a participant number and no name.
+The interview is sound-recorded so that we can quote people exactly, and signed consent forms hold names because the board requires a signature. Only the two authors can open either. Both are destroyed one year after the report, when its last checks are over. The app's log holds a participant number and no name, and it is kept and opened under the same rules.
 
 ## Design
 

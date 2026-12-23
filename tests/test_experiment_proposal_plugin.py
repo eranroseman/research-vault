@@ -1847,7 +1847,8 @@ def test_item_6_9_lists_the_questions_that_are_not_about_an_effect():
         "label (descriptive, exploratory or qualitative) and the data that answers it, "
         "and none is restated as a hypothesis. The labels are for questions; item "
         "11.12's confirmatory and exploratory are for outcomes, and an outcome that "
-        "answers only an exploratory question is exploratory."
+        "answers only questions listed here is exploratory, whichever label the "
+        "question has."
     )
     opening = {i for i, it in items.items() if it["text"].startswith("Applies when")}
     assert opening == APPLIES_WHEN
@@ -1919,8 +1920,14 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "or confirmatory outcomes the study does not have, decide from the settled "
         "entries whether it applies. When it does not, write the entry `Does not "
         "apply: <why>`, show it, and ask only if the settled design leaves it unclear. "
-        "For the second kind the `<why>` says there is none and why. The entry is "
-        "`settled`, in an agent run too, and the frontier report is run again after it."
+        "For the second kind the `<why>` says there is none and why. Item 6.5 is not of "
+        "the second kind: ask it, because an interaction idea can add a hypothesis. The "
+        "entry is `settled`, in an agent run too, and the frontier report is run again "
+        "after it. On a resumed brief with no entry for item 6.9, ask that item instead: "
+        "the earlier rounds may have had no place for such a question. When a later "
+        "answer shows that an item with a `Does not apply` entry applies, say so, "
+        "replace the entry in the same turn, by a partial answer while something is "
+        "missing, and ask what it still lacks."
     )
     assert rule in step_3
     # decided before the frontier is listed, so no round asks about it
@@ -1933,6 +1940,36 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "they stand, a passage or a round; for words from a round it credits the "
         "conclusion to `design`: `user, round 2 (the questions); design (that the item "
         "does not apply)`." in entries
+    )
+
+
+def test_a_does_not_apply_entry_is_the_one_settled_entry_an_answer_can_replace():
+    """Issue #419: without the exception the rule on settled items forbids it."""
+    assert (
+        "A settled item stays settled unless the user asks to change it, or an answer "
+        "shows that its `Does not apply` no longer holds. Keep the old choice until "
+        "they supply or approve its replacement." in _design_step(3)
+    )
+
+
+def test_the_brief_shape_says_where_questions_go_that_do_not_fit():
+    """Issue #419: a Decision line holds 400 characters, and one study has seven
+    research questions."""
+    brief = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    example = brief.split("### 6.9 Questions beside the causal one\n", 1)[1]
+    assert example.split("```\n", 1)[1].startswith(
+        "\nWhen item 6.9's questions do not fit in the Decision line, the Decision "
+        "gives their number and labels and says that the Rationale lists them; the "
+        "Rationale then holds every question in the user's words, each with its label "
+        "and the data that answers it. Never shorten or leave out a question to fit.\n"
+    )
+
+
+def test_a_sentence_that_serves_a_research_question_is_necessary():
+    """Issue #419: a descriptive question serves no hypothesis."""
+    assert (
+        "every sentence, citation and technical term serves a hypothesis, a research "
+        "question, the gap or the method;" in _checklist_items()["13.9"]["text"]
     )
 
 

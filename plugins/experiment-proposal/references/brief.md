@@ -54,6 +54,8 @@ An item that does not apply has an entry too, `settled` in an agent run as well.
 - Source: extracted from material.md, "RQ1: does keyboard change the ease rating?" (Hypotheses)
 ```
 
+When item 6.9's questions do not fit in the Decision line, the Decision gives their number and labels and says that the Rationale lists them; the Rationale then holds every question in the user's words, each with its label and the data that answers it. Never shorten or leave out a question to fit.
+
 `Status:` is one of three words:
 
 - `settled`: the user decided. An accepted recommendation to revisit after the pilot stays settled with the condition under `Would change if`.

@@ -4235,6 +4235,28 @@ def test_a_scenario_key_states_the_first_round_the_frontier_report_gives(name):
     assert "```text\n" + "\n".join(stated) + "\n```" in key
 
 
+def test_an_entry_may_list_seven_questions_in_its_rationale(tmp_path):
+    """Issue #419: they do not fit in a Decision line, so the form in
+    references/brief.md puts them where the checker sets no limit."""
+    listed = [
+        f'({n}) "How often do people stop to look for the part that step {n} names?" '
+        "Descriptive; the app's log."
+        for n in range(1, 8)
+    ]
+    text = valid_brief(version="0.5.0")
+    before, entry = text.split("### 6.9 ", 1)
+    path = tmp_path / "brief.md"
+
+    def rules(decision: str, rationale: str) -> list[str]:
+        changed = mutate(entry, "- Decision: a decision.", f"- Decision: {decision}")
+        changed = mutate(changed, '"the user\'s words"', rationale)
+        return rules_of(check(path, f"{before}### 6.9 {changed}"))
+
+    short = "Seven questions, all descriptive; the Rationale lists them."
+    assert rules(short, " ".join(listed)) == []
+    assert rules(" ".join(listed), '"the user\'s words"') == ["decision-length"]
+
+
 def _quotes(text: str) -> list[str]:
     return re.findall(r'"(.+?)"', text)
 
