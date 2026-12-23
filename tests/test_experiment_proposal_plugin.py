@@ -2838,6 +2838,12 @@ def test_a_carried_review_moves_to_the_running_version():
     assert section.index("under a Checklist version before 0.5.0") < section.index(
         sentence
     )
+    # a review from a newer plugin is left alone, before anything is carried
+    assert section.lstrip().startswith(
+        "Read the earlier review first. If its `Checklist:` line names a later version "
+        "than the running one, leave it, stop in either mode and tell the user to "
+        "update the plugin. Keep draft-checked waivers"
+    )
 
 
 def test_the_references_say_which_version_a_brief_answers_for():
