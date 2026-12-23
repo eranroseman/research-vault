@@ -188,6 +188,10 @@ def test_lit_search_codex_prompt_names_the_wrapper():
     )
     assert "litsearch.py" in meta["interface"]["default_prompt"]
     assert "lit-search-judged.txt" in meta["interface"]["default_prompt"]
+    assert (
+        "both lookups and every litsearch.py call in the original working directory"
+        in meta["interface"]["default_prompt"]
+    )
 
 
 def test_ethics_board_codex_prompt_names_the_file_it_writes():
@@ -3849,6 +3853,12 @@ def test_lit_search_passes_a_named_studys_judged_file_to_every_call():
     places = [need.find(sentence) for sentence in sentences]
     assert -1 not in places, places
     assert places == sorted(places)
+    assert "run from the project root" not in text
+    assert (
+        "Run both lookups and every `litsearch.py` call in the original working directory."
+        in opening
+    )
+    assert "Resolve user-supplied brief and `.bib` paths there too." in opening
     assert "Use the raw `notes` value for `<notes>`." in opening
     assert "Keep round output only through `--out <notes token>/round-1.yaml`" in text
     assert (
@@ -3896,6 +3906,7 @@ def test_the_readme_shows_a_second_study():
             "new draft defaults to `draft.md` there; only the draft can live elsewhere."
         ),
         "Without a brief the folder is `proposal/`, the one this README names.",
+        "Keep the same working directory for both lookups and every command that uses their results.",
         (
             "Every skill finds the files with one lookup, "
             "`check_proposal.py [--json] locate [<named brief token>] [--new]`"

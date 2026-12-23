@@ -893,18 +893,30 @@ def _brief(folder: str) -> None:
     path.write_text("Checklist: experiment-proposal 0.4.2\n\n## Decisions\n")
 
 
+@pytest.mark.parametrize("folder", ["proposal", "-study's `literal` $ notes"])
 def test_named_study_tokens_select_the_same_ledger_throughout(
-    judged_project, capsys, monkeypatch
+    judged_project, capsys, monkeypatch, folder
 ):
-    """Use the skill templates and a stubbed search with two briefs."""
-    folder = "-study's `literal` $ notes"
+    """The same relative paths name different studies at the root and below it."""
+    subprocess.run(["git", "init", "-q", "."], check=True)
+    if folder != "proposal":
+        Path("proposal").rename(folder)
     _brief(folder)
-    _brief("proposal")
     notes = Path(folder) / "notes"
+    judged = notes / judged_project.name
+    bib = 'library "quoted" $(example).bib'
+    Path(bib).write_text("@misc{r, title = {Root}}")
+    root_judged = judged.absolute()
+    original = root_judged.read_bytes()
+    root_out = root_judged.with_name("round-1.yaml")
+    root_out.write_text("root output")
+
+    Path("nested").mkdir()
+    monkeypatch.chdir("nested")
+    _brief(folder)
     notes.mkdir()
-    judged = notes / "lit-search-judged.txt"
     judged.touch()
-    original = judged_project.read_bytes()
+    prefix = "./" if folder.startswith("-") else ""
     skill = (SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
     checker = SCRIPTS.parents[2] / "scripts" / "check_proposal.py"
     printed = subprocess.run(
@@ -913,14 +925,13 @@ def test_named_study_tokens_select_the_same_ledger_throughout(
             str(checker),
             "locate",
             "--shell",
-            f"./{folder}/design-brief.md",
+            f"{prefix}{folder}/design-brief.md",
         ],
         capture_output=True,
         text=True,
         check=True,
     )
     tokens = dict(line.split(": ", 1) for line in printed.stdout.splitlines())
-    bib = 'library "quoted" $(example).bib'
     Path(bib).write_text("@misc{n, title = {New}}")
     tokens["bib"] = shlex.quote(bib)
     monkeypatch.setattr(wrapper.dblp, "search", lambda *args, **kwargs: [])
@@ -928,7 +939,7 @@ def test_named_study_tokens_select_the_same_ledger_throughout(
     def args(template):
         assert template in skill
         argv = shlex.split(re.sub(r"<(\w+) token>", lambda m: tokens[m[1]], template))
-        assert argv[argv.index("--exclude") + 1] == "./" + judged.as_posix()
+        assert argv[argv.index("--exclude") + 1] == prefix + judged.as_posix()
         return argv
 
     seed = args("seed-bib <bib token> --exclude <judged token>")
@@ -941,7 +952,7 @@ def test_named_study_tokens_select_the_same_ledger_throughout(
     out = "--out <notes token>/round-1.yaml"
     assert out in skill
     out = shlex.split(out.replace("<notes token>", tokens["notes"]))
-    assert out[-1] == "./" + (notes / "round-1.yaml").as_posix()
+    assert out[-1] == prefix + (notes / "round-1.yaml").as_posix()
     assert wrapper.main([*search, *out]) == 0
     assert len(yaml.safe_load((notes / "round-1.yaml").read_text())) == 2
     tokens["round"] = _round_id(capsys.readouterr().err)
@@ -963,7 +974,8 @@ def test_named_study_tokens_select_the_same_ledger_throughout(
         )
         == 1
     )
-    assert judged_project.read_bytes() == original
+    assert root_judged.read_bytes() == original
+    assert root_out.read_text() == "root output"
 
 
 def test_the_default_judged_file_is_beside_the_only_brief(judged_project, capsys):

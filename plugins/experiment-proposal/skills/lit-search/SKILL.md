@@ -7,11 +7,11 @@ disable-model-invocation: true
 
 # lit-search
 
-Searches for the Literature review. The judged file, round state and `--out` files go in the study's notes folder, `<notes>` below. Use the raw `notes` value for `<notes>`. Get command tokens with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate --shell` (`../../scripts/check_proposal.py`). Use raw paths from `check_proposal.py --json locate` with the same arguments for file tools, headers and display. For shell commands, copy each located path token from its labeled `locate --shell` line without adding quotes. Leave off ` (new)`. Stop on exit 2. Pass user paths and values, queries, round IDs and JSON as literal argv or POSIX single-quote each, replacing each apostrophe with `'\''`. Prefix a relative path starting with `-` with `./` first. The user adds kept sources to the draft.
+Searches for the Literature review. The judged file, round state and `--out` files go in the study's notes folder, `<notes>` below. Use the raw `notes` value for `<notes>`. Run both lookups and every `litsearch.py` call in the original working directory. Resolve user-supplied brief and `.bib` paths there too. Get command tokens with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate --shell` (`../../scripts/check_proposal.py`). Use raw paths from `check_proposal.py --json locate` with the same arguments for file tools, headers and display. For shell commands, copy each located path token from its labeled `locate --shell` line without adding quotes. Leave off ` (new)`. Stop on exit 2. Pass user paths and values, queries, round IDs and JSON as literal argv or POSIX single-quote each, replacing each apostrophe with `'\''`. Prefix a relative path starting with `-` with `./` first. The user adds kept sources to the draft.
 
 ## The script
 
-`litsearch.py` wraps nine vendored scripts (hutzelmann/thesis-proposal-skills, MIT) at `${CLAUDE_PLUGIN_ROOT}/skills/lit-search/scripts/` (`scripts/` beside this file where the variable stays unexpanded), standard-library Python 3.11 or later, run from the project root:
+`litsearch.py` wraps nine vendored scripts (hutzelmann/thesis-proposal-skills, MIT) at `${CLAUDE_PLUGIN_ROOT}/skills/lit-search/scripts/` (`scripts/` beside this file where the variable stays unexpanded), using the Python 3.11 or later standard library.
 
 ```bash
 python3 -c 'import sys; assert sys.version_info >= (3, 11), sys.version'
