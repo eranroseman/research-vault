@@ -4559,7 +4559,12 @@ FIXTURES = (
 
 DEFECTS = FIXTURES / "proposal-with-defects.md"
 # the keys whose every settled row quotes the material it rests on
-QUOTING_KEYS = ("material-questions", "material-coded", "material-field")
+QUOTING_KEYS = (
+    "material-questions",
+    "material-coded",
+    "material-field",
+    "material-unknown-days",
+)
 MATERIAL_KEYS = ("material-with-gaps", "material-fidelity", *QUOTING_KEYS)
 
 
@@ -4788,6 +4793,7 @@ NOT_APPLYING = [
         "material-questions": ("7.10", "7.11", *SEVERAL_DAYS),
         "material-coded": ("6.9", *SEVERAL_DAYS),
         "material-field": ("6.9", "7.10", "7.11"),
+        "material-unknown-days": ("6.9", "7.10", "7.11"),
     }.items()
     for item in items
 ]
@@ -4810,6 +4816,28 @@ def test_a_key_says_which_items_do_not_apply_to_its_material(name, item):
     assert _quotes(why)
     for quote in _quotes(why):
         assert quote in material
+
+
+def test_unknown_days_key_puts_conditional_items_on_the_frontier(tmp_path):
+    statuses = dict(_key_statuses("material-unknown-days"))
+    assert {statuses[i] for i in SEVERAL_DAYS} == {"missing"}
+    assert all(
+        statuses[i] == "settled" for i in ("1.2", "2.2", "8.5", "11.12", "11.15")
+    )
+    brief = _open_with([i for i, status in statuses.items() if status == "settled"])
+    assert check(tmp_path / "brief.md", brief).returncode == 0
+    report = checker.frontier_report(brief.splitlines(), ITEMS)
+    assert (
+        tuple(q["item"] for q in report["frontier"] if q["item"] in SEVERAL_DAYS)
+        == SEVERAL_DAYS
+    )
+    material = (
+        (FIXTURES / "material-unknown-days.md").read_text(encoding="utf-8").lower()
+    )
+    assert "two sessions" in material
+    assert "25 minutes" in material
+    assert "day" not in material
+    assert "week" not in material
 
 
 def test_the_scenario_2_key_leaves_the_items_on_days_waiting():
