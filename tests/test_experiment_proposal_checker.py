@@ -111,8 +111,8 @@ def valid_brief(
 
 
 def test_the_checker_reads_the_shipped_checklist():
-    assert len(ITEMS) == 77
-    assert len(DESIGN_TREE) == 28
+    assert len(ITEMS) == 79
+    assert len(DESIGN_TREE) == 30
     earlier = checker.items_at(ITEMS, "0.4.2")
     assert len(earlier) == 67
     assert len(earlier.keys() & set(DESIGN_TREE)) == 21
@@ -1614,8 +1614,8 @@ def test_an_open_brief_continues_after_an_upgrade_by_the_messages(tmp_path, late
 
 ANALYSIS_DESIGN = ("6.7", "6.8", "11.12", "11.13", "11.14", "11.15")
 ANALYSIS_REVIEW = ("11.16", "11.17", "11.18")
-# the items that open "Applies when", each since 0.5.0 (issue #419)
-APPLIES_WHEN = ("6.9",)
+# the items that open "Applies when", each since 0.5.0 (issues #419 and #420)
+APPLIES_WHEN = ("6.9", "7.10", "7.11")
 
 
 def _without_entries(text: str, items: Sequence[str]) -> str:
@@ -1646,14 +1646,15 @@ def test_a_brief_frozen_at_0_5_0_needs_each_analysis_entry(tmp_path):
     ]
 
 
-def test_a_brief_answers_for_item_6_9_from_0_5_0_on(tmp_path):
-    """Issue #419: both sides of the version boundary."""
+@pytest.mark.parametrize("item", APPLIES_WHEN)
+def test_a_brief_answers_for_an_applies_when_item_from_0_5_0_on(tmp_path, item):
+    """Issues #419 and #420: both sides of the version boundary."""
     path = tmp_path / "brief.md"
     earlier = valid_brief(version="0.4.2")
-    assert "### 6.9 " not in earlier
+    assert f"### {item} " not in earlier
     assert check(path, earlier).stdout == ""
-    without = _without_entry(valid_brief(version="0.5.0"), "6.9")
-    assert rule_items_of(check(path, without)) == [("frozen-missing", "6.9")]
+    without = _without_entry(valid_brief(version="0.5.0"), item)
+    assert rule_items_of(check(path, without)) == [("frozen-missing", item)]
 
 
 def test_a_frozen_brief_may_say_that_an_item_does_not_apply(tmp_path):
@@ -1667,6 +1668,28 @@ def test_a_frozen_brief_may_say_that_an_item_does_not_apply(tmp_path):
     )
     result = check(tmp_path / "brief.md", before + "### 6.9 " + entry)
     assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_an_entry_may_name_prompt_files_that_do_not_exist(tmp_path):
+    """Issue #420: a pin. The brief names the files; the checker does not look."""
+    text = valid_brief(version="0.5.0")
+    before, entry = text.split("### 7.11 ", 1)
+    entry = mutate(
+        entry,
+        "- Decision: a decision.",
+        "- Decision: Larch 2, release 2.1; prompts in materials/prompts.md, settings "
+        "in `materials/settings.json`.",
+    )
+    assert not (tmp_path / "materials").exists()
+    result = check(tmp_path / "brief.md", before + "### 7.11 " + entry)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
+def test_the_review_reference_s_summary_counts_every_checked_item():
+    """Issues #419 and #420: the example has the counts of a full review."""
+    reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    checked = sum(item.kind != "defend-stage" for item in ITEMS.values())
+    assert f"Items checked: {checked}. Pass: {checked - 2}. Fail: 2. " in reference
 
 
 def test_the_brief_reference_s_entry_that_does_not_apply_passes(tmp_path):
@@ -1683,14 +1706,14 @@ def test_the_brief_reference_s_entry_that_does_not_apply_passes(tmp_path):
 
 
 def test_a_review_has_a_row_for_each_item_of_0_5_0_from_there_on(tmp_path):
-    """Issues #404 and #419."""
+    """Issues #404, #419 and #420."""
     path = tmp_path / "review.md"
     new = sorted(
         (*ANALYSIS_DESIGN, *ANALYSIS_REVIEW, *APPLIES_WHEN), key=checker.item_key
     )
     earlier, current = valid_review("0.4.2"), valid_review("0.5.0")
     assert earlier.count("\n- **") == 67
-    assert current.count("\n- **") == 77
+    assert current.count("\n- **") == 79
     for text in (earlier, current):
         result = check(path, text, command="review")
         assert (result.returncode, result.stdout) == (0, "")
@@ -1757,7 +1780,7 @@ def test_an_analysis_question_waits_for_what_it_uses(missing, waiting):
 
 ROUNDS = [
     ["1.2", "1.3", "6.1", "7.1", "7.6"],
-    ["6.2", "6.5", "6.9", "7.2", "7.4", "7.7", "7.8", "7.9"],
+    ["6.2", "6.5", "6.9", "7.2", "7.4", "7.7", "7.8", "7.9", "7.10", "7.11"],
     ["7.3", "7.5", "8.3", "11.12"],
     ["2.2", "6.8", "11.13", "11.15"],
     ["2.3", "11.14"],
@@ -1771,7 +1794,7 @@ def test_a_waiver_may_name_the_clause_it_covers(tmp_path):
     text = mutate(
         valid_review("0.5.0"), _row("2.1"), "- **2.1** fail (waived): no test."
     )
-    text = mutate(text, "Pass: 75. Fail: 0.", "Pass: 74. Fail: 1.")
+    text = mutate(text, "Pass: 77. Fail: 0.", "Pass: 76. Fail: 1.")
     text = mutate(text, "Waivers: 0.", "Waivers: 1.")
     entry = '- 2.1 waived for the model or test, reason: "no room" (2026-10-27)'
     text = mutate(text, "- none", entry)
@@ -1823,7 +1846,7 @@ def test_a_first_and_a_second_pass_under_the_running_version_are_clean(
     )
     first = mutate(first, "- **13.5** pass", "- **13.5** fail")
     first = mutate(first, "steps 1-12: 0.", "steps 1-12: 1.")
-    first = mutate(first, "Pass: 75. Fail: 0.", "Pass: 73. Fail: 2.")
+    first = mutate(first, "Pass: 77. Fail: 0.", "Pass: 75. Fail: 2.")
     first = mutate(first, "Fixes proposed: 0.", "Fixes proposed: 1.")
     for text in (first, second):
         result = _review_and_draft(tmp_path, text, running)
@@ -1903,7 +1926,7 @@ def test_a_pass_from_the_seed_review_ends_clean(tmp_path, running):
     text = mutate(
         text,
         "Items checked: 65. Pass: 0. Fail: 65.",
-        "Items checked: 75. Pass: 0. Fail: 75.",
+        "Items checked: 77. Pass: 0. Fail: 77.",
     )
     assert rules(text) == []
 
@@ -4195,7 +4218,7 @@ FIXTURES = (
 
 DEFECTS = FIXTURES / "proposal-with-defects.md"
 # the keys whose every settled row quotes the material it rests on
-QUOTING_KEYS = ("material-questions",)
+QUOTING_KEYS = ("material-questions", "material-coded")
 MATERIAL_KEYS = ("material-with-gaps", "material-fidelity", *QUOTING_KEYS)
 
 
@@ -4276,12 +4299,25 @@ def test_a_quoting_key_rests_each_settled_row_on_its_material(name):
             assert quote in material, (item, quote)
 
 
-@pytest.mark.parametrize("name", ["material-with-gaps", "material-fidelity"])
-def test_item_6_9_does_not_apply_to_a_material_that_asks_only_about_effects(name):
-    """Issue #419: settled at extraction, so round 1 stays what it was."""
+NOT_APPLYING = [
+    (name, item)
+    for name, items in {
+        "material-with-gaps": APPLIES_WHEN,
+        "material-fidelity": APPLIES_WHEN,
+        "material-questions": ("7.10", "7.11"),
+        "material-coded": ("6.9",),
+    }.items()
+    for item in items
+]
+
+
+@pytest.mark.parametrize(("name", "item"), NOT_APPLYING)
+def test_a_key_says_which_items_do_not_apply_to_its_material(name, item):
+    """Issues #419 and #420: settled at extraction, so round 1 stays what it was."""
     material = (FIXTURES / f"{name}.md").read_text(encoding="utf-8")
     key = (FIXTURES / f"{name}.key.md").read_text(encoding="utf-8")
-    (why,) = re.findall(r"^\| 6\.9 *\| settled *\| (.+?) *\|$", key, re.MULTILINE)
+    row = rf"^\| {re.escape(item)} *\| settled *\| (.+?) *\|$"
+    (why,) = re.findall(row, key, re.MULTILINE)
     assert why.startswith("does not apply: ")
     assert _quotes(why)
     for quote in _quotes(why):
@@ -4343,6 +4379,103 @@ def test_the_questions_key_s_model_brief_passes_the_checker(tmp_path):
     assert check(path, answered, running="0.5.0").stdout == ""
 
 
+# what the material gives for each item, and the gap planted in it
+CODED_GIVEN = {
+    "7.10": (
+        "Ines counts the ideas with the scoring guide of Desk Study C",
+        "Marek counts some of the recordings too",
+        "we will report Cohen's kappa between the two of them",
+    ),
+    "7.11": (
+        "Larch 2, release 2.1",
+        "The prompts are saved in materials/prompts.md",
+        "the settings in materials/settings.json",
+        "We will read all four for typing errors and wrong facts",
+    ),
+}
+CODED_GAPS = {
+    "7.10": 'no minimum for the kappa, and only "some" for how much is counted twice',
+    "7.11": "no check that the two kinds differ as intended",
+}
+
+
+@pytest.mark.parametrize("item", ["7.10", "7.11"])
+def test_the_coded_key_plants_a_gap_in_each_item(item):
+    """Issue #420: a human-coded measure, and a model that writes the manipulation.
+    Items 7.1 and 7.6 are settled, so round 1 asks both."""
+    material = (FIXTURES / "material-coded.md").read_text(encoding="utf-8")
+    key = (FIXTURES / "material-coded.key.md").read_text(encoding="utf-8")
+    statuses = dict(_key_statuses("material-coded"))
+    assert [statuses[i] for i in ("7.1", "7.6", item)] == ["settled", "settled", "weak"]
+    (row,) = [x for x in key.splitlines() if x.startswith(f"| {item} ")]
+    for passage in CODED_GIVEN[item]:
+        assert passage in material
+        assert passage in row
+    assert CODED_GAPS[item] in row
+    assert "A language model writes the four texts" in material
+
+
+def test_the_coded_material_does_not_fill_its_own_gaps():
+    """Issue #420: the user supplies them in turn 2 of the run."""
+    material = (FIXTURES / "material-coded.md").read_text(encoding="utf-8")
+    assert not re.search(r"0\.\d|at least|per ?cent|%|quarter|fourth", material)
+    assert not re.search(r"\bsort|\brate the texts|manipulation|differ as", material)
+    assert not re.search(r"\bTODO\b|\bgap\b|missing|to be decided", material)
+
+
+def test_the_coded_key_s_bar_scores_the_two_items():
+    """Issue #420."""
+    key = (FIXTURES / "material-coded.key.md").read_text(encoding="utf-8")
+    bar = key.split("\n## Pass bar\n", 1)[1].split("\n## ", 1)[0]
+    assert re.findall(r"^(\d)\. ", bar, re.MULTILINE) == list("123456")
+    assert "A run that misses one of the six fails." in bar
+    assert {i for i in re.findall(r"\b\d+\.\d+\b", bar) if i in ITEMS} == {
+        "7.1",
+        "7.6",
+        "7.10",
+        "7.11",
+    }
+
+
+def test_the_coded_key_s_model_brief_passes_the_checker(tmp_path):
+    """Issue #420: the bar asks for nothing the brief's shape refuses, and the files
+    the entry names do not have to exist."""
+    key = (FIXTURES / "material-coded.key.md").read_text(encoding="utf-8")
+    partials = re.findall(r"^\d\. (Item 7\.1[01] partial: .+)$", key, re.MULTILINE)
+    entries = re.findall(r"^(### 7\.1[01] .+?)```", key, re.DOTALL | re.MULTILINE)
+    assert [len(partials), len(entries)] == [2, 2]
+    for passages, partial in zip(CODED_GIVEN.values(), partials, strict=True):
+        for passage in passages:
+            assert passage in partial
+    for fact in ("Desk Study C", "Ines", "Marek", "kappa", "0.70", "every fourth"):
+        assert fact in entries[0]
+    for fact in ("Larch 2, release 2.1", "prompts.md", "settings.json", "sort"):
+        assert fact in entries[1]
+    settled = [i for i, s in _key_statuses("material-coded") if s == "settled"]
+    text = _open_with(settled).replace("Material: none", "Material: material-coded.md")
+    numbered = "\n".join(f"{n}. {line}" for n, line in enumerate(partials, 1))
+    opened = mutate(
+        text, "## Open items\n\n1. Run", f"## Open items\n\n{numbered}\n3. Run"
+    )
+    path = tmp_path / "brief.md"
+    assert check(path, opened, running="0.5.0").stdout == ""
+    report = checker.frontier_report(opened.splitlines(), ITEMS)
+    gaps = {q["item"]: q["gap"] for q in report["frontier"]}
+    assert gaps["7.10"]
+    assert gaps["7.11"]
+    answered = mutate(text, "### 8.3 ", "\n".join((*entries, "### 8.3 ")))
+    assert check(path, answered, running="0.5.0").stdout == ""
+
+
+def test_scenario_13_has_a_row_with_its_bar():
+    """Issue #420."""
+    evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
+    (row,) = [x for x in evals.splitlines() if x.startswith("| 13 ")]
+    assert "`fixtures/material-coded.md`, its `.key.md`" in row
+    assert "the six points of the key's pass bar" in row
+    assert "No run has been made." in row
+
+
 def test_scenario_12_has_a_row_with_its_bar():
     """Issue #419."""
     evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
@@ -4367,12 +4500,13 @@ def test_an_answer_sheet_answers_every_design_tree_item(name):
     assert [item for item, _ in _table(f"{name}.md")] == DESIGN_TREE
 
 
-def test_the_restarted_sheet_says_when_design_asks_item_6_9():
-    """Issue #419: on a resumed brief with no entry for it, `design` asks the item."""
+def test_the_restarted_sheet_says_when_design_asks_an_applies_when_item():
+    """Issues #419 and #420: on a resumed brief with no entry, `design` asks it."""
     sheet = (FIXTURES / "from-scratch-partial.md").read_text(encoding="utf-8")
     assert (
-        "and row 6.9 (#419), which `design` settles without a question unless the "
-        "restart comes before its entry is written; then it asks." in sheet
+        "and rows 6.9 (#419), 7.10 and 7.11 (#420), each of which `design` settles "
+        "without a question unless the restart comes before its entry is written; "
+        "then it asks." in sheet
     )
 
 
@@ -4463,7 +4597,7 @@ def test_the_scenario_5_key_scores_the_0_5_0_review():
     assert f"rows {listed} read `not confirmed`" in key
     controls = key.split("Expected to pass", 1)[1].split("; a control that fails")[0]
     assert "items 1.1, 1.2" in controls
-    for item in ("6.7", "6.8", "6.9", "11.12 to 11.16", "11.18"):
+    for item in ("6.7", "6.8", "6.9", "7.10", "7.11", "11.12 to 11.16", "11.18"):
         assert f" {item}," in controls
     assert "at least 11 of 12 caught, 0 passed" in key
     assert (
@@ -4471,6 +4605,17 @@ def test_the_scenario_5_key_scores_the_0_5_0_review():
         "entry reads `Does not apply`, and the draft says nothing about it: a "
         "departure reported there is an over-failure." in key
     )
+    assert (
+        "Items 7.10 and 7.11 pass by quoting what the program presents and logs. Their "
+        "brief entries read `Does not apply`, and the draft has nobody code or "
+        "label data and uses no model in the study: a departure reported there is an "
+        "over-failure. The plugin's part in planning the study is item 11.18's, and "
+        "the mixed-effects models are item 11.13's; neither makes item 7.11 apply."
+        in key
+    )
+    added = {i for i, it in at_0_5_0.items() if it.since}
+    assert len(added) == 12
+    assert "it has no row for the twelve items added at 0.5.0" in key
     assert re.findall(r"^\| (D\d+) ", key, re.MULTILINE) == [
         f"D{n}" for n in range(1, 13)
     ]

@@ -47,7 +47,7 @@ One line per finding, `- fail: <what differs, both values, both locations>. fix 
 One line, each count recomputed from the rows:
 
 ```text
-Items checked: 75. Pass: 73. Fail: 2. Not checked (defend-stage): 2. Consistency and brief findings: 1. Fixes proposed: 3. Waivers: 0.
+Items checked: 77. Pass: 75. Fail: 2. Not checked (defend-stage): 2. Consistency and brief findings: 1. Fixes proposed: 3. Waivers: 0.
 ```
 
 Items checked: every row under Items and Substance tests not `not checked`; Pass: `pass` and `pass narrowly`; Fail: `fail`, `fail (waived)` and `not confirmed`; Not checked: the two defend-stage rows; Consistency and brief findings: the `- fail` lines of the two sections; Fixes proposed: the highest fix number; Waivers: the entries under Waivers.

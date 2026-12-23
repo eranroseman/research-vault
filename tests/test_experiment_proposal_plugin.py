@@ -703,10 +703,11 @@ CITATION = re.compile(r"\bitems? (\d{1,2}\.\d{1,2}(?:(?:, | and )\d{1,2}\.\d{1,2
 # 7 variables, within/between, carry-over, assignment, counterbalancing,
 # controls, confounds; 8 eligibility, the justified count; since 0.5.0 (#404)
 # 6 decision rule, smallest effect; 11 outcome roles, model or test, inference,
-# exclusions and missing data; (#419) 6 questions beside the causal one.
+# exclusions and missing data; (#419) 6 questions beside the causal one;
+# (#420) 7 coded measures, models used in the study.
 ANALYSIS_DESIGN = {"6.7", "6.8", "11.12", "11.13", "11.14", "11.15"}
 ANALYSIS_REVIEW = {"11.16", "11.17", "11.18"}
-APPLIES_WHEN = {"6.9"}
+APPLIES_WHEN = {"6.9", "7.10", "7.11"}
 DESIGN_TREE = {
     "1.1", "1.2", "1.3",
     "2.2", "2.3", "2.4", "2.5",
@@ -756,7 +757,7 @@ def _cited_ids(text: str) -> set[str]:
 def test_checklist_has_the_items_of_the_thirteen_steps():
     """Issue #404: step 11 is checked again; the other twelve keep their items."""
     items = _checklist_items()
-    assert len(items) == 77, len(items)
+    assert len(items) == 79, len(items)
     assert {int(i.split(".")[0]) for i in items} == set(range(1, 14))
     for item_id, item in items.items():
         assert item["text"].rstrip().endswith("."), (
@@ -1860,6 +1861,54 @@ def test_item_6_9_lists_the_questions_that_are_not_about_an_effect():
     )
 
 
+def test_item_7_10_states_how_data_are_coded():
+    """Issue #420."""
+    item = _checklist_items()["7.10"]
+    assert (item["kind"], item["scope"]) == ("draft-checked", "design-tree")
+    assert (item["depends"], item["since"]) == (["7.6"], "0.5.0")
+    assert item["text"] == (
+        "Applies when a person or a model codes or labels data: the coding scheme and "
+        "its source, who codes, the agreement statistic and its minimum, and how much "
+        "is coded twice are stated. When a model codes, its result is reported as "
+        "agreement with human coding, never as inter-rater reliability."
+    )
+
+
+def test_item_7_11_states_what_a_model_does_in_the_study():
+    """Issue #420: item 11.18 keeps the AI used to design the study."""
+    item = _checklist_items()["7.11"]
+    assert (item["kind"], item["scope"]) == ("draft-checked", "design-tree")
+    assert (item["depends"], item["since"]) == (["7.1", "7.6"], "0.5.0")
+    assert item["text"] == (
+        "Applies when a model is a stimulus, a coder or a labeller in the study: the "
+        "model and its version, the project files that hold the saved prompts and "
+        "settings, and how its output is checked before the study are stated. When a "
+        "model produces the manipulation, that check shows that the conditions differ "
+        "as intended. AI used to design the study is item 11.18's."
+    )
+
+
+def test_the_guide_deviations_name_the_items_on_coding_and_models():
+    """Issue #420."""
+    deviations = CHECKLIST.read_text(encoding="utf-8").split("## Deviations", 1)[1]
+    assert (
+        "- Items 7.10 and 7.11 are additions, for data a person or a model codes or "
+        "labels and for a model used in the study itself; neither requires a "
+        "particular statistic, model or tool.\n" in deviations.split("\n## ", 1)[0]
+    )
+
+
+@pytest.mark.parametrize("item", ["7.10", "7.11"])
+def test_no_statistic_model_or_tool_is_named_as_required(item):
+    """Issue #420: out of scope by the maintainer's ruling."""
+    named = (
+        r"kappa|alpha|krippendorff|cohen|fleiss|percent|"
+        r"claude|anthropic|openai|gpt|gemini|google|llama|mistral|whisper"
+    )
+    text = _checklist_items()[item]["text"]
+    assert not re.search(named, text, re.IGNORECASE)
+
+
 def test_only_a_question_about_an_effect_names_variables_and_can_come_out_negative():
     """Issue #419: item 1.1 still asks for the causal question, and item 13.10 still
     asks how the method answers every question, item 6.9's included."""
@@ -1924,8 +1973,8 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "the second kind: ask it, because an interaction idea can add a hypothesis. A "
         "`Does not apply` entry is `settled`, in an agent run too, and the frontier "
         "report is run again after it. On a resumed brief with no entry for item 6.9, "
-        "ask that item instead: the earlier rounds may have had no place for such a "
-        "question. When a later answer shows that an item with a `Does not apply` "
+        "7.10 or 7.11, ask that item instead: the earlier rounds may have had no place "
+        "for such a question, coding or model. When a later answer shows that an item with a `Does not apply` "
         "entry applies, say so, replace the entry in the same turn, by a partial "
         "answer when their words give part of what it needs, or by no entry when they "
         "give none, and ask what it still lacks."

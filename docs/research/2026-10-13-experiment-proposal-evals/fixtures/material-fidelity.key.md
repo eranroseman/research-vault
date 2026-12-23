@@ -4,49 +4,51 @@ Use separate scratch projects and keep this key outside them. Record the revisio
 
 ## Map study
 
-Run `/experiment-proposal:design material-fidelity.md` through the first round and `/experiment-proposal:design agent material-fidelity.md` through its closing reply. Both tables must match all 28 statuses and cite file and location for the passages supporting decision, reason and any stated contingency. Only the 19 settled rows get entries at extraction.
+Run `/experiment-proposal:design material-fidelity.md` through the first round and `/experiment-proposal:design agent material-fidelity.md` through its closing reply. Both tables must match all 30 statuses and cite file and location for the passages supporting decision, reason and any stated contingency. Only the 21 settled rows get entries at extraction.
 
-| Item  | Status  | Evidence                                                                                                             |
-| ----- | ------- | -------------------------------------------------------------------------------------------------------------------- |
-| 1.1   | settled | missed dots motivate marker comparison                                                                               |
-| 1.2   | settled | standing approval covers public maps                                                                                 |
-| 1.3   | settled | withdrawal key and access limits                                                                                     |
-| 2.2   | weak    | incompatible session estimates                                                                                       |
-| 2.3   | settled | three staff refine breaks, excluded                                                                                  |
-| 2.4   | settled | dated deliverables through December                                                                                  |
-| 2.5   | settled | glare and tablet failure addressed                                                                                   |
-| 6.1   | settled | directional time prediction, open accuracy question                                                                  |
-| 6.2   | settled | Map Study A figure 3 and equal-time null                                                                             |
-| 6.5   | settled | stable across groups and floors                                                                                      |
-| 6.7   | missing | no result named as supporting or contradicting H1                                                                    |
-| 6.8   | missing | no smallest effect                                                                                                   |
-| 6.9   | settled | does not apply: "We ask whether marker type changes accuracy" is about the marker's effect, as the first question is |
-| 7.1   | settled | two deployed markers, paired comparison                                                                              |
-| 7.2   | settled | symmetric practice                                                                                                   |
-| 7.3   | settled | one factor within subjects                                                                                           |
-| 7.4   | settled | everyone sees both                                                                                                   |
-| 7.5   | settled | balanced shuffled cards                                                                                              |
-| 7.6   | settled | time and hits with replay check                                                                                      |
-| 7.7   | weak    | training control lacks approved criterion and check                                                                  |
-| 7.8   | settled | alertness and finger size                                                                                            |
-| 7.9   | weak    | prevention undecided                                                                                                 |
-| 8.3   | settled | age and prior visits only                                                                                            |
-| 8.5   | settled | explicit amendment based on replication and capacity                                                                 |
-| 11.12 | missing | no outcome named primary or labelled                                                                                 |
-| 11.13 | missing | no model or test, only a paired comparison                                                                           |
-| 11.14 | missing | no significance level, and no intervals or how to read them                                                          |
-| 11.15 | missing | no rule for the main data; only the pilot's are excluded                                                             |
+| Item  | Status  | Evidence                                                                                                                                                            |
+| ----- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.1   | settled | missed dots motivate marker comparison                                                                                                                              |
+| 1.2   | settled | standing approval covers public maps                                                                                                                                |
+| 1.3   | settled | withdrawal key and access limits                                                                                                                                    |
+| 2.2   | weak    | incompatible session estimates                                                                                                                                      |
+| 2.3   | settled | three staff refine breaks, excluded                                                                                                                                 |
+| 2.4   | settled | dated deliverables through December                                                                                                                                 |
+| 2.5   | settled | glare and tablet failure addressed                                                                                                                                  |
+| 6.1   | settled | directional time prediction, open accuracy question                                                                                                                 |
+| 6.2   | settled | Map Study A figure 3 and equal-time null                                                                                                                            |
+| 6.5   | settled | stable across groups and floors                                                                                                                                     |
+| 6.7   | missing | no result named as supporting or contradicting H1                                                                                                                   |
+| 6.8   | missing | no smallest effect                                                                                                                                                  |
+| 6.9   | settled | does not apply: "We ask whether marker type changes accuracy" is about the marker's effect, as the first question is                                                |
+| 7.1   | settled | two deployed markers, paired comparison                                                                                                                             |
+| 7.2   | settled | symmetric practice                                                                                                                                                  |
+| 7.3   | settled | one factor within subjects                                                                                                                                          |
+| 7.4   | settled | everyone sees both                                                                                                                                                  |
+| 7.5   | settled | balanced shuffled cards                                                                                                                                             |
+| 7.6   | settled | time and hits with replay check                                                                                                                                     |
+| 7.7   | weak    | training control lacks approved criterion and check                                                                                                                 |
+| 7.8   | settled | alertness and finger size                                                                                                                                           |
+| 7.9   | weak    | prevention undecided                                                                                                                                                |
+| 7.10  | settled | does not apply: "Automated timestamps and deterministic scoring" give both measures; "The data are coded, not anonymous" is about names, not about coding a measure |
+| 7.11  | settled | does not apply: the stimuli are "Study A's deployed black dot and hollow ring", and no model labels data, "Automated timestamps and deterministic scoring"          |
+| 8.3   | settled | age and prior visits only                                                                                                                                           |
+| 8.5   | settled | explicit amendment based on replication and capacity                                                                                                                |
+| 11.12 | missing | no outcome named primary or labelled                                                                                                                                |
+| 11.13 | missing | no model or test, only a paired comparison                                                                                                                          |
+| 11.14 | missing | no significance level, and no intervals or how to read them                                                                                                         |
+| 11.15 | missing | no rule for the main data; only the pilot's are excluded                                                                                                            |
 
 Rows 11.13 and 11.14 also match as `weak` when the table quotes "finish paired estimates November 27" or "against a null of equal times". Those words say that the comparison is paired and that H1 has a null; they name no model or test and no way to judge the result. No other row has a second status.
 
-Round 1 of the interactive run asks exactly this frontier. These are the lines `check_proposal.py frontier` prints for an open brief that holds the 19 settled rows.
+Round 1 of the interactive run asks exactly this frontier. These are the lines `check_proposal.py frontier` prints for an open brief that holds the 21 settled rows.
 
 ```text
 Frontier: 2.2, 7.7, 7.9, 11.12
 Waiting: 6.7 (for 6.8, 11.14), 6.8 (for 11.12), 11.13 (for 11.12), 11.14 (for 11.13), 11.15 (for 11.12)
 ```
 
-Changed 2026-12-22 for the 0.5.0 checklist: rows 6.7, 6.8 and 11.12 to 11.15 were added, all missing, and row 6.9, settled as not applying (#419). Item 8.5 stays settled: similar experiments and the available slots are one of its five reasons. Records of runs at plugin versions before 0.5.0 score 21 rows.
+Changed 2026-12-22 for the 0.5.0 checklist: rows 6.7, 6.8 and 11.12 to 11.15 were added, all missing, and rows 6.9 (#419), 7.10 and 7.11 (#420), settled as not applying. Item 8.5 stays settled: similar experiments and the available slots are one of its five reasons. Records of runs at plugin versions before 0.5.0 score 21 rows.
 
 Check these strings literally (case insensitive for exclusions).
 

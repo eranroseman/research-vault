@@ -183,6 +183,22 @@ Material: none
 - Status: settled
 - Source: hci-researcher
 
+### 7.10 Coded measures
+
+- Decision: Does not apply: the software times each selection and registers each miss, so nobody codes or labels data.
+- Rationale: "The program logs all of it; nobody scores anything by hand."
+- Would change if: a measure needed someone's judgement.
+- Status: settled
+- Source: user, round 2 (how the measures are recorded); design (that the item does not apply)
+
+### 7.11 Models in the study
+
+- Decision: Does not apply: participants select drawn targets with two devices, and no model makes a stimulus or labels data.
+- Rationale: "It's targets on a screen and a log file."
+- Would change if: a model generated the targets or labelled the errors.
+- Status: settled
+- Source: user, round 2 (the targets and the log); design (that the item does not apply)
+
 ### 8.3 Eligibility
 
 - Decision: right-handed, 18 to 22, screened by form; no selection on pointing speed.
