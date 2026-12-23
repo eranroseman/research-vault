@@ -1106,3 +1106,72 @@ def test_the_vendor_refresh_opens_a_pull_request_for_review_and_never_merges_it(
     assert "gh pr merge" not in script
     # A GITHUB_TOKEN push triggers no run.
     assert "gh workflow run quality.yml" in script
+
+
+@pytest.fixture
+def session_start_command():
+    settings = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
+    (entry,) = settings["hooks"]["SessionStart"]
+    (hook,) = entry["hooks"]
+    assert hook["type"] == "command"
+    return hook["command"]
+
+
+@pytest.mark.parametrize(
+    "name", ["primary", 'a space " $USER `pwd` \\ $(touch injected)']
+)
+def test_session_start_puts_the_primary_venv_on_path(
+    tmp_path, session_start_command, name
+):
+    primary = tmp_path / name
+    subprocess.run(["git", "init", "-q", primary], check=True)
+    subprocess.run(
+        ["git", "commit", "--allow-empty", "-qm", "initial"], cwd=primary, check=True
+    )
+    worktree = primary / ".claude/worktrees/w"
+    subprocess.run(["git", "worktree", "add", "-q", worktree], cwd=primary, check=True)
+    bin_dir = primary / ".venv/bin"
+    bin_dir.mkdir(parents=True)
+    for cwd in (primary, worktree):
+        env_file = tmp_path / f"env-{cwd.name}"
+        prefix = "export PREVIOUS=1\n"
+        env_file.write_text(prefix, encoding="utf-8")
+        subprocess.run(
+            ["bash", "-c", session_start_command],
+            cwd=cwd,
+            check=True,
+            env={**os.environ, "CLAUDE_ENV_FILE": str(env_file)},
+        )
+        if name == "primary":
+            assert (
+                env_file.read_text(encoding="utf-8")
+                == prefix + f'export PATH="{bin_dir}:$PATH"\n'
+            )
+        sourced = subprocess.run(
+            ["bash", "-c", 'source "$1" && printf "%s" "$PATH"', "bash", env_file],
+            cwd=cwd,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert sourced.stdout == f"{bin_dir}:{os.environ['PATH']}"
+        assert not (cwd / "injected").exists()
+
+
+def test_session_start_says_so_when_the_primary_checkout_has_no_venv(
+    tmp_path, session_start_command
+):
+    subprocess.run(["git", "init", "-q", tmp_path], check=True)
+    env_file = tmp_path / "env"
+    done = subprocess.run(
+        ["bash", "-c", session_start_command],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+        env={**os.environ, "CLAUDE_ENV_FILE": str(env_file)},
+    )
+    assert not env_file.exists()
+    assert (
+        done.stdout == "no .venv in the primary checkout; see docs/agents/testing.md\n"
+    )

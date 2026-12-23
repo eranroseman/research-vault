@@ -2,7 +2,7 @@
 
 ## The suite
 
-Offline (default): `python -m pytest tests -q -n auto` from the repo root, inside `.venv` (xdist pinned; pass `-n` on the command line, never in addopts). Env-gated live legs are skipped unless flagged; live runs stay serial (polite pools, settle windows).
+Run `python -m pytest tests -q -n auto` from the root of the worktree you are in for the default offline suite (xdist pinned; pass `-n` on the command line, never in addopts). The SessionStart hook in `.claude/settings.json` puts the primary checkout’s `.venv/bin` on the session’s PATH, so one venv serves every worktree. Pytest’s `pythonpath = ["."]` makes it import the worktree’s own code. Env-gated live legs are skipped unless flagged; live runs stay serial (polite pools, settle windows).
 
 Install the hooks once per clone with `pre-commit install --hook-type pre-commit --hook-type pre-push`. Every worktree shares the hooks directory.
 
@@ -95,8 +95,4 @@ close it, and hand out `http://127.0.0.1:<port>` (measured: ~1ms fail vs 5029ms 
 
 ## Multi-seat venv parity
 
-During the pre-slice batch the seats kept each venv bound to its referent — main's venv
-validates main, each worktree's venv validates its branch — so environment upgrades were
-deferred until post-merge to keep the seats' green runs comparable (2026-08-24,
-`cb5ecedf` @ 16:30:23Z). A venv change mid-flight makes "main is green" and "branch is green"
-mean different things.
+The per-worktree venv practice of 2026-08-24 ended on 2026-12-23 when worktrees began sharing the primary checkout’s venv, so changing that venv mid-flight changes what a green run means on every branch at once.

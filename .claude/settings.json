@@ -10,6 +10,16 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || { echo 'cannot resolve the primary checkout; see docs/agents/testing.md'; exit 0; }; bin=${common%/*}/.venv/bin; if [ ! -d \"$bin\" ]; then echo 'no .venv in the primary checkout; see docs/agents/testing.md'; elif [ -z \"${CLAUDE_ENV_FILE:-}\" ]; then echo 'CLAUDE_ENV_FILE is unset; see docs/agents/testing.md'; else escaped=$(printf '%s' \"$bin\" | sed 's/[\\\\`\"$]/\\\\&/g') && printf 'export PATH=\"%s:$PATH\"\\n' \"$escaped\" >> \"$CLAUDE_ENV_FILE\"; fi"
+          }
+        ]
+      }
     ]
   }
 }
