@@ -1,123 +1,135 @@
-# The ONE command for every form/lint check, when typed:
-#     source .venv/bin/activate && pre-commit run --all-files
-# CI runs it as the `form` row of scripts/local_check.py, the whole gate.
-# In a shared checkout, run the form owner directly on the touched files
-# before committing instead: `pre-commit run` also stashes unstaged changes,
-# onto a git stash stack shared by every worktree of this repo, and is NOT
-# the safe form here. Run `python scripts/check_markdown_tables.py` before
-# a direct `mdformat`.
-# Repo-local system hooks over the pinned venv — no remote hook repos, no network
-# at check time. This is the DEV-LANE pre-commit; the vault's pre-commit
+# Once installed, hooks run at commit and at push. CI runs every stage with
+# --all-files. To check selected paths, use pre-commit run --files <paths>.
+# Hook environments are built once per machine and cached, so a commit needs no
+# network after the first run. This is the DEV-LANE pre-commit; the vault's pre-commit
 # (research_vault/templates/git/pre-commit) is a trust gate — do not conflate.
 # default pinned so `--hook-stage manual` selects ONLY the manual hooks below.
 default_stages: [pre-commit]
+# Keep upstream bytes intact when formatting or linting the repository.
+exclude: |
+  (?x)^(
+    skills/find-sources/scripts/ |  # Frozen K-Dense paper-lookup fork
+    plugins/experiment-proposal/skills/lit-search/scripts/(?!litsearch\.py$) |  # Upstream proposal-lit-search; we own the wrapper
+    skills/ask-a-scientist/references/ |  # Verbatim scientific-agents reference bundle
+    research_vault/templates/obsidian/plugins/  # Seeded Obsidian release assets
+  )
 repos:
   - repo: local
     hooks:
-      # skills/find-sources/scripts/*.py stay OUT of this path list: a frozen
-      # vendored fork (K-Dense's paper-lookup skill) — re-vendor from upstream
-      # to pick up fixes; running our formatter/linter over it would create
-      # vendor drift instead of tracking upstream's own form.
-      # plugins/experiment-proposal/skills/lit-search/scripts/*.py likewise (hutzelmann's proposal-lit-search); the wrapper litsearch.py beside them is ours and is named by file.
-      # plugins/experiment-proposal/scripts is our own checker and IS linted; its vendored neighbour skills/lit-search/scripts stays out.
       - id: ruff-format
         name: "form: python (ruff format)"
-        language: system
-        entry: bash -c 'ruff format research_vault tests scripts hooks plugins/experiment-proposal/scripts plugins/experiment-proposal/skills/lit-search/scripts/litsearch.py'
-        pass_filenames: false
-        always_run: true
+        language: python
+        additional_dependencies: [ruff==0.16.7]
+        entry: ruff format
+        types_or: [python, pyi]
       - id: ruff-check
         name: "lint: python (ruff)"
-        language: system
-        entry: bash -c 'ruff check research_vault tests scripts hooks plugins/experiment-proposal/scripts plugins/experiment-proposal/skills/lit-search/scripts/litsearch.py'
-        pass_filenames: false
-        always_run: true
+        language: python
+        additional_dependencies: [ruff==0.16.7]
+        entry: ruff check
+        types_or: [python, pyi]
+        # Previously outside Ruff's scope, these non-executable shebang scripts fail EXE001 in CI.
+        exclude: |
+          (?x)^(
+            docs/research/2026-09-20-paper-critical-analysis-evals/(audit_writes|mine_tokens) |
+            docs/research/2026-10-13-experiment-proposal-evals/settled_h2_predicate |
+            skills/paper-critical-analysis/scripts/check_report
+          )\.py$
       - id: mypy
         name: "types: python (mypy rung-1)"
-        language: system
+        language: python
+        additional_dependencies: [mypy==2.3.1, mdformat-gfm==1.0.0, mutmut==3.7.0]
         # Bare: pyproject's [tool.mypy] files is the one surface list (hooks,
         # plugins/experiment-proposal/scripts,
         # plugins/experiment-proposal/skills/lit-search/scripts/litsearch.py,
         # research_vault, scripts); an explicit path here would silently override it.
-        entry: bash -c 'mypy'
+        entry: mypy
         pass_filenames: false
-        always_run: true
-      # --number is part of the canonical form, every invocation including --check:
-      # this markdown is read RAW by agents and carries numeric cross-references;
-      # mdformat's default collapses ordered lists to all `1.`, so "item 6" would
-      # point at nothing. It owns every tracked Markdown file except the ephemeral
-      # `.superpowers/`, `.worktrees/`, and `.claude/worktrees/` workspaces, the
-      # exact upstream scientific-agents reference bundle, and the vault index
-      # below. A staged Markdown file joins this set automatically.
-      # This hook is the scope authority; pyproject.toml's mdformat pin refers here
-      # for upgrade review rather than copying a path list that could drift.
-      # Vault-dialect templates (wikilinks, managed-region markers, Base embeds)
-      # belong to their sole writer, not the CommonMark owner: vault/index.md is
-      # the only functional exception because mdformat measurably escapes its
-      # wikilinks and Base embeds on contact. Its compatible owner is tracked in
-      # GitHub issue #70.
+        files: \.py$|^pyproject\.toml$
       - id: markdown-tables
         name: "lint: markdown tables (before mdformat)"
-        language: system
-        entry: bash -c 'python scripts/check_markdown_tables.py'
-        pass_filenames: false
-        always_run: true
+        language: python
+        additional_dependencies: &markdown_deps [mdformat==1.0.0, mdformat-frontmatter==2.1.2, mdformat-gfm==1.0.0]
+        entry: python scripts/check_markdown_tables.py
+        types: [markdown]
+        # mdformat escapes the seed's wikilinks and Base embeds (#70).
+        exclude: &vault_index ^research_vault/templates/vault/index\.md$
         fail_fast: true
       - id: mdformat
         name: "form: markdown CommonMark (mdformat)"
-        language: system
-        entry: bash -c 'mdformat --number --wrap keep $(git ls-files -- "*.md" |
-          grep -v -e "^\\.superpowers/" -e "^\\.worktrees/" -e
-          "^\\.claude/worktrees/" -e
-          "^skills/ask-a-scientist/references/" -e
-          "^research_vault/templates/vault/index\\.md$")'
-        pass_filenames: false
-        always_run: true
+        language: python
+        additional_dependencies: *markdown_deps
+        entry: mdformat
+        types: [markdown]
+        exclude: *vault_index
       # .pre-commit-config.yaml itself is yaml but stays OUT of this path
       # list: yamlfix would reflow this file's hand-wrapped, comment-adjacent
       # entries (quoting, line breaks) into its own form, trading away the
       # readability the wrapping exists for — a choice, not an oversight.
       - id: yamlfix
         name: "form: yaml (yamlfix)"
-        language: system
-        entry: bash -c 'yamlfix .github/workflows research_vault/templates/ci plugins/experiment-proposal/skills'
-        pass_filenames: false
-        always_run: true
-      # All three flags are load-bearing: --keep-full-version (bare tool loosens
-      # `==1.0.0` to `==1`), --no-generate-python-version-classifiers (invents
-      # untested support claims), --table-format long (keeps comments beside the
-      # keys they rule). Constraint: pyproject comments must sit directly ABOVE
-      # their key — the tool reorders, and a floating comment lands on the wrong
-      # setting.
+        language: python
+        additional_dependencies: [yamlfix==1.19.1]
+        entry: yamlfix
+        types: [yaml]
+        exclude: ^\.pre-commit-config\.yaml$
       - id: pyproject-fmt
         name: "form: toml (pyproject-fmt)"
-        language: system
-        entry: bash -c 'pyproject-fmt --keep-full-version
-          --no-generate-python-version-classifiers --table-format long pyproject.toml'
-        pass_filenames: false
-        always_run: true
+        language: python
+        additional_dependencies: [pyproject-fmt==2.29.4]
+        entry: pyproject-fmt
+        files: ^pyproject\.toml$
+      # These project tests use the contributor venv for the package and its
+      # test dependencies. The scans select their own repository surfaces.
       - id: config-validity
-        name: "lint: json canonical + skill frontmatter (suite)"
+        name: "lint: repository configuration and current-state scans"
         language: system
-        entry: bash -c 'python -m pytest tests/test_config_validity.py -q'
+        entry: python -m pytest tests/test_config_validity.py tests/test_current_state.py -q
         pass_filenames: false
-        always_run: true
-      # Manual stage: binary tools not required locally; CI runs them.
+      # The contributor venv supplies the project and its pytest plugins. Run
+      # the full test suite to measure branch coverage across the package.
+      - id: suite
+        name: "tests: offline suite with branch coverage"
+        language: system
+        entry: python -m pytest tests -q -n auto --dist worksteal --cov=research_vault --cov-branch --cov-report=lcov:lcov.info
+        pass_filenames: false
+        stages: [pre-push]
+        fail_fast: true
+      # CRAP scores the package using the full suite’s coverage report.
+      - id: crap
+        name: "complexity: CRAP ceiling"
+        language: python
+        additional_dependencies: [crap4py==0.1.1]
+        entry: crap4py research_vault --lcov lcov.info --max-crap 30
+        pass_filenames: false
+        stages: [pre-push]
+      # Duplicate blocks can span changed and unchanged files, so drywall
+      # scans the whole package except the vendored plugin assets.
+      - id: duplicates
+        name: "duplication: drywall"
+        language: python
+        additional_dependencies: [drywall==0.1.3]
+        entry: drywall research_vault --exclude research_vault/templates/obsidian/plugins/**
+        pass_filenames: false
+        stages: [pre-push]
+      # Manual stage: CI installs these digest-checked binaries.
       - id: shellcheck
         name: "lint: shell (shellcheck)"
         language: system
-        entry: shellcheck research_vault/templates/git/pre-commit
-          docs/research/2026-10-13-experiment-proposal-evals/ep-claude
-          docs/research/2026-10-13-experiment-proposal-evals/check-focused-brief
-        pass_filenames: false
-        always_run: true
+        entry: shellcheck
+        types: [shell]
         stages: [manual]
       - id: shfmt
         name: "form: shell (shfmt, diff mode)"
         language: system
-        entry: shfmt -d -i 2 -ci research_vault/templates/git/pre-commit
-          docs/research/2026-10-13-experiment-proposal-evals/ep-claude
-          docs/research/2026-10-13-experiment-proposal-evals/check-focused-brief
-        pass_filenames: false
-        always_run: true
+        # -d selects diff mode. Moving the style flags to a root .editorconfig
+        # would also change the settings every editor reads.
+        entry: shfmt -d -i 2 -ci
+        types: [shell]
+        stages: [manual]
+      - id: actionlint
+        name: "lint: GitHub Actions workflows"
+        language: system
+        entry: actionlint
+        files: ^(\.github/workflows/.*\.yml|research_vault/templates/ci/(verify|rw-batch)\.yml)$
         stages: [manual]

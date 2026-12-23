@@ -367,10 +367,10 @@ Each row is keyed by the version measured. A row applies until a measured load c
 
 ## Development
 
-One command runs every form and lint owner, locally and in CI:
+Run the commit-stage checks locally with the same configuration CI uses:
 
 ```bash
-source .venv/bin/activate && pre-commit run --all-files
+pre-commit run --all-files
 ```
 
 Each file type has exactly one form owner (`.pre-commit-config.yaml` is the matrix): ruff for Python, mdformat for CommonMark Markdown, yamlfix for YAML, pyproject-fmt for TOML, stdlib `json.tool` canonical form for JSON manifests (asserted in `tests/test_config_validity.py`), and — for vault-dialect Markdown, which no off-the-shelf formatter speaks — the sole writer, verified by `tests/test_canonical_form.py`.

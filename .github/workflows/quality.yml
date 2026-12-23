@@ -27,7 +27,7 @@ permissions:
 jobs:
   quality:
     # The required status check (the ruleset on main names this context):
-    # plugin interpreter smoke checks, then scripts/local_check.py. An auto-merging
+    # plugin interpreter smoke checks, then the three pre-commit stages. An auto-merging
     # pull request waits for this job and never for the mutation gate below.
     # GitHub reports a skipped job as Success even where the check is required,
     # so the duplicate skipped on an internal pull request takes another name:
@@ -93,8 +93,8 @@ jobs:
         run: |
           git config --global user.name "research-vault-ci"
           git config --global user.email "actions@users.noreply.github.com"
-      # The binary tools the gate's rows call (shfmt and shellcheck for the
-      # manual-stage hooks, actionlint) are installed here, pinned exact; the
+      # The manual-stage binaries (shfmt, shellcheck and actionlint)
+      # are installed here, pinned exact; the
       # downloads are digest-checked. Every tool in this lane is pinned exact,
       # but only the downloads carry a digest: the pip-installed tools are
       # version pins, and actions/* are major tags (commit 35283ac's subject,
@@ -124,11 +124,12 @@ jobs:
       # GitHub has no switch for commit-message closing, so quality checks it.
       - name: Commit messages carry no closing keyword
         run: python scripts/closing_keywords.py
-      # The gate itself is defined once, in the script a contributor runs:
-      # form and lint, the binary hooks, actionlint, the offline suite with
-      # branch coverage, the CRAP ceiling and the duplicate gate.
-      - name: The gate (same command as local)
-        run: python scripts/local_check.py
+      - name: Run the pre-commit stage
+        run: pre-commit run --all-files --show-diff-on-failure --hook-stage pre-commit
+      - name: Run the pre-push stage
+        run: pre-commit run --all-files --show-diff-on-failure --hook-stage pre-push
+      - name: Run the manual stage
+        run: pre-commit run --all-files --show-diff-on-failure --hook-stage manual
   mutation-gate:
     # Not a required check: a landing does not wait for it. It runs after
     # `quality` on every push and on workflow_dispatch, never on a pull request
