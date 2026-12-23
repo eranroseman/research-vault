@@ -5988,7 +5988,58 @@ def test_number_windows_tokenize_once_per_line(monkeypatch):
 def test_a_report_ignores_template_bounds(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text("We need 24 participants.\n")
-    assert run("draft", str(path), "--numbers", "--words", "nonsense").returncode == 0
+    result = run("draft", str(path), "--numbers", "--words", "nonsense")
+    assert result.returncode == 0
+    assert result.stderr == "draft: report ignores mechanics options: --words\n"
+
+
+@pytest.mark.parametrize("mode", ["--numbers", "--word-count", "--placeholders"])
+@pytest.mark.parametrize("json_mode", [(), ("--json",)])
+def test_report_names_each_explicit_ignored_mechanics_option(tmp_path, mode, json_mode):
+    path = tmp_path / "draft.md"
+    path.write_text("## Design\n\nWe need 24 participants. TODO\n", encoding="utf-8")
+    default = run(*json_mode, "draft", str(path), mode)
+    explicit = run(
+        *json_mode,
+        "draft",
+        str(path),
+        mode,
+        "--words=nonsense",
+        "--sections",
+        "Other",
+        "--references",
+        "bad",
+        "--review-section",
+        "Other",
+        "--supervisor",
+        "Dr. Example",
+        "--abstract-words",
+        "bad",
+    )
+    assert default.returncode == explicit.returncode == 0
+    assert default.stdout == explicit.stdout
+    assert default.stderr == ""
+    assert explicit.stderr == (
+        "draft: report ignores mechanics options: --sections, --words, --references, "
+        "--review-section, --supervisor, --abstract-words\n"
+    )
+    one = run(*json_mode, "draft", str(path), mode, "--words", "off")
+    assert one.returncode == 0
+    assert one.stderr == "draft: report ignores mechanics options: --words\n"
+
+
+def test_report_specific_options_are_not_ignored(tmp_path):
+    path = tmp_path / "draft.md"
+    path.write_text(
+        "## Design\n\n24 participants.\n\n## Open values\n\nTODO\n", encoding="utf-8"
+    )
+    numbers = run("draft", str(path), "--numbers", "--scope", "Design")
+    placeholders = run(
+        "draft", str(path), "--placeholders", "--placeholder-list", "Open values"
+    )
+    assert numbers.returncode == placeholders.returncode == 0
+    assert "ignores mechanics options" not in numbers.stderr + placeholders.stderr
+    assert run("draft", str(path), "--words", "nonsense").returncode == 2
 
 
 def test_placeholders_skip_link_text_and_task_boxes(tmp_path):
@@ -6553,9 +6604,9 @@ def test_a_fenced_draft_with_pandoc_ranges_counts_every_cited_entry(tmp_path):
 def test_the_other_reports_read_a_citeproc_draft_as_before(tmp_path):
     """Issue #407: neither report reads the reference list."""
     draft = _citeproc_draft(5, cite=" with 24 participants")
-    counted = _run_draft(tmp_path, draft, "--word-count")
+    counted = _draft_run(tmp_path, draft, "--word-count")
     assert counted.stdout == "Body word count: 13\n"
-    numbers = _run_draft(tmp_path, draft, "--numbers")
+    numbers = _draft_run(tmp_path, draft, "--numbers")
     assert numbers.stdout.splitlines() == [
         "Covered: Literature review (1); left out: none",
         "24: 1 occurrence",

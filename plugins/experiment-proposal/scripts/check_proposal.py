@@ -49,10 +49,11 @@ it, and an entry's Status unless it is settled. The report reads a brief under
 any checklist version, skips the brief check and exits 0.
 With --json it gives {"current": [...], "unplaced": [...]}.
 
-The draft reports judge nothing, skip the mechanics and exit 0. The number
-report groups repeated numbers and every stated count and duration. The
-placeholder report lists open tokens and can compare them with the draft's own
-list. With --json,
+The draft reports judge nothing, skip the mechanics and exit 0. Explicitly
+supplied mechanics options are named in a warning on stderr, leaving report
+output (including JSON) independent of those options. The number report groups
+repeated numbers and every stated count and duration. The placeholder report
+lists open tokens and can compare them with the draft's own list. With --json,
 --numbers gives {"numbers": [...], "coverage": {...}}, --word-count gives
 {"word_count": N}, and --placeholders gives {"placeholders": [...],
 "unlisted": [...], "unused": [...]}.
@@ -3466,6 +3467,14 @@ DEFAULT_SECTIONS = (
     "Appendix",
 )
 DEFAULT_REVIEW_SECTION = "Related Work"
+DRAFT_OPTIONS = {
+    "--sections": None,
+    "--words": "LOW-HIGH body words, or off",
+    "--references": "LOW-HIGH; no bound without it",
+    "--review-section": None,
+    "--supervisor": None,
+    "--abstract-words": "the most words, or off",
+}
 DRAFT_DEFAULTS = {
     "--sections": ", ".join(DEFAULT_SECTIONS),
     "--words": "3000-6000",
@@ -3502,12 +3511,22 @@ def section_names(text: str) -> tuple[str, ...]:
 def add_draft_options(parser: argparse.ArgumentParser) -> None:
     """The `draft` options a review's `Checker:` line may carry. None is an
     option not given; `apply_draft_defaults` fills it in."""
-    parser.add_argument("--sections")
-    parser.add_argument("--words", help="LOW-HIGH body words, or off")
-    parser.add_argument("--references", help="LOW-HIGH; no bound without it")
-    parser.add_argument("--review-section")
-    parser.add_argument("--supervisor")
-    parser.add_argument("--abstract-words", help="the most words, or off")
+    for option, help_text in DRAFT_OPTIONS.items():
+        parser.add_argument(option, help=help_text)
+
+
+def warn_ignored_draft_options(args: argparse.Namespace) -> None:
+    """Name explicitly supplied mechanics options that a report will ignore."""
+    ignored = [
+        option
+        for option in DRAFT_OPTIONS
+        if getattr(args, option.removeprefix("--").replace("-", "_")) is not None
+    ]
+    if ignored:
+        print(
+            f"draft: report ignores mechanics options: {', '.join(ignored)}",
+            file=sys.stderr,
+        )
 
 
 def apply_draft_defaults(args: argparse.Namespace) -> None:
@@ -4135,6 +4154,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(error, file=sys.stderr)
             return 2
     elif args.numbers or args.placeholders or args.word_count:
+        warn_ignored_draft_options(args)
         lines = content.splitlines()
         if args.numbers:
             try:
