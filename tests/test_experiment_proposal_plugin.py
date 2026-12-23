@@ -21,6 +21,10 @@ from pathlib import Path
 
 import pytest
 import yaml
+from pre_commit.clientlib import load_config
+from pre_commit.commands.run import Classifier
+from pre_commit.hook import Hook
+from pre_commit.prefix import Prefix
 
 ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins" / "experiment-proposal"
@@ -634,7 +638,7 @@ def test_vendored_entry_point_prints_help_without_network(name):
     assert "usage:" in result.stdout
 
 
-def test_the_wrapper_is_ours_and_the_form_owners_cover_it():
+def test_the_wrapper_is_ours_and_the_form_owners_cover_it(monkeypatch):
     """litsearch.py is not vendored: no provenance header, and ruff and mypy
     reach it by file path, never the vendored directory beside it."""
     text = (SCRIPTS / "litsearch.py").read_text(encoding="utf-8")
@@ -651,21 +655,25 @@ def test_the_wrapper_is_ours_and_the_form_owners_cover_it():
         if o.get("follow_imports") == "skip"
     ]
     assert sorted(n[:-3] for n in LIT_SEARCH_SCRIPTS) in skipped
-    hooks = yaml.safe_load(
-        (ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    monkeypatch.chdir(ROOT)
+    config = load_config(".pre-commit-config.yaml")
+    candidates = [
+        (SCRIPTS / name).relative_to(ROOT).as_posix() for name in LIT_SEARCH_SCRIPTS
+    ]
+    classifier = Classifier.from_config(
+        [wrapper_path, *candidates], config["files"], config["exclude"]
     )
-    entries = [
-        hook["entry"]
-        for repo in hooks["repos"]
+    selected = {
+        hook["id"]: list(
+            classifier.filenames_for_hook(
+                Hook.create(repo["repo"], Prefix(str(ROOT)), hook)
+            )
+        )
+        for repo in config["repos"]
         for hook in repo["hooks"]
         if hook["id"] in {"ruff-format", "ruff-check"}
-    ]
-    assert len(entries) == 2
-    for entry in entries:
-        assert wrapper_path in entry
-        assert (
-            "skills/lit-search/scripts " not in entry
-        )  # the directory would reformat the vendored nine
+    }
+    assert selected == {"ruff-format": [wrapper_path], "ruff-check": [wrapper_path]}
 
 
 _WRITE_SHAPES = re.compile(

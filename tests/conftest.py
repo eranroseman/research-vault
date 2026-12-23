@@ -92,6 +92,11 @@ GIT_HOME_OVERRIDES = (
     "GIT_COMMITTER_EMAIL",
     "GIT_COMMITTER_DATE",
     "GIT_TEMPLATE_DIR",
+    # A linked worktree exports its Git directory to the commit hook, and
+    # a pathspec commit also exports a temporary index. Scratch repositories
+    # must resolve both from their own working directory.
+    "GIT_DIR",
+    "GIT_INDEX_FILE",
 )
 
 

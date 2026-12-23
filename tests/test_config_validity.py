@@ -412,7 +412,7 @@ def _hook_entries(*hook_ids: str) -> list[dict]:
     ]
 
 
-SYSTEM_HOOKS = {"config-validity", "shellcheck", "shfmt"}
+SYSTEM_HOOKS = {"config-validity", "shellcheck", "shfmt", "suite", "actionlint"}
 
 
 def test_only_the_named_hooks_run_in_the_contributor_venv():
@@ -449,7 +449,59 @@ def _one_hook(hook_id: str) -> dict:
     return found[0]
 
 
+def test_slow_rows_run_in_their_stage():
+    hooks = _hook_entries()
+    assert {s for h in hooks for s in h.get("stages", ["pre-commit"])} == {
+        "pre-commit",
+        "pre-push",
+        "manual",
+    }
+    for name in ("suite", "crap", "duplicates"):
+        assert _one_hook(name)["stages"] == ["pre-push"]
+    for name in ("actionlint", "shellcheck", "shfmt"):
+        assert _one_hook(name)["stages"] == ["manual"]
+    suite, crap = _hook_entries("suite", "crap")
+    assert [suite["id"], crap["id"]] == ["suite", "crap"]
+    assert suite["fail_fast"]
+    for key in ("files", "exclude", "types", "types_or", "exclude_types", "always_run"):
+        assert suite.get(key) == crap.get(key)
+    assert "--cov-report=lcov:lcov.info" in suite["entry"]
+    assert "--max-crap 30" in crap["entry"]
+
+
+def test_the_commit_stage_runs_both_scan_suites():
+    hook = _one_hook("config-validity")
+    assert hook["entry"].split() == [
+        "python",
+        "-m",
+        "pytest",
+        "tests/test_config_validity.py",
+        "tests/test_current_state.py",
+        "-q",
+    ]
+    assert not hook.get("always_run")
+
+
+def test_ci_runs_the_three_gate_stages():
+    steps = _workflow("quality.yml")["jobs"]["quality"]["steps"]
+    commands = [step["run"] for step in steps if "run" in step]
+    # Inspect run blocks only. The binary install step also names these tools
+    # in download URLs, digest checks and a shellcheck version probe.
+    gate_tool = re.compile(
+        r"^\s*(?:python -m )?(?:pytest|crap4py|drywall|mypy|ruff|mdformat|"
+        r"yamlfix|pyproject-fmt|actionlint|shellcheck|shfmt)\b",
+        re.MULTILINE,
+    )
+    assert not any(gate_tool.search(command) for command in commands)
+    start = commands.index("python scripts/closing_keywords.py")
+    assert commands[start + 1 :] == [
+        f"pre-commit run --all-files --show-diff-on-failure --hook-stage {stage}"
+        for stage in ("pre-commit", "pre-push", "manual")
+    ]
+
+
 FILE_HOOKS = (
+    "actionlint",
     "ruff-format",
     "ruff-check",
     "markdown-tables",
@@ -728,6 +780,7 @@ def test_a_home_of_the_suites_own_removes_what_outranks_its_gitconfig(
     other = tmp_path / "other.gitconfig"
     other.write_text("[user]\n\tname = Other Global\n\temail = other@example.invalid\n")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(other))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(tmp_path / "commit-index"))
     monkeypatch.setenv("GIT_AUTHOR_NAME", "Someone Else")
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "user.email")
@@ -755,6 +808,8 @@ def test_a_home_of_the_suites_own_removes_what_outranks_its_gitconfig(
         "GIT_COMMITTER_EMAIL",
         "GIT_COMMITTER_DATE",
         "GIT_TEMPLATE_DIR",
+        "GIT_INDEX_FILE",
+        "GIT_DIR",
     }
     session_home = tmp_path / "session-home"
     session_home.mkdir()

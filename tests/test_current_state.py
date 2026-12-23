@@ -69,8 +69,14 @@ _REPO_PATH = re.compile(
 _PLACEHOLDER = re.compile(r"[<>*{}…]|\bN\b|\.\.\.")
 # A line that says a path is gone, or names a file in another repository, or
 # a file scheduled but not yet created, is not a dangling pointer.
+_PLANNED_PATH_WORDS = ("not yet", "to be created", "planned")
+_DANGLING_HELP = (
+    "A path that does not exist yet says so on its own line: "
+    '"not yet", "to be created" or "planned".'
+)
 _NOT_A_POINTER = re.compile(
-    r"deleted|removed|retired|retires|\bgoes\b|gone|went with|no longer|claude-obsidian|the tool's|K-Dense|upstream|not yet|to be created|planned"
+    r"deleted|removed|retired|retires|\bgoes\b|gone|went with|no longer|claude-obsidian|the tool's|K-Dense|upstream|"
+    + "|".join(_PLANNED_PATH_WORDS)
 )
 
 
@@ -115,7 +121,7 @@ def test_no_dangling_repository_path(path):
         }
     )
     assert missing == [], (
-        f"{path.relative_to(ROOT)} names paths that do not exist: {missing}"
+        f"{path.relative_to(ROOT)} names paths that do not exist: {missing}. {_DANGLING_HELP}"
     )
 
 
@@ -453,3 +459,10 @@ def test_the_spec_tag_detector():
     assert _spec_tags(proposal, '"Q' + "1 per R" + '57"') == ["R" + "57"]
     assert _spec_tags(proposal, "the register's row" + " 47") == ["row" + " 47"]
     assert _spec_tags("tests/test_x.py", 'assert "Q' + '2 (item 6.2)."') == ["Q" + "2"]
+
+
+def test_the_dangling_path_message_names_the_words_that_mark_a_planned_path():
+    for word in _PLANNED_PATH_WORDS:
+        assert word in _DANGLING_HELP
+        assert _NOT_A_POINTER.search(f"scripts/new.py ({word})")
+    assert _PLANNED_PATH_WORDS == ("not yet", "to be created", "planned")

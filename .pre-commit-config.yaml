@@ -1,11 +1,5 @@
-# The ONE command for every form/lint check, when typed:
-#     source .venv/bin/activate && pre-commit run --all-files
-# CI runs it as the `form` row of scripts/local_check.py, the whole gate.
-# In a shared checkout, run the form owner directly on the touched files
-# before committing instead: `pre-commit run` also stashes unstaged changes,
-# onto a git stash stack shared by every worktree of this repo, and is NOT
-# the safe form here. Run `python scripts/check_markdown_tables.py <paths...>` before
-# a direct `mdformat`.
+# Once installed, hooks run at commit and at push. CI runs every stage with
+# --all-files. To check selected paths, use pre-commit run --files <paths>.
 # Hook environments are built once per machine and cached, so a commit needs no
 # network after the first run. This is the DEV-LANE pre-commit; the vault's pre-commit
 # (research_vault/templates/git/pre-commit) is a trust gate — do not conflate.
@@ -78,13 +72,33 @@ repos:
         additional_dependencies: [pyproject-fmt==2.29.4]
         entry: pyproject-fmt
         files: ^pyproject\.toml$
-      # Runs the project tests in the contributor venv.
+      # The scans choose their fixed repository surfaces inside pytest.
       - id: config-validity
-        name: "lint: json canonical + skill frontmatter (suite)"
+        name: "lint: repository configuration and current-state scans"
         language: system
-        entry: bash -c 'python -m pytest tests/test_config_validity.py -q'
+        entry: python -m pytest tests/test_config_validity.py tests/test_current_state.py -q
         pass_filenames: false
-        always_run: true
+      - id: suite
+        name: "tests: offline suite with branch coverage"
+        language: system
+        entry: python -m pytest tests -q -n auto --dist worksteal --cov=research_vault --cov-branch --cov-report=lcov:lcov.info
+        pass_filenames: false
+        stages: [pre-push]
+        fail_fast: true
+      - id: crap
+        name: "complexity: CRAP ceiling"
+        language: python
+        additional_dependencies: [crap4py==0.1.1]
+        entry: crap4py research_vault --lcov lcov.info --max-crap 30
+        pass_filenames: false
+        stages: [pre-push]
+      - id: duplicates
+        name: "duplication: drywall"
+        language: python
+        additional_dependencies: [drywall==0.1.3]
+        entry: drywall research_vault --exclude research_vault/templates/obsidian/plugins/**
+        pass_filenames: false
+        stages: [pre-push]
       # Manual stage: CI installs these digest-checked binaries.
       - id: shellcheck
         name: "lint: shell (shellcheck)"
@@ -99,4 +113,10 @@ repos:
         # would also change the settings every editor reads.
         entry: shfmt -d -i 2 -ci
         types: [shell]
+        stages: [manual]
+      - id: actionlint
+        name: "lint: GitHub Actions workflows"
+        language: system
+        entry: actionlint
+        files: ^(\.github/workflows/.*\.yml|research_vault/templates/ci/(verify|rw-batch)\.yml)$
         stages: [manual]

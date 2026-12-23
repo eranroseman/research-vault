@@ -4,7 +4,15 @@
 
 Offline (default): `python -m pytest tests -q -n auto` from the repo root, inside `.venv` (xdist pinned; pass `-n` on the command line, never in addopts). Env-gated live legs are skipped unless flagged; live runs stay serial (polite pools, settle windows).
 
-Lint, format and types: the command, and its form in a shared checkout, head `.pre-commit-config.yaml`, whose hooks own each tool's file scope; a bare `ruff` or `mdformat` over the tree also reaches the vendored files those scopes leave out. The whole required check — form and lint, the manual-stage hooks, actionlint, the suite with coverage, the CRAP ceiling and the duplicate gate — is `python scripts/local_check.py` on a clean committed tree; CI's `quality` job runs the same script.
+Install the hooks once per clone with `pre-commit install --hook-type pre-commit --hook-type pre-push`. Every worktree shares the hooks directory.
+
+Lint, format and types run at commit. Each hook’s `files`, `types` and `exclude` in `.pre-commit-config.yaml` govern its scope. The suite with branch coverage, the CRAP ceiling and the duplicate gate run at push. CI’s `quality` job runs all three stages. To run them locally:
+
+```bash
+pre-commit run --all-files
+pre-commit run --all-files --hook-stage pre-push
+pre-commit run --all-files --hook-stage manual
+```
 
 **Live invocation** (Zotero must be running on the Windows host; the local API answers on `localhost:23119`, the unsynced test instance on `localhost:23129` — `python -m research_vault probe --base <base>` names each). Read-only legs run against whichever `--base` they are given; **write-capable legs run only against the test instance** and refuse `zotero.DEFAULT_BASE`:
 
