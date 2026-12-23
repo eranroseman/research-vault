@@ -703,9 +703,10 @@ CITATION = re.compile(r"\bitems? (\d{1,2}\.\d{1,2}(?:(?:, | and )\d{1,2}\.\d{1,2
 # 7 variables, within/between, carry-over, assignment, counterbalancing,
 # controls, confounds; 8 eligibility, the justified count; since 0.5.0 (#404)
 # 6 decision rule, smallest effect; 11 outcome roles, model or test, inference,
-# exclusions and missing data.
+# exclusions and missing data; (#419) 6 questions beside the causal one.
 ANALYSIS_DESIGN = {"6.7", "6.8", "11.12", "11.13", "11.14", "11.15"}
 ANALYSIS_REVIEW = {"11.16", "11.17", "11.18"}
+APPLIES_WHEN = {"6.9"}
 DESIGN_TREE = {
     "1.1", "1.2", "1.3",
     "2.2", "2.3", "2.4", "2.5",
@@ -713,6 +714,7 @@ DESIGN_TREE = {
     "7.1", "7.2", "7.3", "7.4", "7.5", "7.6", "7.7", "7.8", "7.9",
     "8.3", "8.5",
     *ANALYSIS_DESIGN,
+    *APPLIES_WHEN,
 }  # fmt: skip
 ATTESTED = {"3.1", "5.2", "11.17", "13.1", "13.4"}
 DEFEND_STAGE = {"13.2", "13.3"}
@@ -754,7 +756,7 @@ def _cited_ids(text: str) -> set[str]:
 def test_checklist_has_the_items_of_the_thirteen_steps():
     """Issue #404: step 11 is checked again; the other twelve keep their items."""
     items = _checklist_items()
-    assert len(items) == 76, len(items)
+    assert len(items) == 77, len(items)
     assert {int(i.split(".")[0]) for i in items} == set(range(1, 14))
     for item_id, item in items.items():
         assert item["text"].rstrip().endswith("."), (
@@ -1797,7 +1799,7 @@ def test_the_analysis_items_are_the_briefs_six_and_three():
     """Issue #404."""
     items = _checklist_items()
     assert {i for i, item in items.items() if item["since"]} == (
-        ANALYSIS_DESIGN | ANALYSIS_REVIEW
+        ANALYSIS_DESIGN | ANALYSIS_REVIEW | APPLIES_WHEN
     )
     for item_id, (depends, text) in ANALYSIS_ITEMS.items():
         item = items[item_id]
@@ -1818,16 +1820,128 @@ def test_the_analysis_items_are_the_briefs_six_and_three():
 
 
 def test_item_6_1_lets_a_no_worse_or_equivalent_claim_be_a_hypothesis():
-    """Issue #404: item 6.2 accepts the claim, so item 6.1 has to let it in."""
+    """Issue #404: item 6.2 accepts the claim, so item 6.1 has to let it in. Issue
+    #419: it asks this of the questions about an effect."""
     assert _checklist_items()["6.1"]["text"] == (
-        "The section states a hypothesis wherever the independent variable's effect on "
-        'the dependent variable can be predicted, as a direction or as a "no worse" or '
-        '"equivalent" claim, and a research question where it cannot.'
+        "For each question about an effect, the section states a hypothesis wherever "
+        "the independent variable's effect on the dependent variable can be predicted, "
+        'as a direction or as a "no worse" or "equivalent" claim, and a research '
+        "question where it cannot."
     )
     assert (
         "For items 6.1, 6.2 and 6.8 use the material or a looked-up fact, never a "
         "direction, a claim, a bound or a smallest effect of your own."
         in _design_step(3)
+    )
+
+
+def test_item_6_9_lists_the_questions_that_are_not_about_an_effect():
+    """Issue #419."""
+    items = _checklist_items()
+    item = items["6.9"]
+    assert (item["kind"], item["scope"]) == ("draft-checked", "design-tree")
+    assert (item["depends"], item["since"]) == (["1.1", "6.1"], "0.5.0")
+    assert item["text"] == (
+        "Applies when the study asks a question that is not about an independent "
+        "variable's effect: each such question is listed in the user's words with a "
+        "label (descriptive, exploratory or qualitative) and the data that answers it, "
+        "and none is restated as a hypothesis. The labels are for questions; item "
+        "11.12's confirmatory and exploratory are for outcomes, and an outcome that "
+        "answers only an exploratory question is exploratory."
+    )
+    opening = {i for i, it in items.items() if it["text"].startswith("Applies when")}
+    assert opening == APPLIES_WHEN
+    deviations = CHECKLIST.read_text(encoding="utf-8").split("## Deviations", 1)[1]
+    assert (
+        "- Item 6.9 is an addition for a question that is not about an effect; items "
+        "6.1, 6.4 and 13.7 ask what they ask of the questions about one.\n"
+        in deviations.split("\n## ", 1)[0]
+    )
+
+
+def test_only_a_question_about_an_effect_names_variables_and_can_come_out_negative():
+    """Issue #419: item 1.1 still asks for the causal question, and item 13.10 still
+    asks how the method answers every question, item 6.9's included."""
+    items = _checklist_items()
+    assert items["6.4"]["text"] == (
+        "Each research question about an effect names the independent and dependent "
+        "variables it concerns."
+    )
+    assert items["13.7"]["text"] == (
+        "Falsifiability: every hypothesis and every research question about an effect "
+        "can come out negative; one whose every conceivable outcome counts as success "
+        "fails."
+    )
+    assert items["1.1"]["text"] == (
+        "The research question is one sentence asking whether changing the independent "
+        "variable, with its levels named, causes a change in the dependent variable; "
+        "later steps may add variables."
+    )
+    assert (
+        "sections concretely answer each hypothesis and research question;"
+        in items["13.10"]["text"]
+    )
+
+
+def test_design_extracts_a_question_that_is_not_about_an_effect():
+    """Issue #419."""
+    step_2 = _design_step(2)
+    assert (
+        "Extract a question that is not about an effect in the user's words under item "
+        "6.9; never turn one into a hypothesis or leave it out." in step_2
+    )
+    # the branch for a weak or missing item 1.1 is unchanged, and this names its case
+    assert (
+        "A study with no causal question still stops at item 1.1. When item 1.1 is "
+        "weak or missing, write no recommended research question:" in step_2
+    )
+
+
+def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
+    """Issue #419: a frozen brief has an entry for every design item."""
+    how = CHECKLIST.read_text(encoding="utf-8").split("## How to read an item", 1)[1]
+    assert (
+        "the outcome labels that show it.\n"
+        "- An item that opens `Applies when` is asked only when its condition holds. "
+        "Otherwise its entry reads `Decision: Does not apply: <why>` with status "
+        "`settled`, and its review row passes by quoting the passage that shows it; "
+        "the draft needs no sentence saying so.\n" in how.split("\n## ", 1)[0]
+    )
+    assert (
+        "An item that opens `Applies when`, whose condition the material or the "
+        "settled entries show does not hold, is `settled`, in an agent run too: its "
+        "entry reads `Does not apply: <why>` and quotes the words that show it."
+        in _design_step(2)
+    )
+    step_3 = _design_step(3)
+    rule = (
+        "For an item that opens `Applies when`, or one that asks only about hypotheses "
+        "or confirmatory outcomes the study does not have, decide from the settled "
+        "entries whether it applies. When it does not, write the entry `Does not "
+        "apply: <why>`, show it, and ask only if the settled design leaves it unclear. "
+        "For the second kind the `<why>` says there is none and why. The entry is "
+        "`settled`, in an agent run too, and the frontier report is run again after it."
+    )
+    assert rule in step_3
+    # decided before the frontier is listed, so no round asks about it
+    assert step_3.index(rule) < step_3.index("List the frontier's item IDs above Q1")
+    brief = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    entries = brief.split("\n## Entries\n", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "An item that does not apply has an entry too, `settled` in an agent run as "
+        "well. Its Rationale quotes the words that show it, and its Source names where "
+        "they stand, a passage or a round; for words from a round it credits the "
+        "conclusion to `design`: `user, round 2 (the questions); design (that the item "
+        "does not apply)`." in entries
+    )
+
+
+def test_a_draft_silent_on_an_item_that_does_not_apply_is_no_departure():
+    """Issue #419: the draft needs no sentence saying that an item does not apply."""
+    assert (
+        "flag each departure, where the draft differs or is silent, with the ID and "
+        "both texts. An entry that reads `Does not apply: <why>` is a departure only "
+        "when the draft shows that the item applies." in _review_step(4)
     )
 
 

@@ -103,6 +103,14 @@ Material: none
 - Status: settled
 - Source: user, round 4
 
+### 6.9 Questions beside the causal one
+
+- Decision: Does not apply: H1 to H3 are the study's only questions, and all three are about the device's effect.
+- Rationale: "The devices are the whole question; I'm not asking anything else."
+- Would change if: a question about something other than the devices were added.
+- Status: settled
+- Source: user, round 2 (the questions); design (that the item does not apply)
+
 ### 7.1 Independent variables
 
 - Decision: device between subjects; distance and size within subjects, 128/256/512 pixels and 16/32/64 pixels.

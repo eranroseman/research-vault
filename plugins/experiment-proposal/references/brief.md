@@ -43,6 +43,17 @@ When a Source quotes several files, every quoted passage names its own file. Rep
 - Source: extracted from body.md, "Each participant uses both keyboards, in one of two orders." (Design); extracted from appendix-a.md, "Two orders are all two conditions allow." (Order list)
 ```
 
+An item that does not apply has an entry too, `settled` in an agent run as well. Its Rationale quotes the words that show it, and its Source names where they stand, a passage or a round; for words from a round it credits the conclusion to `design`: `user, round 2 (the questions); design (that the item does not apply)`.
+
+```markdown
+### 6.9 Questions beside the causal one
+- Decision: Does not apply: every question is about the keyboard's effect.
+- Rationale: "RQ1: does keyboard change the ease rating?"
+- Would change if: Not stated in the material.
+- Status: settled
+- Source: extracted from material.md, "RQ1: does keyboard change the ease rating?" (Hypotheses)
+```
+
 `Status:` is one of three words:
 
 - `settled`: the user decided. An accepted recommendation to revisit after the pilot stays settled with the condition under `Would change if`.
