@@ -2,7 +2,7 @@
 """Check the shapes of the experiment-proposal plugin's files.
 
 Usage:
-    check_proposal.py [--json] locate [<path>] [--new]
+    check_proposal.py [--json] locate ["<path>"] [--new]
     check_proposal.py [--json] frontier proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md --current
@@ -118,7 +118,8 @@ stderr line says so; outside those blocks, only when that text has a year or a
 without it the checker looks for no supervision sentence.
 
 The review header may carry a fifth line, Checker: draft <options>, the
-option set the pass ran, checked as such, and a Sources: line naming the files
+option set the pass ran, checked as such and refused when a shell would act on
+it, and a Sources: line naming the files
 a built draft is made from, which is not checked; an optional ## Judged section
 follows Items; not confirmed is a result of the attested items only
 and counts under Fail.
@@ -264,6 +265,11 @@ OPEN_REF = re.compile(r"\bItems? (\d{1,2}\.\d{1,2})\b")
 COMMAND = "/experiment-proposal:"
 REVIEW_HEADER = ("Brief:", "Draft:", "Date:", "Checklist:")
 CHECKER_LINE = "Checker:"
+# What a shell acts on: the first set even between double quotes, the second only
+# outside quotes. zsh runs code from a parenthesis after a glob character.
+SHELL_ANYWHERE = re.compile(r"[`$\r\n]")
+SHELL_UNQUOTED = re.compile(r"[;&|<>()]")
+SHELL_QUOTED = re.compile(r"""\\.|'[^']*'|"(?:[^"\\]|\\.)*\"""")
 JUDGED = "Judged"
 ATTESTED_RESULT = "not confirmed"
 REVIEW_SECTIONS = (
@@ -1443,12 +1449,25 @@ class _QuietParser(argparse.ArgumentParser):
         raise _OptionError(message)
 
 
+def shell_syntax(options: str) -> str | None:
+    """What to do about the first thing a shell would act on, or None. `options` has
+    balanced quotes, so every quoted part and escaped character is matched whole."""
+    if found := SHELL_ANYWHERE.search(options):
+        named = {"`": "backtick", "$": "`$`"}.get(found[0], "line break")
+        return f"remove the {named}"
+    if found := SHELL_UNQUOTED.search(SHELL_QUOTED.sub("", options)):
+        return f"quote or remove the unquoted `{found[0]}`"
+    return None
+
+
 def checker_line_defect(line: str) -> str | None:
     """Why a `Checker:` header line is not a `draft` option set, or None."""
     try:
         tokens = shlex.split(line[len(CHECKER_LINE) :])
     except ValueError as exc:
         return f"unbalanced quotes ({exc})"
+    if remedy := shell_syntax(line[len(CHECKER_LINE) :]):
+        return f"{remedy}: the next pass puts this line in a shell command"
     if not tokens or tokens[0] != "draft":
         return "must begin `Checker: draft`"
     parser = _QuietParser(add_help=False, allow_abbrev=False)
@@ -1472,6 +1491,8 @@ def checker_line_defect(line: str) -> str | None:
             parse_abstract_words(args.abstract_words)
     except ValueError as exc:
         return str(exc)
+    if args.supervisor is not None and not args.supervisor.strip():
+        return "--supervisor needs a name"
     return None
 
 
@@ -2186,11 +2207,13 @@ def handoff_lines(
     """The hand-off as `review` and `design` print it: research-wayfinder's lines,
     then, for the defend stage, citation-check's when it is installed. A target
     inside the project is printed relative to it, as the user would type it in a
-    new session there."""
+    new session there, and quoted when a shell would split it or act on it."""
     if target and Path(target).is_absolute():
         resolved = Path(target).resolve()
         if resolved.is_relative_to(project.resolve()):
             target = resolved.relative_to(project.resolve()).as_posix()
+    if target:
+        target = shlex.quote(target)
     lines = wayfinder_lines(stage, target, config, shown, project, host=host)
     if stage == "defend":
         line = citation_check_line(
@@ -2822,6 +2845,10 @@ def _check_references(
             entries, " ".join(section_lines), " ".join(body_lines)
         )
     if review_index is None:
+        print(
+            f"references: no `{review_section}` section, so its citations were not counted",
+            file=sys.stderr,
+        )
         return
     citation_count = f"references: the {review_section} cites {cited} of the list's {len(entries)} entries"
     print(citation_count, file=sys.stderr)
@@ -3366,8 +3393,10 @@ DRAFT_DEFAULTS = {
 
 
 def parse_range(text: str) -> tuple[int, int]:
-    low, high = text.split("-", 1)
-    return int(low), int(high)
+    low, high = map(int, text.split("-", 1))
+    if low > high:
+        raise ValueError("LOW is above HIGH")
+    return low, high
 
 
 def parse_words(text: str) -> tuple[int, int] | None:

@@ -1,6 +1,6 @@
 # The review
 
-The review, `review.md` beside the brief, records one pass. Run `check_proposal.py review "<the review's path>" --draft <draft path>` for shape and current draft evidence. Omit `--draft` to check the shape of an earlier review.
+The review, `review.md` beside the brief, records one pass. Run `check_proposal.py review "<the review's path>" --draft "<draft path>"` for shape and current draft evidence. Omit `--draft` to check the shape of an earlier review.
 
 ## Header
 
@@ -41,7 +41,7 @@ A fix is `fix N:` and quoted replacement text in the draft's tense and voice, or
 
 ## Cross-section consistency and Brief against draft
 
-One line per finding, `- fail: <what differs, both values, both locations>. fix N: ...`, or `- pass: ...` when there is none; a resolved finding reads `- pass (fix N applied): ...`. The checker's `draft <path> --numbers` report is the search. It lists repeated numbers, every stated count and duration, amounts and percentages with heading, line and context. The brief's current decision for an item is its entry, or the latest amendment naming it. If the draft relies on a recalled, unverified fact, flag the claim and name the verification needed.
+One line per finding, `- fail: <what differs, both values, both locations>. fix N: ...`, or `- pass: ...` when there is none; a resolved finding reads `- pass (fix N applied): ...`. The checker's `draft "<path>" --numbers` report is the search. It lists repeated numbers, every stated count and duration, amounts and percentages with heading, line and context. The brief's current decision for an item is its entry, or the latest amendment naming it. If the draft relies on a recalled, unverified fact, flag the claim and name the verification needed.
 
 ## Summary
 
@@ -63,7 +63,7 @@ Read the earlier review first. If its `Checklist:` line names a later version th
 
 ## Hand-off
 
-End each pass’s reply with the lines `check_proposal.py handoff defend <draft path> --style "<citation style>"` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). Codex uses the same names with `$` mentions. The script prints the host's update instructions (such as `claude plugin update`) for an older install. If absent, it prints both install forms. When the citation-check skill is installed, one more line follows the research-wayfinder lines: its command, the draft's path and the citation style, to check that works exist and DOIs match them. When it is not installed, nothing is printed about it.
+End each pass’s reply with the lines `check_proposal.py handoff defend "<draft path>" --style "<citation style>"` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). Codex uses the same names with `$` mentions. The script prints the host's update instructions (such as `claude plugin update`) for an older install. If absent, it prints both install forms. When the citation-check skill is installed, one more line follows the research-wayfinder lines: its command, the draft's path and the citation style, to check that works exist and DOIs match them. When it is not installed, nothing is printed about it.
 
 ```text
 /oss:research-wayfinder interview defend proposal/draft.md

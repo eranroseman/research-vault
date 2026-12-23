@@ -337,7 +337,7 @@ def test_snowball_uses_the_vendored_expand_and_enrichment_and_drops_the_seed(
     monkeypatch.setattr(wrapper.snowball, "enrich_bare_dois", fake_enrich)
     assert wrapper.main(["snowball", "https://doi.org/10.1000/SEED"]) == 0
     out, err = capsys.readouterr()
-    assert seen["expand"] == (["https://doi.org/10.1000/SEED"], 5, "both")
+    assert seen["expand"] == (["10.1000/SEED"], 5, "both")
     assert seen["enrich"] == 3
     titles = [r["title"] for r in yaml.safe_load(out)]
     assert "The seed" not in titles
@@ -479,11 +479,63 @@ def test_snowball_names_only_indexes_that_received_a_request(
     assert reported == called
 
 
-def test_snowball_blank_seed_reports_no_graph_indexes(capsys):
-    assert wrapper.main(["snowball", "  "]) == 1
-    err = capsys.readouterr().err
-    assert "is not a DOI, skipped" in err
-    assert all(f"{name}(" not in err for name in wrapper.snowball.GRAPH_SOURCES)
+@pytest.fixture
+def expanded(monkeypatch):
+    """The seeds `snowball` was asked to expand; nothing reaches an index."""
+    seeds: list[str] = []
+    monkeypatch.setattr(
+        wrapper.snowball, "expand", lambda given, *_: seeds.extend(given) or []
+    )
+    monkeypatch.setattr(wrapper.snowball, "enrich_bare_dois", lambda items: items)
+    return seeds
+
+
+@pytest.mark.parametrize(
+    "seed",
+    [
+        "Fitts' law as a research tool",
+        "  ",
+        "",
+        "2301.01234",
+        "arXiv:2301.01234",
+        "https://example.org/10.1000/seed",
+        "doi:",
+        "https://doi.org/",
+        "110.1000/seed",
+        "title\n10.1000/seed",
+        "caf\u00e9 \x1b[31m",
+    ],
+)
+def test_a_seed_that_is_no_doi_stops_before_any_request(expanded, capsys, seed):
+    """Final review: a title sent as a DOI cost a request to each of four indexes."""
+    with pytest.raises(SystemExit) as stop:
+        wrapper.main(["snowball", seed, "--no-exclude"])
+    assert stop.value.code == 2
+    assert expanded == []
+    out, err = capsys.readouterr()
+    assert out == ""
+    message = f"{wrapper.scalar(seed)} is not a DOI: a snowball seed starts with 10."
+    assert message in err
+    assert "exclude:" not in err
+
+
+@pytest.mark.parametrize(
+    "seed",
+    [
+        "10.1000/Seed",
+        " 10.1000/Seed ",
+        "doi:10.1000/Seed",
+        "DOI: 10.1000/Seed",
+        "doi.org/10.1000/Seed",
+        "http://dx.doi.org/10.1000/Seed",
+        "https://www.doi.org/10.1000/Seed",
+    ],
+)
+def test_every_written_form_of_a_doi_is_one_seed(expanded, capsys, seed):
+    """The indexes get the DOI alone, and the source lines the seed as given."""
+    assert wrapper.main(["snowball", seed, "--no-exclude"]) == 1
+    assert expanded == ["10.1000/Seed"]
+    assert f"query={wrapper.scalar(seed)}" in capsys.readouterr().err
 
 
 def test_snowball_exclusions_and_full_output(monkeypatch, capsys, tmp_path):

@@ -6,6 +6,7 @@ import ast
 import contextlib
 import importlib.util
 import io
+import itertools
 import json
 import os
 import re
@@ -3156,9 +3157,9 @@ def test_an_empty_supervisor_is_an_argument_error(tmp_path, name):
     assert result.returncode == 2
     assert result.stdout == ""
     assert "--supervisor needs a name" in result.stderr
-    # every `Checker:` line valid before stays valid
+    # the line a review stored is held to the same rule
     line = f"Checker: draft --words 1-2 --references 1-2 --supervisor '{name}'"
-    assert checker.checker_line_defect(line) is None
+    assert checker.checker_line_defect(line) == "--supervisor needs a name"
 
 
 def test_the_usage_text_says_when_supervision_is_checked():
@@ -8634,5 +8635,244 @@ def test_the_lookup_functions_carry_what_they_could_not_settle(studies):
 
 def test_the_usage_text_describes_locate():
     usage = " ".join((checker.__doc__ or "").split())
-    assert "check_proposal.py [--json] locate [<path>] [--new]" in usage
+    assert 'check_proposal.py [--json] locate ["<path>"] [--new]' in usage
     assert "Exit 3: several design briefs and none named" in usage
+
+
+# --------------------------------------------------------------------------
+# The final review: silent options, paths with a space, shell syntax
+# --------------------------------------------------------------------------
+
+
+def test_a_review_section_that_matches_no_heading_is_said_on_stderr(tmp_path):
+    """Without --references nothing else says that no citation was counted."""
+    path = tmp_path / "draft.md"
+    path.write_text(valid_draft(), encoding="utf-8")
+    unbounded = [
+        *COURSE[: COURSE.index("--references")],
+        *("--supervisor", "Dr. Example", "--review-section"),
+    ]
+    line = "references: no `Prior art` section, so its citations were not counted"
+    missing = run("draft", str(path), *unbounded, "Prior art")
+    assert (missing.returncode, missing.stdout) == (0, "")
+    assert line in missing.stderr.splitlines()
+    found = run("draft", str(path), *unbounded, "Literature review")
+    assert found.returncode == 0
+    assert "were not counted" not in found.stderr
+
+
+@pytest.mark.parametrize("option", ["--words", "--references"])
+def test_a_range_whose_low_end_is_above_its_high_end_is_malformed(tmp_path, option):
+    """No count lies in it, so every draft would fail for its length."""
+    path = tmp_path / "draft.md"
+    path.write_text(valid_draft(), encoding="utf-8")
+    result = run("draft", str(path), *COURSE, option, "20-15")
+    assert (result.returncode, result.stdout) == (2, "")
+    assert "take two integers as LOW-HIGH" in result.stderr
+    words = "" if option == "--words" else "--words off "
+    assert checker.checker_line_defect(f"Checker: draft {words}{option} 20-15") == (
+        "--words takes LOW-HIGH or off, and --references takes LOW-HIGH"
+    )
+    assert checker.parse_range("15-15") == (15, 15)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        '"Q&A; Results <pilot> | (Method)"',
+        "'Tom & Jerry; a > b'",
+        '"Dr. O\'Brien"',
+        "'Dr. O'\\''Brien & Sons'",
+        "O\\'Brien",
+        "R\\&D",
+        '"the \\"main\\" & only section"',
+        '"Müller, Žižek, 山田 太郎"',
+        "Müller",
+        '"C:\\\\drafts & notes"',
+        "'ends in a backslash \\' ",
+    ],
+)
+@pytest.mark.parametrize("option", ["--supervisor", "--review-section", "--sections"])
+def test_a_quoted_name_keeps_its_punctuation_in_the_checker_line(value, option):
+    """A shell reads each of these as one plain argument."""
+    line = f"Checker: draft {option} {value} --words 3000-6000"
+    assert checker.checker_line_defect(line) is None
+
+
+SHELL_LINES = [
+    ('--supervisor "$(touch x)"', "remove the `$`"),
+    ("--supervisor '$HOME'", "remove the `$`"),
+    ("--supervisor \\$HOME", "remove the `$`"),
+    ('--supervisor "`touch x`"', "remove the backtick"),
+    ("--supervisor '`touch x`'", "remove the backtick"),
+    ("--supervisor Example\ntouch x", "remove the line break"),
+    ('--supervisor "Example\ntouch x"', "remove the line break"),
+    ("--supervisor Example; touch x", "quote or remove the unquoted `;`"),
+    ("--supervisor R&D", "quote or remove the unquoted `&`"),
+    ("--supervisor Example&&touch x", "quote or remove the unquoted `&`"),
+    ("--supervisor Example|sh", "quote or remove the unquoted `|`"),
+    ("--supervisor Example <x", "quote or remove the unquoted `<`"),
+    ("--supervisor Example >x", "quote or remove the unquoted `>`"),
+    # zsh runs the code in a glob qualifier
+    ("--supervisor *(e:'touch x':)", "quote or remove the unquoted `(`"),
+    # the quote before it is closed, or is itself quoted or escaped
+    ('--supervisor "A";touch x""', "quote or remove the unquoted `;`"),
+    ("--supervisor 'A\\';touch x''", "quote or remove the unquoted `;`"),
+    ('--supervisor \\";touch x;\\"', "quote or remove the unquoted `;`"),
+    ('--supervisor "A\\\\";touch x""', "quote or remove the unquoted `;`"),
+    ("--supervisor '\"';touch x;'\"'", "quote or remove the unquoted `;`"),
+]
+
+
+@pytest.mark.parametrize(("options", "remedy"), SHELL_LINES)
+def test_shell_syntax_in_the_checker_line_is_a_defect(options, remedy):
+    """The next pass puts the stored options in a shell command."""
+    why = checker.checker_line_defect(f"Checker: draft --words off {options}")
+    assert why == f"{remedy}: the next pass puts this line in a shell command"
+
+
+def test_the_review_reports_shell_syntax_under_the_checker_line_rule(tmp_path):
+    path = tmp_path / "review.md"
+    path.write_text(
+        mutate(
+            valid_review(),
+            "Checklist: experiment-proposal 0.2.0\n",
+            "Checklist: experiment-proposal 0.2.0\n"
+            'Checker: draft --words off --supervisor "$(touch x)"\n',
+        ),
+        encoding="utf-8",
+    )
+    result = run("review", str(path))
+    assert result.returncode == 1
+    assert (
+        "header: Checker line is not a draft option set: remove the `$`: the next "
+        "pass puts this line in a shell command [checker-line; item 3.1]"
+        in result.stdout
+    )
+
+
+@pytest.mark.parametrize(
+    "tail",
+    [
+        "'a'" * 60_000,
+        "\\'" * 60_000,
+        '"' + "\\\\" * 60_000 + '"',
+        "'" + '"' * 120_000 + "'",
+        '"' + "a" * 120_000,
+        "a " * 20_000,
+        "1" * 120_000 + "-2",
+    ],
+)
+def test_a_long_checker_line_is_read_in_linear_time(tail):
+    start = time.perf_counter()
+    checker.checker_line_defect(f"Checker: draft --words off --supervisor x {tail}")
+    checker.checker_line_defect(f"Checker: draft --words off --supervisor {tail} ;")
+    assert time.perf_counter() - start < 3
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_an_accepted_checker_line_is_plain_arguments_to_a_shell():
+    """Every short line the rule accepts reads the same in bash and in the checker."""
+    pieces = ["a", " ", "'", '"', "\\", ";", "&", "|", "<", "(", ")"]
+    values = [
+        "".join(parts)
+        for size in range(1, 5)
+        for parts in itertools.product(pieces, repeat=size)
+    ]
+    accepted = [
+        value
+        for value in values
+        if checker.checker_line_defect(
+            f"Checker: draft --words off --supervisor x{value}"
+        )
+        is None
+    ]
+    assert len(accepted) > 100
+    script = "".join(f"printf '%s\\n' x{value}\n" for value in accepted)
+    # a rejected-by-bash line would stop or join the ones after it
+    result = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=True
+    )
+    assert result.stderr == ""
+    assert result.stdout.splitlines() == [shlex.split(f"x{v}")[0] for v in accepted]
+
+
+def test_the_commands_of_review_work_on_a_study_folder_with_a_space(home, project):
+    """The skill's own command text, with the printed paths put in its places."""
+    _plugin(home, WAYFINDER_HINT)
+    study = project / "my study"
+    study.mkdir()
+    (study / "design-brief.md").write_text(
+        mutate(valid_brief(), "Draft: proposal/draft.md", "Draft: my study/draft.md"),
+        encoding="utf-8",
+    )
+    (study / "draft.md").write_text(valid_draft(), encoding="utf-8")
+    (study / "review.md").write_text(valid_review(), encoding="utf-8")
+    skill = (PLUGIN / "skills/review/SKILL.md").read_text(encoding="utf-8")
+    places = {
+        "<path>": "draft",
+        "<draft path>": "draft",
+        "<the review's path>": "review",
+    }
+
+    def run_in(command: str, *extra: str) -> subprocess.CompletedProcess[str]:
+        assert command in skill, command
+        for place, key in places.items():
+            command = command.replace(place, paths[key])
+        return subprocess.run(
+            [sys.executable, str(CHECKER), *shlex.split(command), *extra],
+            cwd=project,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    printed = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate"],
+        cwd=project,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    paths = json.loads(printed.stdout)
+    assert paths["draft"] == "my study/draft.md"
+    options = (*COURSE, "--supervisor", "Dr. Example")
+    for command in ('draft "<path>"', 'draft "<draft path>"'):
+        result = run_in(command, *options)
+        assert result.returncode == 0, result.stderr
+    checked = run_in('review "<the review\'s path>" --draft "<draft path>"')
+    assert checked.returncode in (0, 1), checked.stderr
+    assert "cannot read" not in checked.stderr
+    handed = run_in('handoff defend "<draft path>"')
+    assert handed.stdout == (
+        "/oss:research-wayfinder interview defend 'my study/draft.md'\n"
+    )
+
+
+@pytest.mark.parametrize("host", ["claude", "codex"])
+@pytest.mark.parametrize("installed", [True, False])
+def test_the_hand_off_quotes_a_draft_path_a_shell_would_act_on(
+    home, project, host, installed
+):
+    """The path comes from the brief's `Draft:` line."""
+    if installed:
+        _install_wayfinder(home, host, "plugin")
+        _install_citation_check(home, project, host, "single")
+    hostile = "it's $(touch x)`y`;\nrm z/draft.md"
+    lines = json.loads(
+        subprocess.run(
+            [
+                *(sys.executable, str(CHECKER), "--json", "handoff", "defend"),
+                *(hostile, "--host", host),
+            ],
+            cwd=project,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    )["handoff"]
+    naming = [line for line in lines if "touch" in line]
+    assert len(naming) == 2
+    for line in naming:
+        assert shlex.quote(hostile) in line
+        assert "touch" not in line.replace(shlex.quote(hostile), "")

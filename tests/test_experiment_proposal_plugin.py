@@ -1779,7 +1779,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "only with the user's values" in text
     assert "wait for the answers before writing review.md" in text
     assert "each time you print the hand-off" in text
-    assert "check_proposal.py draft <draft>" in text
+    assert 'check_proposal.py draft "<draft path>"' in text
     assert 'review "<the review\'s path>" --draft' in text
     assert '--supervisor "<name>"' in text
     for note in (
@@ -1794,7 +1794,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
         "the numbers report to step 4",
     ):
         assert note in text, f"review does not map {note}"
-    assert "check_proposal.py handoff defend <draft path>" in text
+    assert 'check_proposal.py handoff defend "<draft path>"' in text
     assert "research-grill" not in text
     for phrase in (
         "Ask about items 5.2, 11.17, 13.1 and 13.4 in one batch",
@@ -2951,7 +2951,11 @@ def test_the_result_words_and_counts_agree_between_the_review_shape_and_the_chec
         assert f"`{result}`" in reference, f"review.md does not define `{result}`"
     for label in _checker.SUMMARY_LABELS:
         assert label in reference
-    for command in (*_checker.DEFENDS, _checker.UPDATE, "handoff defend <draft path>"):
+    for command in (
+        *_checker.DEFENDS,
+        _checker.UPDATE,
+        'handoff defend "<draft path>"',
+    ):
         assert command in reference
     assert "`not confirmed`" in reference
     assert "counted under Fail" in reference
@@ -2977,7 +2981,7 @@ def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
     step_7 = text.split("\n7. **", 1)[1]
     for sentence in (
         (
-            "the lines `check_proposal.py handoff defend <draft path> --style "
+            'the lines `check_proposal.py handoff defend "<draft path>" --style '
             '"<the citation style confirmed at item 3.1>"` prints, as printed, run each '
             "time you print the hand-off"
         ),
@@ -2989,7 +2993,7 @@ def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
     ):
         assert sentence in step_7, sentence
     files = text.split("## Files", 1)[1].split("\n## ", 1)[0]
-    assert '`handoff defend <draft path> --style "<citation style>"`' in files
+    assert '`handoff defend "<draft path>" --style "<citation style>"`' in files
 
 
 def test_review_offers_the_style_the_hand_off_defaults_to():
@@ -3005,7 +3009,7 @@ def test_the_review_reference_and_the_readme_describe_the_citation_check_line():
     section = reference.split("\n## Hand-off\n", 1)[1]
     for sentence in (
         (
-            "the lines `check_proposal.py handoff defend <draft path> --style "
+            'the lines `check_proposal.py handoff defend "<draft path>" --style '
             '"<citation style>"` prints, then the seed list'
         ),
         (
@@ -3161,7 +3165,7 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
         ),
         (
             "Then, when the user or the arguments name a `.bib` file, run "
-            "`seed-bib <file.bib>` and relay its stderr; never read the `.bib` "
+            '`seed-bib "<file.bib>"` and relay its stderr; never read the `.bib` '
             "yourself."
         ),
         "Done when the file exists and every named `.bib` is seeded.",
@@ -3172,7 +3176,7 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
 
     wrapper = (SCRIPTS / "litsearch.py").read_text(encoding="utf-8")
     docstring = wrapper.split('"""', 2)[1]
-    assert "litsearch.py seed-bib <file.bib> [--exclude FILE]" in docstring
+    assert 'litsearch.py seed-bib "<file.bib>" [--exclude FILE]' in docstring
     assert "`<DOI or title> | library | already in the library`" in docstring
 
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
@@ -3303,7 +3307,7 @@ def test_the_readme_names_the_report_of_current_decisions():
     text = (PLUGIN / "README.md").read_text(encoding="utf-8")
     for sentence in (
         (
-            "The `[--json] brief <path> --current` report prints each item's current "
+            'The `[--json] brief "<path>" --current` report prints each item\'s current '
             "decision in checklist order with where it was set: the entry, or the "
             "date, title and line of the last amendment that names it, then any "
             "earlier ones."
@@ -3590,7 +3594,7 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
     start = _design_step(1)
     sentences = (
         (
-            "Run `check_proposal.py locate`, followed by `<path> --new` when the "
+            'Run `check_proposal.py locate`, followed by `"<path>" --new` when the '
             "arguments or the message name the brief, and take the paths from the "
             "printed lines."
         ),
@@ -3672,7 +3676,7 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
         "number." in review.split("## Files", 1)[0]
     )
     assert (
-        'Run `check_proposal.py review "<the review\'s path>" --draft <draft path>` and '
+        'Run `check_proposal.py review "<the review\'s path>" --draft "<draft path>"` and '
         "fix every line it reports." in review.split("5. **Write.**", 1)[1]
     )
 
@@ -3706,7 +3710,7 @@ def test_lit_search_passes_a_named_studys_judged_file_to_every_call():
     places = [need.find(sentence) for sentence in sentences]
     assert -1 not in places, places
     assert places == sorted(places)
-    assert "Keep round output only through `--out <notes>/<file>`" in text
+    assert 'Keep round output only through `--out "<notes>/<file>"`' in text
     assert (
         "The script reads the study's judged file by default, `--exclude FILE` names "
         "another, and `--no-exclude` disables filtering for retrieval." in text
@@ -3734,7 +3738,7 @@ def test_the_references_name_the_study_s_folder():
     for sentence in (
         (
             "The review, `review.md` beside the brief, records one pass. Run "
-            '`check_proposal.py review "<the review\'s path>" --draft <draft path>`'
+            '`check_proposal.py review "<the review\'s path>" --draft "<draft path>"`'
         ),
         "`Brief:` keeps the path of the brief the draft was checked against.",
     ):
@@ -3754,7 +3758,7 @@ def test_the_readme_shows_a_second_study():
         "Without a brief the folder is `proposal/`, the one this README names.",
         (
             "Every skill finds the files with one lookup, "
-            "`check_proposal.py [--json] locate [<path>] [--new]`"
+            '`check_proposal.py [--json] locate ["<path>"] [--new]`'
         ),
         (
             "It takes the only brief in the project, wherever it is, committed or not, "
@@ -3787,3 +3791,35 @@ def test_the_readme_shows_a_second_study():
         "When the first path's file name is `design-brief.md`, it is the brief to work "
         "on." in row
     )
+
+
+PATH_PLACE = re.compile(r"<[^<>\"]*(?:path|file|draft|notes)[^<>\"]*>")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        *sorted(PLUGIN.glob("skills/*/*.md")),
+        *sorted(PLUGIN.glob("references/*.md")),
+        PLUGIN / "README.md",
+        PLUGIN / "scripts" / "check_proposal.py",
+        PLUGIN / "skills" / "lit-search" / "scripts" / "litsearch.py",
+    ],
+    ids=lambda p: p.relative_to(PLUGIN).as_posix(),
+)
+def test_every_path_a_command_holds_is_quoted(path):
+    """Final review: a study folder's name may have a space. The commands are the
+    code spans and usage lines that name a script, a subcommand or an option."""
+    text = path.read_text(encoding="utf-8")
+    command = re.compile(
+        r"check_proposal\.py|litsearch\.py|--(?:draft|exclude|new|out)\b|"
+        r"^\W*(?:brief|draft|frontier|handoff|locate|review|seed-bib) "
+    )
+    spans = (
+        re.findall(r"(?<!`)`([^`\n]+)`(?!`)", text)
+        if path.suffix == ".md"
+        else re.findall(r"^ {4}(\w+\.py .*)$", text, re.MULTILINE)
+    )
+    commands = [span for span in spans if command.search(span)]
+    for span in commands:
+        assert not PATH_PLACE.search(re.sub(r'"[^"]*"', "", span)), span

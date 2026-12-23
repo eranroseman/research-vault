@@ -10,7 +10,7 @@ Usage:
                  [--exclude FILE | --no-exclude] [--compact | --full] [--out FILE] [--judge]
 
     litsearch.py record-round [--exclude FILE] --round ID '[["kept", "reason"], ...]'
-    litsearch.py seed-bib <file.bib> [--exclude FILE]
+    litsearch.py seed-bib "<file.bib>" [--exclude FILE]
 
 The records go to stdout as CSL-YAML with every string a double-quoted JSON
 scalar, each character outside YAML's printable set, and the line breaks NEL,
@@ -363,11 +363,17 @@ def run_search(args: argparse.Namespace) -> tuple[list[dict], dict[str, str]]:
     return records, queries
 
 
+def seed_doi(text: str) -> str:
+    """A seed without the prefix a DOI may be written with, `doi:` or a doi.org URL."""
+    return DOI_PREFIX.sub("", text.strip())
+
+
 def run_snowball(args: argparse.Namespace) -> tuple[list[dict], dict[str, str]]:
     """The vendored expand and enrichment for one seed, the seed itself dropped.
     The enrichment replaces a bare DOI with Crossref's record, tagged crossref;
     the tag of the index that found the DOI is put back."""
-    expanded = snowball.expand([args.doi], args.limit_per_seed, args.direction)
+    doi = seed_doi(args.doi)
+    expanded = snowball.expand([doi], args.limit_per_seed, args.direction)
     found_by = {
         common.clean_doi(item.get("DOI")): item.get("_source")
         for item in expanded
@@ -378,7 +384,7 @@ def run_snowball(args: argparse.Namespace) -> tuple[list[dict], dict[str, str]]:
         if tag := found_by.get(common.clean_doi(record.get("DOI"))):
             record["_source"] = tag
     merged = common.dedupe(enriched)
-    seed = common.clean_doi(args.doi)
+    seed = common.clean_doi(doi)
     left = [record for record in merged if record.get("DOI") != seed]
     edges = {
         "backward": ("references",),
@@ -814,6 +820,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     common.utf8_output()
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "snowball" and not seed_doi(args.doi).startswith("10."):
+        parser.error(
+            f"{scalar(args.doi)} is not a DOI: a snowball seed starts with 10.; "
+            "find a title's DOI with search first"
+        )
     try:
         selected, default = judged_file(args)
     except (OSError, ValueError) as error:  # ValueError: several design briefs
