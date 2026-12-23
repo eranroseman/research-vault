@@ -921,7 +921,7 @@ def _skill_text(name: str) -> str:
 
 
 def _whole_skill_text(name: str) -> str:
-    """The main file, then every Markdown file beside it that it points at."""
+    """The main file, then every other Markdown file in its folder."""
     main = SKILLS_DIR / name / "SKILL.md"
     others = sorted(p for p in main.parent.glob("*.md") if p != main)
     return "\n".join(p.read_text(encoding="utf-8") for p in (main, *others))
@@ -1287,12 +1287,19 @@ def test_designs_two_branches_are_their_own_files():
     # The general rule, its exception and the pointer, in that order, before the steps.
     # An interactive run never opens agent-run.md, so the first is not in it.
     waits = "Steps 3, 7 and 8 wait for the user and say so."
+    # Nor may a run that misses the pointer amend a frozen brief.
+    frozen = (
+        'On a frozen brief it stops at step 8 with "frozen brief; amendments need the '
+        'user".'
+    )
     assert (
         f"{waits} In an agent run no step waits and no numbered question is printed. "
+        f"{frozen} "
         "In an agent run, read `${CLAUDE_PLUGIN_ROOT}/skills/design/agent-run.md` "
         "(`agent-run.md` beside this file) before step 1 and follow it." in section
     )
     assert waits not in _design_branch("agent-run.md")
+    assert frozen not in _design_branch("agent-run.md")
     supported = "Only a supported recommendation compatible with all settled decisions"
     assert supported not in main
     assert supported in _design_branch("agent-run.md")
@@ -1307,10 +1314,6 @@ def test_designs_two_branches_are_their_own_files():
         "(an agent run does not wait; see Agent run). Done when the amendment is "
         "committed."
     )
-    assert (
-        'On a frozen brief it stops at step 8 with "frozen brief; amendments need the '
-        'user".' in _design_branch("agent-run.md")
-    )
 
 
 def test_the_rounds_step_groups_its_rules_under_headings():
@@ -1322,7 +1325,10 @@ def test_the_rounds_step_groups_its_rules_under_headings():
         ("**Which items apply.** ", "One day settles all four;"),
         ("**The question.** ", "Follow with `Why this matters:`"),
         ("**Settled items.** ", "Keep the old choice,"),
-        ("**Attribution.** ", "Credit each contribution separately,"),
+        (
+            "**Attribution.** If a recommendation needs a fact ",
+            "Credit each contribution separately,",
+        ),
         # Before the partial answers: "write no entry" is when one is preserved.
         ("**Statuses.** ", "Mark `settled` once the answer covers"),
         ("**Partial answers.** ", "Preserve any confirmed part in Open items"),
@@ -1626,7 +1632,6 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
         "Source: agent run, <date>",
         "Rationale: recommendation: <basis>",
         "brief open, N provisional; the user freezes it with /experiment-proposal:design",
-        "frozen brief; amendments need the user",
         "keeps its five lines",
         "write no entry and name the item and the input it needs",
     ):

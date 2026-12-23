@@ -1,6 +1,6 @@
 # Rules of `design` left without a contract test
 
-Issue [#403](https://github.com/eranroseman/research-vault/issues/403) splits `plugins/experiment-proposal/skills/design/SKILL.md` by branch, and asks first that every rule in it has a test or is listed here with a reason. The tests are in `tests/test_experiment_proposal_plugin.py`; `test_designs_unpinned_rules_are_pinned` holds the rules this measure found. On 2026-12-22 the split moved the agent run's own rules to `agent-run.md` and the amendment step to `amend.md`, both beside `SKILL.md`; each moved rule keeps its test, read from its new file.
+Issue [#403](https://github.com/eranroseman/research-vault/issues/403) splits `plugins/experiment-proposal/skills/design/SKILL.md` by branch, and asks first that every rule in it has a test or is listed here with a reason. The tests are in `tests/test_experiment_proposal_plugin.py`; `test_designs_unpinned_rules_are_pinned` holds the rules this measure found. On 2026-12-22 the split moved the agent run's own rules to `agent-run.md` and the amendment step to `amend.md`, both beside `SKILL.md`; each moved rule keeps its test, read from its new file. The sentence that stops an agent run on a frozen brief stays in `SKILL.md`, so a run that misses the pointer still stops.
 
 ## Measure
 
