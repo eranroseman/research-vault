@@ -9777,6 +9777,30 @@ def test_carried_mechanics_use_literal_values_and_explicit_clears(tmp_path):
     assert args.review_section == "Related Work"
 
 
+def test_repeated_mechanics_options_keep_the_last_valid_value(tmp_path):
+    # A repeated stored option is allowed when all values are valid.
+    line = "Checker: draft --words 1-2 --words=off --references=1-2 --references 3-4"
+    options = checker.parse_checker_options(line)
+    assert (options.words, options.references) == ("off", "3-4")
+
+    # The direct CLI has always allowed a later override to replace even a
+    # malformed earlier argument. Only stored input needs every value checked.
+    result = _draft_run(
+        tmp_path,
+        chi_draft(),
+        "--words",
+        "wrong",
+        "--words=off",
+        "--references=5-3",
+        "--references",
+        "3-4",
+        "--emit-checker",
+    )
+    assert result.returncode in (0, 1), result.stderr
+    applied = _emitted_options(result)
+    assert (applied.words, applied.references) == ("off", "3-4")
+
+
 @pytest.mark.parametrize(
     ("line", "diagnostic"),
     [
@@ -9792,6 +9816,16 @@ def test_carried_mechanics_use_literal_values_and_explicit_clears(tmp_path):
         ("Checker: draft --words off\nChecker: draft --words off", "duplicate"),
         ("Checker: draft --words off --references 5-3", "LOW-HIGH"),
         ("Checker: draft --words off --abstract-words 0", "--abstract-words"),
+        ("Checker: draft --words wrong --words off", "LOW-HIGH"),
+        ("Checker: draft --words off --references=5-3 --references 3-4", "LOW-HIGH"),
+        (
+            "Checker: draft --words off --abstract-words 0 --abstract-words=150",
+            "--abstract-words",
+        ),
+        (
+            "Checker: draft --supervisor ' ' --supervisor Example --words off",
+            "--supervisor needs a name",
+        ),
         (None, "update the plugin"),
     ],
 )

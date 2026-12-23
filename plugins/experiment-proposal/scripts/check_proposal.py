@@ -1562,6 +1562,20 @@ class _QuietParser(argparse.ArgumentParser):
         raise _OptionError(message)
 
 
+class _StoredOption(argparse.Action):
+    """Validate each occurrence before another can replace it in the namespace."""
+
+    def __call__(
+        self,
+        _parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        _option_string: str | None = None,
+    ) -> None:
+        setattr(namespace, self.dest, values)
+        draft_limits(namespace, stored=True)
+
+
 def _require_single_line(line: str) -> None:
     # Reject every boundary used by splitlines() when reading the review back.
     if "\0" in line or line.splitlines() != [line]:
@@ -1578,13 +1592,12 @@ def parse_checker_options(line: str) -> argparse.Namespace:
     if not line.startswith(CHECKER_LINE) or not tokens or tokens[0] != "draft":
         raise _OptionError("must begin `Checker: draft`")
     parser = _QuietParser(add_help=False, allow_abbrev=False)
-    add_draft_options(parser)
+    add_draft_options(parser, stored=True)
     args, extra = parser.parse_known_args(tokens[1:])
     if extra:
         raise _OptionError(f"unknown option(s): {' '.join(extra)}")
     if args.words is None:
         raise _OptionError("missing --words")
-    draft_limits(args, stored=True)
     return args
 
 
@@ -3626,7 +3639,7 @@ def draft_limits(
 ) -> tuple[tuple[int, int] | None, tuple[int, int] | None, int | None]:
     """Validate mechanics values for both a stored option set and a direct run."""
     try:
-        words = parse_words(args.words)
+        words = None if args.words is None else parse_words(args.words)
         references = None if args.references is None else parse_range(args.references)
     except ValueError as exc:
         raise _OptionError(
@@ -3653,11 +3666,13 @@ def section_names(text: str) -> tuple[str, ...]:
     return tuple(name.strip() for name in text.split(",") if name.strip())
 
 
-def add_draft_options(parser: argparse.ArgumentParser) -> None:
+def add_draft_options(parser: argparse.ArgumentParser, *, stored: bool = False) -> None:
     """The `draft` options a review's `Checker:` line may carry. None is an
     option not given; `apply_draft_defaults` fills it in."""
     for option, help_text in DRAFT_OPTIONS.items():
-        parser.add_argument(option, help=help_text)
+        parser.add_argument(
+            option, help=help_text, action=_StoredOption if stored else "store"
+        )
 
 
 def warn_ignored_draft_options(args: argparse.Namespace) -> None:
