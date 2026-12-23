@@ -271,15 +271,30 @@ def record_alias(record: dict) -> tuple[str, str] | None:
     return (doi, title) if doi and title else None
 
 
+# Distinct expansions whose lowercase source contains no ASCII letters or digits but
+# whose casefold introduces them. Match ligatures before their prefixes.
+# Long s covers each s in sharp s, so "sst" can still match as "s" and "st".
+FALLBACK_EXPANSIONS = re.compile("|".join(c.casefold() for c in "ﬃﬄﬀﬁﬂﬅŉǰẖẗẘẙẚſ"))
+
+
+def valid_title_key(key: str) -> bool:
+    if title_key(key) == key:
+        return True
+    # A stored fallback key such as "ss!" (from "ß!") can trigger
+    # the ASCII matcher on a second pass. Only expansions can supply ASCII
+    # letters in a fallback key. Validate without changing the stored value.
+    return folded_title(key) == key and not common.normalize_title(
+        FALLBACK_EXPANSIONS.sub("", key)
+    )
+
+
 def checked_alias(pair: object) -> tuple[str, str]:
     if (
         not isinstance(pair, list)
         or len(pair) != 2
         or not all(isinstance(value, str) and value for value in pair)
         or normalized_doi(pair[0]) != pair[0]
-        # Both key forms are casefolded with single spaces. Reapplying
-        # title_key could discard Unicode after ß introduced ASCII "ss".
-        or folded_title(pair[1]) != pair[1]
+        or not valid_title_key(pair[1])
     ):
         raise ValueError("invalid aliases: expected a normalized DOI and title")
     return pair[0], pair[1]

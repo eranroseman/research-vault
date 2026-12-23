@@ -1850,3 +1850,35 @@ def test_casefolded_alias_survives_managed_publication(
     aliases = wrapper.ledger_aliases(ledger.read_text().splitlines())
     assert aliases == {("10.1/work", "α → ss")}
     assert wrapper.source_identity("ss", aliases) == ("title", "ss")
+
+
+@pytest.mark.parametrize("location", ["ledger", "pending"])
+def test_invalid_alias_title_stops_managed_round(
+    tmp_path, capsys, monkeypatch, location
+):
+    ledger = tmp_path / "judged.txt"
+    pending = wrapper.pending_path(ledger)
+    bad = ["10.1/work", "study paper!"]
+    options = ["--exclude", str(ledger)]
+    if location == "ledger":
+        ledger.write_text("# aliases: " + json.dumps(bad) + "\n")
+        monkeypatch.setattr(wrapper.search, "federate", lambda *args: [])
+        command = ["search", "q", *options, "--judge"]
+    else:
+        ledger.touch()
+        pending.write_text(
+            json.dumps({"round": "id", "keys": ["10.1/work"], "aliases": [bad]})
+        )
+        command = ["record-round", *options, "--round", "id", '[["kept","claim"]]']
+    before = {path: path.read_bytes() for path in (ledger, pending) if path.exists()}
+    assert wrapper.main(command) == 2
+    assert "aliases" in capsys.readouterr().err
+    assert {
+        path: path.read_bytes() for path in (ledger, pending) if path.exists()
+    } == before
+
+
+@pytest.mark.parametrize("title", ["ß!", "ſﬅ!", "αŉſǰẖẗẘẙẚ", "ﬀﬁﬂﬃﬄﬅﬆ!"])
+def test_fallback_expansions_are_valid_aliases(title):
+    alias = wrapper.record_alias({"title": title, "DOI": "10.1/work"})
+    assert wrapper.ledger_aliases(wrapper.alias_comments({alias})) == {alias}
