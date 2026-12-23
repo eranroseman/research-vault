@@ -247,15 +247,27 @@ the #218–#220 watch items fired.
 CDT), CheckIfExist 2 h 49 m, against "about 2 hours"; the growth sits in the
 two stages the merge added or widened — the editor (31 and 49 minutes;
 51 items + 14 flags on Bloom) and the verifier (57 and ~35 minutes;
-283 + 32 + 51 checks on Bloom, 326 + 40 + 46 on CheckIfExist). Fresh input
-tokens, mined from the four transcripts per run (uncached + cache-write, the
-comparison runs' definition): Bloom 22.2M — main 13.9M, judge 4.9M, editor
-1.3M, verifier 2.2M — against the ~8.5M bar and PCA run 2's 10.4M;
-CheckIfExist 13.4M (7.3M + 2.4M + 2.5M + 1.2M; no token bar was set for
-this paper). Cache reads: 395M and 241M. Web fetches: 93 (Bloom), 190
-(CheckIfExist, 74 of them issued by the paper's own tool under test). The
-token bar is therefore failed by about 2.6× on Bloom, not merely
-unmeasured; disposition of the quality-pass/cost-over outcome is the
+283 + 32 + 51 checks on Bloom, 326 + 40 + 46 on CheckIfExist).
+
+Fresh input counts uncached input plus cache writes once per API call
+(`message.id`), keeping the first usage record in transcript order when
+records for one call differ. Earlier figures summed every usage record, including
+repeated records for the same call.
+
+| Agent                 | Bloom, per call (per record) | CheckIfExist, per call (per record) |
+| --------------------- | ---------------------------- | ----------------------------------- |
+| Main                  | 6.794M (13.9M)               | 2.405M (7.3M)                       |
+| Judge                 | 0.901M (4.9M)                | 0.599M (2.4M)                       |
+| Editor                | 0.451M (1.3M)                | 0.689M (2.5M)                       |
+| Verifier              | 0.770M (2.2M)                | 0.410M (1.2M)                       |
+| **Total fresh input** | **8.915M (22.2M)**           | **4.102M (13.4M)**                  |
+| Cache reads           | 151.990M (395M)              | 87.022M (241M)                      |
+
+PCA run 2 used 3.645M fresh tokens (10.4M per record). Bloom used about
+1.05× the original ~8.5M target (about 2.6× per record). CheckIfExist had
+no token target. Web fetches: 93 (Bloom), 190 (CheckIfExist, 74 of them
+issued by the paper's own tool under test). Disposition of the
+quality-pass/cost-over outcome is the
 user's call, recorded here when made.
 
 ### Cost-tuning A/B (CheckIfExist, 2026-10-24, skill at 3c70bc9)
@@ -297,11 +309,23 @@ all of the class the 2026-10-04 re-rating named: a sentence a notch firmer
 than its entry in scope, time or effect. Verifier check 3 had already fixed
 seven such sentences in the run.
 
-**Cost:** 4.77M fresh input tokens against 13.4M. By agent: main 2.30M,
-judge 1.75M, editor 0.24M, verifiers 0.11M + 0.23M + 0.15M. Mined with
-`mine_tokens.py`, which was smoke-tested on the 2026-10-04 runner
-transcript; it reads that transcript as 7,299,128, run3-setup.md's 7.30M.
-Cache reads were 87M against 241M. Wall time was 1 h 09 m against
+**Cost:** Counting uncached input plus cache writes once per API call
+(`message.id`) gives 1.958M fresh tokens against the baseline's 4.102M
+(4.77M against 13.4M per record).
+
+| Agent             | Fresh input per call | Fresh input per record |
+| ----------------- | -------------------- | ---------------------- |
+| Main              | 1.155M               | 2.30M                  |
+| Judge             | 0.419M               | 1.75M                  |
+| Editor            | 0.099M               | 0.24M                  |
+| Verifier, check 1 | 0.061M               | 0.11M                  |
+| Verifier, check 2 | 0.123M               | 0.23M                  |
+| Verifier, check 3 | 0.100M               | 0.15M                  |
+
+The baseline runner used 2,404,694 fresh tokens (7,299,128 per record in
+the original `mine_tokens.py` smoke test, reported as 7.30M in
+run3-setup.md). Cache reads were 44.705M against 87.022M (87M against
+241M per record). Wall time was 1 h 09 m against
 2 h 49 m: dispatched 18:30 CDT; stages met at 0 18:40, 1 18:58, 2 19:01,
 3 19:22, 4 19:26, 5 19:31, 6 19:32, 7 19:39. Targets: ≤ 8M and about
 2 h. Both met.

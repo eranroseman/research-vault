@@ -8,15 +8,15 @@ Cut the skill's fresh-token cost by roughly 40% and its wall time by roughly 30%
 
 ## Evidence
 
-Both acceptance runs (2026-10-04, one Opus runner per paper; full accounting in the evals README and `sources/bloom-skill-comparison/run3-setup.md`):
+Both acceptance runs used one Opus runner per paper on 2026-10-04. The recount sums uncached input plus cache writes once per API call (`message.id`), with the earlier per-record sums in parentheses. The evals README gives the full accounting.
 
-| Agent     | Bloom fresh in | CheckIfExist fresh in | Wall (Bloom / CIE)  | What it bought                                      |
-| --------- | -------------- | --------------------- | ------------------- | --------------------------------------------------- |
-| main      | 13.9M          | 7.3M                  | —                   | the findings; bloated by whole-file repo/data reads |
-| judge     | 4.9M           | 2.4M                  | 41 m / 33 m         | the points; carries all 56 page images today        |
-| editor    | 1.3M           | 2.5M                  | 31 m / 49 m         | −166 and −49 words net; zero findings by design     |
-| verifier  | 2.2M           | 1.2M                  | 57 m / ~35 m        | 12 + 7 fixes, incl. the wrong-outside-claim class   |
-| **total** | **22.2M**      | **13.4M**             | 3 h 28 m / 2 h 49 m |                                                     |
+| Agent     | Bloom fresh in     | CheckIfExist fresh in | Wall (Bloom / CIE)  | What it bought                                      |
+| --------- | ------------------ | --------------------- | ------------------- | --------------------------------------------------- |
+| main      | 6.794M (13.9M)     | 2.405M (7.3M)         | —                   | the findings; bloated by whole-file repo/data reads |
+| judge     | 0.901M (4.9M)      | 0.599M (2.4M)         | 41 m / 33 m         | the points; carries all 56 page images today        |
+| editor    | 0.451M (1.3M)      | 0.689M (2.5M)         | 31 m / 49 m         | −166 and −49 words net; zero findings by design     |
+| verifier  | 0.770M (2.2M)      | 0.410M (1.2M)         | 57 m / ~35 m        | 12 + 7 fixes, incl. the wrong-outside-claim class   |
+| **total** | **8.915M (22.2M)** | **4.102M (13.4M)**    | 3 h 28 m / 2 h 49 m |                                                     |
 
 Three observations drive the design:
 
@@ -50,7 +50,7 @@ Drive-by on the same branch, outside the cost story: the write-scope rule and th
 
 ## Expected effect
 
-Estimates against the Bloom run, honest ranges: editor-lite −1 to −2M and −20 to −35 m; verifier split −0.5 to −1M and −25 to −35 m of wall (parallel); judge image diet −1 to −2M; artifact-excerpt discipline −2 to −4M on repo-heavy papers. Combined: roughly 22.2M → 13–16M and 3 h 28 m → about 2 h 15 m on a Bloom-class paper; model guidance cuts dollars beyond tokens.
+The measured Bloom baseline was 8.915M fresh tokens (22.2M per record). The original forecast used the per-record baseline and projected 13–16M after tuning. Its estimated savings were 1–2M for editor-lite, 0.5–1M for splitting the verifier, 1–2M for limiting judge images, and 2–4M on repo-heavy papers for using artifact excerpts. These projections have no measured per-call equivalents. The wall-time forecast was about 2 h 15 m from 3 h 28 m, including 20–35 m saved on editing and 25–35 m on parallel verification. Model guidance was expected to reduce dollar cost further.
 
 ## Testing and evaluation
 
