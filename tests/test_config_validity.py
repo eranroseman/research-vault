@@ -1102,3 +1102,18 @@ def test_quality_checks_branch_commit_messages_for_closing_keywords():
     assert any(
         s.get("run") == "python scripts/closing_keywords.py" for s in job["steps"]
     )
+
+
+def test_the_vendor_refresh_opens_a_pull_request_for_review_and_never_merges_it():
+    job = _workflow("scientific-agents-update.yml")["jobs"]["update"]
+    assert job["permissions"] == {
+        "contents": "write",
+        "actions": "write",
+        "pull-requests": "write",
+    }
+    script = "\n".join(step.get("run", "") for step in job["steps"])
+    assert "gh pr create" in script
+    assert "gh issue create" not in script
+    assert "gh pr merge" not in script
+    # A GITHUB_TOKEN push triggers no run.
+    assert "gh workflow run quality.yml" in script
