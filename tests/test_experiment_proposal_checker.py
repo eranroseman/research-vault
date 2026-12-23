@@ -3,7 +3,9 @@ the draft's shapes. These tests build valid documents from the checklist and
 mutate them into each defect the checker must name."""
 
 import ast
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -191,6 +193,42 @@ def rules_of(result: subprocess.CompletedProcess[str]) -> list[str]:
     ]
 
 
+def rule_items_of(result: subprocess.CompletedProcess[str]) -> list[tuple[str, str]]:
+    """The rule slug and the owning item (or `none`) of each defect line, in order."""
+    return [
+        (match["rule"], match["item"])
+        for line in result.stdout.splitlines()
+        if (match := SUFFIX.search(line))
+    ]
+
+
+def check(
+    path: Path,
+    text: str,
+    items: dict | None = None,
+    *,
+    command: str = "brief",
+    running: str | None = None,
+    as_json: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    """`run` in-process on `text`, written to `path`, against `items` (the shipped
+    checklist by default), by a checker whose version is `running`: by default the
+    version on the text's own `Checklist:` line, so an open brief is not stale."""
+    path.write_text(text, encoding="utf-8")
+    if running is None:
+        running = checker._checklist_version(text.splitlines())
+    out, err = io.StringIO(), io.StringIO()
+    with (
+        pytest.MonkeyPatch.context() as patch,
+        contextlib.redirect_stdout(out),
+        contextlib.redirect_stderr(err),
+    ):
+        patch.setattr(checker, "running_version", lambda: running)
+        patch.setattr(checker, "read_checklist", lambda: items or ITEMS)
+        code = checker.main([*(["--json"] if as_json else []), command, str(path)])
+    return subprocess.CompletedProcess([], code, out.getvalue(), err.getvalue())
+
+
 def test_every_defect_carries_a_rule_and_an_item(tmp_path):
     """Text lines end ` [<rule>; item <ID or none>]`; JSON carries the two keys,
     `item` null for a shape defect no item owns and the entry's ID for an
@@ -270,9 +308,7 @@ def test_an_open_brief_may_lack_entries(tmp_path):
     start = text.index("### 8.5")
     end = text.index("## Looked up")
     text = text[:start] + text[end:]
-    path = tmp_path / "brief.md"
-    path.write_text(text, encoding="utf-8")
-    assert run("brief", str(path)).returncode == 0
+    assert check(tmp_path / "brief.md", text).returncode == 0
 
 
 @pytest.mark.parametrize(
@@ -1041,13 +1077,12 @@ def test_a_brief_section_reports_stray_text_before_its_first_entry(
     )
     text = mutate(text, f"## {section}\n\n", f"## {section}\n\nStray text.\n")
     path = tmp_path / "brief.md"
-    path.write_text(text, encoding="utf-8")
     line = text.splitlines().index("Stray text.") + 1
-    result = run("brief", str(path))
+    result = check(path, text)
     assert result.returncode == 1
     assert f"{path}:{line}:" in result.stdout
     assert result.stdout.rstrip().endswith("[entry-preamble; item none]")
-    defects = json.loads(run("--json", "brief", str(path)).stdout)
+    defects = json.loads(check(path, text, as_json=True).stdout)
     assert [(d["rule"], d["item"], d["line"]) for d in defects] == [
         ("entry-preamble", None, line)
     ]
@@ -1245,9 +1280,7 @@ def _looked_up(line: str, status: str = "open", version: str = "0.3.0") -> str:
 )
 @pytest.mark.parametrize("status", ["open", "frozen 2026-10-20"])
 def test_a_looked_up_line_with_a_source_and_a_date_is_clean(tmp_path, line, status):
-    path = tmp_path / "brief.md"
-    path.write_text(_looked_up(line, status), encoding="utf-8")
-    result = run("brief", str(path))
+    result = check(tmp_path / "brief.md", _looked_up(line, status))
     assert result.returncode == 0, result.stdout
 
 
@@ -1270,8 +1303,7 @@ def test_a_looked_up_line_lacking_a_source_or_a_date_is_a_defect(
     text = _looked_up(line, status)
     number = text.splitlines().index(line) + 1
     path = tmp_path / "brief.md"
-    path.write_text(text, encoding="utf-8")
-    result = run("brief", str(path))
+    result = check(path, text)
     assert result.returncode == 1
     assert result.stdout.splitlines() == [
         (
@@ -1284,12 +1316,10 @@ def test_a_looked_up_line_lacking_a_source_or_a_date_is_a_defect(
 
 
 def test_an_unverified_recollection_can_be_recorded_as_such(tmp_path):
-    path = tmp_path / "brief.md"
-    path.write_text(
+    result = check(
+        tmp_path / "brief.md",
         _looked_up("- WatchWriter speed: roughly 22 wpm (recalled, unverified)"),
-        encoding="utf-8",
     )
-    result = run("brief", str(path))
     assert result.returncode == 0, result.stdout
 
 
@@ -1313,6 +1343,218 @@ def test_a_brief_frozen_before_0_3_keeps_its_looked_up_lines_unchecked(tmp_path)
     assert run("brief", str(path)).returncode == 0
     path.write_text(_looked_up(line, "open", "0.2.0"), encoding="utf-8")
     assert "[looked-up-line; item none]" in run("brief", str(path)).stdout
+
+
+# --------------------------------------------------------------------------
+# The version that introduced an item, and the version a file is under (#404)
+# --------------------------------------------------------------------------
+
+LATER_ITEM = (
+    "- **98.1** (draft-checked; design-tree; depends on 1.1; since 9.9.0) A later item."
+)
+
+
+@pytest.fixture
+def later(tmp_path) -> dict:
+    """The shipped checklist and one item that 9.9.0 introduced."""
+    path = tmp_path / "checklist.md"
+    shipped = (PLUGIN / "references" / "checklist.md").read_text(encoding="utf-8")
+    path.write_text(f"{shipped}\n## Step 98: later\n\n{LATER_ITEM}\n", encoding="utf-8")
+    return checker.read_checklist(path)
+
+
+def test_an_item_line_may_record_its_version(later):
+    """Issue #404."""
+    assert later["98.1"].since == (9, 9, 0)
+    assert later["98.1"].depends == ("1.1",)
+    assert later["98.1"].text == "A later item."
+    assert later["1.1"].since is None
+
+
+@pytest.mark.parametrize(
+    "field", ["since 0.5", "since v0.5.0", "since", "since 0.5.0; x", "from 0.5.0"]
+)
+def test_a_malformed_version_field_is_not_an_item_line(tmp_path, field):
+    """Issue #404: never read as a dependency, which would hide the gate."""
+    path = tmp_path / "checklist.md"
+    line = LATER_ITEM.replace("since 9.9.0", field)
+    path.write_text(f"## Step 98: later\n\n{line}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=":3: not an item line"):
+        checker.read_checklist(path)
+
+
+@pytest.mark.parametrize(
+    ("version", "held"),
+    [
+        ("0.4.2", False),
+        ("9.8.10", False),
+        ("9.9.0", True),
+        ("9.10.0", True),
+        ("10.0.0", True),
+        (None, True),
+    ],
+)
+def test_items_at_gives_the_items_a_version_had(later, version, held):
+    """Issue #404: versions compare as numbers; no version means every item."""
+    at = checker.items_at(later, version)
+    assert ("98.1" in at) is held
+    assert at.keys() | {"98.1"} == later.keys()
+
+
+def test_a_brief_frozen_before_an_item_is_not_held_to_it(tmp_path, later):
+    """Issue #404."""
+    result = check(tmp_path / "brief.md", valid_brief(version="0.4.2"), later)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
+def test_a_brief_frozen_from_its_version_on_is_held_to_it(tmp_path, later):
+    """Issue #404."""
+    result = check(tmp_path / "brief.md", valid_brief(version="9.9.0"), later)
+    assert rule_items_of(result) == [("frozen-missing", "98.1")]
+
+
+def test_an_earlier_frozen_brief_may_hold_a_later_item(tmp_path, later):
+    """Issue #404: an amended or hand-kept entry is accepted, and checked."""
+    entry = (
+        "### 98.1 A title\n- Decision: a decision.\n- Rationale: why.\n"
+        "- Would change if: something changed.\n- Status: settled\n"
+        "- Source: user, round 1\n\n"
+    )
+    text = mutate(valid_brief(version="0.4.2"), "## Looked up", entry + "## Looked up")
+    path = tmp_path / "brief.md"
+    assert check(path, text, later).stdout == ""
+    broken = mutate(text, entry, entry.replace("settled", "decided"))
+    assert rule_items_of(check(path, broken, later)) == [("entry-status", "98.1")]
+
+
+def test_every_other_check_on_an_earlier_frozen_brief_still_runs(tmp_path, later):
+    """Issue #404: the item versions, not the shape version, spare the brief."""
+    assert checker.SHAPE_VERSION == (0, 2)
+    path = tmp_path / "brief.md"
+    text = valid_brief(version="0.4.2")
+    corrupted = mutate(text, "- Status: settled", "- Status: decided")
+    assert rule_items_of(check(path, corrupted, later)) == [("entry-status", "1.1")]
+    missing = _without_entry(text, "7.9")
+    assert rule_items_of(check(path, missing, later)) == [("frozen-missing", "7.9")]
+
+
+def test_a_review_is_held_to_the_rows_its_version_had(tmp_path, later):
+    """Issue #404."""
+
+    def reviewed(text: str) -> list[tuple[str, str]]:
+        result = check(tmp_path / "review.md", text, later, command="review")
+        return [
+            (rule, message_of(line))
+            for rule, line in zip(
+                rules_of(result), result.stdout.splitlines(), strict=True
+            )
+        ]
+
+    earlier = mutate(
+        valid_review(), "experiment-proposal 0.2.0", "experiment-proposal 0.4.2"
+    )
+    current = mutate(earlier, "experiment-proposal 0.4.2", "experiment-proposal 9.9.0")
+    assert reviewed(earlier) == []
+    missing = [("rows-missing", "Items: missing rows for 98.1")]
+    assert reviewed(current) == missing
+    unread = mutate(earlier, "Checklist: experiment-proposal 0.4.2", "Checklist: ?")
+    assert reviewed(unread) == missing
+
+    def with_the_row(text: str) -> str:
+        row = '- **98.1** pass: "a quoted passage" (Design, para 2)'
+        text = mutate(text, "\n\n## Cross-section", f"\n{row}\n\n## Cross-section")
+        return mutate(
+            text, "Items checked: 65. Pass: 65", "Items checked: 66. Pass: 66"
+        )
+
+    assert reviewed(with_the_row(current)) == []
+    assert reviewed(with_the_row(earlier)) == [
+        ("rows-extra", "Items: unexpected rows 98.1")
+    ]
+
+
+def test_an_open_brief_under_another_version_is_reported(tmp_path):
+    """Issue #404: an old header cannot skip new items."""
+    path = tmp_path / "brief.md"
+    text = valid_brief("open", "0.4.2")
+    result = check(path, text, running="0.5.0")
+    assert result.returncode == 1
+    line = _line_of(text, "Checklist: experiment-proposal 0.4.2")
+    assert result.stdout == (
+        f"{path}:{line}: header: the brief is open under checklist 0.4.2; this "
+        "checker is 0.5.0: set the `Checklist:` line to 0.5.0 and settle the items "
+        "it adds [header-version-stale; item none]\n"
+    )
+    newer = check(path, valid_brief("open", "0.5.0"), running="0.4.2")
+    assert rules_of(newer) == ["header-version-stale"]
+    assert rules_of(check(path, valid_brief("open", "0.5.0"), running="0.5.0")) == []
+    frozen = check(path, valid_brief(version="0.4.2"), running="0.5.0")
+    assert (frozen.returncode, frozen.stdout) == (0, "")
+
+
+def test_an_open_brief_continues_after_an_upgrade_by_the_messages(tmp_path, later):
+    """Issue #404: each message names the next step, and the frontier the new items."""
+    path = tmp_path / "brief.md"
+
+    def rules(text: str) -> list[tuple[str, str]]:
+        return rule_items_of(check(path, text, later, running="9.9.0"))
+
+    text = valid_brief("open", "0.4.2")
+    assert rules(text) == [("header-version-stale", "none")]
+    text = mutate(text, "experiment-proposal 0.4.2", "experiment-proposal 9.9.0")
+    assert rules(text) == [("header-material", "none")]
+    text = mutate(text, "9.9.0\n", "9.9.0\nMaterial: none\n")
+    assert rules(text) == []
+    report = checker.frontier_report(text.splitlines(), later)
+    assert [question["item"] for question in report["frontier"]] == ["98.1"]
+    frozen = mutate(text, "Status: open", "Status: frozen 2026-12-22")
+    assert rules(frozen) == [("frozen-missing", "98.1")]
+
+
+def test_the_running_version_is_the_manifest_s():
+    """Issue #404."""
+    manifest = PLUGIN / ".claude-plugin" / "plugin.json"
+    version = json.loads(manifest.read_text(encoding="utf-8"))["version"]
+    assert checker.running_version() == version
+
+
+@pytest.mark.parametrize("manifest", [None, "{", "{}", "[]"])
+def test_an_unreadable_manifest_exits_2_naming_it(tmp_path, manifest):
+    """Issue #404: only an open brief needs the running version."""
+    plugin = tmp_path / "plugin"
+    for name in ("scripts/check_proposal.py", "references/checklist.md"):
+        (plugin / name).parent.mkdir(parents=True)
+        shutil.copy(PLUGIN / name, plugin / name)
+    if manifest is not None:
+        (plugin / ".claude-plugin").mkdir()
+        (plugin / ".claude-plugin" / "plugin.json").write_text(manifest)
+    path = tmp_path / "brief.md"
+
+    def call(text: str) -> subprocess.CompletedProcess[str]:
+        path.write_text(text, encoding="utf-8")
+        script = str(plugin / "scripts" / "check_proposal.py")
+        return subprocess.run(
+            [sys.executable, script, "brief", str(path)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    result = call(valid_brief("open", "0.4.2"))
+    assert (result.returncode, result.stdout) == (2, "")
+    assert "plugin.json: the plugin's version is unreadable: " in result.stderr
+    assert "Traceback" not in result.stderr
+    assert call(valid_brief()).returncode == 0
+
+
+def test_the_usage_text_describes_the_item_versions():
+    """Issue #404."""
+    usage = " ".join((checker.__doc__ or "").split())
+    assert (
+        "A frozen brief and a review are held to the checklist items that their "
+        "`Checklist:` version had. An open brief answers for every item, so one "
+        "under another version than this checker's is a defect." in usage
+    )
 
 
 # --------------------------------------------------------------------------
@@ -3436,6 +3678,16 @@ FIXTURES = (
 def test_the_brief_fixture_is_a_frozen_brief_the_checker_accepts():
     result = run("brief", str(FIXTURES / "proposal-with-defects.brief.md"))
     assert result.returncode == 0, result.stdout
+
+
+def test_the_committed_0_2_0_fixture_brief_passes_with_a_later_item_in_the_checklist(
+    tmp_path, later
+):
+    """Issue #404: before the item versions it failed with `frozen-missing`."""
+    fixture = (FIXTURES / "proposal-with-defects.brief.md").read_text(encoding="utf-8")
+    assert "Checklist: experiment-proposal 0.2.0" in fixture.splitlines()
+    result = check(tmp_path / "brief.md", fixture, later)
+    assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
 
 
 def test_the_draft_fixture_fails_exactly_the_three_planted_mechanics():
@@ -5650,6 +5902,7 @@ RULE_ITEMS: dict[str, frozenset[str | None]] = {
     "header-material": frozenset([None]),
     "header-status": frozenset([None]),
     "header-version": frozenset([None]),
+    "header-version-stale": frozenset([None]),
     "looked-up-line": frozenset([None]),
     "open-missing": frozenset(["1.2"]),
     "open-no-entry": frozenset(["2.4"]),
@@ -5711,6 +5964,7 @@ def test_every_rule_names_its_item(tmp_path):
         ("brief", legacy, ()),
         ("brief", amended, ()),
         ("brief", unlisted, ()),
+        ("brief", valid_brief("open", "0.1.0"), ()),
         ("review", shape, ()),
         ("review", evidence, ("--draft", str(draft_path))),
         (
@@ -5753,8 +6007,7 @@ def test_partial_answer_and_frontier(tmp_path):
     text = _without_entry(valid_brief("open"), "1.3").replace(
         "1. Run", PARTIAL + "\n2. Run"
     )
-    path.write_text(text)
-    assert run("brief", str(path)).returncode == 0
+    assert check(path, text).returncode == 0
     counts = json.loads(run("--json", "frontier", str(path)).stdout)["counts"]
     assert counts["partial"] == 1
     assert counts["none"] == 0
@@ -5809,8 +6062,8 @@ def test_material_partial_command_and_order(tmp_path):
         "the two experimenters have access", "run /experiment-proposal:lit-search"
     )
     brief = _without_entry(valid_brief("open"), "1.3")
-    path.write_text(brief.replace("1. Run", part + "\n2. Run"))
-    assert run("brief", str(path)).returncode == 0
+    text = brief.replace("1. Run", part + "\n2. Run")
+    assert check(path, text).returncode == 0
     question = json.loads(run("--json", "frontier", str(path)).stdout)["frontier"][0]
     assert question["source"] == "extracted from material.md, Participants"
     path.write_text(brief + part + "\n")
@@ -5881,15 +6134,14 @@ MATERIAL_SOURCE = 'extracted from material.md, "the pilot will refine the phrase
     ],
 )
 def test_pilot_settles_needs_a_user_round(tmp_path, status, source, flagged):
-    path = tmp_path / "brief.md"
-    path.write_text(
+    result = check(
+        tmp_path / "brief.md",
         mutate(
             valid_brief("open"),
             ENTRY_LINES_TAIL,
             f"- Status: {status}\n- Source: {source}",
-        )
+        ),
     )
-    result = run("brief", str(path))
     assert ("[pilot-source; item 1.1]" in result.stdout) is flagged, result.stdout
     assert result.returncode == int(flagged)
 
@@ -5933,9 +6185,7 @@ def test_the_agent_run_entry_of_issue_386_is_rejected(tmp_path):
     text = valid_brief("open").replace("0.2.0", "0.4.1")
     old = re.search(r"^### 2\.2 .*?\n(?=\n)", text, re.MULTILINE | re.DOTALL)
     assert old is not None
-    path = tmp_path / "brief.md"
-    path.write_text(text.replace(old[0], entry))
-    result = run("brief", str(path))
+    result = check(tmp_path / "brief.md", text.replace(old[0], entry))
     assert result.returncode == 1
     lines = result.stdout.splitlines()
     assert [line for line in lines if "[" in line and "item" in line] == [
@@ -5985,9 +6235,7 @@ def _partly_sourced(source: str, text: str) -> str:
 
 def _checked(tmp_path, text: str) -> list[tuple[str, str, str]]:
     """(rule, item, message) of each defect the brief check prints."""
-    path = tmp_path / "brief.md"
-    path.write_text(text, encoding="utf-8")
-    result = run("brief", str(path))
+    result = check(tmp_path / "brief.md", text)
     lines = result.stdout.splitlines()
     assert result.returncode == int(bool(lines)), result.stderr
     matches = [(SUFFIX.search(line), message_of(line)) for line in lines]

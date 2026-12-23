@@ -69,6 +69,10 @@ From checklist 0.5.0 on they are required, and each file an entry or a partial
 answer is extracted from must be on the list. Names are compared, nothing else:
 that does not prove a file was read or that a quote is accurate.
 
+A frozen brief and a review are held to the checklist items that their
+`Checklist:` version had. An open brief answers for every item, so one under
+another version than this checker's is a defect.
+
 A review with --draft verifies current-pass evidence against the supplied draft,
 retaining the shape-only check for earlier reviews when no draft is supplied.
 
@@ -150,12 +154,13 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
 CHECKLIST = Path(__file__).resolve().parents[1] / "references" / "checklist.md"
+MANIFEST = Path(__file__).resolve().parents[1] / ".claude-plugin" / "plugin.json"
 
 CHECKLIST_STEP = re.compile(r"^## Step (\d+):")
 ITEM = re.compile(
     r"^- \*\*(\d{1,2}\.\d{1,2})\*\* "
     r"\((draft-checked|attested|defend-stage); (design-tree|review-only); "
-    r"depends on ([^)]+)\) (.+)$"
+    r"depends on ([^);]+)(?:; since (\d+)\.(\d+)\.(\d+))?\) (.+)$"
 )
 # the first plugin version whose brief shape this checker checks; bump when the shape changes
 SHAPE_VERSION = (0, 2)
@@ -515,6 +520,8 @@ class Item:
     depends: tuple[str, ...]
     text: str
     line: int
+    # the plugin version that introduced the item; None before versions were recorded
+    since: tuple[int, int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -564,7 +571,7 @@ def read_checklist(path: Path = CHECKLIST) -> dict[str, Item]:
         match = ITEM.match(line)
         if match is None:
             raise ValueError(f"{path}:{number}: not an item line: {line[:80]}")
-        item_id, kind, scope, depends, text = match.groups()
+        item_id, kind, scope, depends, major, minor, patch, text = match.groups()
         item_step = item_id.split(".", 1)[0]
         if item_step != step:
             raise ValueError(
@@ -573,8 +580,34 @@ def read_checklist(path: Path = CHECKLIST) -> dict[str, Item]:
         if item_id in items:
             raise ValueError(f"{path}:{number}: duplicate item {item_id}")
         deps = () if depends == "none" else tuple(d.strip() for d in depends.split(","))
-        items[item_id] = Item(kind, scope, deps, text, number)
+        since = None if major is None else (int(major), int(minor), int(patch))
+        items[item_id] = Item(kind, scope, deps, text, number, since)
     return items
+
+
+def items_at(items: dict[str, Item], version: str | None) -> dict[str, Item]:
+    """The items a file under `version` is held to; all of them when it is None."""
+    return {
+        item_id: item
+        for item_id, item in items.items()
+        if version is None
+        or item.since is None
+        or not _older_than_shape(version, item.since)
+    }
+
+
+class ManifestError(ValueError):
+    """The plugin's manifest gives no version."""
+
+
+def running_version() -> str:
+    """The version of the plugin this checker belongs to."""
+    try:
+        return str(json.loads(MANIFEST.read_text(encoding="utf-8"))["version"])
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise ManifestError(
+            f"{MANIFEST}: the plugin's version is unreadable: {error!r}"
+        ) from error
 
 
 def sections_of(lines: Sequence[str]) -> list[tuple[str, int, int]]:
@@ -698,6 +731,22 @@ def _checklist_version(header: Sequence[str]) -> str | None:
 def _older_than_shape(version: str, shape: tuple[int, ...] = SHAPE_VERSION) -> bool:
     parts = tuple(int(part) for part in version.split("."))
     return parts[: len(shape)] < shape
+
+
+def stale_version_defect(add: Adder, header: Sequence[str], version: str) -> None:
+    """An open brief answers for every item, so its version is the running one."""
+    running = running_version()
+    if version != running:
+        number = next(
+            n for n, line in enumerate(header, 1) if HEADER_VERSION.match(line)
+        )
+        add(
+            number,
+            f"header: the brief is open under checklist {version}; this checker is "
+            f"{running}: set the `Checklist:` line to {running} and settle the items "
+            "it adds",
+            "header-version-stale",
+        )
 
 
 def material_of(header: Sequence[str]) -> list[str]:
@@ -1084,6 +1133,8 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
     require_data = version is not None and not _older_than_shape(
         version, DATA_LINE_VERSION
     )
+    if status is not None and not frozen and version is not None:
+        stale_version_defect(add, header, version)
     listed = None
     if version is not None and not _older_than_shape(version, MATERIAL_VERSION):
         listed = material_of(header)
@@ -1149,7 +1200,8 @@ def check_brief(path: Path, items: dict[str, Item]) -> list[Defect]:
             add, lines, by_name["Open items"], entries, design_tree, listed
         )
     if frozen:
-        for item_id in sorted(design_tree - set(entries), key=item_key):
+        held = design_tree & items_at(items, version).keys()
+        for item_id in sorted(held - set(entries), key=item_key):
             add(
                 1,
                 f"frozen brief has no entry for design-tree item {item_id}",
@@ -1583,7 +1635,8 @@ def check_review(
         )
     by_name = {name: (start, end) for name, start, end in sections}
     rows: dict[str, ReviewRow] = {}
-    ordered = sorted(items, key=item_key)
+    held = items_at(items, _checklist_version(header))
+    ordered = sorted(held, key=item_key)
     if "Items" in by_name:
         _review_rows(
             add,
@@ -1601,7 +1654,7 @@ def check_review(
             items,
             by_name["Substance tests"],
             "Substance tests",
-            [i for i in SUBSTANCE if i in items],
+            [i for i in SUBSTANCE if i in held],
             rows,
         )
     if draft is not None:
@@ -3918,7 +3971,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(text)
         return 0
     if args.command == "brief":
-        defects = check_brief(path, items)
+        try:
+            defects = check_brief(path, items)
+        except ManifestError as error:
+            print(error, file=sys.stderr)
+            return 2
     elif args.command == "review":
         try:
             draft_text = (

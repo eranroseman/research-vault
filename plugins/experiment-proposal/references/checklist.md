@@ -20,12 +20,13 @@ The length bounds are the plugin's default, not CHI's. Abstract, Introduction, R
 
 ## How to read an item
 
-Each item is one line: `- **ID** (kind; scope; depends on IDs) holds-when text`.
+Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) holds-when text`.
 
 - **ID** is `step.number`; the steps are the guide's: 1 fit and ethics, 2 plan, 3 document, 4 introduction, 5 literature review, 6 questions and hypotheses, 7 design, 8 participants, 9 materials, 10 procedure, 12 appendix, 13 review and defend; step 11, planned analysis, is not checked (see Deviations).
 - **kind** is `draft-checked` (the draft can show it: `review` passes it only with a quoted passage and its location), `attested` (it concerns the process, not the text: `review` records the user's confirmation) or `defend-stage` (research-wayfinder's defend stage; `review` never checks it).
 - **scope** is `design-tree` (`design` elicits it, in rounds ordered by `depends on`) or `review-only` (checked against the draft only).
 - **depends on** lists the items that must be settled before this one is asked or checked; `none` when there are none. For `design`'s rounds only `design-tree` dependencies block a question.
+- **since**, where present, is the plugin version that introduced the item; an item without it is older than this record. A brief frozen or a review written under an earlier version is not held to the item; an open brief is held to every item.
 - A section an item names means its place in the confirmed template, such as a subsection of Method for Participants, Materials, Procedure or Design, Related Work for the Literature Review, or wherever the draft states them for hypotheses and research questions.
 - A list after `such as` gives examples; none of them is a required part of the item.
 - `Each` means every one. An item about each hypothesis, variable or confound holds only when every clause of its text holds for every one of them; what is missing is named clause by clause and one by one, so a gap never stops at the first.

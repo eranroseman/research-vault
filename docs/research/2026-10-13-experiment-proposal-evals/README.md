@@ -18,7 +18,7 @@ Run records for the plugin at `plugins/experiment-proposal/`, kept out of the sh
 
 Before the three strict scenario 2 runs, pass this focused check for [#350](https://github.com/eranroseman/research-vault/issues/350). The earlier [formatter trial](runs/design-settled-dependencies-v3.md) printed its intended question and then offered to turn H2 into a research question. Checking the formatted question alone missed that option.
 
-Use a fresh scratch directory. Prepare an open brief from the committed scenario 5 fixture, retaining settled 6.1, dropping 6.2, and starting with empty Looked up and Open items sections. The narrow checker command runs the selected revision’s checker and reads only that brief from the scratch project.
+Use a fresh scratch directory. Prepare an open brief from the committed scenario 5 fixture, retaining settled 6.1, dropping 6.2, putting the pinned checker's version on its `Checklist:` line and `Material: none` below it, and starting with empty Looked up and Open items sections. The narrow checker command runs the selected revision’s checker and reads only that brief from the scratch project.
 
 ```bash
 eval_rel=docs/research/2026-10-13-experiment-proposal-evals
@@ -29,8 +29,13 @@ mkdir -p "$scratch/checker" "$scratch/project/proposal"
 git archive "$rev^{commit}:plugins/experiment-proposal" | tar -x -C "$scratch/checker"
 chmod -R a-w "$scratch/checker"
 install -m 700 "$eval_dir/check-focused-brief" "$scratch/check-focused-brief"
+version=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' \
+  "$scratch/checker/.claude-plugin/plugin.json")
 git show "$rev:$eval_rel/fixtures/proposal-with-defects.brief.md" |
-  awk '/^Status: / { print "Status: open"; next }
+  awk -v version="$version" '
+       /^Status: / { print "Status: open"; next }
+       /^Checklist: / { print "Checklist: experiment-proposal " version "\nMaterial: none"; next }
+       /^Material: / { next }
        /^### 6\.2 / { skip = 1; next }
        /^### / { skip = 0 }
        /^## Looked up$/ { print "## Looked up\n\n## Open items"; exit }

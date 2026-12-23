@@ -1,6 +1,8 @@
 """Offline evidence gate for the optional focused design replay."""
 
 import json
+import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -10,6 +12,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 EVAL = ROOT / "docs/research/2026-10-13-experiment-proposal-evals"
+PLUGIN = ROOT / "plugins/experiment-proposal"
+MANIFEST = ".claude-plugin/plugin.json"
 SCORER = EVAL / "settled_h2_predicate.py"
 REPLY = (EVAL / "fixtures/settled-h2-reply.md").read_text(encoding="utf-8").strip()
 COMMAND = "/scratch/focused-replay/check-focused-brief"
@@ -243,20 +247,52 @@ def test_a_checker_result_after_the_final_reply_does_not_count(tmp_path):
     assert not report["complete_reply"]
 
 
-def test_the_wrapper_checks_only_the_prepared_brief(tmp_path):
+def _pinned_checker(tmp_path):
+    """The wrapper beside a copy of the checker, as the README recipe lays them out."""
     wrapper = tmp_path / "check-focused-brief"
     shutil.copy2(EVAL / wrapper.name, wrapper)
-    plugin = ROOT / "plugins/experiment-proposal"
-    for path in ("scripts/check_proposal.py", "references/checklist.md"):
+    for path in ("scripts/check_proposal.py", "references/checklist.md", MANIFEST):
         target = tmp_path / "checker" / path
         target.parent.mkdir(parents=True)
-        shutil.copy2(plugin / path, target)
+        shutil.copy2(PLUGIN / path, target)
+    return wrapper
+
+
+def test_the_recipe_prepares_a_brief_under_the_pinned_checker_s_version(tmp_path):
+    """Issue #404: the scenario 5 brief is frozen under an earlier version, and the
+    recipe opens it, so the checker would report the old line."""
+    readme = (EVAL / "README.md").read_text(encoding="utf-8")
+    recipe = readme.split("### Focused settled-H2 replay", 1)[1]
+    recipe = recipe.split("```bash\n", 1)[1].split("```", 1)[0]
+    version = recipe[recipe.index("version=$(") : recipe.index("git show ")]
+    program = recipe[recipe.index("  awk ") : recipe.index("\ncp ")]
+    wrapper = _pinned_checker(tmp_path)
+    project = tmp_path / "project"
+    (project / "proposal").mkdir(parents=True)
+    fixture = EVAL / "fixtures/proposal-with-defects.brief.md"
+    subprocess.run(
+        ["bash", "-euc", f"{version}cat {shlex.quote(str(fixture))} |\n{program}"],
+        env={**os.environ, "scratch": str(tmp_path)},
+        check=True,
+    )
+    checked = subprocess.run(
+        [str(wrapper)], cwd=project, capture_output=True, text=True, check=False
+    )
+    assert checked.returncode == 0, checked.stdout + checked.stderr
+    assert "Frontier: 6.2" in checked.stdout.splitlines()
+    assert checked.stdout.splitlines()[-1] == CHECK_OK
+
+
+def test_the_wrapper_checks_only_the_prepared_brief(tmp_path):
+    wrapper = _pinned_checker(tmp_path)
+    version = json.loads((PLUGIN / MANIFEST).read_text(encoding="utf-8"))["version"]
     project = tmp_path / "project"
     proposal = project / "proposal"
     proposal.mkdir(parents=True)
     brief = proposal / "design-brief.md"
     brief.write_text(
-        "Draft: proposal/draft.md\nStatus: open\nChecklist: experiment-proposal 0.3.0\n\n"
+        "Draft: proposal/draft.md\nStatus: open\n"
+        f"Checklist: experiment-proposal {version}\nMaterial: none\n\n"
         "## Decisions\n\n## Looked up\n\n## Open items\n",
         encoding="utf-8",
     )

@@ -14,7 +14,7 @@ Material: body.md
 Material: appendices/consent form.md
 ```
 
-`Draft:` is the path the proposal draft will have, relative to the project root, the top of the git repository. `Status:` is `open` while the rounds run and `frozen YYYY-MM-DD` once the user has approved the brief and it is committed. `Checklist:` carries the plugin's version, read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`.
+`Draft:` is the path the proposal draft will have, relative to the project root, the top of the git repository. `Status:` is `open` while the rounds run and `frozen YYYY-MM-DD` once the user has approved the brief and it is committed. `Checklist:` carries the plugin's version, read from `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`. An open brief carries the running version: under any other the checker reports it.
 
 `Material:` names one file `design` read, relative to the project root: one line per file, a folder as the files read from it. `Material: none`, alone, says that the design came only from the arguments or the conversation. On a brief whose `Checklist:` version is 0.5.0 or later the checker requires these lines and compares the file named in every `extracted from <file>`, in an entry or a partial answer, with them. It compares names only: it does not prove a file was read or that a quote is accurate.
 
@@ -68,7 +68,7 @@ A numbered list: first every provisional item, `1. Item 2.4 provisional, recomme
 
 ## Frozen
 
-A frozen brief has an entry for every design-tree item, each `settled`, `pilot settles` or `provisional`, and the commit `Freeze the design brief` is its record. Frozen entries are never edited.
+A frozen brief has an entry for every design-tree item its `Checklist:` version had, each `settled`, `pilot settles` or `provisional`, and the commit `Freeze the design brief` is its record. Frozen entries are never edited.
 
 ## Amendments
 

@@ -731,6 +731,7 @@ def _checklist_items() -> dict[str, dict]:
             "kind": item.kind,
             "scope": item.scope,
             "depends": list(item.depends),
+            "since": item.since and ".".join(map(str, item.since)),
             "text": item.text,
             "line": item.line,
         }
@@ -756,14 +757,24 @@ def test_checklist_has_the_items_of_the_twelve_checked_steps():
         )
 
 
+# Items without a version whose text changed in the version of an item they depend on.
+REWORDED_WITH_A_LATER_ITEM: set[str] = set()
+
+
 def test_every_dependency_resolves_and_the_graph_is_acyclic():
     """`design` orders its rounds by `depends on`; a cycle would leave the
-    frontier empty with items still missing."""
+    frontier empty with items still missing. Issue #404: an item that every
+    version has does not wait on one that a later version introduced."""
     items = _checklist_items()
     for item_id, item in items.items():
         for dep in item["depends"]:
             assert dep in items, f"{item_id} depends on {dep}, which does not exist"
             assert dep != item_id, f"{item_id} depends on itself"
+            assert (
+                item["since"]
+                or not items[dep]["since"]
+                or item_id in REWORDED_WITH_A_LATER_ITEM
+            ), f"{item_id} depends on {dep}, which came later"
     state: dict[str, int] = {}
 
     def visit(node: str, path: list[str]) -> None:
@@ -2450,6 +2461,60 @@ def test_the_readme_shows_design_with_several_material_paths():
     )
     assert 'claude -p "/experiment-proposal:design agent body.md appendix-a.md"' in text
     assert "in Codex, name the files in the message" in text
+
+
+def test_the_checklist_says_how_an_item_records_its_version():
+    """Issue #404."""
+    text = CHECKLIST.read_text(encoding="utf-8")
+    section = text.split("\n## How to read an item\n", 1)[1].split("\n## ", 1)[0]
+    for sentence in (
+        (
+            "Each item is one line: `- **ID** (kind; scope; depends on IDs[; since "
+            "X.Y.Z]) holds-when text`."
+        ),
+        (
+            "**since**, where present, is the plugin version that introduced the item; "
+            "an item without it is older than this record."
+        ),
+        (
+            "A brief frozen or a review written under an earlier version is not held "
+            "to the item; an open brief is held to every item."
+        ),
+    ):
+        assert sentence in section, sentence
+
+
+def test_design_moves_a_resumed_brief_to_the_running_version():
+    """Issue #404: an old header would skip the items a later version adds."""
+    step = _design_step(1)
+    sentence = (
+        "On resume, set an open brief's `Checklist:` line to the running version, so "
+        "the rounds also ask the items added since."
+    )
+    assert sentence in step
+    assert step.index("Resume an open brief with its path") < step.index(sentence)
+    assert step.index(sentence) < step.index("Otherwise resume at step 3.")
+
+
+def test_the_references_say_which_version_a_brief_answers_for():
+    """Issue #404."""
+    text = (PLUGIN / "references" / "brief.md").read_text(encoding="utf-8")
+    header = text.split("\n## Header\n", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "An open brief carries the running version: under any other the checker "
+        "reports it." in header
+    )
+    frozen = text.split("\n## Frozen\n", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "A frozen brief has an entry for every design-tree item its `Checklist:` "
+        "version had" in frozen
+    )
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    assert (
+        "The checker rejects an open brief under any version but the running one "
+        "(`header-version-stale`); a frozen brief or a review is held only to the "
+        "items its version had." in readme
+    )
 
 
 def test_design_records_the_material_it_read():
