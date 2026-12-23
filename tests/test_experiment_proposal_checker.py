@@ -5553,9 +5553,15 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     options = shlex.split(line)[2:]
     assert tuple(options[: len(COURSE)]) == COURSE
     draft = str(FIXTURES / "proposal-with-defects.md")
-    checked = run("draft", draft, *shlex.split(line)[2:])
-    assert rules_of(checked) == ["references-count", "contributions", "supervision"]
-    assert "defaults applied" not in checked.stderr
+    expected = checker.parse_checker_options(line)
+    carried = run("--json", "review-options", str(seed))
+    assert carried.returncode == 0, carried.stderr
+    assert json.loads(carried.stdout)["options"] == vars(expected)
+    for args in (options, ["--from-review", str(seed)]):
+        checked = run("draft", draft, *args, "--emit-checker")
+        assert rules_of(checked) == ["references-count", "contributions", "supervision"]
+        assert "defaults applied" not in checked.stderr
+        assert _emitted_options(checked) == expected
     rows = dict(re.findall(r"^- \*\*([\d.]+)\*\* (.+)$", text, re.MULTILINE))
     assert rows.keys() == checker.items_at(ITEMS, "0.4.2").keys()
     by_kind: dict[str, set[str]] = {}
@@ -5569,6 +5575,13 @@ def test_the_seed_review_carries_the_supervisor_and_no_verdict():
     evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
     assert key.count(line.removeprefix("Checker: draft ")) == 3
     assert key.count("The options may come in any order.") == 1
+    for command in (
+        "review-options proposal/review.md",
+        "draft proposal/draft.md --from-review proposal/review.md --emit-checker",
+        "draft proposal/draft.md --emit-checker",
+        "--json review-options proposal/review.md",
+    ):
+        assert command in key
     assert (
         f"`check_proposal.py draft proposal/draft.md {line[len('Checker: draft ') :]}`"
         in evals

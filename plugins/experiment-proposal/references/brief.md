@@ -9,7 +9,7 @@ Three lines and the `Material:` lines, before the first section:
 ```text
 Draft: proposal/draft.md
 Status: open
-Checklist: experiment-proposal 0.5.1
+Checklist: experiment-proposal 0.6.0
 Material: body.md
 Material: appendices/consent form.md
 ```

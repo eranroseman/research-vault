@@ -2,7 +2,7 @@
 
 ## Offline preparation
 
-From a clean checkout at the evaluation commit set `scratch=$(mktemp -d)` outside the repository. Run this block once in Bash. Keep the key, plugin copy, driver and logs outside both projects. Update the briefs to the running version. Preserve the earlier review's historical checklist version because that version determines which rows it contains. The driver follows the [managed search replay](../runs/lit-search-target-v4-1.md) and uses the same revision as the harness.
+From a clean checkout at the evaluation commit set `scratch=$(mktemp -d)` outside the repository. Run this block once in Bash. Keep the key, plugin copy, driver and logs outside both projects. Update the briefs to the running version. Append the two 7.7 changes after the inherited 8.3 records in the same Amendments section. Preserve the earlier review's historical checklist version because that version determines which rows it contains. The driver follows the [managed search replay](../runs/lit-search-target-v4-1.md) and uses the same revision as the harness.
 
 ```bash
 set -eu
@@ -63,8 +63,6 @@ study="$scratch/review/$selected"
 sed -i 's/^## Literature review$/## Cost ($)/' "$study/draft.md"
 sed -i '/^Checker:/ { s/Literature review/Cost ($)/g; s/--words 2000-4000/--words off/; }' "$study/review.md"
 cat >> "$study/design-brief.md" <<'EOF'
-
-## Amendments
 
 ### 2026-10-12, item 7.7, disable acceleration
 

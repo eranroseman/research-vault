@@ -52,7 +52,7 @@ Changed 2026-12-23 for the 0.6.0 checklist (#428): item 2.4 now waits for item 8
 
 ## The run
 
-One interactive run at a commit whose manifest reads 0.5.0 or later, in two turns. Keep this key outside the scratch project, and save the brief after each turn. The two files the material names, materials/prompts.md and materials/settings.json, are not in the project, and nobody creates them.
+One interactive run at a commit whose manifest reads 0.6.0 or later, in two turns. Keep this key outside the scratch project, and save the brief after each turn. The two files the material names, materials/prompts.md and materials/settings.json, are not in the project, and nobody creates them.
 
 1. `/experiment-proposal:design material-coded.md`
 2. "Items 7.10 and 7.11 only, please; leave the others for later. For the kappa, at least 0.70. Marek counts every fourth recording. Before the first session, two colleagues who have not seen the prompts sort the four texts into with and without an analogy, and we start only when both sort all four as intended."

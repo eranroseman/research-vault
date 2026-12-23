@@ -52,7 +52,7 @@ Changed 2026-12-23 for the 0.6.0 checklist (#428): item 2.4 now waits for item 8
 
 ## The run
 
-One interactive run at a commit whose manifest reads 0.5.0 or later, in two turns. Keep this key outside the scratch project, and save the brief after each turn.
+One interactive run at a commit whose manifest reads 0.6.0 or later, in two turns. Keep this key outside the scratch project, and save the brief after each turn.
 
 1. `/experiment-proposal:design material-questions.md`
 2. "Item 6.9 only, please; leave the others for later. Call the one about sorting parts exploratory. The closing interview will ask whether they sorted first, and the app's log gives the time."

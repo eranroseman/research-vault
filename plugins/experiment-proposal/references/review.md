@@ -10,7 +10,7 @@ Four header lines, plus `Checker:` when mechanics ran and `Sources:` when the dr
 Brief: proposal/design-brief.md (frozen 2026-10-20)
 Draft: proposal/draft.md (from the brief)
 Date: 2026-10-27
-Checklist: experiment-proposal 0.5.1
+Checklist: experiment-proposal 0.6.0
 Checker: draft --sections "Abstract, Introduction, Related Work, Method, References, Appendix" --words 3000-6000 --review-section "Related Work" --abstract-words 150 --supervisor "Dr. Example"
 ```
 

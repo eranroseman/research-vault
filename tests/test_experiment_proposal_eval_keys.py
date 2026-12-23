@@ -312,6 +312,41 @@ def test_the_owed_runs_of_the_split_name_the_landed_commit():
     )
 
 
+@pytest.mark.parametrize(
+    "name", ["proposal-with-defects.key.md", "from-scratch-partial.md"]
+)
+def test_final_current_decision_eval_uses_the_report(name):
+    key = (EVALS / "fixtures" / name).read_text(encoding="utf-8")
+    assert "brief --current" in key
+    assert "current decision" in key
+
+
+def test_scenario_5_restores_eligibility_in_a_later_amendment():
+    brief = (EVALS / "fixtures/proposal-with-defects.brief.md").read_text(
+        encoding="utf-8"
+    )
+    lines = brief.splitlines()
+    report = checker.current_report(lines, ITEMS)
+    assert not report["unplaced"]
+    (row,) = [r for r in report["current"] if r["item"] == "8.3"]
+    assert row["set_by"]["date"] == "2026-10-12"
+    assert row["data"] == "none collected"
+    (previous,) = row["earlier"]
+    assert previous["date"] == "2026-10-11"
+    assert previous["data"] == "none collected"
+    eligibility = (
+        "right-handed, 18 to 22, screened by form; no selection on pointing speed."
+    )
+    assert row["decision"] == eligibility
+    earlier = lines[previous["line"] - 1 : row["set_by"]["line"] - 1]
+    assert "- New decision: " + eligibility.replace("18 to 22", "19 to 23") in earlier
+    assert "- Replaces: the 8.3 entry under Decisions" in earlier
+    assert (
+        "- Replaces: the 2026-10-11 amendment to 8.3"
+        in lines[row["set_by"]["line"] - 1 :]
+    )
+
+
 def test_study_handoff_key_names_both_studies_and_mechanics_value(tmp_path):
     key = (EVALS / "fixtures/study-handoff.key.md").read_text(encoding="utf-8")
     selected = "studies/cost ($)"
@@ -359,13 +394,22 @@ def test_study_handoff_key_names_both_studies_and_mechanics_value(tmp_path):
     ).stdout
     controls = "right-handed, 18 to 22; same display, software, pointer settings, room, script."
     amendments = (tmp_path / "review" / selected / "design-brief.md").read_text()
-    assert re.findall(r"^- New decision: (.*)$", amendments, re.MULTILINE) == [
+    assert amendments.count("## Amendments") == 1
+    assert re.findall(
+        r"^- New decision: (.*Pointer acceleration.*)$", amendments, re.MULTILINE
+    ) == [
         f"{controls} Pointer acceleration {setting} on both devices."
         for setting in ("disabled", "enabled")
     ]
     assert f"7.7: {controls} Pointer acceleration enabled on both devices." in current
     assert "8.3: right-handed, 18 to 22" in current
-    assert "earlier: 2026-10-12" in current
+    for item, latest, earlier in (
+        ("7.7", "2026-10-14", "2026-10-12"),
+        ("8.3", "2026-10-12", "2026-10-11"),
+    ):
+        source, history = current.split(f"\n{item}: ", 1)[1].splitlines()[1:3]
+        assert f"set by the amendment of {latest}" in source
+        assert f"earlier: {earlier}" in history
     review = f"{selected}/review.md"
     draft = f"{selected}/draft.md"
     run("review", *cli, "review", review)
