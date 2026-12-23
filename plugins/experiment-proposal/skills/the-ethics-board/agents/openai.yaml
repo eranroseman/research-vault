@@ -3,8 +3,9 @@ interface:
   display_name: The ethics board
   short_description: Rehearse an ethics-committee review of a study with human participants
   default_prompt: Run the-ethics-board against the study and consent story the user
-    describes, write the review to ethics-review.md in the study's folder, which check_proposal.py
-    locate prints, and return the review transcript, vulnerability map and revision
-    list.
+    describes, use check_proposal.py --json locate for files and copy tokens from
+    check_proposal.py locate --shell without extra quotes for commands, write the
+    review to ethics-review.md in the study's folder, and return the review transcript,
+    vulnerability map and revision list.
 policy:
   allow_implicit_invocation: false

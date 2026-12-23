@@ -2,7 +2,8 @@
 """Check the shapes of the experiment-proposal plugin's files.
 
 Usage:
-    check_proposal.py [--json] locate ["<path>"] [--new]
+    check_proposal.py [--json] locate [<named brief token>] [--new]
+    check_proposal.py locate --shell [<named brief token>] [--new]
     check_proposal.py [--json] frontier proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md
     check_proposal.py [--json] brief proposal/design-brief.md --current
@@ -40,6 +41,10 @@ The `Draft:` line is relative to the top of the project; when no file is there,
 it is tried from each folder between the brief's own and the top, nearest first.
 The brief line ends ` (new)` when the file does not exist; for a path
 given, that takes --new. With --json it gives the mapping, or {"several": [...]}.
+Use --shell instead for one POSIX shell token per path, including judged
+(the notes folder's lit-search-judged.txt). Copy each token without extra
+quotes, omitting the (new) marker. Paths starting with - get a ./ prefix.
+LF, CR and NUL are input errors in this one-line format.
 
 The frontier report lists open questions, their gaps and unchanged items.
 
@@ -2378,6 +2383,11 @@ def citation_check_line(
     return None
 
 
+def _quote_path(path: str) -> str:
+    """Keep a relative path starting with a dash positional after shell parsing."""
+    return shlex.quote("./" + path if path.startswith("-") else path)
+
+
 def handoff_lines(
     stage: str,
     target: str | None,
@@ -2397,7 +2407,7 @@ def handoff_lines(
         if resolved.is_relative_to(project.resolve()):
             target = resolved.relative_to(project.resolve()).as_posix()
     if target:
-        target = shlex.quote(target)
+        target = _quote_path(target)
     lines = wayfinder_lines(stage, target, config, shown, project, host=host)
     if stage == "defend":
         line = citation_check_line(
@@ -4140,10 +4150,37 @@ def locate(cwd: Path, named: str | None = None, *, new: bool = False) -> dict[st
     return {key: here(path) for key, path in paths.items()}
 
 
-def run_locate(named: str | None, *, new: bool, as_json: bool) -> int:
+def shell_path(path: str) -> str:
+    """Format a path for one labeled line of locate --shell."""
+    if any(char in path for char in "\r\n\0"):
+        raise ValueError("locate --shell needs a path on one line without NUL")
+    return _quote_path(path)
+
+
+def _locate_report(
+    named: str | None, *, new: bool, shell: bool
+) -> tuple[dict[str, str], bool]:
+    """Prepare all paths before printing anything, even on an ambiguous lookup."""
     try:
         paths = locate(Path.cwd(), named, new=new)
-        missing = not Path(paths["brief"]).is_file()
+    except SeveralBriefs as error:
+        if shell:
+            raise SeveralBriefs([shell_path(path) for path in error.briefs]) from None
+        raise
+    missing = not Path(paths["brief"]).is_file()
+    if shell:
+        paths["judged"] = posixpath.join(paths["notes"], "lit-search-judged.txt")
+        paths = {key: shell_path(path) for key, path in paths.items()}
+    return paths, missing
+
+
+def run_locate(
+    named: str | None, *, new: bool, as_json: bool, shell: bool = False
+) -> int:
+    try:
+        if as_json and shell:
+            raise ValueError("--json and --shell cannot be used together")
+        paths, missing = _locate_report(named, new=new, shell=shell)
     except SeveralBriefs as error:
         several = {"several": error.briefs}
         print(json.dumps(several, indent=2, ensure_ascii=False) if as_json else error)
@@ -4250,6 +4287,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     finder.add_argument(
         "--new", action="store_true", help="accept a path with no brief yet"
     )
+    finder.add_argument(
+        "--shell", action="store_true", help="print complete POSIX shell tokens"
+    )
     commands.add_parser("frontier").add_argument("path")
     brief = commands.add_parser("brief")
     brief.add_argument("path")
@@ -4337,7 +4377,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "locate":
         if args.new and args.path is None:
             parser.error("--new needs a path")
-        return run_locate(args.path, new=args.new, as_json=args.json)
+        return run_locate(args.path, new=args.new, as_json=args.json, shell=args.shell)
     if args.command == "handoff":
         if args.style is not None and args.stage != "defend":
             parser.error("--style needs the defend stage")

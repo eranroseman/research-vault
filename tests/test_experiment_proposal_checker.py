@@ -9286,6 +9286,163 @@ def lines_for(folder: str, *, new: bool = False) -> list[str]:
     ]
 
 
+def test_locate_shell_tokens_keep_study_paths_literal(studies):
+    folder = "-study's `literal` $ notes"
+    draft = folder + '/draft "quoted" $(example).md'
+    write_brief(studies, folder, draft=draft)
+    result = locate(studies, "--shell")
+    assert result.returncode == 0, result.stderr
+    tokens = dict(line.split(": ", 1) for line in result.stdout.splitlines())
+    assert set(tokens) == {
+        "brief",
+        "review",
+        "ethics-review",
+        "notes",
+        "draft",
+        "judged",
+    }
+    assert shlex.split(tokens["draft"]) == ["./" + draft]
+    assert shlex.split(tokens["brief"]) == ["./" + folder + "/design-brief.md"]
+    assert shlex.split(tokens["review"]) == ["./" + folder + "/review.md"]
+    assert shlex.split(tokens["ethics-review"]) == ["./" + folder + "/ethics-review.md"]
+    assert shlex.split(tokens["notes"] + "/round-1.yaml") == [
+        "./" + folder + "/notes/round-1.yaml"
+    ]
+    assert shlex.split(tokens["judged"]) == [
+        "./" + folder + "/notes/lit-search-judged.txt"
+    ]
+    raw_result = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate"],
+        cwd=studies,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    raw = json.loads(raw_result.stdout)
+    assert raw["draft"] == draft
+    assert raw["notes"] == folder + "/notes"
+    assert "judged" not in raw
+    # shlex.split alone also accepts double quotes around dollar signs.
+    for key, path in raw.items():
+        assert tokens[key] == shlex.quote("./" + path)
+
+
+def test_locate_shell_brief_token_is_one_argument_in_each_design_command(studies):
+    folder = "-Sam's $ study"
+    write_brief(studies, folder)
+    write_brief(studies, "other")
+    # Follow the README's example for the named selection, without a shell.
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    example = next(
+        span
+        for span in readme.split("`")
+        if span.startswith("check_proposal.py locate --shell '")
+    )
+    script, command, *args = shlex.split(example)
+    assert [script, command] == ["check_proposal.py", "locate"]
+    named = f"./{folder}/design-brief.md"
+    assert args == ["--shell", named]
+    printed = locate(studies, *args)
+    assert printed.returncode == 0, printed.stderr
+    token = printed.stdout.splitlines()[0].removeprefix("brief: ")
+    design = PLUGIN / "skills/design"
+    for filename, message in (
+        ("SKILL.md", "Freeze the design brief"),
+        ("amend.md", "Amend the design brief: item 7.1"),
+    ):
+        text = (design / filename).read_text(encoding="utf-8")
+        template = next(span for span in text.split("`") if span.startswith("git add "))
+        argv = shlex.split(template.replace("<brief token>", token))
+        assert argv == [
+            "git",
+            "add",
+            "--",
+            named,
+            "&&",
+            "git",
+            "commit",
+            "-m",
+            message,
+            "--",
+            named,
+        ]
+
+
+def test_locate_shell_new_named_and_subdirectory_paths(studies):
+    below = studies / "src"
+    below.mkdir()
+    named = "../new $ trial/design-brief.md"
+    result = locate(below, "--shell", named, "--new")
+    assert result.returncode == 0, result.stderr
+    first = result.stdout.splitlines()[0]
+    assert shlex.split(first.removeprefix("brief: ").removesuffix(" (new)")) == [named]
+    assert first.endswith(" (new)")
+
+
+@pytest.mark.parametrize("value", ["a\nb.md", "a\rb.md", "a\x00b.md"])
+def test_line_break_or_nul_cannot_enter_a_locate_shell_token(value):
+    with pytest.raises(ValueError, match="one line"):
+        checker.shell_path(value)
+
+
+def test_locate_shell_several_briefs_and_json_conflict(studies):
+    names = ["-study's $ notes", "second `literal`"]
+    for name in names:
+        write_brief(studies, name)
+    several = locate(studies, "--shell")
+    assert several.returncode == 3
+    heading, *lines = several.stdout.splitlines()
+    assert heading == "several design briefs; name one:"
+    assert [shlex.split(line) for line in lines] == [
+        ["./" + names[0] + "/design-brief.md"],
+        [names[1] + "/design-brief.md"],
+    ]
+    conflict = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate", "--shell"],
+        cwd=studies,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert conflict.returncode == 2
+    assert conflict.stdout == ""
+    assert "--shell" in conflict.stderr
+    assert "--json" in conflict.stderr
+
+
+@pytest.mark.parametrize("several", [False, True])
+def test_locate_shell_rejects_multiline_without_partial_output(studies, several):
+    name = "study\nb/design-brief.md"
+    write_brief(studies, "study\nb")
+    if several:
+        write_brief(studies, "another")
+    result = locate(studies, "--shell")
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "one line" in result.stderr
+    raw = subprocess.run(
+        [sys.executable, str(CHECKER), "--json", "locate"],
+        cwd=studies,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert raw.returncode == (3 if several else 0)
+    paths = json.loads(raw.stdout)
+    if several:
+        assert name in paths["several"]
+    else:
+        assert paths["brief"] == name
+
+
+def test_locate_shell_dash_prefix_survives_absolute_handoff(home, project):
+    _plugin(home, WAYFINDER_HINT)
+    lines = checker.handoff_lines(
+        "defend", str(project / "-draft.md"), *checker.claude_config(), project
+    )
+    assert lines == ["/oss:research-wayfinder interview defend ./-draft.md"]
+
+
 def test_no_brief_gives_the_proposal_defaults_marked_new(studies):
     result = locate(studies)
     assert result.returncode == 0, result.stderr
@@ -9607,7 +9764,8 @@ def test_the_lookup_functions_carry_what_they_could_not_settle(studies):
 
 def test_the_usage_text_describes_locate():
     usage = " ".join((checker.__doc__ or "").split())
-    assert 'check_proposal.py [--json] locate ["<path>"] [--new]' in usage
+    assert "check_proposal.py [--json] locate [<named brief token>] [--new]" in usage
+    assert "check_proposal.py locate --shell [<named brief token>] [--new]" in usage
     assert "Exit 3: several design briefs and none named" in usage
 
 
@@ -10016,54 +10174,63 @@ def test_a_long_checker_line_is_read_in_linear_time(tail):
 
 
 def test_the_commands_of_review_work_on_a_study_folder_with_a_space(home, project):
-    """The skill's own command text, with the printed paths put in its places."""
+    """Decode the skill's own commands once. Run only argv, never a shell."""
     _plugin(home, WAYFINDER_HINT)
-    study = project / "my study"
-    study.mkdir()
-    (study / "design-brief.md").write_text(
-        mutate(valid_brief(), "Draft: proposal/draft.md", "Draft: my study/draft.md"),
+    folder = "-my study's `literal` $"
+    draft = folder + '/draft "quoted" $(example).md'
+    brief = write_brief(project, folder, draft)
+    write_brief(project, "other study")
+    (project / draft).write_text(valid_draft(), encoding="utf-8")
+    review = folder + "/review.md"
+    (project / review).write_text(
+        _review_with_options('Checker: draft --words off --supervisor "Dr. Example"'),
         encoding="utf-8",
     )
-    (study / "draft.md").write_text(valid_draft(), encoding="utf-8")
-    (study / "review.md").write_text(valid_review(), encoding="utf-8")
     skill = (PLUGIN / "skills/review/SKILL.md").read_text(encoding="utf-8")
-    places = {
-        "<path>": "draft",
-        "<draft path>": "draft",
-        "<the review's path>": "review",
-    }
+    printed = locate(project, "--shell", "./" + brief.relative_to(project).as_posix())
+    assert printed.returncode == 0, printed.stderr
+    tokens = dict(line.split(": ", 1) for line in printed.stdout.splitlines())
 
-    def run_in(command: str, *extra: str) -> subprocess.CompletedProcess[str]:
-        assert command in skill, command
-        for place, key in places.items():
-            command = command.replace(place, paths[key])
+    def run_in(command, expected, *extra):
+        assert command in skill
+        argv = shlex.split(
+            re.sub(r"<(draft|review) token>", lambda m: tokens[m[1]], command)
+        )
+        assert argv == expected
         return subprocess.run(
-            [sys.executable, str(CHECKER), *shlex.split(command), *extra],
+            [sys.executable, str(CHECKER), *argv, *extra],
             cwd=project,
             capture_output=True,
             text=True,
             check=False,
         )
 
-    printed = subprocess.run(
-        [sys.executable, str(CHECKER), "--json", "locate"],
-        cwd=project,
-        capture_output=True,
-        text=True,
-        check=True,
+    d, r = "./" + draft, "./" + review
+    result = run_in(
+        "draft <draft token> --emit-checker",
+        ["draft", d, "--emit-checker"],
+        *COURSE,
+        "--supervisor",
+        "Dr. Example",
     )
-    paths = json.loads(printed.stdout)
-    assert paths["draft"] == "my study/draft.md"
-    options = (*COURSE, "--supervisor", "Dr. Example")
-    for command in ('draft "<path>"', 'draft "<draft path>"'):
-        result = run_in(command, *options)
-        assert result.returncode == 0, result.stderr
-    checked = run_in('review "<the review\'s path>" --draft "<draft path>"')
+    assert result.returncode == 0, result.stderr
+    prior = run_in("review-options <review token>", ["review-options", r])
+    assert prior.returncode == 0
+    assert "supervisor: Dr. Example" in prior.stdout
+    carried = run_in(
+        "draft <draft token> --from-review <review token> --emit-checker",
+        ["draft", d, "--from-review", r, "--emit-checker"],
+    )
+    assert carried.returncode in (0, 1), carried.stderr
+    assert _emitted_options(carried).supervisor == "Dr. Example"
+    checked = run_in(
+        "review <review token> --draft <draft token>", ["review", r, "--draft", d]
+    )
     assert checked.returncode in (0, 1), checked.stderr
     assert "cannot read" not in checked.stderr
-    handed = run_in('handoff defend "<draft path>"')
-    assert handed.stdout == (
-        "/oss:research-wayfinder interview defend 'my study/draft.md'\n"
+    handed = run_in("handoff defend <draft token>", ["handoff", "defend", d])
+    assert (
+        handed.stdout == f"/oss:research-wayfinder interview defend {shlex.quote(d)}\n"
     )
 
 

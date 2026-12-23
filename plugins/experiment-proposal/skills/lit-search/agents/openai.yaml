@@ -4,8 +4,10 @@ interface:
   short_description: Search six scholarly indexes and snowball for an experiment proposal's
     sources
   default_prompt: 'Run the lit-search skill: check the Python version, take the notes
-    folder from check_proposal.py locate, run litsearch.py for the need the user names
-    with lit-search-judged.txt in that folder as the exclude file, judge each round,
-    append the judged records, and report each kept source with the claim it supports.'
+    folder from check_proposal.py --json locate for files and copy tokens from check_proposal.py
+    locate --shell without extra quotes for commands, run litsearch.py for the need
+    the user names with the judged token for lit-search-judged.txt as the exclude
+    file, judge each round, append the judged records, and report each kept source
+    with the claim it supports.'
 policy:
   allow_implicit_invocation: false

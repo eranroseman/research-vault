@@ -8,6 +8,8 @@ import importlib.util
 import io
 import json
 import os
+import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -889,6 +891,79 @@ def _brief(folder: str) -> None:
     path = Path(folder) / "design-brief.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("Checklist: experiment-proposal 0.4.2\n\n## Decisions\n")
+
+
+def test_named_study_tokens_select_the_same_ledger_throughout(
+    judged_project, capsys, monkeypatch
+):
+    """Use the skill templates and a stubbed search with two briefs."""
+    folder = "-study's `literal` $ notes"
+    _brief(folder)
+    _brief("proposal")
+    notes = Path(folder) / "notes"
+    notes.mkdir()
+    judged = notes / "lit-search-judged.txt"
+    judged.touch()
+    original = judged_project.read_bytes()
+    skill = (SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
+    checker = SCRIPTS.parents[2] / "scripts" / "check_proposal.py"
+    printed = subprocess.run(
+        [
+            sys.executable,
+            str(checker),
+            "locate",
+            "--shell",
+            f"./{folder}/design-brief.md",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    tokens = dict(line.split(": ", 1) for line in printed.stdout.splitlines())
+    bib = 'library "quoted" $(example).bib'
+    Path(bib).write_text("@misc{n, title = {New}}")
+    tokens["bib"] = shlex.quote(bib)
+    monkeypatch.setattr(wrapper.dblp, "search", lambda *args, **kwargs: [])
+
+    def args(template):
+        assert template in skill
+        argv = shlex.split(re.sub(r"<(\w+) token>", lambda m: tokens[m[1]], template))
+        assert argv[argv.index("--exclude") + 1] == "./" + judged.as_posix()
+        return argv
+
+    seed = args("seed-bib <bib token> --exclude <judged token>")
+    assert seed[1] == bib
+    assert wrapper.main(seed) == 0
+    assert "New | library" in judged.read_text()
+    search = args(
+        'search "text entry smartwatch error rate" --judge --dblp-query "smartwatch text entry" --exclude <judged token>'
+    )
+    out = "--out <notes token>/round-1.yaml"
+    assert out in skill
+    out = shlex.split(out.replace("<notes token>", tokens["notes"]))
+    assert out[-1] == "./" + (notes / "round-1.yaml").as_posix()
+    assert wrapper.main([*search, *out]) == 0
+    assert len(yaml.safe_load((notes / "round-1.yaml").read_text())) == 2
+    tokens["round"] = _round_id(capsys.readouterr().err)
+    tokens["JSON"] = shlex.quote(
+        '[["kept","supports claim"],["rejected","outside scope"]]'
+    )
+    assert (
+        wrapper.main(
+            args(
+                "record-round --round <round token> <JSON token> --exclude <judged token>"
+            )
+        )
+        == 0
+    )
+    assert "10.1000/xyz123 | kept | supports claim" in judged.read_text()
+    assert (
+        wrapper.main(
+            args("snowball 10.1145/3025453.3025986 --judge --exclude <judged token>")
+        )
+        == 1
+    )
+    assert judged_project.read_bytes() == original
 
 
 def test_the_default_judged_file_is_beside_the_only_brief(judged_project, capsys):

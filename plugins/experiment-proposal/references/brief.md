@@ -1,6 +1,6 @@
 # The brief
 
-The brief is the record of the design decisions `design` settles with the user: the file `design-brief.md` in the study's folder, at the path `check_proposal.py locate` prints. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" brief "<the brief's path>"` (on a host that leaves the variable unexpanded, `../scripts/check_proposal.py` relative to this file) checks the shape below, except the wording of each value, and prints one line per defect; a brief that passes it has the shape, and the wording rules are yours to keep.
+The brief is the record of the design decisions `design` settles with the user: the file `design-brief.md` in the study's folder, at the path `check_proposal.py --json locate` prints. Use raw paths for files and headers. Copy `<brief token>` from `check_proposal.py locate --shell` for the same study without extra quotes or the ` (new)` marker. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" brief <brief token>` (on a host that leaves the variable unexpanded, `../scripts/check_proposal.py` relative to this file) checks the shape below, except the wording of each value, and prints one line per defect; a brief that passes it has the shape, and the wording rules are yours to keep.
 
 ## Header
 

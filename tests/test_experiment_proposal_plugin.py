@@ -207,7 +207,9 @@ def test_each_codex_prompt_runs_locate_and_names_no_fixed_folder(skill_dir):
         (skill_dir / "agents" / "openai.yaml").read_text(encoding="utf-8")
     )
     prompt = meta["interface"]["default_prompt"]
-    assert "check_proposal.py locate" in prompt
+    assert "check_proposal.py locate --shell" in prompt
+    assert "check_proposal.py --json locate" in prompt
+    assert "without extra quotes" in prompt
     assert "proposal/" not in prompt
 
 
@@ -312,8 +314,8 @@ def test_the_subagent_is_renamed_with_a_marked_local_edit():
 ETHICS_BOARD = PLUGIN / "skills" / "the-ethics-board" / "SKILL.md"
 ETHICS_BODY_EDIT = (
     # Issue #406: the study's folder, found by the lookup the other skills use.
-    "Write this document to `ethics-review.md` in the study's folder: the `ethics-review:` line `check_proposal.py locate` prints, `proposal/ethics-review.md` when there is no brief.",
-    'Run it as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate` (on a host that leaves the variable unexpanded, `../../scripts/check_proposal.py` relative to this file), followed by the brief\'s path when one is named.',
+    "Write this document to `ethics-review.md` in the study's folder: the raw `ethics-review` path `check_proposal.py --json locate` prints, `proposal/ethics-review.md` when there is no brief.",
+    "Run `python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py\" locate --shell` (on a host that leaves the variable unexpanded, `../../scripts/check_proposal.py` relative to this file) and the JSON lookup with the same selection. Append a named brief to both as literal argv or POSIX single-quote it, replacing each apostrophe with `'\\''`. Prefix a relative path starting with `-` with `./` first. Copy shell tokens without adding quotes. Use only the raw path for writing. Stop on lookup errors.",
     "With several briefs and none named, list them and ask; an agent run, one whose first argument is `agent` or whose invoking message says no human will answer, lists them and stops.",
     "If a named brief does not exist, stop with the script's sentence.",
     "When an input is missing and the first argument is `agent` or the invoking message says no human will answer, name it and proceed with the study as described.",
@@ -352,7 +354,7 @@ def test_the_ethics_board_carries_exactly_four_marked_edits():
         "[no answer supplied]",
         "a sentence under Required Inputs that adds, for a participant who takes part on more than one day, what participants are told about how their safety is monitored",
         "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f",
-        "a paragraph under What This Skill Produces that writes the review to ethics-review.md in the study's folder, found by check_proposal.py locate,",
+        "a paragraph under What This Skill Produces that writes the review to ethics-review.md in the study's folder, found by check_proposal.py --json locate with shell tokens from locate --shell,",
         "model invocation disabled",
         HEADER_CLOSE,
     ):
@@ -474,7 +476,8 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         assert (
             "a paragraph under What This Skill Produces that writes the review to "
             "`ethics-review.md` in the study's folder, found by "
-            "`check_proposal.py locate`, and lets an agent run proceed" in credit
+            "`check_proposal.py --json locate` with shell tokens from `locate --shell`, and lets an agent run proceed"
+            in credit
         )
 
 
@@ -484,7 +487,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "bc5cd498749e22e72d8e12f3c4e5ea1d531b757b2d081f09dbbc738ce3649691",
-    "skills/the-ethics-board/SKILL.md": "9df132332ce30ce51cb458db85137e5d915f1dff20a471da0e9eda43d8f7737e",
+    "skills/the-ethics-board/SKILL.md": "aaa2f2cf6f98021344b27e898fcfa01366375472d3827f8600b3219a24cd37c0",
     "skills/lit-search/scripts/arxiv.py": "fc7671aff193c6e390f425874f9d938af9fcdc9f6c3ebfb99901354a3853e7fe",
     "skills/lit-search/scripts/common.py": "1aca34ed3c5e8aa0de3b2ccdd1a44303ccfe50b4f7b3b6a00f4fd01f7202c5b9",
     "skills/lit-search/scripts/crossref.py": "873cb036ec66201eb0bc4bc5f2e696536d4bbf79ed467c349f42ceb9e0b61aa2",
@@ -1526,7 +1529,7 @@ def test_designs_unpinned_rules_are_pinned():
             (
                 "Run `git rev-parse --show-toplevel` in the project: the brief freezes by commit, so without a repository say so now and work toward an open brief.",
                 "Read the checklist whole.",
-                "Default a new draft to the printed `draft:` path unless the user names another.",
+                "Default a new draft to the raw `draft` path unless the user names another.",
                 "For a frozen brief go to step 8.",
                 "Resume an open brief with its path, statuses and Open items intact.",
                 "Otherwise resume at step 3.",
@@ -1689,7 +1692,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "If 1.1 has no entry, follow step 2" in numbered[1]
     assert "an agent run prints the handoff and stops before rounds" in numbered[1]
     for phrase in (
-        'check_proposal.py frontier "<the brief\'s path>"',
+        "check_proposal.py frontier <brief token>",
         "`Unchanged by this answer:`",
         "Ask only:",
         "states a usable part",
@@ -1817,9 +1820,9 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "only with the user's values" in text
     assert "wait for the answers before writing review.md" in text
     assert "each time you print the hand-off" in text
-    assert 'check_proposal.py draft "<draft path>"' in text
-    assert 'review "<the review\'s path>" --draft' in text
-    assert '--supervisor "<name>"' in text
+    assert "check_proposal.py draft <draft token>" in text
+    assert "review <review token> --draft" in text
+    assert "--supervisor <name token>" in text
     for note in (
         "sections to item 3.2",
         "words to item 13.5",
@@ -1832,7 +1835,7 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
         "the numbers report to step 4",
     ):
         assert note in text, f"review does not map {note}"
-    assert 'check_proposal.py handoff defend "<draft path>"' in text
+    assert "check_proposal.py handoff defend <draft token>" in text
     assert "research-grill" not in text
     for phrase in (
         "Ask about items 5.2, 11.17, 13.1 and 13.4 in one batch",
@@ -2830,11 +2833,11 @@ def test_review_writes_every_applied_value_on_the_checker_line():
     """Issue #409: a line that leaves a default out changes meaning with the
     defaults, as those written before 0.5.0 did."""
     assert (
-        'The mechanics options are `--sections "..."`, '
+        "The mechanics options are `--sections <section list token>`, "
         "`--words A-B` or `--words off`, `--abstract-words N`, or `--abstract-words off` "
         "when the section list has no Abstract and the template gives no limit, or the "
         "user says there is none, and `--review-section "
-        '"<the literature review\'s heading>"`, with `--references A-B` only when the '
+        "<review heading token>`, with `--references A-B` only when the "
         "template sets reference bounds." in _review_step(2)
     )
     assert "else the CHI-based defaults" in _review_step(2)
@@ -2864,7 +2867,7 @@ def test_review_writes_every_applied_value_on_the_checker_line():
 def test_review_uses_stored_options_as_data_before_running_mechanics():
     inputs, mechanics, write = map(_review_step, (1, 2, 5))
     for phrase in (
-        'run `check_proposal.py review-options "<the review\'s path>"`',
+        "run `check_proposal.py review-options <review token>`",
         "before using any earlier `Checker:` values",
         "stop in either mode and tell the user to update the plugin",
         "An agent run skips mechanics",
@@ -2873,11 +2876,11 @@ def test_review_uses_stored_options_as_data_before_running_mechanics():
     ):
         assert phrase in inputs
     for phrase in (
-        'draft "<draft path>" --from-review "<the review\'s path>" --emit-checker',
+        "draft <draft token> --from-review <review token> --emit-checker",
         "only explicitly confirmed changes",
         "`--no-supervisor`",
         "`--no-references`",
-        'draft "<draft path>" --emit-checker',
+        "draft <draft token> --emit-checker",
         "literal arguments or individually shell-quoted tokens",
     ):
         assert phrase in mechanics
@@ -3057,7 +3060,7 @@ def test_the_result_words_and_counts_agree_between_the_review_shape_and_the_chec
     for command in (
         *_checker.DEFENDS,
         _checker.UPDATE,
-        'handoff defend "<draft path>"',
+        "handoff defend <draft token>",
     ):
         assert command in reference
     assert "`not confirmed`" in reference
@@ -3084,10 +3087,11 @@ def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
     step_7 = text.split("\n7. **", 1)[1]
     for sentence in (
         (
-            'the lines `check_proposal.py handoff defend "<draft path>" --style '
-            '"<the citation style confirmed at item 3.1>"` prints, as printed, run each '
+            "the lines `check_proposal.py handoff defend <draft token> --style "
+            "<citation style token>` prints, as printed, run each "
             "time you print the hand-off"
         ),
+        "use the style confirmed at item 3.1 as a literal argument",
         "without a confirmed style, omit `--style` and the script names the default",
         (
             "it reads which research-wayfinder and citation-check are installed; never "
@@ -3096,7 +3100,7 @@ def test_review_passes_the_confirmed_citation_style_to_the_hand_off():
     ):
         assert sentence in step_7, sentence
     files = text.split("## Files", 1)[1].split("\n## ", 1)[0]
-    assert '`handoff defend "<draft path>" --style "<citation style>"`' in files
+    assert "`handoff defend <draft token> --style <citation style token>`" in files
 
 
 def test_review_offers_the_style_the_hand_off_defaults_to():
@@ -3112,8 +3116,8 @@ def test_the_review_reference_and_the_readme_describe_the_citation_check_line():
     section = reference.split("\n## Hand-off\n", 1)[1]
     for sentence in (
         (
-            'the lines `check_proposal.py handoff defend "<draft path>" --style '
-            '"<citation style>"` prints, then the seed list'
+            "the lines `check_proposal.py handoff defend <draft token> --style "
+            "<citation style token>` prints, then the seed list"
         ),
         (
             "When the citation-check skill is installed, one more line follows the "
@@ -3262,7 +3266,10 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
     README describe."""
     text = _skill_text("lit-search")
     script = text.split("## The script", 1)[1].split("\n## ", 1)[0]
-    assert 'scripts/litsearch.py" seed-bib library.bib\n' in script
+    assert (
+        'scripts/litsearch.py" seed-bib library.bib --exclude <judged token>\n'
+        in script
+    )
     assert (
         "`seed-bib` reads a `.bib` file without a network call and adds a line per "
         "DOI and per title to the judged file, `<DOI or title> | library | already "
@@ -3279,7 +3286,7 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
         ),
         (
             "Then, when the user or the arguments name a `.bib` file, run "
-            '`seed-bib "<file.bib>"` and relay its stderr; never read the `.bib` '
+            "`seed-bib <bib token> --exclude <judged token>` and relay its stderr; never read the `.bib` "
             "yourself."
         ),
         "Done when the file exists and every named `.bib` is seeded.",
@@ -3431,7 +3438,7 @@ def test_the_readme_names_the_report_of_current_decisions():
     text = (PLUGIN / "README.md").read_text(encoding="utf-8")
     for sentence in (
         (
-            'The `[--json] brief "<path>" --current` report prints each item\'s current '
+            "The `[--json] brief <brief token> --current` report prints each item's current "
             "decision in checklist order with where it was set: the entry, or the "
             "date, title and line of the last amendment that names it, then any "
             "earlier ones."
@@ -3683,7 +3690,16 @@ SEVERAL_BRIEFS = (
 def test_each_skill_takes_its_files_from_locate(name):
     """Issue #406: the lookup has one copy, in the checker."""
     text = _skill_text(name)
-    assert 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate`' in text
+    assert (
+        'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_proposal.py" locate --shell`'
+        in text
+    )
+    assert "check_proposal.py --json locate" in text
+    assert "for file tools, headers and display" in text
+    assert "without adding quotes" in text
+    assert "literal argv or POSIX single-quote" in text
+    assert r"replacing each apostrophe with `'\''`" in text
+    assert "Prefix a relative path starting with `-` with `./` first." in text
     assert "../../scripts/check_proposal.py" in text
     assert SEVERAL_BRIEFS in text
     # no skill tells the model how the brief is found
@@ -3718,9 +3734,8 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
     start = _design_step(1)
     sentences = (
         (
-            'Run `check_proposal.py locate`, followed by `"<path>" --new` when the '
-            "arguments or the message name the brief, and take the paths from the "
-            "printed lines."
+            "Run `check_proposal.py locate --shell` and `check_proposal.py --json locate`. "
+            "Append `<named brief token> --new` to both when the arguments or the message name the brief."
         ),
         "If it does not exist, a new brief starts there.",
         SEVERAL_BRIEFS,
@@ -3729,10 +3744,7 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
             "This stop covers the material paths only, not a first path whose file "
             "name is `design-brief.md`."
         ),
-        (
-            "Default a new draft to the printed `draft:` path unless the user names "
-            "another."
-        ),
+        ("Default a new draft to the raw `draft` path unless the user names another."),
         (
             "The `Draft:` line records the path relative to the top of the repository, "
             "not as printed."
@@ -3746,17 +3758,18 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
 def test_design_commits_and_writes_only_the_located_brief():
     """Issue #406: the freeze and the amendment name the brief's path."""
     assert (
-        'git add "<the brief\'s path>" && git commit -m "Freeze the design brief" -- '
-        '"<the brief\'s path>"' in _design_step(7)
+        'git add -- <brief token> && git commit -m "Freeze the design brief" -- '
+        "<brief token>" in _design_step(7)
     )
     assert (
-        'git commit -m "Amend the design brief: item 7.1" -- "<the brief\'s path>"'
+        'git add -- <brief token> && git commit -m "Amend the design brief: item 7.1" -- <brief token>'
         in _design_branch("amend.md")
     )
     design = _skill_text("design")
     assert "Write only the brief." in design.split("\n8. **Amend.**", 1)[1]
     files = design.split("## Files", 1)[1].split("## Agent run", 1)[0]
-    assert 'check_proposal.py" brief "<the brief\'s path>"`' in files
+    assert 'check_proposal.py" brief <brief token>`' in files
+    assert "GIT_LITERAL_PATHSPECS=1" in files
     # Issue #406 rules out a procedure of its own for a follow-up study.
     for word in ("follow-up study", "followup", "carry over", "carry-over", "reopen"):
         assert word not in _design_text().lower(), word
@@ -3773,8 +3786,8 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
     inputs = review.split("1. **Inputs.**", 1)[1].split("\n2. **", 1)[0]
     sentences = (
         (
-            "Run `check_proposal.py locate`, followed by the named path when its file "
-            "name is `design-brief.md`, and take the paths from the printed lines."
+            "Run `check_proposal.py locate --shell` and `check_proposal.py --json locate`, "
+            "appending the named path to both when its file name is `design-brief.md`."
         ),
         SEVERAL_BRIEFS,
         "If a named brief does not exist, stop with the script's sentence.",
@@ -3788,8 +3801,10 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
     assert places == sorted(places)
     files = review.split("## Files", 1)[1].split("## Agent run", 1)[0]
     assert (
-        "The draft is at the `draft:` path, or at the path the user names, which wins; "
-        "note it in the review." in files
+        "Use the located `draft` and `<draft token>` without rebuilding either from `Draft:`. "
+        "A user override replaces both with the named path and its literal argument. "
+        "Keep the located review path and note the override in the review. "
+        "Use the same draft token for rebuilt drafts." in files
     )
     assert (
         "Write only the review and, for picked fixes, the draft or a built draft's "
@@ -3800,7 +3815,7 @@ def test_review_takes_the_study_from_a_named_brief_and_the_draft_from_another_pa
         "number." in review.split("## Files", 1)[0]
     )
     assert (
-        'Run `check_proposal.py review "<the review\'s path>" --draft "<draft path>"` and '
+        "Run `check_proposal.py review <review token> --draft <draft token>` and "
         "fix every line it reports." in review.split("5. **Write.**", 1)[1]
     )
 
@@ -3821,25 +3836,26 @@ def test_lit_search_passes_a_named_studys_judged_file_to_every_call():
     need = text.split("1. **The need.**", 1)[1].split("\n2. **", 1)[0]
     sentences = (
         (
-            "Run `check_proposal.py locate`, followed by the named path when its file "
-            "name is `design-brief.md`, and take the paths from the printed lines."
+            "Run `check_proposal.py locate --shell` and `check_proposal.py --json locate`, "
+            "appending the named path to both when its file name is `design-brief.md`."
         ),
         SEVERAL_BRIEFS,
         "If a named brief does not exist, stop with the script's sentence.",
         (
-            "Once a brief is named, every `litsearch.py` call carries "
-            '`--exclude "<notes>/lit-search-judged.txt"`.'
+            "Every `litsearch.py` call carries "
+            "`--exclude <judged token>` from the selected study’s `judged:` line, including seed and record calls."
         ),
     )
     places = [need.find(sentence) for sentence in sentences]
     assert -1 not in places, places
     assert places == sorted(places)
-    assert 'Keep round output only through `--out "<notes>/<file>"`' in text
+    assert "Use the raw `notes` value for `<notes>`." in opening
+    assert "Keep round output only through `--out <notes token>/round-1.yaml`" in text
     assert (
         "The script reads the study's judged file by default, `--exclude FILE` names "
         "another, and `--no-exclude` disables filtering for retrieval." in text
     )
-    assert "only for references in the draft at the `draft:` path" in text
+    assert "only for references in the draft at the raw `draft` path" in text
 
 
 def test_the_references_name_the_study_s_folder():
@@ -3849,9 +3865,9 @@ def test_the_references_name_the_study_s_folder():
         (
             "The brief is the record of the design decisions `design` settles with the "
             "user: the file `design-brief.md` in the study's folder, at the path "
-            "`check_proposal.py locate` prints."
+            "`check_proposal.py --json locate` prints."
         ),
-        'check_proposal.py" brief "<the brief\'s path>"`',
+        'check_proposal.py" brief <brief token>`',
         (
             "`Draft:` is the path the proposal draft will have, relative to the project "
             "root, the top of the git repository."
@@ -3862,7 +3878,7 @@ def test_the_references_name_the_study_s_folder():
     for sentence in (
         (
             "The review, `review.md` beside the brief, records one pass. Run "
-            '`check_proposal.py review "<the review\'s path>" --draft "<draft path>"`'
+            "`check_proposal.py review <review token> --draft <draft token>`"
         ),
         "`Brief:` keeps the path of the brief the draft was checked against.",
     ):
@@ -3882,7 +3898,7 @@ def test_the_readme_shows_a_second_study():
         "Without a brief the folder is `proposal/`, the one this README names.",
         (
             "Every skill finds the files with one lookup, "
-            '`check_proposal.py [--json] locate ["<path>"] [--new]`'
+            "`check_proposal.py [--json] locate [<named brief token>] [--new]`"
         ),
         (
             "It takes the only brief in the project, wherever it is, committed or not, "
@@ -3917,7 +3933,7 @@ def test_the_readme_shows_a_second_study():
     )
 
 
-PATH_PLACE = re.compile(r"<[^<>\"]*(?:path|file|draft|notes)[^<>\"]*>")
+PATH_PLACE = re.compile(r"<[^<>]*(?:path|file|draft|notes|brief|review|judged)[^<>]*>")
 
 
 @pytest.mark.parametrize(
@@ -3931,19 +3947,38 @@ PATH_PLACE = re.compile(r"<[^<>\"]*(?:path|file|draft|notes)[^<>\"]*>")
     ],
     ids=lambda p: p.relative_to(PLUGIN).as_posix(),
 )
-def test_every_path_a_command_holds_is_quoted(path):
-    """Final review: a study folder's name may have a space. The commands are the
-    code spans and usage lines that name a script, a subcommand or an option."""
+def test_every_path_in_a_command_is_a_literal_argument_or_a_complete_token(path):
+    """Pin shell templates in inline examples, code blocks and CLI usage."""
     text = path.read_text(encoding="utf-8")
     command = re.compile(
         r"check_proposal\.py|litsearch\.py|--(?:draft|exclude|new|out)\b|"
-        r"^\W*(?:brief|draft|frontier|handoff|locate|review|seed-bib) "
+        r"^\W*(?:brief|draft|frontier|handoff|locate|review(?:-options)?|seed-bib|git) "
     )
     spans = (
         re.findall(r"(?<!`)`([^`\n]+)`(?!`)", text)
+        + re.findall(r"^python3 .*", text, re.MULTILINE)
         if path.suffix == ".md"
         else re.findall(r"^ {4}(\w+\.py .*)$", text, re.MULTILINE)
     )
-    commands = [span for span in spans if command.search(span)]
-    for span in commands:
-        assert not PATH_PLACE.search(re.sub(r'"[^"]*"', "", span)), span
+    for span in filter(command.search, spans):
+        for place in PATH_PLACE.findall(span):
+            if path.name == "litsearch.py" and place == "<file.bib>":
+                # Its standalone argv usage accepts a file directly.
+                assert 'seed-bib "<file.bib>"' in span
+                continue
+            assert place in {
+                "<named brief token>",
+                "<brief token>",
+                "<draft token>",
+                "<review token>",
+                "<review heading token>",
+                "<judged token>",
+                "<notes token>",
+            }, span
+        for match in re.finditer(r"<[^<>]+ token>", span):
+            before, after = span[: match.start()], span[match.end() :]
+            assert not before or before.endswith((" ", "[")), span
+            if match[0] == "<notes token>":
+                assert after == "/round-1.yaml", span
+            else:
+                assert not after or after.startswith((" ", "]")), span

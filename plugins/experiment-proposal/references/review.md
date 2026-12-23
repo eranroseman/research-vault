@@ -1,6 +1,6 @@
 # The review
 
-The review, `review.md` beside the brief, records one pass. Run `check_proposal.py review "<the review's path>" --draft "<draft path>"` for shape and current draft evidence. Omit `--draft` to check the shape of an earlier review.
+The review, `review.md` beside the brief, records one pass. Run `check_proposal.py review <review token> --draft <draft token>` for shape and current draft evidence. Omit `--draft` to check the shape of an earlier review. Use raw paths from `check_proposal.py --json locate` for files and headers. Copy the review and draft tokens from `check_proposal.py locate --shell` for the same study without extra quotes. Pass a user draft override and the citation style as literal arguments.
 
 ## Header
 
@@ -41,7 +41,7 @@ A fix is `fix N:` and quoted replacement text in the draft's tense and voice, or
 
 ## Cross-section consistency and Brief against draft
 
-One line per finding, `- fail: <what differs, both values, both locations>. fix N: ...`, or `- pass: ...` when there is none; a resolved finding reads `- pass (fix N applied): ...`. The checker's `draft "<path>" --numbers` report is the search. It lists repeated numbers, every stated count and duration, amounts and percentages with heading, line and context. The brief's current decision for an item is its entry, or the latest amendment naming it. If the draft relies on a recalled, unverified fact, flag the claim and name the verification needed.
+One line per finding, `- fail: <what differs, both values, both locations>. fix N: ...`, or `- pass: ...` when there is none; a resolved finding reads `- pass (fix N applied): ...`. The checker's `draft <draft token> --numbers` report is the search. It lists repeated numbers, every stated count and duration, amounts and percentages with heading, line and context. The brief's current decision for an item is its entry, or the latest amendment naming it. If the draft relies on a recalled, unverified fact, flag the claim and name the verification needed.
 
 ## Summary
 
@@ -59,17 +59,17 @@ Items checked: every row under Items and Substance tests not `not checked`; Pass
 
 ## Carrying an earlier review forward
 
-Read the earlier review first. If its `Checklist:` line names a later version than the running one, leave it, stop in either mode and tell the user to update the plugin. Keep draft-checked waivers and dates, one held in a failing row's text included; a waiver on an attested item is not carried, and the row reads `not confirmed` until confirmed in this pass. Use `check_proposal.py review-options "<the review's path>"` to read the effective options as data. A missing `Checker:` line carries no values. A duplicate or malformed line stops the reader with exit 2. Explain the error and ask for fresh confirmation. An agent run skips mechanics in that case and records `Draft checker not run: <reason>.` in row 3.1.
+Read the earlier review first. If its `Checklist:` line names a later version than the running one, leave it, stop in either mode and tell the user to update the plugin. Keep draft-checked waivers and dates, one held in a failing row's text included; a waiver on an attested item is not carried, and the row reads `not confirmed` until confirmed in this pass. Use `check_proposal.py review-options <review token>` to read the effective options as data. A missing `Checker:` line carries no values. A duplicate or malformed line stops the reader with exit 2. Explain the error and ask for fresh confirmation. An agent run skips mechanics in that case and records `Draft checker not run: <reason>.` in row 3.1.
 
 Interactively, offer the carried `Checker:` values, else the default template's, and ask whether the study has a supervisor; in agent runs, use the values as given, with `--supervisor` and `--words off` only from `Checker:`. On a `Checker:` line from a review under a Checklist version before 0.5.0, a missing `--sections` means the course's list (`Introduction, Literature review, Research questions or Hypotheses, Participants, Materials, Procedure, Design, Appendix`), a missing `--review-section` means `Literature review`, and a missing `--abstract-words` means `off`. From 0.5.0 onward the checker supplies current defaults for missing options.
 
-With valid carried options, use `draft "<draft path>" --from-review "<the review's path>" --emit-checker`. Explicitly confirmed changes override carried values. Use `--no-supervisor` or `--no-references` to clear the corresponding value. Without carried options use `draft "<draft path>" --emit-checker` with the confirmed or agent defaults. Copy the emitted line verbatim from stderr even when mechanics find defects. Never insert stored text into a command.
+With valid carried options, use `draft <draft token> --from-review <review token> --emit-checker`. Explicitly confirmed changes override carried values. Use `--no-supervisor` or `--no-references` to clear the corresponding value. Without carried options use `draft <draft token> --emit-checker` with the confirmed or agent defaults. Copy the emitted line verbatim from stderr even when mechanics find defects. Never insert stored text into a command.
 
 Each pass sets `Checklist:` to the running version and has a row for every item. Keep the `Sources:` line while the draft is built. Keep earlier attestations as text only. Re-check earlier draft failures and quote fresh evidence for passes. Renumber fixes from 1 and drop earlier application markers.
 
 ## Hand-off
 
-End each pass’s reply with the lines `check_proposal.py handoff defend "<draft path>" --style "<citation style>"` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). Codex uses the same names with `$` mentions. The script prints the host's update instructions (such as `claude plugin update`) for an older install. If absent, it prints both install forms. When the citation-check skill is installed, one more line follows the research-wayfinder lines: its command, the draft's path and the citation style, to check that works exist and DOIs match them. When it is not installed, nothing is printed about it.
+End each pass’s reply with the lines `check_proposal.py handoff defend <draft token> --style <citation style token>` prints, then the seed list. Copy both here. The script chooses `/oss:research-wayfinder interview defend` (the installed plugin’s namespace) or `/research-wayfinder interview defend` (single skill). Codex uses the same names with `$` mentions. The script prints the host's update instructions (such as `claude plugin update`) for an older install. If absent, it prints both install forms. When the citation-check skill is installed, one more line follows the research-wayfinder lines: its command, the draft's path and the citation style, to check that works exist and DOIs match them. When it is not installed, nothing is printed about it.
 
 ```text
 /oss:research-wayfinder interview defend proposal/draft.md
