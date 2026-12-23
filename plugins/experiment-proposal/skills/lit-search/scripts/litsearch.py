@@ -43,7 +43,9 @@ seed-bib reads a .bib file, with no network call, and appends to the judged file
 one line per key an entry has, its DOI and its title, with any subtitle, in
 plain text:
 `<DOI or title> | library | already in the library`. A key the file already
-holds keeps its line. Stderr names each entry skipped (unbalanced, or neither
+holds keeps its line. Each newly observed DOI/title pair gets an alias comment
+even when both keys already have rows. Only library rows count as lines added.
+Stderr names each entry skipped (unbalanced, or neither
 key readable) and each key left out of an entry that has another, then prints
 `seed-bib: N entries read, N lines added, N entries already present, N entries
 skipped`.
@@ -704,11 +706,16 @@ def seed_bib(judged: Path, bib: Path) -> int:
                 return 2
             with judged.open(encoding="utf-8", newline="") as stream:
                 original = stream.read()
-            dois, titles = read_exclude(original.removeprefix("\ufeff").splitlines())
+            lines = original.removeprefix("\ufeff").splitlines()
+            dois, titles = read_exclude(lines)
+            stored = ledger_aliases(lines)
+            observed: set[tuple[str, str]] = set()
             additions: list[str] = []
             present = 0
             for record in records:
                 doi, title = record["doi"], record["title"]
+                if pair := record_alias({"DOI": doi, "title": title}):
+                    observed.add(pair)
                 keys: list[str] = []
                 if doi and doi not in dois:
                     keys.append(record_key({"DOI": doi}))
@@ -720,8 +727,9 @@ def seed_bib(judged: Path, bib: Path) -> int:
                     f"{key} | {LIBRARY} | already in the library" for key in keys
                 ]
                 present += not keys
-            if additions:
-                append_lines(judged, original, additions)
+            comments = alias_comments(observed - stored)
+            if additions or comments:
+                append_lines(judged, original, additions + comments)
     except BlockingIOError as error:
         print(f"cannot seed: {error}", file=sys.stderr)
         return 2

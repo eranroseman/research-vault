@@ -1264,6 +1264,7 @@ def test_an_entry_gets_one_line_per_key(seed, monkeypatch, capsys, returned):
     assert text.splitlines() == [
         f"10.1000/xyz123 | {_LIBRARY}",
         f"A title split across lines: with a colon | {_LIBRARY}",
+        RECORD_ALIAS,
     ]
     assert err == (
         "seed-bib: 1 entries read, 2 lines added, 0 entries already present, "
@@ -1273,6 +1274,113 @@ def test_an_entry_gets_one_line_per_key(seed, monkeypatch, capsys, returned):
     monkeypatch.setattr(wrapper.search, "federate", lambda *args: [record])
     assert wrapper.main(["search", "q", "--exclude", str(seed.judged)]) == 1
     assert "(after exclude: 0)" in capsys.readouterr().err
+
+
+def test_seed_links_existing_disjoint_judgments(seed, monkeypatch, capsys):
+    old = "# target: 2\n10.1/same | kept | earlier\nStudy paper | kept | later\n"
+    code, text, err = seed("@article{x, title={Study paper}, doi={10.1/same}}", old)
+    assert code == 0
+    assert text.startswith(old)
+    assert "0 lines added, 1 entries already present" in err
+    lines = text.splitlines()
+    assert lines == [*old.splitlines(), '# aliases: ["10.1/same", "study paper"]']
+    assert wrapper.ledger_statuses(lines) == ["kept", "kept"]
+    assert wrapper.ledger_verdicts(lines, wrapper.ledger_aliases(lines)) == {
+        ("doi", "10.1/same"): "kept"
+    }
+    saved = seed.judged.read_bytes()
+    assert seed("@article{x, title={Study paper}, doi={10.1/same}}")[0] == 0
+    assert seed.judged.read_bytes() == saved
+    # The target preflight now leaves room to search for another source.
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: [])
+    assert wrapper.main(["search", "q", "--exclude", str(seed.judged), "--judge"]) == 1
+    assert "target is filled" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("status", ["kept", "rejected"])
+@pytest.mark.parametrize("first", ["title", "doi"])
+def test_seeded_library_aliases_allow_one_actual_judgment(
+    seed, monkeypatch, capsys, status, first
+):
+    code, seeded, _ = seed(
+        "@article{x, title={Study paper}, doi={10.1/same}}", "# target: 2\n"
+    )
+    assert code == 0
+    lines = seeded.splitlines()
+    assert wrapper.ledger_verdicts(lines, wrapper.ledger_aliases(lines)) == {}
+    title_only = {"title": "Study paper", "_source": "arxiv"}
+    both = {"title": "Study paper", "DOI": "10.1/same", "_source": "crossref"}
+    candidates = iter([title_only, both] if first == "title" else [both, title_only])
+    monkeypatch.setattr(wrapper.search, "federate", lambda *args: [next(candidates)])
+    opts = ["--exclude", str(seed.judged)]
+    for recorded in (1, 0):
+        assert wrapper.main(["search", "Study paper", *opts, "--judge"]) == 0
+        rid = _round_id(capsys.readouterr().err)
+        assert (
+            wrapper.main(
+                ["record-round", *opts, "--round", rid, f'[["{status}", "reason"]]']
+            )
+            == 0
+        )
+        err = capsys.readouterr().err
+        assert f"recorded {recorded} judgments" in err
+        assert (
+            "1 kept, 0 rejected" if status == "kept" else "0 kept, 1 rejected"
+        ) in err
+        assert f"target 2, {1 if status == 'kept' else 2} left" in err
+    lines = seed.judged.read_text().splitlines()
+    assert wrapper.ledger_statuses(lines) == ["library", "library", status]
+    assert lines.count('# aliases: ["10.1/same", "study paper"]') == 1
+    assert seed.judged.read_text().startswith(seeded)
+    assert wrapper.ledger_aliases(seeded.splitlines()) == {("10.1/same", "study paper")}
+
+
+def test_seed_only_links_pairs_observed_together(seed):
+    old = f"10.1/same | {_LIBRARY}\nStudy paper | {_LIBRARY}\n"
+    code, text, err = seed(
+        "@article{d, doi={10.1/same}} @article{t, title={Study paper}}", old
+    )
+    assert code == 0
+    assert text == old
+    assert "0 lines added, 2 entries already present" in err
+    code, text, err = seed("@article{x, title={Study paper}, doi={10.1/same}}")
+    assert code == 0
+    assert text == old + '# aliases: ["10.1/same", "study paper"]\n'
+    assert "0 lines added, 1 entries already present" in err
+    assert (
+        wrapper.ledger_verdicts(
+            text.splitlines(), wrapper.ledger_aliases(text.splitlines())
+        )
+        == {}
+    )
+
+
+def test_seed_deduplicates_normalized_pairs_and_preserves_fallback_keys(seed):
+    bib = (
+        "@article{a, title={Study paper!}, doi={10.1/SAME}}\n"
+        "@article{b, title={Study   Paper}, doi={https://doi.org/10.1/same}}\n"
+        "@article{c, title={α → ß}, doi={10.1/folded}}\n"
+    )
+    code, text, err = seed(bib)
+    assert code == 0
+    assert "4 lines added, 1 entries already present" in err
+    lines = text.splitlines()
+    assert wrapper.ledger_statuses(lines) == ["library"] * 4
+    assert wrapper.ledger_aliases(lines) == {
+        ("10.1/same", "study paper"),
+        ("10.1/folded", "α → ss"),
+    }
+    assert [
+        json.loads(line.removeprefix("# aliases: "))
+        for line in lines
+        if line.startswith("# aliases: ")
+    ] == [
+        ["10.1/folded", {"folded": "α → ss"}],
+        ["10.1/same", "study paper"],
+    ]
+    saved = seed.judged.read_bytes()
+    assert seed(bib)[0] == 0
+    assert seed.judged.read_bytes() == saved
 
 
 def test_library_lines_never_count_toward_the_target(seed, federate, capsys):
@@ -1302,6 +1410,7 @@ def test_a_library_source_the_draft_cites_counts_once(seed, federate, capsys):
     assert text.splitlines()[1:] == [
         kept.strip(),
         f"A title split across lines: with a colon | {_LIBRARY}",
+        RECORD_ALIAS,
     ]
     # the kept line may also follow the library's line for the same key
     seed.judged.write_text(f"# target: 2\n10.1000/xyz123 | {_LIBRARY}\n{kept}")
@@ -1436,6 +1545,7 @@ def test_a_second_run_adds_nothing_and_an_existing_verdict_stays(seed):
     assert first.splitlines() == [
         *ledger.splitlines(),
         f"A title split across lines: with a colon | {_LIBRARY}",
+        RECORD_ALIAS,
     ]
     written = seed.judged.read_bytes()
     code, _, err = seed(_BIB + _BIB)
@@ -1593,10 +1703,8 @@ def test_a_verdict_on_a_library_source_is_recorded_once(
     record_round = ["record-round", *judge, "--round", round_id, verdict]
     assert wrapper.main(record_round) == 0
     text = seed.judged.read_text()
-    assert (
-        text == f"{seeded}10.1/second | {status} | claim\n"
-        '# aliases: ["10.1/second", "second title"]\n'
-    )
+    assert seeded.endswith('# aliases: ["10.1/second", "second title"]\n')
+    assert text == f"{seeded}10.1/second | {status} | claim\n"
     counts = "1 kept, 0 rejected" if status == "kept" else "0 kept, 1 rejected"
     err = capsys.readouterr().err
     assert f"recorded 1 judgments; judged file: 1 records ({counts})" in err

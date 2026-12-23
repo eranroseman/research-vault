@@ -3191,6 +3191,16 @@ def test_lit_search_seeds_the_judged_file_from_a_bib():
     assert "`<DOI or title> | library | already in the library`" in docstring
 
     readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
+    for surface in (script, readme):
+        assert (
+            "`seed-bib` writes an association comment for each newly observed "
+            "DOI/title pair, even when both keys already have rows. Only library "
+            "rows count as lines added."
+        ) in surface
+    assert (
+        "Add a kept judgment line for each reference already cited in your draft"
+        in readme
+    )
     for sentence in (
         (
             "marks the records of a `.bib` file you name `library` in the judged file, "
