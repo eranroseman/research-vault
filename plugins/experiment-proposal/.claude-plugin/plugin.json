@@ -1,7 +1,7 @@
 {
   "name": "experiment-proposal",
   "description": "A general tool for designing a controlled HCI experiment and checking its proposal: settle the design decisions, the planned analysis included, in rounds, freeze them in a brief, and check the written proposal against the brief, a checklist and the template's mechanics. Skills: design, review, lit-search and the-ethics-board, with an HCI researcher subagent.",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "author": {
     "name": "Eran Roseman"
   },
