@@ -7896,6 +7896,49 @@ def test_off_form_files_in_compound_sources(source):
     assert checker.extracted_files(source, ["a.md", "b.md"]) == ["a.md", "b.md"]
 
 
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        (
+            "extracted from a.md, Design foo.md (foo) and extracted from b.md.",
+            ["a.md", "b.md"],
+        ),
+        ("extracted from a.md, See protocol.md (Design)", ["a.md"]),
+        (
+            'extracted from notes extracted from corpus.md, "x" (Design)',
+            ["notes extracted from corpus.md"],
+        ),
+        (
+            'extracted from notes and extracted from corpus.md, "x" (Design)',
+            ["notes and extracted from corpus.md"],
+        ),
+    ],
+)
+def test_off_form_preserves_canonical_source_boundaries(source, expected):
+    assert checker.extracted_files(source, []) == expected
+    assert checker.extracted_files(source, expected) == expected
+
+
+@pytest.mark.parametrize("tail", [" (Design)", ": Design", "."])
+def test_off_form_listed_semicolon_in_compound_source(tail):
+    source = "agent run, 2026-12-22 and extracted from my; file.md" + tail
+    assert checker.extracted_files(source, ["my; file.md"]) == ["my; file.md"]
+
+
+def test_off_form_partial_comma_location_mentions_another_file(tmp_path):
+    source = "extracted from a.md, See protocol.md: Design"
+    listed = valid_brief("open", "0.5.0", ("a.md",))
+    unlisted = valid_brief("open", "0.5.0", ("protocol.md",))
+    assert _checked(tmp_path, _partly_sourced(source, listed)) == []
+    assert _checked(tmp_path, _partly_sourced(source, unlisted)) == [
+        (
+            "source-material",
+            "1.3",
+            "partial answer 1.3: Source quotes a.md, which no `Material:` line lists",
+        )
+    ]
+
+
 ODD_NAMES = pytest.mark.parametrize(
     "name",
     [

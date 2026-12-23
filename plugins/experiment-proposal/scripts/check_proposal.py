@@ -220,7 +220,7 @@ FILE_NAMED = re.compile(
     rf"""(?:^|;|["”)](?:[.,]|\s+and\b))\s*(?:and\s+)?extracted\ from[ ]
     |\bextracted\ from\ (?=[^;"“]*\.[a-z]\w*,\ ["“]
       |[^;,"“]*{FILE_EXTENSION}(?:[,;]|\s+and\b|\s*$)
-      |[^;"“]*{FILE_EXTENSION}(?:{LOCATION_BOUNDARY}))
+      |(?:(?!\bextracted\ from\ )[^"“])*{FILE_EXTENSION}(?:{LOCATION_BOUNDARY}))
     |(?:;|["”)](?:,|[.,]?\s+and\b))\s*(?:(?:and|also|from)\s+){{0,3}}
      (?![^;"“”]*\bextracted\ from\ |user,\ |hci-researcher[ ,]|design,\ |agent\ run,\ )
      (?=[^\s;"“”][^;"“”]*\.[a-z]\w*,\ ["“])""",
@@ -230,9 +230,10 @@ FILE_NAMED = re.compile(
 # full stop. A shorter listed path cannot match inside a chain of extensions.
 FILE_BOUNDARY = re.compile(rf"[,;]|\s+and\b|{LOCATION_BOUNDARY}|$", re.IGNORECASE)
 FILE_LOCATION = re.compile(
-    rf"{FILE_EXTENSION}(?={LOCATION_BOUNDARY}|\s+and\b)", re.IGNORECASE
+    rf"{FILE_EXTENSION}(?=,|{LOCATION_BOUNDARY}|\s+and\b)", re.IGNORECASE
 )
-QUOTED_FILE = re.compile(rf'{FILE_EXTENSION}(?=, ["“])', re.IGNORECASE)
+QUOTED_FILE = re.compile(rf'^[^"“]*{FILE_EXTENSION}(?=, ["“])', re.IGNORECASE)
+NEXT_EXTRACTION = re.compile(r"\bextracted from ", re.IGNORECASE)
 # The words given to the run, in the arguments or a message.
 NOT_A_FILE = re.compile(
     r"(?:\S.* )?arguments"
@@ -826,14 +827,12 @@ def extracted_files(source: str, listed: Sequence[str]) -> list[str]:
         text = source[mark.end() :]
         prefixes = [text[: cut.start()] for cut in FILE_BOUNDARY.finditer(text)]
         name = next((p for p in reversed(prefixes) if _same_path(p) in paths), None)
-        # A later explicit source must not lend its quote or location to this
-        # one. Short-form marks can also occur inside a filename.
-        part = re.split(
-            r"\bextracted from ",
-            masked[mark.end() :],
-            maxsplit=1,
-            flags=re.IGNORECASE,
-        )[0].partition(";")[0]
+        part = masked[mark.end() :].partition(";")[0]
+        location = FILE_LOCATION.search(part)
+        # Only split at a later extraction once a complete name has been seen.
+        # A filename itself can contain the words `extracted from`.
+        if location and (next_source := NEXT_EXTRACTION.search(part, location.end())):
+            part = part[: next_source.start()]
         quoted = re.search(r', ["“]', part)
         # The canonical filename before the quote can itself contain punctuation
         # that resembles a location. Do not accept a shorter listed prefix.
@@ -844,7 +843,6 @@ def extracted_files(source: str, listed: Sequence[str]) -> list[str]:
         ):
             name = text[: quoted.start()]
         if name is None:
-            location = FILE_LOCATION.search(part)
             if location and (quoted is None or location.end() < quoted.start()):
                 name = text[: location.end()]
             elif quoted:
