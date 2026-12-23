@@ -318,14 +318,16 @@ ETHICS_BODY_EDIT = (
     "If a named brief does not exist, stop with the script's sentence.",
     "When an input is missing and the first argument is `agent` or the invoking message says no human will answer, name it and proceed with the study as described.",
 )
+# Issue #421: `design` settles the monitoring; the board covers what people are told.
+ETHICS_MONITORING_EDIT = "When a participant takes part on more than one day, the consent story also covers what participants are told about how their safety is monitored while the study runs: who does it, how often, and what leads to which action; the board asks about it."
 # Issue #229: the board voiced researcher answers the user never gave.
 ETHICS_ANSWER_EDIT = "In the transcript, every researcher answer quotes or paraphrases the inputs given; where they are silent, the answer is `[no answer supplied]` and its file note records it as unanswered."
 
 
-def test_the_ethics_board_carries_exactly_three_marked_edits():
+def test_the_ethics_board_carries_exactly_four_marked_edits():
     """The frontmatter edit (the description replaced, model invocation
-    disabled), the paragraph that writes the review and the researcher-answer sentence, each
-    marked, each named in the header with the upstream's state: unreachable
+    disabled), the paragraph that writes the review, the researcher-answer sentence and
+    the sentence on safety monitoring (issue #421), each marked, each named in the header with the upstream's state: unreachable
     on 2026-10-24, reachable again on 2026-12-15, archived at Software
     Heritage."""
     text = ETHICS_BOARD.read_text(encoding="utf-8")
@@ -335,7 +337,7 @@ def test_the_ethics_board_carries_exactly_three_marked_edits():
     assert "disable-model-invocation: true" in raw
     assert raw.count("# local edit") == 1
     body = text.split("-->", 1)[1]
-    assert body.count("<!-- local edit (experiment-proposal)") == 2
+    assert body.count("<!-- local edit (experiment-proposal)") == 3
     marker = "<!-- local edit (experiment-proposal): the paragraph below is ours -->"
     assert f"{marker}\n\n{' '.join(ETHICS_BODY_EDIT)}\n" in body
     produces = body.index("## What This Skill Produces")
@@ -343,11 +345,12 @@ def test_the_ethics_board_carries_exactly_three_marked_edits():
     assert produces < body.index(ETHICS_BODY_EDIT[0]) < inputs
     header = text[text.index("<!--") : text.index("-->")]
     for fact in (
-        "three marked local edits",
+        "four marked local edits",
         "unreachable",
         "2026-10-24",
         "reachable again on 2026-12-15",
         "[no answer supplied]",
+        "a sentence under Required Inputs that adds, for a participant who takes part on more than one day, what participants are told about how their safety is monitored",
         "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f",
         "a paragraph under What This Skill Produces that writes the review to ethics-review.md in the study's folder, found by check_proposal.py locate,",
         "model invocation disabled",
@@ -370,6 +373,30 @@ def test_the_ethics_board_voices_only_answers_the_inputs_gave():
     assert inputs < body.index(ETHICS_ANSWER_EDIT) < framework
 
 
+def test_the_ethics_board_covers_what_people_are_told_about_the_monitoring():
+    """Issue #421: `design` settles the monitoring (item 1.4), and the board asks
+    what participants are told about it, for a study of several days only. The
+    sentence is an input, so where the inputs are silent the answer says so."""
+    body = ETHICS_BOARD.read_text(encoding="utf-8").split("-->", 1)[1]
+    marker = "<!-- local edit (experiment-proposal): the sentence below is ours -->"
+    assert f"{marker}\n\n{ETHICS_MONITORING_EDIT}\n" in body
+    where = [
+        body.index("## Required Inputs"),
+        body.index("**The consent story**"),
+        body.index(ETHICS_MONITORING_EDIT),
+        body.index(ETHICS_ANSWER_EDIT),
+        body.index("## Framework: The Board's Moves"),
+    ]
+    assert where == sorted(where)
+    assert body.count("monitor") == 1
+    for path in (PLUGIN / "THIRD-PARTY-NOTICES.md", ROOT / "ATTRIBUTION.md"):
+        assert (
+            "a sentence under Required Inputs that adds, for a participant who takes "
+            "part on more than one day, what participants are told about how their "
+            "safety is monitored" in " ".join(path.read_text(encoding="utf-8").split())
+        )
+
+
 def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
     text = (PLUGIN / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
     assert "Permission is hereby granted, free of charge" in text
@@ -382,7 +409,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
     ):
         assert f"Copyright (c) 2026 {holder}" in text, f"notices lack {holder}"
     assert "statistical-power" not in text
-    assert "three marked local edits" in text
+    assert "four marked local edits" in text
     assert (
         "closely paraphrased into `references/checklist.md` items 13.6 to 13.11" in text
     )
@@ -426,7 +453,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
         for line in text.splitlines()
         if "pm-claude-skills" in line and line.startswith("|")
     )
-    assert "three marked local edits" in pm_row
+    assert "four marked local edits" in pm_row
     assert "`[no answer supplied]`" in pm_row
     assert "unreachable on 2026-10-24" in pm_row
     assert "reachable again on 2026-12-15" in pm_row
@@ -437,7 +464,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
             if p.startswith("**[mohitagw15856/pm-claude-skills]")
         ).split()
     )
-    assert "three marked local edits" in pm_credit
+    assert "four marked local edits" in pm_credit
     assert "reachable again on 2026-12-15" in pm_credit
     assert "model invocation disabled" in pm_credit
     assert "swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f" in pm_row
@@ -457,7 +484,7 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 #   python3 -c 'import hashlib,sys; [print(repr(p), hashlib.sha256(open(p,"rb").read()).hexdigest()) for p in sys.argv[1:]]' <files>
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "a9569b99e78ca37aa28aff1da201523f4724df248e9d55a3029b4975b44d3cbd",
-    "skills/the-ethics-board/SKILL.md": "d239d541e191a440b60cf37cfd31e0132498de71dd2b1c5d52f006d46149e972",
+    "skills/the-ethics-board/SKILL.md": "9df132332ce30ce51cb458db85137e5d915f1dff20a471da0e9eda43d8f7737e",
     "skills/lit-search/scripts/arxiv.py": "fc7671aff193c6e390f425874f9d938af9fcdc9f6c3ebfb99901354a3853e7fe",
     "skills/lit-search/scripts/common.py": "1aca34ed3c5e8aa0de3b2ccdd1a44303ccfe50b4f7b3b6a00f4fd01f7202c5b9",
     "skills/lit-search/scripts/crossref.py": "873cb036ec66201eb0bc4bc5f2e696536d4bbf79ed467c349f42ceb9e0b61aa2",
@@ -704,10 +731,13 @@ CITATION = re.compile(r"\bitems? (\d{1,2}\.\d{1,2}(?:(?:, | and )\d{1,2}\.\d{1,2
 # controls, confounds; 8 eligibility, the justified count; since 0.5.0 (#404)
 # 6 decision rule, smallest effect; 11 outcome roles, model or test, inference,
 # exclusions and missing data; (#419) 6 questions beside the causal one;
-# (#420) 7 coded measures, models used in the study.
+# (#420) 7 coded measures, models used in the study; (#421) for participants who
+# take part on more than one day, 1 safety monitoring, 8 starters and completers,
+# 10 valid days and compliance, 11 a primary outcome that proves too sparse.
 ANALYSIS_DESIGN = {"6.7", "6.8", "11.12", "11.13", "11.14", "11.15"}
 ANALYSIS_REVIEW = {"11.16", "11.17", "11.18"}
-APPLIES_WHEN = {"6.9", "7.10", "7.11"}
+SEVERAL_DAYS = {"1.4", "8.10", "10.6", "11.19"}
+APPLIES_WHEN = {"6.9", "7.10", "7.11", *SEVERAL_DAYS}
 DESIGN_TREE = {
     "1.1", "1.2", "1.3",
     "2.2", "2.3", "2.4", "2.5",
@@ -757,7 +787,7 @@ def _cited_ids(text: str) -> set[str]:
 def test_checklist_has_the_items_of_the_thirteen_steps():
     """Issue #404: step 11 is checked again; the other twelve keep their items."""
     items = _checklist_items()
-    assert len(items) == 79, len(items)
+    assert len(items) == 83, len(items)
     assert {int(i.split(".")[0]) for i in items} == set(range(1, 14))
     for item_id, item in items.items():
         assert item["text"].rstrip().endswith("."), (
@@ -1908,6 +1938,201 @@ def test_no_statistic_model_or_tool_is_named_as_required(item):
     )
     text = _checklist_items()[item]["text"]
     assert not re.search(named, text, re.IGNORECASE)
+
+
+SEVERAL_DAYS_ITEMS = {
+    "1.4": (
+        ["1.2", "2.2"],
+        (
+            "who monitors participants' safety while the study runs, how often, and what "
+            "triggers which action are stated. What participants are told about it is the "
+            "consent form's (item 12.3)."
+        ),
+    ),
+    "8.10": (
+        ["8.5"],
+        (
+            "the planned number of starters and the expected number of completers are "
+            "stated, with the reason for the difference."
+        ),
+    ),
+    "10.6": (
+        ["2.2"],
+        "what counts as a valid day and as a compliant participant is stated.",
+    ),
+    "11.19": (
+        ["11.12", "11.15"],
+        (
+            "the rule for replacing the primary outcome if it proves too sparse is stated "
+            "before data collection, with the point at which it applies; missing-data and "
+            "dropout rules are item 11.15's."
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("item", SEVERAL_DAYS_ITEMS)
+def test_an_item_on_a_study_of_several_days(item):
+    """Issue #421: a study with several sessions on one day is not asked it."""
+    depends, text = SEVERAL_DAYS_ITEMS[item]
+    found = _checklist_items()[item]
+    assert (found["kind"], found["scope"]) == ("draft-checked", "design-tree")
+    assert (found["depends"], found["since"]) == (depends, "0.5.0")
+    opening = "Applies when a participant takes part on more than one day: "
+    assert found["text"] == opening + text
+
+
+# item: (its text through 0.4.2, each clause added for several days with what stood
+# in its place). Taking the clauses out gives the old text, so a study of one day is
+# asked what it was asked before.
+READ_FOR_SEVERAL_DAYS = {
+    "2.2": (
+        (
+            "The conditions each participant sees are counted, with the number of trials "
+            "per condition, and the session estimate, from welcome to debriefing with "
+            "consent, questionnaires and moving between tasks included, is as short as the "
+            "design allows and fits the time available."
+        ),
+        (
+            (" (or of days, when a condition lasts for days)", ""),
+            (
+                (
+                    " or, when a participant takes part on more than one day, each day's "
+                    "and the study's length for one participant,"
+                ),
+                "",
+            ),
+        ),
+    ),
+    "8.9": (
+        (
+            "The number of extras for people who do not show up or do not fit the profile "
+            "is stated."
+        ),
+        (
+            (
+                ", do not fit the profile or, over several days, do not start",
+                " or do not fit the profile",
+            ),
+        ),
+    ),
+    "10.2": (
+        (
+            "A session is described phase by phase in order (welcome, consent, "
+            "instructions, tasks, questionnaires, debriefing), with the number of trials "
+            "per condition and an estimated duration for each phase; the durations sum to "
+            "the session estimate."
+        ),
+        (
+            (
+                (
+                    ", or each kind of day when a participant takes part on more than one "
+                    "day,"
+                ),
+                "",
+            ),
+            (
+                (
+                    ", or to each day's and the study's length (item 2.2). A kind of day "
+                    "has the phases that fall on it, and a condition that lasts for days "
+                    "has a number of days in place of trials"
+                ),
+                "",
+            ),
+        ),
+    ),
+    "12.3": (
+        (
+            "The consent form and the script cover every disclosure: who runs the study, "
+            "their affiliation and, when there is one, the supervisor; why the study is "
+            "run; its purpose, expected duration and procedures; the right to decline and "
+            "to withdraw after starting, and the consequences of either; foreseeable risks "
+            "or discomfort, benefits and incentives; limits of confidentiality, who will "
+            "see the data and results, and how long the raw data are kept; and a named "
+            "contact for questions about the research and one for questions about "
+            "participants' rights. The stated duration matches the session estimate, and, "
+            "when the study has a supervisor, the consent form states that the study is "
+            "under the supervision of the named person."
+        ),
+        (
+            (
+                (
+                    " (of the whole study, when a participant takes part on more than one "
+                    "day)"
+                ),
+                "",
+            ),
+            (
+                (
+                    " and, when a participant takes part on more than one day, how their "
+                    "safety is monitored (item 1.4)"
+                ),
+                "",
+            ),
+            (", or each day's and the study's length (item 2.2)", ""),
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("item", READ_FOR_SEVERAL_DAYS)
+def test_an_item_that_assumed_one_session_reads_for_several_days(item):
+    """Issue #421."""
+    before, clauses = READ_FOR_SEVERAL_DAYS[item]
+    text = _checklist_items()[item]["text"]
+    for clause, instead in clauses:
+        assert text.count(clause) == 1, clause
+        text = text.replace(clause, instead)
+    assert text == before
+
+
+def test_the_checklist_says_which_words_decide_the_items_on_days():
+    """Issue #421: `design` and `review` both read them there."""
+    checklist = CHECKLIST.read_text(encoding="utf-8")
+    how = checklist.split("## How to read an item", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "- Items 1.4, 8.10, 10.6 and 11.19 share one condition, so one passage decides "
+        "all four. It does not hold when a participant comes for a single session, or "
+        "for several on one day. A session estimate that runs from welcome to "
+        "debriefing shows this too, unless the material, the brief or the draft "
+        "mentions another day for the participant. How long the study collects data, "
+        'such as "two weeks of data collection", says nothing about one participant\'s '
+        "days.\n" in how
+    )
+    assert (
+        "- In items 2.1, 10.1 and 10.3 a session also means each kind of day, when a "
+        "participant takes part on more than one day.\n" in how
+    )
+    deviations = checklist.split("## Deviations", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "- Items 1.4, 8.10, 10.6 and 11.19 are additions for a study in which a "
+        "participant takes part on more than one day. Items 2.2, 8.9, 10.2 and 12.3 "
+        "also say what they ask of such a study; of any other they ask what the guide "
+        "asks.\n" in deviations
+    )
+
+
+def test_design_asks_about_the_days_once():
+    """Issue #421: four items share one condition, and a study of one day costs at
+    most a clause of item 2.2's question."""
+    step_3 = _design_step(3)
+    rule = (
+        "Items 1.4, 8.10, 10.6 and 11.19 share one condition, that a participant takes "
+        "part on more than one day, and the checklist says which words decide it. When "
+        "words show that it does not hold, write all four entries at once, also for "
+        "those still waiting. When no words show it either way, ask once on how many "
+        "days a participant takes part, and keep the four items' own questions for a "
+        "later round: ask it in item 2.2's question when that item is on the frontier, "
+        "otherwise as the question of the first of the four there (an agent run names "
+        "that number as the input each of them needs). One day settles all four; more "
+        "than one day settles none, and each is then asked in its turn. What a "
+        "`provisional` entry recommends shows nothing. "
+    )
+    assert rule in step_3
+    general = step_3.index("For an item that opens `Applies when`, silence leaves it")
+    assert general < step_3.index(rule)
+    # decided before the frontier is listed, like the general rule
+    assert step_3.index(rule) < step_3.index("List the frontier's item IDs above Q1")
 
 
 def test_only_a_question_about_an_effect_names_variables_and_can_come_out_negative():

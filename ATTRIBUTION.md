@@ -80,11 +80,11 @@ into the plugin's `references/checklist.md` items 13.6 to 13.11, at the same pin
 
 **[mohitagw15856/pm-claude-skills](https://github.com/mohitagw15856/pm-claude-skills)**
 — MIT, © 2026 Mohit Aggarwal, vendored at pin `f93fee74` into
-`plugins/experiment-proposal/skills/the-ethics-board/SKILL.md`, with three marked
+`plugins/experiment-proposal/skills/the-ethics-board/SKILL.md`, with four marked
 local edits (the frontmatter description replaced by a one-line summary of what
 this copy writes, with model invocation disabled; a paragraph under What This
 Skill Produces that writes the review to `ethics-review.md` in the study's folder,
-found by `check_proposal.py locate`, and lets an agent run proceed on the inputs given when the first argument is `agent` or no human will answer; a sentence that has each researcher answer quote or paraphrase
+found by `check_proposal.py locate`, and lets an agent run proceed on the inputs given when the first argument is `agent` or no human will answer; a sentence under Required Inputs that adds, for a participant who takes part on more than one day, what participants are told about how their safety is monitored; a sentence that has each researcher answer quote or paraphrase
 the inputs, `[no answer supplied]` where they are silent); the repository was
 unreachable on 2026-10-24 and reachable again on 2026-12-15, archived as
 `swh:1:rev:f93fee7459e2bf452ec9bc43163004812efba51f`. The upstream

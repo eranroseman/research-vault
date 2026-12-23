@@ -31,6 +31,14 @@ Material: none
 - Status: settled
 - Source: user, round 1
 
+### 1.4 Safety monitoring
+
+- Decision: Does not apply: one 35-minute session each.
+- Rationale: "Everyone comes once, for the 35 minutes, and that's it."
+- Would change if: a second day were added.
+- Status: settled
+- Source: user, round 2 (the single session); design (that the item does not apply)
+
 ### 2.2 The session estimate
 
 - Decision: One assigned device, 9 combinations by 5 trials plus practice. Allow 35 minutes for the full session.
@@ -215,6 +223,22 @@ Material: none
 - Status: settled
 - Source: user, round 7
 
+### 8.10 Starters and completers
+
+- Decision: Does not apply: one 35-minute session each.
+- Rationale: "Everyone comes once, for the 35 minutes, and that's it."
+- Would change if: a second day were added.
+- Status: settled
+- Source: user, round 2 (the single session); design (that the item does not apply)
+
+### 10.6 Valid days
+
+- Decision: Does not apply: one 35-minute session each.
+- Rationale: "Everyone comes once, for the 35 minutes, and that's it."
+- Would change if: a second day were added.
+- Status: settled
+- Source: user, round 2 (the single session); design (that the item does not apply)
+
 ### 11.12 Outcome roles
 
 - Decision: movement time is primary (H1 and H3); error rate is confirmatory (H2); any questionnaire answers are exploratory.
@@ -246,6 +270,14 @@ Material: none
 - Would change if: the pilot showed ordinary selections over 5 seconds.
 - Status: settled
 - Source: user, round 4
+
+### 11.19 A sparse primary outcome
+
+- Decision: Does not apply: one 35-minute session each.
+- Rationale: "Everyone comes once, for the 35 minutes, and that's it."
+- Would change if: a second day were added.
+- Status: settled
+- Source: user, round 2 (the single session); design (that the item does not apply)
 
 ## Looked up
 
