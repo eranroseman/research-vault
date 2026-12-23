@@ -2122,7 +2122,7 @@ ADD_THE_LENGTHS = (
     "When a participant takes part on more than one day and item 2.2 is already settled without each day's and the study's length, ask for those in the next round too and add them to its entry, keeping the rest of it; this is the one addition to a settled entry that needs no request from the user. Name any part of that entry the answer contradicts, such as \"one session\", and ask before changing it (an agent run leaves the entry as it is and names the lengths as the input item 2.2 needs). "
     "If they don't know a length, don't ask again: treat it as any missing detail, and the entry takes the status that gives, `pilot settles` or `provisional`; with neither, leave the entry and name the open length in the reply."
 )
-ONLY_A_LENGTH = "An answer to the question about the days that gives only a length, even one from welcome to debriefing, leaves the days open: ask for the number once more."
+ONLY_A_LENGTH = 'An answer to the question about the days that gives only a length, even one from welcome to debriefing, leaves the days open: ask for the number once more. A second answer without the number counts as "I don\'t know".'
 
 
 def test_design_asks_about_the_days_once():
@@ -2190,7 +2190,7 @@ def test_design_extracts_a_question_that_is_not_about_an_effect():
 
 # Wave 7 review: one rule for a user who cannot say whether an item applies.
 NOT_KNOWN = "After an \"I don't know\" to that question, don't ask it again in this conversation, also when the frontier report lists the item in a later round. When the settled design supports a recommendation that the item does not apply, write it as a `provisional` entry and list it under Open items, one entry each for items 1.4, 8.10, 10.6 and 11.19. Without that support write no entry, and name the item, or all four, as what the freeze still needs."
-NOT_KNOWN_ENTRY = 'After an "I don\'t know", a supported recommendation that the item does not apply is a `provisional` entry with `Source: design`, listed under Open items.'
+NOT_KNOWN_ENTRY = 'After an "I don\'t know", a supported recommendation that the item does not apply is a `provisional` entry with `Rationale: recommendation: <basis>` and `Source: design`, listed under Open items.'
 
 
 def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
@@ -2252,10 +2252,9 @@ def test_an_item_that_does_not_apply_gets_an_entry_saying_so():
         "well. Its Rationale quotes the words that show it, a short answer to the item's "
         "own question included, or reads `accepted recommendation: <its basis>` after "
         'a bare "yes"; with neither it has no entry, because silence shows nothing. '
-        f"{NOT_KNOWN_ENTRY} "
         "Its Source names where they stand, a passage or a round; for words from a round it credits the "
         "conclusion to `design`: `user, round 2 (the questions); design (that the item "
-        "does not apply)`." in entries
+        f"does not apply)`. {NOT_KNOWN_ENTRY}\n" in entries
     )
 
 
@@ -2315,7 +2314,7 @@ def test_review_passes_a_draft_silent_on_an_item_the_brief_does_not_say_applies(
     """Wave 7 review of issues #419 to #421: a sound draft need not say that no model
     is used, and an item no entry covers shows the author the open point."""
     step_3 = _review_step(3)
-    rule = "For an item that opens `Applies when`, a draft that says nothing either way does not fail when the brief's current entry reads `Does not apply` or the brief has no entry for the item. Quote the passage where the condition would show: the questions for item 6.9, how the measures are recorded for item 7.10, what participants see or how the measures are recorded for item 7.11, and the session for items 1.4, 8.10, 10.6 and 11.19. When the brief has no entry for the item, or a `provisional` one, the row also says after the location what the draft leaves open, such as `the draft does not say whether a model is used`. When the draft shows that the condition holds, judge the item as any other."
+    rule = "For an item that opens `Applies when`, a draft that says nothing either way does not fail when the brief's current entry reads `Does not apply` or the brief has no entry for the item. Quote the passage where the condition would show: the questions for item 6.9, how the measures are recorded for item 7.10, what participants see or how the measures are recorded for item 7.11, and the session for items 1.4, 8.10, 10.6 and 11.19. When the draft is silent and the brief has no entry for the item, or a `provisional` one, the row also says after the location what the draft leaves open, such as `the draft does not say whether a model is used`. When the draft shows that the condition holds, judge the item as any other."
     assert "naming what the author must supply. " + rule in step_3
     review = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     rows = review.split("\n## Rows\n", 1)[1].split("\n## ", 1)[0]
@@ -2333,7 +2332,7 @@ def test_an_amendment_that_makes_an_item_apply_asks_what_it_needs():
     """Wave 7 review of issues #419 to #421."""
     assert (
         "(an agent run does not wait; see Agent run). "
-        "One exception: when the change shows that an item whose current entry reads `Does not apply` now applies, name every such item and ask what it needs. For a second day that is items 1.4, 8.10, 10.6 and 11.19, and item 2.2's lengths. Give each its whole decision in an amendment. If the user can't answer yet, say that `review` will report the item. An item the brief has no entry for, because it was frozen under an earlier version, is not asked about; say that `review` checks the draft for it."
+        "One exception: when the change shows that an item whose current entry reads `Does not apply` now applies, name every such item and ask what it needs. For a second day that is items 1.4, 8.10, 10.6 and 11.19, and item 2.2's lengths. Give each its whole decision in an amendment. If the user can't answer yet, say that `review` will report the item. The reverse too: when the change shows that an item whose current entry says it applies no longer does, name every such item and, with the user's OK, give it the decision `Does not apply: <why>` in an amendment; one amendment may name them all. An item the brief has no entry for, because it was frozen under an earlier version, is not asked about; say that `review` checks the draft for it."
         in _design_step(8)
     )
 
