@@ -146,6 +146,7 @@ import shlex
 import stat
 import subprocess
 import sys
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import date
@@ -3127,14 +3128,13 @@ def _blank(text: str, pattern: re.Pattern[str]) -> str:
     return pattern.sub(lambda m: " " * len(m.group(0)), text)
 
 
-def _window(text: str, start: int, end: int) -> str:
-    tokens = list(re.finditer(r"\S+", text))
-    first = next(index for index, token in enumerate(tokens) if token.end() > start)
-    last = next(
-        index for index in range(first, len(tokens)) if tokens[index].end() >= end
-    )
-    left = tokens[max(0, first - WINDOW)].start()
-    right = tokens[min(len(tokens) - 1, last + WINDOW)].end()
+def _window(
+    text: str, starts: Sequence[int], ends: Sequence[int], start: int, end: int
+) -> str:
+    first = bisect_right(ends, start)
+    last = bisect_left(ends, end, lo=first)
+    left = starts[max(0, first - WINDOW)]
+    right = ends[min(len(ends) - 1, last + WINDOW)]
     return " ".join(text[left:right].split())
 
 
@@ -3285,15 +3285,6 @@ def numbers_report(lines: Sequence[str], scope: str = "all") -> tuple[list[dict]
     groups: dict[str, list[dict]] = {}
     always: set[str] = set()
 
-    def record(value: str, number: int, line: str, start: int, end: int) -> None:
-        groups.setdefault(value, []).append(
-            {
-                "heading": _heading_of(heads, number),
-                "line": number,
-                "text": _window(line, start, end),
-            }
-        )
-
     for number, raw in enumerate(lines, 1):
         if section_of.get(number) not in covered:
             continue
@@ -3340,8 +3331,22 @@ def numbers_report(lines: Sequence[str], scope: str = "all") -> tuple[list[dict]
             ):
                 continue
             hits.append((m.start(), m.end(), digits))
+        if not hits:
+            continue
+        starts: list[int] = []
+        ends: list[int] = []
+        for token in re.finditer(r"\S+", line):
+            starts.append(token.start())
+            ends.append(token.end())
+        heading_text = _heading_of(heads, number)
         for start, end, value in sorted(hits):
-            record(value, number, line, start, end)
+            groups.setdefault(value, []).append(
+                {
+                    "heading": heading_text,
+                    "line": number,
+                    "text": _window(line, starts, ends, start, end),
+                }
+            )
     report: list[dict] = [
         {"value": value, "locations": locations}
         for value, locations in groups.items()

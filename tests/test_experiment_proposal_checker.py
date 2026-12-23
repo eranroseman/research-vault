@@ -5863,6 +5863,36 @@ def test_a_number_window_keeps_adjacent_punctuation(tmp_path):
     )
 
 
+def test_number_windows_tokenize_once_per_line(monkeypatch):
+    original = checker.re.finditer
+    lines_seen = []
+
+    def tracked(pattern, text, flags=0):
+        if pattern == r"\S+":
+            lines_seen.append(text)
+        return original(pattern, text, flags)
+
+    monkeypatch.setattr(checker.re, "finditer", tracked)
+    line = "24 participants. " * 128
+    groups, coverage = checker.numbers_report(["## Design", line])
+    group = next(g for g in groups if g["value"] == "24")
+    locations = group["locations"]
+    assert len(locations) == 128
+    assert locations[0] == {
+        "heading": "Design",
+        "line": 2,
+        "text": "24 participants. 24 participants. 24 participants. 24",
+    }
+    assert locations[-1]["text"] == (
+        "24 participants. 24 participants. 24 participants. 24 participants."
+    )
+    assert coverage == {
+        "covered": [{"section": "Design", "count": 128}],
+        "left_out": [],
+    }
+    assert lines_seen == [checker.clean(line)]
+
+
 def test_a_report_ignores_template_bounds(tmp_path):
     path = tmp_path / "draft.md"
     path.write_text("We need 24 participants.\n")
