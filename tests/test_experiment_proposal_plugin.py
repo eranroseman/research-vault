@@ -2487,19 +2487,16 @@ def test_the_checklist_says_how_an_item_records_its_version():
 def test_design_moves_a_resumed_brief_to_the_running_version():
     """Issue #404: an old header would skip the items a later version adds."""
     step = _design_step(1)
-    sentence = (
-        "On resume, set an open brief's `Checklist:` line to the running version, so "
-        "the rounds also ask the items added since."
+    # The exception comes first: the edit would already have lost a later version.
+    sentences = (
+        "On resume, if an open brief's `Checklist:` line names a later version than the "
+        "running one, leave it, stop in either mode and tell the user to update the "
+        "plugin. Otherwise set the line to the running version, so the rounds also ask "
+        "the items added since."
     )
-    assert sentence in step
-    assert step.index("Resume an open brief with its path") < step.index(sentence)
-    assert step.index(sentence) < step.index("Otherwise resume at step 3.")
-    later = (
-        "If that line names a later version, leave it, stop in either mode and tell the "
-        "user to update the plugin."
-    )
-    assert step.index(sentence) < step.index(later)
-    assert step.index(later) < step.index("Otherwise resume at step 3.")
+    assert sentences in step
+    assert step.index("Resume an open brief with its path") < step.index(sentences)
+    assert step.index(sentences) < step.index("Otherwise resume at step 3.")
 
 
 def test_a_carried_review_moves_to_the_running_version():
