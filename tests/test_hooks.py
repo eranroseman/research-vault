@@ -2023,7 +2023,7 @@ def test_stop_gate_matches_direct_publish_state_and_effects(
     assert projected_state(hook_vault) == projected_state(direct_vault)
 
 
-def _hook_env(tmp_path: Path) -> dict[str, str]:
+def _hook_env(tmp_path: Path, base_env) -> dict[str, str]:
     bin_dir = tmp_path / "hook-bin"
     bin_dir.mkdir()
     shim = bin_dir / "python3"
@@ -2033,12 +2033,29 @@ def _hook_env(tmp_path: Path) -> dict[str, str]:
     # mutmut shims on PYTHONPATH (scripts/mutmut_shims/sitecustomize.py), and
     # without them the hook's python cannot import mutmut's copy from the
     # vault, its cwd, so the hook would exit 0 at its import probe.
-    inherited = os.environ.get("PYTHONPATH")
+    inherited = base_env.get("PYTHONPATH")
     return {
-        **os.environ,
-        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        **base_env,
+        "PATH": f"{bin_dir}:{base_env['PATH']}",
         "PYTHONPATH": os.pathsep.join([str(REPO), *([inherited] if inherited else [])]),
     }
+
+
+def test_hook_env_uses_the_sanitized_session_environment(
+    tmp_path,
+    monkeypatch,
+    _suite_home_env,  # noqa: PT019 -- the test passes its value to the hook
+):
+    foreign = tmp_path / "foreign"
+    subprocess.run(["git", "init", "-q", str(foreign)], check=True)
+    monkeypatch.setenv("GIT_DIR", str(foreign / ".git"))
+    monkeypatch.setenv("GIT_INDEX_FILE", str(foreign / "index"))
+    target = tmp_path / "target"
+    target.mkdir()
+    env = _hook_env(target, _suite_home_env)
+    subprocess.run(["git", "init", "-q"], cwd=target, env=env, check=True)
+    assert (target / ".git" / "HEAD").is_file()
+    assert "GIT_INDEX_FILE" not in env
 
 
 def _commit(vault: Path, env, *args: str) -> subprocess.CompletedProcess[str]:
@@ -2053,7 +2070,7 @@ def _commit(vault: Path, env, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 @pytest.fixture(scope="session")
-def hook_vault_template(tmp_path_factory) -> Path:
+def hook_vault_template(tmp_path_factory, _suite_home_env) -> Path:
     """One scaffolded vault per session, built by the CLI in a subprocess;
     each real-hook test copies it. Run in-process, `scaffold_vault` maps every
     scaffold, okf and frontmatter function it reaches to these seven tests in
@@ -2067,7 +2084,7 @@ def hook_vault_template(tmp_path_factory) -> Path:
     subprocess.run(
         ["python3", "-m", "research_vault", "scaffold", "--vault", str(vault)],
         cwd=root,
-        env=_hook_env(root),
+        env=_hook_env(root, _suite_home_env),
         capture_output=True,
         check=True,
     )
@@ -2077,7 +2094,7 @@ def hook_vault_template(tmp_path_factory) -> Path:
 def _hook_vault(tmp_path: Path, template: Path) -> tuple[Path, dict[str, str]]:
     vault = tmp_path / "vault"
     shutil.copytree(template, vault, symlinks=True)
-    env = _hook_env(tmp_path)
+    env = _hook_env(tmp_path, os.environ)
     # The import probe must find research_vault from the vault, the hook's own
     # cwd: a hook that cannot import it exits 0 before any assertion below
     # could fail.
