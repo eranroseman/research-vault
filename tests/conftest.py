@@ -358,7 +358,7 @@ generated: {by: "research_vault/0.1.0", at: "2026-08-16T09:00:00Z"}
 def net_vault(fixture_vault):
     rv_dir = fixture_vault / ".research-vault"
     rv_dir.mkdir(exist_ok=True)
-    (rv_dir / "machine.json").write_text('{"mailto": "eran@example.edu"}')
+    (rv_dir / "machine.json").write_text('{"mailto": "someone@example.edu"}')
     return fixture_vault
 
 

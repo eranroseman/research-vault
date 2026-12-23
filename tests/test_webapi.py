@@ -75,12 +75,12 @@ def test_get_json_merges_query_and_fragment_with_one_canonical_mailto(
     assert ("existing", "value") in query
     assert ("rows", "prior") in query
     assert ("rows", "20") in query
-    assert query.count(("mailto", "eran@example.edu")) == 1
+    assert query.count(("mailto", "someone@example.edu")) == 1
     assert not any(
-        key == "mailto" and value != "eran@example.edu" for key, value in query
+        key == "mailto" and value != "someone@example.edu" for key, value in query
     )
     assert seen["timeout"] == 10.0
-    assert seen["ua"] == "research_vault/0.1.0 (mailto:eran@example.edu)"
+    assert seen["ua"] == "research_vault/0.1.0 (mailto:someone@example.edu)"
     assert seen["accept"] == "application/json"
 
 
@@ -172,7 +172,7 @@ def test_get_status_retries_method_rejected_head_with_an_undecoded_get(
     assert status == 200
     assert [method for method, _, _ in calls] == ["HEAD", "GET"]
     assert calls[0][1] == calls[1][1]
-    assert "mailto=eran%40example.edu" in calls[0][1]
+    assert f"mailto={urllib.parse.quote('someone@example.edu')}" in calls[0][1]
     assert calls[0][2] == 10.0
     assert calls[1][2] == 10.0
 

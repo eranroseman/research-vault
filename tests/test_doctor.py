@@ -322,7 +322,7 @@ def _profiled_vault(tmp_vault, tmp_path, profile):
     (vault / ".research-vault" / "machine.json").write_text(
         json.dumps(
             {
-                "mailto": "eran@example.edu",
+                "mailto": "someone@example.edu",
                 "zotero_profile": str(profile),
                 "path_map": {"D:\\Zotero\\": str(tmp_path) + "/"},
             }
@@ -759,7 +759,7 @@ def test_doctor_fulltext_sync_reports_zotero_defaults_when_prefs_are_unset(
 def test_doctor_reports_a_zotero_profile_that_is_not_a_string(tmp_vault, monkeypatch):
     vault = _doctor_vault(tmp_vault)
     (vault / ".research-vault" / "machine.json").write_text(
-        json.dumps({"mailto": "eran@example.edu", "zotero_profile": 42})
+        json.dumps({"mailto": "someone@example.edu", "zotero_profile": 42})
     )
 
     by = {p.check: p for p in doctor.doctor(vault, client=_ready_client(monkeypatch))}
@@ -776,7 +776,7 @@ def test_doctor_treats_a_null_or_empty_zotero_profile_as_not_configured(
 ):
     vault = _doctor_vault(tmp_vault)
     (vault / ".research-vault" / "machine.json").write_text(
-        json.dumps({"mailto": "eran@example.edu", "zotero_profile": value})
+        json.dumps({"mailto": "someone@example.edu", "zotero_profile": value})
     )
 
     by = {p.check: p for p in doctor.doctor(vault, client=_ready_client(monkeypatch))}

@@ -7475,7 +7475,7 @@ def _component_profile(vault, tmp_path, **kwargs):
 
     profile = _profile(tmp_path, **kwargs)
     (vault / ".research-vault" / "machine.json").write_text(
-        json.dumps({"mailto": "eran@example.edu", "zotero_profile": str(profile)})
+        json.dumps({"mailto": "someone@example.edu", "zotero_profile": str(profile)})
     )
     return profile
 
@@ -7676,7 +7676,7 @@ def test_a_committed_candidate_reads_no_component(net_vault, monkeypatch, candid
     assert _component_run(net_vault, git_candidate=candidate)[0] == []
 
 
-@pytest.mark.parametrize("machine", [None, '{"mailto": "eran@example.edu"}'])
+@pytest.mark.parametrize("machine", [None, '{"mailto": "someone@example.edu"}'])
 def test_a_runner_with_no_profile_and_no_tools_raises_no_component_row(
     net_vault, machine
 ):

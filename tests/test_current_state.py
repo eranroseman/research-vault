@@ -223,6 +223,29 @@ _UNC_HOME_LITERAL = re.compile(
 )
 
 
+_STAND_IN = "someuser"
+
+
+def _home_literal_hits(line: str) -> list[str]:
+    return [
+        match.group()
+        for pattern in (_HOME_LITERAL, _WINDOWS_HOME_LITERAL, _UNC_HOME_LITERAL)
+        for match in pattern.finditer(line)
+        if re.split(r"[/\\]", match.group())[-1] != _STAND_IN
+    ]
+
+
+def test_the_stand_in_is_the_only_name_the_scan_lets_through():
+    assert _home_literal_hits("/home/someuser/vault") == []
+    assert _home_literal_hits(r"c:\users\someuser\vault") == []
+    assert _home_literal_hits(r"\\wsl$\Ubuntu\home\someuser\vault") == []
+    # Computed: a whole literal here would be a hit on this file.
+    other = _STAND_IN[::-1]
+    assert _home_literal_hits(f"/home/{other}/vault") == [f"/home/{other}"]
+    assert _home_literal_hits(f"/home/{_STAND_IN}2/vault") == [f"/home/{_STAND_IN}2"]
+    assert _home_literal_hits(f"/home/{_STAND_IN.upper()}/vault") != []
+
+
 def test_no_home_directory_literal():
     """#164: no tracked text file names a
     directory under `/home/<user>` or a Windows/WSL `Users/<user>`; POSIX and
@@ -243,15 +266,14 @@ def test_no_home_directory_literal():
         for number, line in enumerate(text.splitlines(), 1):
             local_text = _WEB_URL_PATH.sub("", line)
             hits.extend(
-                f"{path.relative_to(ROOT)}:{number}: {pattern.pattern} — {line.strip()[:100]}"
-                for pattern in (_HOME_LITERAL, _WINDOWS_HOME_LITERAL, _UNC_HOME_LITERAL)
-                if pattern.search(local_text)
+                f"{path.relative_to(ROOT)}:{number}: {literal} — {line.strip()[:100]}"
+                for literal in _home_literal_hits(local_text)
             )
     assert hits == [], "\n".join(hits)
 
 
 def test_unc_home_literal_matches_the_wsl_home_seen_from_windows():
-    name = "some" + "user"
+    name = "someuser"
     for host in ("wsl$", "wsl.localhost", "WSL.LOCALHOST"):
         assert _UNC_HOME_LITERAL.search(f"\\\\{host}\\Ubuntu\\home\\{name}\\vault")
     assert not _UNC_HOME_LITERAL.search("\\\\wsl$\\<distro>\\home\\<user>")
@@ -261,7 +283,7 @@ def test_unc_home_literal_matches_the_wsl_home_seen_from_windows():
 def test_home_literal_scan_recognizes_web_url_paths():
     # Upstream profile reference links can include a web site's /home/ section.
     web_url = "https://example.test/us/en/home/life-science"
-    local_path = "/home/" + "someuser"
+    local_path = "/home/someuser"
     assert not _HOME_LITERAL.search(_WEB_URL_PATH.sub("", web_url))
     for text in (
         f"{web_url} {local_path}",
@@ -298,12 +320,10 @@ def test_the_tracked_scan_reads_every_tracked_name(tmp_path):
 
 
 # A stand-in name, never this machine's: the pattern matches any name, and the
-# author's is what the guard exists to keep out of a public repository. Spelled
-# in fragments because this file is itself a tracked text file, so
-# `test_no_home_directory_literal` scans it and a fixture written whole would
-# be a hit against the very pattern it pins.
-_LOWERCASE_DRIVE = "c:" + r"\users" + r"\someuser"
-_LOWERCASE_MOUNT = "/mnt" + "/c/users/someuser"
+# author's is what the guard exists to keep out of a public repository. The
+# stand-in is exempt by its exact name when the scan reads this file.
+_LOWERCASE_DRIVE = r"c:\users\someuser"
+_LOWERCASE_MOUNT = "/mnt/c/users/someuser"
 
 
 def test_the_windows_home_literal_ignores_case():
@@ -315,12 +335,12 @@ def test_the_windows_home_literal_ignores_case():
     (the macOS gap the comment above the patterns records)."""
     assert _WINDOWS_HOME_LITERAL.search(_LOWERCASE_DRIVE)
     assert _WINDOWS_HOME_LITERAL.search(_LOWERCASE_MOUNT)
-    assert _WINDOWS_HOME_LITERAL.search("C:" + r"\Users" + r"\someuser")
+    assert _WINDOWS_HOME_LITERAL.search(r"C:\Users\someuser")
     assert not _HOME_LITERAL.search("/HOME/someuser")
     assert not _WINDOWS_HOME_LITERAL.search("/Users/someuser")
     # The mount is POSIX: `/MNT/C` is a path that does not exist, not a
     # spelling of one that does.
-    assert not _WINDOWS_HOME_LITERAL.search("/MNT" + "/C/USERS/someuser")
+    assert not _WINDOWS_HOME_LITERAL.search("/MNT/C/USERS/someuser")
 
 
 # A bare spec-citation tag -- a review-finding, ruling, decision, plan, task
