@@ -1513,7 +1513,7 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
     assert "check_proposal.py handoff idea" in text
     assert "research-grill" not in text
     assert "installed_plugins.json" not in text  # the script reads it
-    assert "never a direction of your own" in text
+    assert "never a direction, a claim or a bound of your own" in text
     assert "rejoins the frontier as `weak`" in text
     steps = text.split("## Steps", 1)[1]
     numbered = re.split(r"\n(?=\d+\. \*\*)", steps)
@@ -1721,17 +1721,18 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
 
 ANALYSIS_ITEMS = {
     "6.7": (
-        ("6.2",),
+        ("6.2", "6.5", "6.8", "11.14"),
         (
             "Decision rule: each hypothesis says which result supports it, which "
             "contradicts it and which is inconclusive."
         ),
     ),
     "6.8": (
-        ("6.7", "11.12"),
+        ("11.12",),
         (
-            "Smallest effect: each confirmatory outcome has a smallest effect of "
-            "interest, with its source."
+            "Smallest effect: each confirmatory outcome, the primary one included when "
+            "it tests a hypothesis, has a smallest effect of interest, with its source; "
+            'for a "no worse" or "equivalent" claim it is the bound of item 6.2.'
         ),
     ),
     "11.12": (
@@ -1813,6 +1814,49 @@ def test_the_analysis_items_are_the_briefs_six_and_three():
     assert not {"8.6", "8.7"} & set(items)
 
 
+def test_item_6_1_lets_a_no_worse_or_equivalent_claim_be_a_hypothesis():
+    """Issue #404: item 6.2 accepts the claim, so item 6.1 has to let it in."""
+    assert _checklist_items()["6.1"]["text"] == (
+        "The section states a hypothesis wherever the independent variable's effect on "
+        'the dependent variable can be predicted, as a direction or as a "no worse" or '
+        '"equivalent" claim, and a research question where it cannot.'
+    )
+    assert (
+        "For items 6.1 and 6.2 use the material or a looked-up fact, never a "
+        "direction, a claim or a bound of your own." in _design_step(3)
+    )
+
+
+def test_an_item_about_hypotheses_a_study_lacks_holds():
+    """Issue #404: a study of research questions has an answer to item 6.7."""
+    how = CHECKLIST.read_text(encoding="utf-8").split("## How to read an item", 1)[1]
+    assert (
+        "so a gap never stops at the first.\n"
+        "- When a study has no hypothesis, or no confirmatory outcome, an item about "
+        "each of them holds: its brief entry says there is none and why, and its "
+        "review row passes by quoting the research questions or the outcome labels "
+        "that show it.\n" in how.split("\n## ", 1)[0]
+    )
+
+
+def test_a_waiver_names_its_clause():
+    """Issue #404: a waiver of the analysis does not cover the rest of item 2.1."""
+    step_6 = _review_step(6)
+    assert (
+        "mark the row `fail (waived)`. A waiver on a row with several clauses names "
+        "the clause it covers, such as the model or test in item 2.1 when the template "
+        "leaves analysis out; while another clause fails unwaived the row stays "
+        "`fail`." in step_6
+    )
+    reference = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
+    waivers = reference.split("\n## Waivers\n", 1)[1].split("\n## ", 1)[0]
+    assert (
+        "On a row with several clauses the entry names the clause it covers, "
+        '`- 2.1 waived for the model or test, reason: "<the user\'s words>" (<date>)`.'
+        in waivers
+    )
+
+
 def test_item_6_2_accepts_a_no_worse_or_equivalent_claim_against_a_bound():
     """Issue #404."""
     assert _checklist_items()["6.2"]["text"] == (
@@ -1873,7 +1917,7 @@ def test_the_checklist_introduces_a_general_tool_and_its_analysis_step():
     for sentence in (
         "- Step 11, planned analysis, is written in the plugin's own words (items 11.12 to 11.18, with items 6.7 and 6.8 in step 6) and replaces the guide's list.",
         "The plugin computes no power and prescribes no package, model family or inference method. Item 8.5 takes any one of five reasons for the count, where the guide asks for similar experiments and a power analysis or a reason for omitting one; it reads a calculation or a sensitivity analysis the researcher supplies.",
-        "A template with no analysis section is handled by waivers.",
+        "A template with no analysis section is handled by waivers; item 11.17 is still asked: it is about the analysis, not the template.",
         "- Item 11.18 is an addition. It follows the [ACM Policy on Authorship](https://www.acm.org/publications/policies/new-acm-policy-on-authorship), updated 14 May 2026, which asks for a detailed description in the methods section of AI used in the design and methodology of the research, and no longer for a statement about help with writing.",
     ):
         assert sentence in deviations, sentence
@@ -1910,7 +1954,8 @@ def test_review_checks_the_analysis_items_wherever_the_draft_states_them():
     assert (
         "Check items 6.7, 6.8 and 11.12 to 11.16 wherever the draft states them. A "
         "template with no analysis section is handled by waivers: an item the draft "
-        "leaves out fails as usual, and the user can waive it." in step_3
+        "leaves out fails as usual, and the user can waive it. Item 11.17 is still "
+        "asked: it is about the analysis, not the template." in step_3
     )
     assert "Ask about items 5.2, 11.17, 13.1 and 13.4 in one batch" in step_3
     assert "not applicable" not in review

@@ -30,11 +30,12 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 - A section an item names means its place in the confirmed template, such as a subsection of Method for Participants, Materials, Procedure or Design, Related Work for the Literature Review, or wherever the draft states them for hypotheses and research questions.
 - A list after `such as` gives examples; none of them is a required part of the item.
 - `Each` means every one. An item about each hypothesis, variable or confound holds only when every clause of its text holds for every one of them; what is missing is named clause by clause and one by one, so a gap never stops at the first.
+- When a study has no hypothesis, or no confirmatory outcome, an item about each of them holds: its brief entry says there is none and why, and its review row passes by quoting the research questions or the outcome labels that show it.
 - Cite an item anywhere as `item 7.4`, or several as `items 7.1, 7.2 and 7.5`.
 
 ## Deviations from the guide
 
-- Step 11, planned analysis, is written in the plugin's own words (items 11.12 to 11.18, with items 6.7 and 6.8 in step 6) and replaces the guide's list. The plugin computes no power and prescribes no package, model family or inference method. Item 8.5 takes any one of five reasons for the count, where the guide asks for similar experiments and a power analysis or a reason for omitting one; it reads a calculation or a sensitivity analysis the researcher supplies. A template with no analysis section is handled by waivers.
+- Step 11, planned analysis, is written in the plugin's own words (items 11.12 to 11.18, with items 6.7 and 6.8 in step 6) and replaces the guide's list. The plugin computes no power and prescribes no package, model family or inference method. Item 8.5 takes any one of five reasons for the count, where the guide asks for similar experiments and a power analysis or a reason for omitting one; it reads a calculation or a sensitivity analysis the researcher supplies. A template with no analysis section is handled by waivers; item 11.17 is still asked: it is about the analysis, not the template.
 - Item 11.18 is an addition. It follows the [ACM Policy on Authorship](https://www.acm.org/publications/policies/new-acm-policy-on-authorship), updated 14 May 2026, which asks for a detailed description in the methods section of AI used in the design and methodology of the research, and no longer for a statement about help with writing.
 - The lens's mechanics are items the draft can show: the section list and order (item 3.2), the word bounds (item 13.5), the abstract's length (item 3.3), the reference count when the template sets bounds (item 5.1), the bullet list of contributions (item 4.3) and, when the study has a supervisor, the consent form's supervision sentence (item 12.3); item 3.1 records the template's values for them, with the default template's values where the template leaves one unsaid.
 - The plugin's `lit-search` skill replaces step 5's search tips; item 5.2 is attested.
@@ -78,14 +79,14 @@ Each item is one line: `- **ID** (kind; scope; depends on IDs[; since X.Y.Z]) ho
 
 ## Step 6: research questions and hypotheses
 
-- **6.1** (draft-checked; design-tree; depends on 1.1, 5.1) The section states a hypothesis wherever the direction of the independent variable's effect on the dependent variable can be predicted, and a research question where it cannot.
+- **6.1** (draft-checked; design-tree; depends on 1.1, 5.1) The section states a hypothesis wherever the independent variable's effect on the dependent variable can be predicted, as a direction or as a "no worse" or "equivalent" claim, and a research question where it cannot.
 - **6.2** (draft-checked; design-tree; depends on 6.1) Each hypothesis names its independent and dependent variables and its prediction: a direction, or a "no worse" or "equivalent" claim against a stated bound. It cites the Literature Review sources that justify the prediction, and it can be tested: a directional one against a null hypothesis of no difference, a "no worse" or "equivalent" one against its bound, which a non-significant difference never supports.
 - **6.3** (draft-checked; review-only; depends on 6.2, 7.1) Each hypothesis is scoped to the levels tested: a two-level experiment supports claims about those two levels only.
 - **6.4** (draft-checked; review-only; depends on 6.1) Each research question names the independent and dependent variables it concerns.
 - **6.5** (draft-checked; design-tree; depends on 6.1) Each "it might depend" idea is stated as an interaction hypothesis that names the interacting variables.
 - **6.6** (draft-checked; review-only; depends on 6.2) Each hypothesis's possible outcomes, including a non-significant one, are listed, and each is interpretable.
-- **6.7** (draft-checked; design-tree; depends on 6.2; since 0.5.0) Decision rule: each hypothesis says which result supports it, which contradicts it and which is inconclusive.
-- **6.8** (draft-checked; design-tree; depends on 6.7, 11.12; since 0.5.0) Smallest effect: each confirmatory outcome has a smallest effect of interest, with its source.
+- **6.7** (draft-checked; design-tree; depends on 6.2, 6.5, 6.8, 11.14; since 0.5.0) Decision rule: each hypothesis says which result supports it, which contradicts it and which is inconclusive.
+- **6.8** (draft-checked; design-tree; depends on 11.12; since 0.5.0) Smallest effect: each confirmatory outcome, the primary one included when it tests a hypothesis, has a smallest effect of interest, with its source; for a "no worse" or "equivalent" claim it is the bound of item 6.2.
 
 ## Step 7: design
 

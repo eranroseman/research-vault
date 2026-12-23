@@ -54,7 +54,7 @@ Items checked: every row under Items and Substance tests not `not checked`; Pass
 
 ## Waivers
 
-`- <ID> waived, reason: "<the user's words>" (<date>)` per draft-checked failure waived, or `- none`.
+`- <ID> waived, reason: "<the user's words>" (<date>)` per draft-checked failure waived, or `- none`. On a row with several clauses the entry names the clause it covers, `- 2.1 waived for the model or test, reason: "<the user's words>" (<date>)`.
 
 ## Carrying an earlier review forward
 

@@ -1687,25 +1687,48 @@ def _open_with(items: Sequence[str]) -> str:
     return _without_entries(text, [i for i in DESIGN_TREE if i not in items])
 
 
-def test_the_decision_rule_and_the_outcome_roles_open_the_analysis(tmp_path):
-    """Issue #404."""
+def test_the_outcome_roles_open_the_analysis(tmp_path):
+    """Issue #404: the decision rule waits for what it is stated in."""
     path = tmp_path / "brief.md"
     path.write_text(_open_with(("1.1", "6.2", "7.6")), encoding="utf-8")
     out = run("frontier", str(path)).stdout
     frontier = out.split("Frontier: ", 1)[1].split("\n", 1)[0].split(", ")
-    assert {"6.7", "11.12"} <= set(frontier)
-    assert not {"6.8", "11.13", "11.14", "11.15", "8.5"} & set(frontier)
+    assert "11.12" in frontier
+    later_items = {"6.7", "6.8", "11.13", "11.14", "11.15", "8.5"}
+    assert not later_items & set(frontier)
+
+
+def test_the_decision_rule_waits_for_the_interaction_hypotheses():
+    """Issue #404: item 6.5 can add a hypothesis, and material can settle item
+    11.14 before it."""
+    others = [item for item in DESIGN_TREE if item not in ("6.5", "6.7", "8.5")]
+    report = checker.frontier_report(_open_with(others).splitlines(), ITEMS)
+    assert [question["item"] for question in report["frontier"]] == ["6.5"]
+    assert report["waiting"][0] == {"item": "6.7", "waits_for": ["6.5"]}
 
 
 ROUNDS = [
     ["1.2", "1.3", "6.1", "7.1", "7.6"],
     ["6.2", "6.5", "7.2", "7.4", "7.7", "7.8", "7.9"],
-    ["6.7", "7.3", "7.5", "8.3", "11.12"],
+    ["7.3", "7.5", "8.3", "11.12"],
     ["2.2", "6.8", "11.13", "11.15"],
-    ["2.3", "8.5", "11.14"],
-    ["2.4"],
-    ["2.5"],
+    ["2.3", "11.14"],
+    ["2.4", "6.7"],
+    ["2.5", "8.5"],
 ]
+
+
+def test_a_waiver_may_name_the_clause_it_covers(tmp_path):
+    """Issue #404: the form references/review.md gives."""
+    text = mutate(
+        valid_review("0.5.0"), _row("2.1"), "- **2.1** fail (waived): no test."
+    )
+    text = mutate(text, "Pass: 74. Fail: 0.", "Pass: 73. Fail: 1.")
+    text = mutate(text, "Waivers: 0.", "Waivers: 1.")
+    entry = '- 2.1 waived for the model or test, reason: "no room" (2026-10-27)'
+    text = mutate(text, "- none", entry)
+    result = check(tmp_path / "review.md", text, command="review")
+    assert (result.returncode, result.stdout) == (0, "")
 
 
 def test_the_rounds_ask_the_analysis_items_before_the_count():
