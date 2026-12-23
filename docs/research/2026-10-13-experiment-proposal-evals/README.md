@@ -326,6 +326,21 @@ Three sessions of 2026-12-22, after `design` began asking `hci-researcher` for a
 
 Cost on the eval token: $6.192688.
 
+## Runs owed at 0.5.0
+
+Listed 2026-12-22. None has started: each is paid and waits for the operator to name the scenario, the count and the commit. A run that passes its bar lets its issue close; a miss leaves it open and changes no plugin text without a maintainer's decision.
+
+| Issue      | Run                                                                                                                                              | Commit                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------- |
+| #350       | Scenario 2 interactive, three times, one turn each, all passing both readings. The three at `1ac95d4e` missed; `design` has changed since.       | The one that sets 0.5.0 |
+| #404, #409 | Scenario 2 interactive and agent, scenario 3, scenario 5 interactive and agent, once each                                                        | The one that sets 0.5.0 |
+| #405       | Scenario 10, once                                                                                                                                | The one that sets 0.5.0 |
+| #408, #415 | Scenario 11, once, interactive: it is the long proposal #408 names and a run with several files, as #415 asks                                    | The one that sets 0.5.0 |
+| #419       | Scenario 12, once                                                                                                                                | The one that sets 0.5.0 |
+| #420       | Scenario 13, once                                                                                                                                | The one that sets 0.5.0 |
+| #421       | Scenario 14, once                                                                                                                                | The one that sets 0.5.0 |
+| #403       | After `design` is split into branch files: scenario 2 interactive three times and agent once, scenario 9 on the idea only once, scenario 10 once | The one that sets 0.5.1 |
+
 ## R on the author's machine
 
 Historical: 0.1.0 ran a power simulation in R; 0.2.0 removed it. The record of the 0.1.0 install and dry runs stays below.
