@@ -307,6 +307,7 @@ tmp_path_retention_policy = "failed"
 #   .github                   test_config_validity's OKF-pin test reads
 #                             .github/okf-pin.json and .github/workflows/quality.yml
 #   ATTRIBUTION.md            the same test reads it for the one-writer assertion
+#   AGENTS.md                 test_config_validity checks the worktree and PR flow
 #   plugins                   test_experiment_proposal_plugin reads the plugin tree
 # pytest_add_cli_args: no .pytest_cache under mutants/ (the tree is hashed and
 # swept by the gate; a cache dir is noise there). -n is never added: mutation
@@ -327,6 +328,7 @@ also_copy = [
   ".gitignore",
   ".github",
   "ATTRIBUTION.md",
+  "AGENTS.md",
   "plugins",
 ]
 pytest_add_cli_args = [ "-p", "no:cacheprovider" ]

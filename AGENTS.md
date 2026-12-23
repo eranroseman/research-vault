@@ -1,7 +1,5 @@
 # research-vault
 
-Commit with explicit pathspec (`git add <files> && git commit -m <msg> -- <files>`); parallel sessions share this checkout — never revert or restore another session's uncommitted files, report the precondition as unmeetable instead. (Index-only changes like `git rm --cached` can't ride a pathspec commit — verify a clean `git status --porcelain`, then commit through the index.)
-
 Testing and Zotero probing — including the live legs that offline runs silently skip: `docs/agents/testing.md`.
 
 Environment facts are not written down. Live values come from `python3 -m research_vault probe`; facts a probe cannot answer are recorded where they are used, each with its method and date.
@@ -23,7 +21,9 @@ This repository is the product source and is read as a repository: vault rules a
 
 ### Git
 
-Land with `python scripts/land.py` from the branch's own worktree; it rebases, waits for the required `quality` check on the exact commit, pushes it to `main` by ref, and prints the worktree cleanup. `python scripts/local_check.py` runs that same check locally. Fetch before claiming something is absent from the remote.
+Start every change in its own worktree: `EnterWorktree`, or launch with `claude --worktree`. Land it by pushing the branch, then `gh pr create --fill` and `gh pr merge --auto --merge`; the pull request merges when the required `quality` check passes. When it has merged, run `ExitWorktree` with `action: remove`. No session edits in the primary checkout, and a PreToolUse hook in `.claude/settings.json` denies Edit and Write there. This is a rule because a SessionStart hook cannot move a session's working directory, and an instruction in this file is the platform's designed trigger for `EnterWorktree`. `python scripts/local_check.py` runs the required check locally. Fetch before claiming something is absent from the remote.
+
+State that a later session must resume from lives under `$(git rev-parse --git-common-dir)/research-vault/`: `ExitWorktree` deletes a worktree, and the hook above keeps sessions out of the primary checkout's tree. A superpowers SDD ledger (`.superpowers/sdd/<plan>/`) and mutmut's `mutants/` cache stay in the worktree that owns them.
 
 For issue-backed changes, complete [ticket closeout](docs/agents/issue-tracker.md#ticket-closeout) after confirming the commit is on remote `main`.
 

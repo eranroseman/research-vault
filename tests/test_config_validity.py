@@ -101,6 +101,21 @@ def test_toml_parses(relative):
         tomllib.load(handle)
 
 
+def test_agents_md_is_the_trigger_for_the_worktree_and_pull_request_flow():
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    for needle in (
+        "EnterWorktree",
+        "claude --worktree",
+        "gh pr create --fill",
+        "gh pr merge --auto --merge",
+        "ExitWorktree",
+        "--git-common-dir",
+    ):
+        assert needle in text, needle
+    assert "pathspec" not in text
+    assert "land" + ".py" not in text
+
+
 def test_pyproject_pins_the_tools_the_seam_runs():
     """The seam's promise is a PINNED toolchain: an unpinned row breaks it."""
     with (ROOT / "pyproject.toml").open("rb") as handle:

@@ -25,7 +25,7 @@ __pycache__/
 /build/
 dist/
 
-# Merge artifacts (parallel sessions share this checkout)
+# Merge artifacts
 *.orig
 *.rej
 .DS_Store

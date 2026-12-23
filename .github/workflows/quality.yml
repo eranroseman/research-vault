@@ -27,8 +27,8 @@ permissions:
 jobs:
   quality:
     # The required status check (the ruleset on main names this context):
-    # plugin interpreter smoke checks, then scripts/local_check.py. A landing
-    # (scripts/land.py) waits for this job and never for the mutation gate below.
+    # plugin interpreter smoke checks, then scripts/local_check.py. An auto-merging
+    # pull request waits for this job and never for the mutation gate below.
     # GitHub reports a skipped job as Success even where the check is required,
     # so the duplicate skipped on an internal pull request takes another name:
     # it must not satisfy the ruleset while the push run is red.
