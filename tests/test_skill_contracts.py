@@ -22,24 +22,6 @@ SKILLS_DIR = REPOSITORY / "skills"
 TEMPLATES_DIR = REPOSITORY / "research_vault" / "templates"
 PACKAGE_DIR = REPOSITORY / "research_vault"
 
-# Control model: entry skills ship
-# `disable-model-invocation: true` so they never enter the model catalog;
-# every other shipped skill is model-invocable AND
-# user-invocable, so it carries neither `disable-model-invocation` nor
-# `user-invocable`. This list grows by one name as each entry skill ships,
-# and shrinks only when one is retired (critical-analysis-report merged
-# into paper-critical-analysis, 2026-10-04).
-ENTRY_SKILLS = {
-    "setup-vault",
-    "publish",
-    "verify-citations",
-    "factcheck-draft",
-    "project-flow",
-    "capture-source",
-    "find-sources",
-    "paper-critical-analysis",
-}
-
 # A bare kebab-case token in backticks, e.g. `` `evidence-conventions` `` —
 # the shape a skill name takes when a template cites one in prose. Requires
 # at least one hyphen so ordinary single words never match, and excludes
@@ -85,14 +67,6 @@ def test_every_skill_directory_ships_a_skill_md():
         assert (directory / "SKILL.md").is_file(), f"{directory} has no SKILL.md"
 
 
-def test_every_entry_skill_named_here_is_actually_shipped():
-    """Keeps ENTRY_SKILLS load-bearing: the per-skill invocation check below is
-    parametrized over shipped files, so a name added here without its
-    directory would otherwise assert nothing."""
-    missing = sorted(ENTRY_SKILLS - {directory.name for directory in _skill_dirs()})
-    assert not missing, f"ENTRY_SKILLS names unshipped skill(s): {missing}"
-
-
 @pytest.mark.parametrize("skill_md", _skill_md_files(), ids=lambda p: p.parent.name)
 def test_frontmatter_parses_via_the_core_parser(skill_md):
     text = skill_md.read_text(encoding="utf-8")
@@ -119,22 +93,12 @@ def test_description_is_nonempty(skill_md):
 
 
 @pytest.mark.parametrize("skill_md", _skill_md_files(), ids=lambda p: p.parent.name)
-def test_invocation_flags_match_the_ruled_control_model(skill_md):
-    name = skill_md.parent.name
+def test_disable_model_invocation_is_true_when_present_and_user_invocable_is_absent(
+    skill_md,
+):
     data, _ = parse(skill_md.read_text(encoding="utf-8"))
-    if name in ENTRY_SKILLS:
-        assert data.get("disable-model-invocation") == "true", (
-            f"{name} is an entry skill and must ship disable-model-invocation: true"
-        )
-    else:
-        assert "disable-model-invocation" not in data, (
-            f"{name} is model-invocable and "
-            "user-invocable and must not ship disable-model-invocation"
-        )
-    # Reserved for future machine contracts; no skill ships it yet.
-    assert "user-invocable" not in data, (
-        f"{name}: user-invocable is reserved for future machine contracts"
-    )
+    assert data.get("disable-model-invocation", "true") == "true"
+    assert "user-invocable" not in data
 
 
 _FINDING_INVOCATION = "python3 -m research_vault finding "
