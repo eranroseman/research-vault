@@ -1964,7 +1964,8 @@ SEVERAL_DAYS_ITEMS = {
         ["11.12", "11.15"],
         (
             "the rule for replacing the primary outcome if it proves too sparse is stated "
-            "before data collection, with the point at which it applies; missing-data and "
+            "before data collection, with the point at which it applies; a stated decision not to "
+            "replace it, with the reason, is such a rule; missing-data and "
             "dropout rules are item 11.15's."
         ),
     ),
@@ -2011,7 +2012,10 @@ READ_FOR_SEVERAL_DAYS = {
         ),
         (
             (
-                ", do not fit the profile or, over several days, do not start",
+                (
+                    ", do not fit the profile or, when a participant takes part on more "
+                    "than one day, sign up but do not start"
+                ),
                 " or do not fit the profile",
             ),
         ),
@@ -2095,7 +2099,8 @@ def test_the_checklist_says_which_words_decide_the_items_on_days():
         "all four. It does not hold when a participant comes for a single session, or "
         "for several on one day. A session estimate that runs from welcome to "
         "debriefing shows this too, unless the material, the brief or the draft "
-        "mentions another day for the participant. How long the study collects data, "
+        "mentions more than one session or another day for the participant; several "
+        "sessions show it only when words put them on one day. How long the study collects data, "
         'such as "two weeks of data collection", says nothing about one participant\'s '
         "days.\n" in how
     )
@@ -2112,6 +2117,10 @@ def test_the_checklist_says_which_words_decide_the_items_on_days():
     )
 
 
+ADD_THE_LENGTHS = "When a participant takes part on more than one day and item 2.2 is already settled without each day's and the study's length, ask for those in the next round too and add them to its entry, keeping the rest of it; this is the one addition to a settled entry that needs no request from the user. Name any part of that entry the answer contradicts, such as \"one session\", and ask before changing it (an agent run leaves the entry as it is and names the lengths as the input item 2.2 needs)."
+ONLY_A_LENGTH = "An answer to the question about the days that gives only a length, even one from welcome to debriefing, leaves the days open: ask for the number once more."
+
+
 def test_design_asks_about_the_days_once():
     """Issue #421: four items share one condition, and a study of one day costs at
     most a clause of item 2.2's question."""
@@ -2125,8 +2134,9 @@ def test_design_asks_about_the_days_once():
         "later round: ask it in item 2.2's question when that item is on the frontier, "
         "otherwise as the question of the first of the four there (an agent run names "
         "that number as the input each of them needs). One day settles all four; more "
-        "than one day settles none, and each is then asked in its turn. What a "
-        "`provisional` entry recommends shows nothing. "
+        "than one day settles none, and each is then asked in its turn. "
+        f"{ADD_THE_LENGTHS} {ONLY_A_LENGTH} "
+        "What a `provisional` entry recommends shows nothing. "
     )
     assert rule in step_3
     general = step_3.index("For an item that opens `Applies when`, silence leaves it")
@@ -2251,7 +2261,8 @@ def test_a_does_not_apply_entry_is_the_one_settled_entry_an_answer_can_replace()
         "the old choice, unless it is a `Does not apply` entry, until they supply or "
         "approve its replacement. Rewrite that entry in the same turn, and no other, "
         "except that every `Does not apply` entry the same answer or material "
-        "overtakes is replaced too." in _design_step(3)
+        "overtakes is replaced too, and item 2.2's entry may gain its lengths."
+        in _design_step(3)
     )
 
 
