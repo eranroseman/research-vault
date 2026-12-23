@@ -2,7 +2,8 @@
 
 Draft: proposal/draft.md
 Status: frozen 2026-10-10
-Checklist: experiment-proposal 0.2.0
+Checklist: experiment-proposal 0.5.0
+Material: none
 
 ## Decisions
 
@@ -85,6 +86,22 @@ Checklist: experiment-proposal 0.2.0
 - Would change if: the pilot showed no size effect.
 - Status: settled
 - Source: user, round 2
+
+### 6.7 Decision rules
+
+- Decision: H1 and H2: supported if the device effect is statistically significant and favours the mouse, contradicted if it is statistically significant and favours the trackball, inconclusive if it is not statistically significant. H3: the same three results for the device-by-size interaction, supported when the mouse's advantage grows as targets get smaller, contradicted when it shrinks.
+- Rationale: "A result that isn't significant leaves the question open."
+- Would change if: the inference plan moved to intervals alone.
+- Status: settled
+- Source: user, round 6
+
+### 6.8 Smallest effects
+
+- Decision: 50 milliseconds for movement time, both the device difference and its growth from the largest to the smallest target; 2 percentage points for error rate. Both are the author's judgement.
+- Rationale: "Under 50 milliseconds saves less than a minute in a thousand selections, and two points is one more miss in fifty."
+- Would change if: a published threshold for desktop pointing turned up.
+- Status: settled
+- Source: user, round 4
 
 ### 7.1 Independent variables
 
@@ -172,11 +189,43 @@ Checklist: experiment-proposal 0.2.0
 - Rationale: "Twice the nearest study, and what the term allows."
 - Would change if: the term allowed more sessions.
 - Status: settled
+- Source: user, round 7
+
+### 11.12 Outcome roles
+
+- Decision: movement time is primary (H1 and H3); error rate is confirmatory (H2); any questionnaire answers are exploratory.
+- Rationale: "Speed is what the lab argues about."
+- Would change if: errors became the main question.
+- Status: settled
 - Source: user, round 3
+
+### 11.13 Models
+
+- Decision: H1 and H3: one linear mixed-effects model of movement time per trial, with device, target size (base-2 logarithm, centred), their interaction and distance as fixed effects. H2: a mixed-effects logistic model of whether the click missed, same fixed effects. Both: a random intercept per participant and random slopes for every within-subjects effect.
+- Rationale: "Trials are repeated within people, so the model has to know who made them."
+- Would change if: a model did not converge.
+- Status: settled
+- Source: user, round 4
+
+### 11.14 Inference
+
+- Decision: two-sided tests at a significance level of .05, with Holm's correction across the three hypotheses; estimates with 95% intervals reported beside them.
+- Rationale: "Three tests, one error rate."
+- Would change if: a hypothesis were added.
+- Status: settled
+- Source: user, round 5
+
+### 11.15 Exclusions and missing data
+
+- Decision: no practice trials; trials under 100 milliseconds or over 5 seconds excluded, no other trimming; missing trials not imputed; a participant who stops early stays in with the trials completed and is not replaced.
+- Rationale: "Fixed now, so nobody picks trials after seeing the results."
+- Would change if: the pilot showed ordinary selections over 5 seconds.
+- Status: settled
+- Source: user, round 4
 
 ## Looked up
 
-- Fitts's law index of difficulty: log2(A/W + 1) (MacKenzie, 1992), 2026-10-10
+- Fitts's law index of difficulty: log2(A/W + 1) (MacKenzie, 1992, 2026-10-10)
 
 ## Open items
 

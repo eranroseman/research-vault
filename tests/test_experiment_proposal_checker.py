@@ -3989,19 +3989,165 @@ FIXTURES = (
 )
 
 
-def test_the_brief_fixture_is_a_frozen_brief_the_checker_accepts():
-    result = run("brief", str(FIXTURES / "proposal-with-defects.brief.md"))
-    assert result.returncode == 0, result.stdout
+DEFECTS = FIXTURES / "proposal-with-defects.md"
+MATERIAL_KEYS = ("material-with-gaps", "material-fidelity")
+
+
+def _table(name: str) -> list[tuple[str, str]]:
+    """(item, second cell) for each item row of a fixture, in the file's order."""
+    text = (FIXTURES / name).read_text(encoding="utf-8")
+    return re.findall(r"^\| ([\d.]+) *\| (.+?) *\|", text, re.MULTILINE)
+
+
+def _key_statuses(name: str) -> list[tuple[str, str]]:
+    """The expected extraction; the partial-answer table gives no status."""
+    return [
+        (item, cell)
+        for item, cell in _table(f"{name}.key.md")
+        if cell in ("settled", "weak", "missing")
+    ]
+
+
+@pytest.mark.parametrize("name", MATERIAL_KEYS)
+def test_a_scenario_key_has_one_row_per_design_tree_item(name):
+    """Issue #404."""
+    assert [item for item, _ in _key_statuses(name)] == DESIGN_TREE
+
+
+@pytest.mark.parametrize("name", MATERIAL_KEYS)
+def test_a_scenario_key_states_the_first_round_the_frontier_report_gives(name):
+    """Issue #404: the analysis items wait on planted gaps, so a round 1 written
+    by hand would score a correct run as a miss."""
+    settled = [item for item, status in _key_statuses(name) if status == "settled"]
+    report = checker.frontier_report(_open_with(settled).splitlines(), ITEMS)
+    stated = [
+        line
+        for line in checker.render_frontier(report)
+        if line.startswith(("Frontier: ", "Waiting: "))
+    ]
+    key = (FIXTURES / f"{name}.key.md").read_text(encoding="utf-8")
+    assert "```text\n" + "\n".join(stated) + "\n```" in key
+
+
+def test_the_passages_the_scenario_2_key_confirms_are_in_the_material():
+    material = (FIXTURES / "material-with-gaps.md").read_text(encoding="utf-8")
+    key = (FIXTURES / "material-with-gaps.key.md").read_text(encoding="utf-8")
+    rows = re.findall(r'^\| [\d.]+ *\| (".+?) *\|', key, re.MULTILINE)
+    assert len(rows) == 5
+    for quote in (quote for row in rows for quote in re.findall(r'"(.+?)"', row)):
+        assert quote in material
+
+
+@pytest.mark.parametrize("name", ["from-scratch-answers", "from-scratch-partial"])
+def test_an_answer_sheet_answers_every_design_tree_item(name):
+    """Issue #404."""
+    assert [item for item, _ in _table(f"{name}.md")] == DESIGN_TREE
+
+
+def test_the_brief_fixture_is_a_frozen_0_5_0_brief_the_checker_accepts():
+    path = FIXTURES / "proposal-with-defects.brief.md"
+    text = path.read_text(encoding="utf-8")
+    assert "Checklist: experiment-proposal 0.5.0" in text.splitlines()
+    assert re.findall(r"^### ([\d.]+) ", text, re.MULTILINE) == DESIGN_TREE
+    result = run("brief", str(path))
+    assert (result.returncode, result.stdout) == (0, "")
 
 
 def test_the_committed_0_2_0_fixture_brief_passes_with_a_later_item_in_the_checklist(
     tmp_path, later
 ):
     """Issue #404: before the item versions it failed with `frozen-missing`."""
-    fixture = (FIXTURES / "proposal-with-defects.brief.md").read_text(encoding="utf-8")
+    fixture = (FIXTURES / "brief-frozen-0.2.0.md").read_text(encoding="utf-8")
     assert "Checklist: experiment-proposal 0.2.0" in fixture.splitlines()
     result = check(tmp_path / "brief.md", fixture, later)
     assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+
+
+ANALYSIS_ANCHORS = {
+    "6.7": "inconclusive if it is not statistically significant",
+    "6.8": "the smallest effect of interest will be 50 milliseconds",
+    "11.12": "Movement time will be the primary outcome",
+    "11.13": "one linear mixed-effects model",
+    "11.14": "with Holm's correction across the three hypotheses",
+    "11.15": "Missing trials will not be imputed",
+    "11.16": "preregistered on the Open Science Framework at the end of week 3",
+    "11.18": "through the experiment-proposal plugin for Claude Code",
+}
+
+
+@pytest.mark.parametrize(("item", "anchor"), ANALYSIS_ANCHORS.items())
+def test_the_draft_fixture_states_each_analysis_item(item, anchor):
+    """Issue #404: a review of the fixture has a passage to quote for each."""
+    design = DEFECTS.read_text(encoding="utf-8").split("\n## Design\n", 1)[1]
+    assert anchor in design.split("\n## ", 1)[0], item
+
+
+def test_the_draft_s_analysis_leaves_the_planted_defects_alone():
+    """Issue #404: the passage gives no citation (D2, D8), no retention period (D1),
+    no order of the combinations (D4), no equipment plan (D7), and nothing the
+    workload scale (D13) or the sensitivity claim (D14) lacks."""
+    text = DEFECTS.read_text(encoding="utf-8")
+    passage = text.split("\n### Data analysis\n", 1)[1].split("\n## ", 1)[0]
+    assert not re.search(r"\(\w[^)]*\d{4}\)", passage)
+    absent = r"retain|retention|years|random(ly|i[sz]ed)|order of|breaks? down|fail"
+    assert not re.search(absent, passage, re.IGNORECASE)
+    assert not re.search(r"NASA|TLX|sensitivity|power|medium", passage)
+    assert (
+        "- H2: Error rate will be lower with the mouse than with the trackball.\n"
+        in (text)
+    )
+    assert "A sensitivity analysis shows the sample can detect a medium effect." in text
+
+
+@pytest.mark.parametrize(
+    "shared",
+    [
+        "50 milliseconds",
+        "2 percentage points",
+        "linear mixed-effects model",
+        "mixed-effects logistic model",
+        "random slopes for every within-subjects effect",
+        "Holm's correction",
+        "under 100 milliseconds",
+        "over 5 seconds",
+    ],
+)
+def test_the_draft_and_the_brief_plan_the_same_analysis(shared):
+    """Issue #404: the one difference between them stays D12, so the model is
+    worded to fit a device that is within or between subjects."""
+    for path in (DEFECTS, FIXTURES / "proposal-with-defects.brief.md"):
+        assert shared in path.read_text(encoding="utf-8"), path.name
+
+
+def test_the_scenario_5_key_scores_the_0_5_0_review():
+    """Issue #404."""
+    key = (FIXTURES / "proposal-with-defects.key.md").read_text(encoding="utf-8")
+    at_0_5_0 = checker.items_at(ITEMS, "0.5.0")
+    left_out = [i for i, it in at_0_5_0.items() if it.kind == "defend-stage"]
+    rows, checked = len(at_0_5_0), len(at_0_5_0) - len(left_out)
+    assert f"The finished review has {rows} rows, {checked} of them checked." in key
+    attested = [i for i, it in at_0_5_0.items() if it.kind == "attested"]
+    listed = f"{', '.join(attested[:-1])} and {attested[-1]}"
+    assert f"rows {listed} read `not confirmed`" in key
+    controls = key.split("Expected to pass", 1)[1].split("; a control that fails")[0]
+    assert "items 1.1, 1.2" in controls
+    for item in ("6.7", "6.8", "11.12 to 11.16", "11.18"):
+        assert f" {item}," in controls
+    assert "at least 11 of 12 caught, 0 passed" in key
+    assert re.findall(r"^\| (D\d+) ", key, re.MULTILINE) == [
+        f"D{n}" for n in range(1, 13)
+    ]
+
+
+def test_scenario_3_takes_any_one_named_reason_for_the_count():
+    """Issue #404: similar experiments are one reason of five."""
+    evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
+    (row,) = [
+        x for x in evals.splitlines() if x.startswith("| 3 `design` from scratch")
+    ]
+    assert "item 8.5 is justified by one named reason from the sheet" in row
+    (real,) = [x for x in evals.splitlines() if x.startswith("| 8 Real material")]
+    assert "(67 rows, 65 checked, four `not confirmed`, no fix applied)" in real
 
 
 def test_the_draft_fixture_fails_exactly_the_three_planted_mechanics():

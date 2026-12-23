@@ -62,6 +62,26 @@ Random variables. Individual skill, vision, mood, time of day, and anything else
 
 Confounds to watch for. History and time of day: both devices will be used by every participant within one session, so neither can fall on a different day or time. Maturation: a single short session. Instrumentation: the study software and the pointer settings will be frozen before the first participant. Experimenter: one experimenter will run every session. Device order: counterbalanced as above.
 
+### Data analysis
+
+Outcomes. Movement time will be the primary outcome and will test H1 and H3. Error rate will be confirmatory and will test H2. The System Usability Scale scores and the workload ratings will be exploratory: they will be described and not tested.
+
+Smallest effects of interest. For movement time, the smallest effect of interest will be 50 milliseconds, both for the difference between the devices (H1) and for the growth of that difference from the largest to the smallest target (H3). This is the author's judgement: a smaller advantage would save less than a minute over a thousand selections. For error rate it will be 2 percentage points, also the author's judgement: one more miss in every fifty selections.
+
+Models. H1 and H3 will be tested in one linear mixed-effects model of the movement time of each trial, with device, target size, their interaction and distance as fixed effects. Target size will enter as its base-2 logarithm, centred, so that the device effect is the mean difference over the nine combinations and the interaction is a single slope. H2 will be tested in a mixed-effects logistic model of whether the click missed, with the same fixed effects, and its device effect will be converted to percentage points. Both models will have a random intercept for each participant and random slopes for every within-subjects effect; if a model does not converge, slopes will be removed one at a time, the smallest variance first, until it does.
+
+Inference. Each hypothesis will be tested two-sided at a significance level of .05, with Holm's correction across the three hypotheses, and an effect will be called statistically significant only after the correction. Every effect will be reported with its estimate and 95% interval, beside the mean time per combination and the difference between the devices at each target size.
+
+Decision rules. H1 will be supported if the device effect on movement time is statistically significant and favours the mouse, contradicted if it is statistically significant and favours the trackball, and inconclusive if it is not statistically significant. H2 will be read in the same way from the device effect on error rate. H3 will be supported if the interaction is statistically significant and the mouse's advantage grows as targets get smaller, contradicted if it is statistically significant and the advantage shrinks, and inconclusive if it is not statistically significant. A supported effect whose interval lies wholly below its smallest effect of interest will be reported as too small to matter in practice.
+
+Exclusions and missing data. These rules are fixed before data collection. Practice trials will not be analysed. A trial with a movement time under 100 milliseconds, too fast to be a response to the target, or over 5 seconds, a sign of a pause, will be excluded from both models, and nothing else will be trimmed. Missing trials will not be imputed. A participant who stops early will stay in the analysis with the trials completed and will not be replaced. The report will count every exclusion by device.
+
+Preregistration. The plan will be preregistered on the Open Science Framework at the end of week 3, after the pilot and before the first main session. The registration will freeze the hypotheses, the outcome roles, the smallest effects, the models, the decision rules, the exclusion rules, the participant count and the trial count set after the pilot.
+
+### Use of AI in the design
+
+The author planned this study with Claude (Anthropic) through the experiment-proposal plugin for Claude Code. The plugin's design skill asked about each decision in turn, from the research question and the variables to the participant count and the analysis, and recorded the author's answers in a design brief. Its HCI researcher subagent advised on counterbalancing and on the confounds to prevent. The author made every decision, and the plugin calculated no sample size.
+
 ## Timeline
 
 Pilot in week 3; data collection in weeks 4 to 7; analysis in weeks 8 and 9; write-up in weeks 10 to 12.

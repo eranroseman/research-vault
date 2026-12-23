@@ -259,8 +259,8 @@ def _pinned_checker(tmp_path):
 
 
 def test_the_recipe_prepares_a_brief_under_the_pinned_checker_s_version(tmp_path):
-    """Issue #404: the scenario 5 brief is frozen under an earlier version, and the
-    recipe opens it, so the checker would report the old line."""
+    """Issue #404: the scenario 5 brief is frozen under a version of its own, and the
+    recipe opens it, so the checker would report the fixture's line."""
     readme = (EVAL / "README.md").read_text(encoding="utf-8")
     recipe = readme.split("### Focused settled-H2 replay", 1)[1]
     recipe = recipe.split("```bash\n", 1)[1].split("```", 1)[0]
