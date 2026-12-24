@@ -1,7 +1,21 @@
 # mutmut / pytest defect reports
 
 Two defects met adopting mutmut 3.7.0 against a real Python test suite; `scripts/mutmut_shims/`
-works around both. Not filed upstream (#67, closed 2026-09-16).
+works around both. Originally recorded locally (#67, closed 2026-09-16).
+
+Upstream status, verified 2026-12-23:
+
+- mutmut fixed the instrumented subprocess import in [PR #566](https://github.com/boxed/mutmut/pull/566)
+  ([commit c3a8f4b](https://github.com/boxed/mutmut/commit/c3a8f4b402b01873cc788774c0ce15d2a1cebb86)),
+  released in [3.8.0](https://github.com/boxed/mutmut/releases/tag/3.8.0). The trampoline import
+  succeeded in 3.8.0 release source from an empty directory; CLI help still failed, tracked
+  separately in [issue #736](https://github.com/boxed/mutmut/issues/736).
+  Delete the sitecustomize shim when upgrading the mutmut pin from 3.7.0 to a release containing
+  the import fix.
+- pytest confirmed the re-selection defect in [issue #15370](https://github.com/pytest-dev/pytest/issues/15370)
+  and merged [PR #15374](https://github.com/pytest-dev/pytest/pull/15374).
+  Delete the re-selection shim when the pinned pytest includes the fix. Retain the launcher's
+  independent help handling and per-run basetemp isolation.
 
 ## Report 1: configuration loaded at import time breaks subprocess imports from a foreign cwd
 
@@ -55,14 +69,15 @@ the full, working implementation.
 
 ## Report 2: auto-generated parametrize ids are re-escaped on repeated in-process collection
 
-**Project:** most plausibly pytest (see attribution note below); files against mutmut because that
-is where the failure surfaces. **Versions:** pytest 9.1.1, mutmut 3.7.0, Python 3.12.
+**Project:** pytest (see attribution note below). **Versions:** pytest 9.1.1, mutmut 3.7.0,
+Python 3.12.
 
 ### Reproduction
 
 1. Parametrize a test with a raw value that pytest must escape to build a display id — for example
-   a string containing a literal control character such as `\n` — and let pytest auto-generate the
-   id from that value rather than supplying an explicit id string.
+   a string containing a literal control character such as `\n` — and use `ids=[None]`
+   to let pytest auto-generate the id and exercise cached mark ids. For example,
+   `@pytest.mark.parametrize("value", ["a\nb"], ids=[None])`.
 2. In a single process, call `pytest.main()` (or otherwise trigger collection) once. The item
    collects under an id such as `test_name[<escaped-once>]`.
 3. In the same process, call `pytest.main()` a second time in a way that re-collects the same test
