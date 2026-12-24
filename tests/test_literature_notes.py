@@ -365,32 +365,6 @@ def test_generated_at_now_truncates_microseconds_and_formats_utc_offset_as_z():
     assert literature_notes.generated_at_now(moment) == "2026-08-24T15:04:05Z"
 
 
-# --- the citekey -> citationKey migration ----------------
-
-
-def test_rename_frontmatter_key_is_byte_surgical():
-    text = '---\ncitekey: "smith2020"\ntype: "literature"\n---\n# T\ncitekey: in body\n'
-    renamed = literature_notes.rename_frontmatter_key(text, "citekey", "citationKey")
-    assert (
-        renamed
-        == '---\ncitationKey: "smith2020"\ntype: "literature"\n---\n# T\ncitekey: in body\n'
-    )
-    assert (
-        literature_notes.rename_frontmatter_key(renamed, "citekey", "citationKey")
-        == renamed
-    )
-    assert (
-        literature_notes.rename_frontmatter_key(
-            "no frontmatter\n", "citekey", "citationKey"
-        )
-        == "no frontmatter\n"
-    )
-    # `new` is inserted literally, never read as a replacement template.
-    assert literature_notes.rename_frontmatter_key(
-        text, "citekey", "a\\g<0>b"
-    ).startswith('---\na\\g<0>b: "smith2020"\n')
-
-
 def test_invalid_citation_key_error_is_the_spelling():
     with pytest.raises(literature_notes.InvalidCitationKeyError):
         literature_notes.note_path("/tmp", "a/b")  # noqa: S108
@@ -715,18 +689,6 @@ def test_canonical_content_drops_an_empty_verified_list_that_closes_the_frontmat
     including on the line right above it."""
     text = '---\ntitle: "x"\nverified:\n---\nbody\n'
     assert literature_notes.canonical_content(text) == '---\ntitle: "x"\n---\nbody\n'
-
-
-def test_rename_frontmatter_key_renames_the_first_of_a_duplicated_key_only():
-    assert literature_notes.rename_frontmatter_key(
-        "---\na: 1\na: 2\n---\n", "a", "b"
-    ) == ("---\nb: 1\na: 2\n---\n")
-
-
-def test_rename_frontmatter_key_reaches_a_key_below_the_first_line_of_the_block():
-    assert literature_notes.rename_frontmatter_key(
-        "---\nx: 0\na: 1\n---\na: body\n", "a", "b"
-    ) == ("---\nx: 0\nb: 1\n---\na: body\n")
 
 
 def test_canonical_content_owns_a_verified_header_with_trailing_blanks():

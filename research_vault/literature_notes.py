@@ -235,31 +235,6 @@ def note_path(vault_root, citation_key) -> Path:
     return Path(vault_root) / "literature" / f"{citation_key}.md"
 
 
-def rename_frontmatter_key(text: str, old: str, new: str) -> str:
-    """Rename one top-level frontmatter key without touching anything else.
-
-    The one migration priced as carrying real risk: byte-surgical on the
-    key's own line, inside the frontmatter block only, idempotent.
-    """
-    opening = frontmatter._FRONTMATTER_OPEN.match(text)
-    if opening is None:
-        return text
-    closing = frontmatter._FRONTMATTER_CLOSE.search(text, opening.end())
-    if closing is None:
-        return text
-    block = text[opening.end() : closing.start()]
-    # A callable replacement: `new` is inserted literally, never read as a
-    # template (a backslash or `\g` in it would otherwise be an escape).
-    renamed = re.sub(
-        rf"^{re.escape(old)}:(?=\s)",
-        lambda _: f"{new}:",
-        block,
-        count=1,
-        flags=re.MULTILINE,
-    )
-    return text[: opening.end()] + renamed + text[closing.start() :]
-
-
 def _valid_generated(value) -> bool:
     if not isinstance(value, dict):
         return False

@@ -723,7 +723,7 @@ def load(vault) -> list[Finding]:
 def _scope_acknowledged(entries: list[Finding], finding: Finding) -> bool:
     """Whether a human ack closes this exact standing scope."""
     if finding.check == "update-notice" and finding.notice_class is None:
-        # Legacy rows did not persist a discriminator. Close only an
+        # Skipped and unreachable checks can lack a notice class. Close only an
         # unambiguous directly referenced row; never let it stand for a later
         # fingerprinted notice.
         colliding = [
