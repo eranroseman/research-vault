@@ -1703,7 +1703,6 @@ research_vault/literature_notes.py::func/compiled_pages::-        origin = recor
 research_vault/literature_notes.py::func/compiled_pages::-        origin = record.get("origin", {}) if isinstance(record, dict) else {}\n+        origin = record.get("origin", None) if isinstance(record, dict) else {}
 research_vault/literature_notes.py::func/note_path::-        or citation_key in {".", ".."}\n+        or citation_key in {".", "XX..XX"}
 research_vault/literature_notes.py::func/note_path::-        or citation_key in {".", ".."}\n+        or citation_key in {"XX.XX", ".."}
-research_vault/literature_notes.py::func/rename_frontmatter_key::-    closing = frontmatter._FRONTMATTER_CLOSE.search(text, opening.end())\n+    closing = frontmatter._FRONTMATTER_CLOSE.search(text, )
 research_vault/literature_notes.py::func/render_body::-    notes_text = [html_to_text(n.get("data", {}).get("note", "")) for n in child_notes]\n+    notes_text = [html_to_text(n.get("data", {}).get("note", )) for n in child_notes]
 research_vault/literature_notes.py::func/render_body::-    notes_text = [html_to_text(n.get("data", {}).get("note", "")) for n in child_notes]\n+    notes_text = [html_to_text(n.get("data", {}).get("note", None)) for n in child_notes]
 research_vault/literature_notes.py::func/render_note::-    fields.append(("managed-sha256", hashlib.sha256(body.encode("utf-8")).hexdigest()))\n+    fields.append(("managed-sha256", hashlib.sha256(body.encode("UTF-8")).hexdigest()))

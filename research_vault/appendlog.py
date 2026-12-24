@@ -33,14 +33,14 @@ def _validate_optional_text(name: str, value) -> str | None:
 
 
 def _escape_field_value(value: str) -> str:
-    """Escape a closing bracket without changing ordinary legacy field values."""
+    """Escape brackets and backslashes only when a closing bracket is present."""
     if "]" not in value:
         return value
     return value.replace("\\", "\\\\").replace("]", r"\]")
 
 
 def _unescape_field_value(value: str) -> str:
-    """Reverse the bracket escape while preserving unescaped legacy backslashes."""
+    """Reverse bracket escaping and preserve raw backslashes in bracket-free values."""
     if r"\]" not in value:
         return value
     return value.replace(r"\]", "]").replace(r"\\", "\\")

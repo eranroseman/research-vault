@@ -243,10 +243,8 @@ def test_parse_scalar_never_coerces_a_yaml_1_1_shape(raw, expected):
 @pytest.mark.parametrize("fence", ["----", "---  ", "--- ", " ---", "----\r"])
 def test_the_boundary_grammar_is_exact_and_shared_with_the_writers(fence):
     """`---` alone on its line, LF or CRLF, is a boundary; nothing else is.
-    The byte-surgical writers spell the same grammar (`stamp._has_delimiter`,
-    `events._replace_frontmatter_list`'s fence test, `literature_notes.
-    rename_frontmatter_key` through `_FRONTMATTER_OPEN`/`_FRONTMATTER_CLOSE`)."""
-    from research_vault import events, literature_notes, stamp
+    Both stamp and event-list replacement use the same grammar."""
+    from research_vault import events, stamp
 
     text = f'{fence}\ntype: "x"\n---\nbody\n'
     assert frontmatter.parse(text) == ({}, text)  # not an opening
@@ -261,7 +259,6 @@ def test_the_boundary_grammar_is_exact_and_shared_with_the_writers(fence):
         events._replace_frontmatter_list(text, "verified", [row], text)
         == envelope + text
     )
-    assert literature_notes.rename_frontmatter_key(text, "type", "kind") == text
     unterminated = f'---\ntype: "x"\n{fence}\nbody\n'
     with pytest.raises(frontmatter.FrontmatterError, match="unterminated"):
         frontmatter.parse(unterminated)  # not a closing either

@@ -1259,3 +1259,16 @@ def test_the_issue_list_command_cannot_stop_at_the_default_30():
     (line,) = [entry for entry in lines if entry.startswith("- **List issues**")]
     assert "--limit 1000" in line
     assert "--limit <count>" not in line
+
+
+def test_adr_0004_is_in_force_exactly_while_the_plugin_major_is_zero():
+    version = json.loads(
+        (ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8")
+    )["version"]
+    adr = (ROOT / "docs/adr/0004-no-back-compat-before-1-0.md").read_text(
+        encoding="utf-8"
+    )
+    status = re.search(r"^Status: (\S+)", adr, re.MULTILINE)[1]
+    assert (status == "accepted") is version.startswith("0."), (
+        "at 1.0 the policy lapses: supersede ADR 0004 and rule on vault-format migration"
+    )
