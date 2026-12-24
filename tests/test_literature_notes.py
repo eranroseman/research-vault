@@ -365,9 +365,6 @@ def test_generated_at_now_truncates_microseconds_and_formats_utc_offset_as_z():
     assert literature_notes.generated_at_now(moment) == "2026-08-24T15:04:05Z"
 
 
-# --- the citekey -> citationKey migration ----------------
-
-
 def test_invalid_citation_key_error_is_the_spelling():
     with pytest.raises(literature_notes.InvalidCitationKeyError):
         literature_notes.note_path("/tmp", "a/b")  # noqa: S108
