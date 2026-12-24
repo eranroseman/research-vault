@@ -25,6 +25,7 @@ mutmut run.
 """
 
 # ruff: noqa: S110
+# Delete this shim when the mutmut pin includes the import fix in 3.8.0 (https://github.com/boxed/mutmut/pull/566); residual CLI help failure: https://github.com/boxed/mutmut/issues/736.
 
 import os
 

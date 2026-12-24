@@ -36,6 +36,7 @@ configured repo root.
 """
 
 # ruff: noqa: PLW2901, E402
+# Delete the re-selection shim when the pinned pytest includes https://github.com/pytest-dev/pytest/pull/15374 (https://github.com/pytest-dev/pytest/issues/15370); retain launcher help and basetemp isolation.
 
 import sys
 import tempfile
