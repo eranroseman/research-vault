@@ -1250,3 +1250,12 @@ def test_session_start_says_so_when_the_primary_checkout_has_no_venv(
     assert (
         done.stdout == "no .venv in the primary checkout; see docs/agents/testing.md\n"
     )
+
+
+def test_the_issue_list_command_cannot_stop_at_the_default_30():
+    lines = (
+        (ROOT / "docs/agents/issue-tracker.md").read_text(encoding="utf-8").splitlines()
+    )
+    (line,) = [entry for entry in lines if entry.startswith("- **List issues**")]
+    assert "--limit 1000" in line
+    assert "--limit <count>" not in line
