@@ -24,13 +24,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def _tracked(*globs: str, root: Path = ROOT) -> list[Path]:
-    """Every tracked path matching `globs`, one `Path` per file. `-z` because
-    `git ls-files` otherwise separates paths by newline and C-quotes a
-    non-ASCII one (`core.quotePath`, default true): splitting that output on
-    whitespace turns `a b.md` into two names and `café.md` into a literal that
-    is not the path on disk, and the scans below skip a name that is not a
-    file. The empty records `-z` leaves -- a trailing one always, and only
-    that one when nothing is tracked -- would each become `root` itself."""
+    """Every tracked path matching `globs` for which `is_file()` is true.
+    `-z` because `git ls-files` otherwise separates paths by newline and
+    C-quotes a non-ASCII one (`core.quotePath`, default true): splitting that
+    output on whitespace turns `a b.md` into two names and `café.md` into a
+    literal that is not the path on disk, so the file would be dropped. The
+    empty records `-z` leaves -- a trailing one always, and only that one
+    when nothing is tracked -- would each become `root` itself."""
     out = subprocess.run(
         ["git", "ls-files", "-z", "--", *globs],
         cwd=root,
@@ -38,7 +38,7 @@ def _tracked(*globs: str, root: Path = ROOT) -> list[Path]:
         encoding="utf-8",
         capture_output=True,
     ).stdout.split("\0")
-    return sorted(root / p for p in out if p)
+    return sorted(root / p for p in out if p and (root / p).is_file())
 
 
 _DISPOSITION = re.compile(r"^Disposition: (\S+)", re.MULTILINE)
@@ -257,8 +257,6 @@ def test_no_home_directory_literal():
     `C:\\Users\\<user>\\…` is the spelling that carries the same information."""
     hits = []
     for path in _tracked("*"):
-        if not path.is_file():
-            continue
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
@@ -294,11 +292,11 @@ def test_home_literal_scan_recognizes_web_url_paths():
 
 
 def test_the_tracked_scan_reads_every_tracked_name(tmp_path):
-    """`_tracked` feeds the home-literal scan, whose `is_file()` guard skips
-    anything that is not a real path. Splitting `git ls-files` on whitespace
-    loses two kinds of name silently: a path with a space becomes two
-    fragments, and a non-ASCII path is C-quoted under the default
-    `core.quotePath`, so the literal is not the path on disk. Either way the
+    """`_tracked` feeds the home-literal scan and skips anything that is not a
+    file. Splitting `git ls-files` on whitespace loses two kinds of name
+    silently: a path with a space becomes two fragments, and a non-ASCII path
+    is C-quoted under the default `core.quotePath`, so the literal is not the
+    path on disk. Either way the
     file is never opened and a home-directory literal inside it ships. `-z`
     emits one NUL-separated path per file and suppresses the quoting."""
     repo = tmp_path / "repo"
@@ -317,6 +315,18 @@ def test_the_tracked_scan_reads_every_tracked_name(tmp_path):
 
     assert tracked == sorted([repo / "docs" / "café.md", repo / "docs" / "my notes.md"])
     assert all(path.is_file() for path in tracked)
+
+
+def test_the_tracked_scan_drops_a_tracked_path_that_is_not_a_file(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "docs").mkdir(parents=True)
+    (repo / "docs" / "a.md").write_text("a\n", encoding="utf-8")
+    (repo / "docs" / "b.md").write_text("b\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+
+    (repo / "docs" / "b.md").unlink()
+    assert _tracked("*", root=repo) == [repo / "docs" / "a.md"]
 
 
 # A stand-in name, never this machine's: the pattern matches any name, and the
@@ -419,7 +429,7 @@ def test_no_bare_spec_citation_tag():
     hits = []
     for path in _tracked("research_vault/*.py", "scripts/*", "tests/*.py"):
         relative = path.relative_to(ROOT).as_posix()
-        if relative.startswith("research_vault/templates/vault/") or not path.is_file():
+        if relative.startswith("research_vault/templates/vault/"):
             continue
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             hits.extend(

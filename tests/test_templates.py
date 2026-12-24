@@ -336,7 +336,7 @@ def test_formatter_ignores_cover_every_machine_surface():
 def test_precommit_hook_is_executable_and_has_exact_contract():
     hook = asset("git/pre-commit")
     text = hook.read_text()
-    assert hook.stat().st_mode & os.X_OK
+    assert os.access(hook, os.X_OK)
     subprocess.run(["sh", "-n", str(hook)], check=True)
     assert (
         'python3 -m research_vault verify --vault "$vault" --offline --surface commit --git-base "$git_base" --git-candidate index'
