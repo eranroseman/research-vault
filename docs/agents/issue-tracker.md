@@ -7,7 +7,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 Use the repository named in the request or verify the intended owner and repository with `git remote -v`. Pass `--repo OWNER/REPO` explicitly on `gh issue` and `gh pr` write commands. For `gh api` writes, put that owner and repository in the endpoint path.
 
 - **Create an issue** with `gh issue create --repo OWNER/REPO --title "..." --body "..."`. Use `--body-file` for a multiline body.
-- **List issues** with `gh issue list --repo OWNER/REPO --state open --label LABEL_A --label LABEL_B --json number,title,labels,url --jq '[.[] | {number,title,labels: [.labels[].name],url}]'`. Repeat `--label` to require every listed label. Use `--limit <count>` if you need more than the default 30 results.
+- **List issues** with `gh issue list --repo OWNER/REPO --state open --limit 1000 --label LABEL_A --label LABEL_B --json number,title,labels,url --jq '[.[] | {number,title,labels: [.labels[].name],url}]'`. Repeat `--label` to require every listed label.
 - **Read an issue** with `gh issue view <number> --repo OWNER/REPO --json number,title,body,labels,comments`. When a list appears stale after a write, read the affected issue directly with `gh issue view <number> --repo OWNER/REPO --json state,stateReason,labels,comments`.
 - **Comment on an issue** with `gh issue comment <number> --repo OWNER/REPO --body "..."` or use `--body-file` for a multiline comment.
 - **Apply or remove labels** with `gh issue edit <number> --repo OWNER/REPO --add-label "..."` or `--remove-label "..."`.
