@@ -10260,11 +10260,12 @@ def test_checker_line_round_trips_option_rejects_multiline_emission(tmp_path):
         "1" * 120_000 + "-2",
     ],
 )
-def test_a_long_checker_line_is_read_in_linear_time(tail):
-    start = time.perf_counter()
+def test_a_long_checker_line_stays_within_the_cpu_budget(tail):
+    """Measure synchronous parsing without counting scheduler delays."""
+    start = time.thread_time()
     checker.checker_line_defect(f"Checker: draft --words off --supervisor x {tail}")
     checker.checker_line_defect(f"Checker: draft --words off --supervisor {tail} ;")
-    assert time.perf_counter() - start < 3
+    assert time.thread_time() - start < 3
 
 
 def test_the_commands_of_review_work_on_a_study_folder_with_a_space(home, project):
