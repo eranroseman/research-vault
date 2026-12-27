@@ -426,6 +426,10 @@ The operator authorized the 25 remaining runs across 31 fresh sessions at the pi
 | [19 agent search](runs/study-handoff-v6-search.md)             | Blocked by the missed design handoff                                                                      |                   0 |             — |
 | [19 agent review](runs/study-handoff-v6-review.md)             | Pass                                                                                                      |                   1 |     $2.563679 |
 
+### Codex CLI missing-brief pilot
+
+On 2026-12-27 the operator authorized one Codex CLI session at the same 0.6.0 pin. The [scenario 5 missing-brief stop](runs/review-no-brief-codex-v6-1.md) passed. Codex loaded the installed review skill, reported the missing brief and left the draft bytes and scratch Git state intact. The session took 13 seconds and reported token usage through ChatGPT. The no-draft and open-brief cases still await runs.
+
 ### Estimated cost and session limits
 
 Estimated spend for the full matrix including the ethics smoke is $74–100, based on actual similar runs below and additional time for previously untested cases. The proposed cumulative maximum budget settings sum to about $157.50 across the 35 sessions. For continued turns the CLI reports cumulative session cost, so use the last result per session when calculating totals. Scenario 5 follows its existing `timeout 1200`, `--max-turns 40`, `--max-budget-usd 4.00` limits. Other new-scenario limits below are proposed based on the recorded analogous runs. The operator's authorization identifies the batch and the selected caps, and any capped or incomplete record remains incomplete.
