@@ -297,7 +297,7 @@ def test_the_readme_has_the_long_proposal_scenario():
         "/experiment-proposal:design agent " + " ".join(FILES),
     ]
     assert (
-        "In both modes, a smallest effect for rated effort with no source from the user, the material or a looked-up fact misses the bar, as the key's Scoring section says. No run has been made."
+        "In both modes, a smallest effect for rated effort with no source from the user, the material or a looked-up fact misses the bar, as the key's Scoring section says."
         in row
     )
 
