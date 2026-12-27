@@ -3637,9 +3637,10 @@ def test_design_moves_a_resumed_brief_to_the_running_version():
     assert sentences in step
     assert step.index("Resume an open brief with its path") < step.index(sentences)
     checks = [
+        "If the located `brief:` line ends in ` (new)`, go directly to step 2.",
         "For a frozen brief go to step 8.",
         sentences,
-        "In either mode, before changing `Checklist:` or writing anything, run `check_proposal.py brief <brief token> --current`.",
+        "On an existing open brief, run `check_proposal.py brief <brief token> --current` before writing anything, in either mode.",
         "For settled 7.9, check that each cited prevention is actually recorded in another applicable item's settled decision.",
         "If any prevention is missing, leave the whole brief unchanged until resolved.",
         "An agent run names the threat, the owning item and the exact prevention decision needed, then stops without waiting or inventing an answer.",
@@ -3826,7 +3827,6 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
             "Run `check_proposal.py locate --shell` and `check_proposal.py --json locate`. "
             "Append `<named brief token> --new` to both when the arguments or the message name the brief."
         ),
-        "If it does not exist, a new brief starts there.",
         SEVERAL_BRIEFS,
         "Check every material path",
         (
@@ -3838,6 +3838,7 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
             "The `Draft:` line records the path relative to the top of the repository, "
             "not as printed."
         ),
+        "If the located `brief:` line ends in ` (new)`, go directly to step 2.",
     )
     places = [start.find(sentence) for sentence in sentences]
     assert -1 not in places, places
