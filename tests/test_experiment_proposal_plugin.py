@@ -2176,8 +2176,11 @@ READ_FOR_SEVERAL_DAYS = {
             (" (or of days, when a condition lasts for days)", ""),
             (
                 (
-                    " or, when a participant takes part on more than one day, each day's "
-                    "and the study's length for one participant,"
+                    " For participation on more than one day, give each day's duration "
+                    "in place of the single-session estimate. Also give the elapsed time "
+                    "from the start of the first attendance to the end of the final "
+                    "attendance, including the time between days. Keep both durations "
+                    "as short as the design allows and within the time available."
                 ),
                 "",
             ),
@@ -2215,9 +2218,11 @@ READ_FOR_SEVERAL_DAYS = {
             ),
             (
                 (
-                    ", or to each day's and the study's length (item 2.2). A kind of day "
+                    ", or to each day's duration (item 2.2). A kind of day "
                     "has the phases that fall on it, and a condition that lasts for days "
-                    "has a number of days in place of trials"
+                    "has a number of days in place of trials. For participation on more "
+                    "than one day, the schedule accounts for the elapsed time in item 2.2, "
+                    "including the time between days"
                 ),
                 "",
             ),
@@ -2239,8 +2244,8 @@ READ_FOR_SEVERAL_DAYS = {
         (
             (
                 (
-                    " (of the whole study, when a participant takes part on more than one "
-                    "day)"
+                    " (the elapsed time in item 2.2, when a participant takes part on more "
+                    "than one day)"
                 ),
                 "",
             ),
@@ -2251,7 +2256,7 @@ READ_FOR_SEVERAL_DAYS = {
                 ),
                 "",
             ),
-            (", or each day's and the study's length (item 2.2)", ""),
+            (", or the stated daily and elapsed durations match item 2.2", ""),
         ),
     ),
 }
@@ -2296,7 +2301,16 @@ def test_the_checklist_says_which_words_decide_the_items_on_days():
 
 
 ADD_THE_LENGTHS = (
-    "When a participant takes part on more than one day and item 2.2 is already settled without each day's and the study's length, ask for those in the next round too and add them to its entry, keeping the rest of it; this is the one addition to a settled entry that needs no request from the user. Name any part of that entry the answer contradicts, such as \"one session\", and ask before changing it (an agent run leaves the entry as it is and names the lengths as the input item 2.2 needs). "
+    "When a participant takes part on more than one day and settled item 2.2 is missing "
+    "either duration, ask about both separately under item 2.2 in the next round. "
+    'Ask "How long does each day of participation take?" and "How much time elapses '
+    "from the start of the first attendance to the end of the final attendance, "
+    'including the time between days?" A gap between attendances alone leaves the elapsed '
+    "duration open. Add the answers to the entry, keeping the rest of it. This is the one "
+    "addition to a settled entry that needs no request from the user. Name any part of "
+    'that entry the answer contradicts, such as "one session", and ask before changing it '
+    "(an agent run leaves the entry as it is and names each missing duration as an input "
+    "item 2.2 needs). "
     "If they don't know a length, don't ask again: treat it as any missing detail, and the entry takes the status that gives, `pilot settles` or `provisional`; with neither, leave the entry and name the open length in the reply."
 )
 ONLY_A_LENGTH = 'An answer to the question about the days that gives only a length, even one from welcome to debriefing, leaves the days open: ask for the number once more. A second answer without the number counts as "I don\'t know".'
