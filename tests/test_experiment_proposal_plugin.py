@@ -3827,7 +3827,6 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
             "Run `check_proposal.py locate --shell` and `check_proposal.py --json locate`. "
             "Append `<named brief token> --new` to both when the arguments or the message name the brief."
         ),
-        "If it does not exist, a new brief starts there.",
         SEVERAL_BRIEFS,
         "Check every material path",
         (
@@ -3839,6 +3838,7 @@ def test_design_works_on_a_brief_named_first_and_reads_later_paths_as_material()
             "The `Draft:` line records the path relative to the top of the repository, "
             "not as printed."
         ),
+        "If the located `brief:` line ends in ` (new)`, go directly to step 2.",
     )
     places = [start.find(sentence) for sentence in sentences]
     assert -1 not in places, places
