@@ -107,6 +107,15 @@ def test_a_title_with_a_newline_yields_output_that_strict_parses(federate, capsy
     assert "candidates: 2 (after exclude: 2)" in err
 
 
+@pytest.mark.parametrize(
+    "title",
+    ["First line\nsecond line", "A\x0bB", "yes", "1984", "2020-01-01", "A\x85B"],
+)
+def test_vendored_csl_yaml_round_trips_literal_titles(title):
+    item = {"id": "Synthetic26", "type": "article-journal", "title": title}
+    assert yaml.safe_load(wrapper.common.to_csl_yaml([item])) == [item]
+
+
 def _c_safe_load(text):
     return yaml.load(text, Loader=yaml.CSafeLoader)
 
