@@ -1739,7 +1739,6 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
         "name it and ask before rewriting it",
         "before you reply",
         "Take every count you report from the frontier report",
-        "a decision and a reason",
         "A bare idea with its measures leaves item 1.1 `weak`",
         "only when the material marks the replacement",
         "a date alone leaves it `weak`",
@@ -1748,6 +1747,14 @@ def test_design_is_steps_that_point_at_the_shape_the_checker_and_the_subagent():
         "A sensitivity analysis the user reports",
     ):
         assert phrase in text
+    # Scenario 14 on Codex, #421: both definitions were present, but the
+    # extraction made 10.6 weak because it asked for a separate reason.
+    assert (
+        "When item 10.6 applies, settle it if the material defines both a valid "
+        "day and a compliant participant. Quote both definitions. For other items, "
+        "mark `settled` only with a decision and a reason in the material."
+        in numbered[2]
+    )
     assert "run the checker" in numbered[2]  # the first write is checked too
     waits = {
         n: "(an agent run does not wait; see Agent run)" in numbered[n]
