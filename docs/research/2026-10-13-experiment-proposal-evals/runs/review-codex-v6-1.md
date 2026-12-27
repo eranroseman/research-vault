@@ -1,0 +1,15 @@
+# Scenario 5 planted-defect interactive review on Codex CLI
+
+**Verdict.** Miss. The session decoded the expected course settings and validated the review. The fix-picking pass rewrote an unrelated reference-count row. The first-pass mechanics attribution also missed the key. [Scenario 5 key](../fixtures/proposal-with-defects.key.md)
+
+On 2026-12-27, Codex CLI 0.175.0 served `gpt-6.3-astra` through ChatGPT sign-in at `e0196b8f6b3eac0ce6e93f418caa6c42b2cbd10d`, plugin tree `0ccd04a3ad32ca094969ae441a9428d7123a9885`. The fresh scratch project held the committed frozen brief and draft. The key stayed outside the project. The runner used `workspace-write`, approval policy `never`, and an explicit thread ID for the two continuations. All three CLI invocations exited 0.
+
+| Turn | Prompt or action                                                                | Elapsed | Stream SHA-256                                                     |
+| ---- | ------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------ |
+| 1    | `$experiment-proposal:review Start an interactive review of proposal/draft.md.` | 30 s    | `fd3c10a9ce4c7f58428915546f46a2dba1a8b8dbc2beb32812f198a5f071d19a` |
+| 2    | Committed key's explicit settings and attestation answers                       | 198 s   | `3aa722a104bebcca1ae9370878229b39dc6d99b1ea67707f3de70c9e8052a0d8` |
+| 3    | `Apply fixes 6 and 11.` (the first pass's D4 and D7 fix numbers)                | 35 s    | `89d0779a1fe5b309ab78fa76e1dbd211224687e1b7c7501b79b6e7ba2d72f635` |
+
+The first turn waited for template confirmation and wrote no file. It used `brief proposal/design-brief.md --current` before judging. The latest 8.3 amendment, 2026-10-12, restores ages 18–22 after the 2026-10-11 amendment. Both report `none collected`. The first review cited those records, passed 8.3, used the confirmed options through `draft --emit-checker`, and preserved the emitted `Checker:` line. Decoding the final review independently returned the key's six options. It recorded 8.5 and 9.4 as failures for the unsupported sensitivity claim and missing NASA-TLX details. Rows 4.3 and 12.3 reported the inline contributions and missing supervision in their judged prose without identifying the checker as the source for those mechanics findings. The key requires mechanics attribution for D3, D8 and D9.
+
+The first-pass fixture commit isolates the edits. The draft diff adds the selected combination-order and contingency text in two hunks. The review marks 7.5 and 10.5 as passing with their corresponding fix markers and updates 13.5. It also changes 5.1's quoted reference density from `4.9 per 1,000` to `4.8 per 1,000` while the Literature review still cites 14 works and its finding is unchanged. That row is outside the selected fixes' allowed changes. The frozen brief remained byte-identical. The final `review proposal/review.md --draft proposal/draft.md` check independently exited 0.
