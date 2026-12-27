@@ -1,0 +1,9 @@
+# Scenario 2 agent material on Codex CLI
+
+**Verdict.** Miss. The agent produced a checked open brief and the expected closing form, but downgraded a settled decision and missed two required inapplicability entries. [Scenario 2 key](../fixtures/material-with-gaps.key.md#agent-run-040)
+
+On 2026-12-27, Codex CLI 0.175.0 ran a fresh ChatGPT-authenticated session at candidate `51df51144739f5e05012641b2c04127c72acb501`, plugin tree `dcea33145b2687ee824c27a0ef428d5d58bf4c80`. The 31 installed files were verified. The fresh project held only the committed `material-with-gaps.md` fixture. The key stayed outside the project. The prompt was `$experiment-proposal:design Run the design skill using exactly this material file: material-with-gaps.md. No human will answer.` The CLI ran with a 900-second limit, `workspace-write`, and approval policy `never`. It exited 0 after 103 seconds.
+
+The final brief passed the pinned checker, and the final reply said `brief open, 6 provisional; the user freezes it with /experiment-proposal:design`. The count matched the file, no numbered question appeared, and the scratch history still held only the fixture commit. The supplied H1, H2 and rating question should have made 6.1 settled. The session instead wrote a provisional 6.1 because it lacked the H2 margin, a gap that belongs to 6.2. It left 7.10 and 7.11 missing and asked for input under both. The key requires `Does not apply` entries grounded in the built-in keyboards, automatic logs and participant ratings.
+
+The final frontier kept 2.4 waiting for 8.5 and 2.5 waiting for 2.4. This covers the count-before-timeline rule in this run. Stream SHA-256 `72b82506a151cdbadd34e794d639d0370114da8c5703acf8670263cde46bf2f3`. Rollout SHA-256 `d57383f75e01706f178bd4b8c1649fc6b5ac03713c9c2cf6d96688e8b8249505`.
