@@ -232,7 +232,7 @@ KDENSE = (
 )
 HUTZELMANN = (
     "https://github.com/hutzelmann/thesis-proposal-skills",
-    "334e44771d0a5035bf4bf867c2d5210fe429e5eb",
+    "08fc11c1dbb19c85b40241963bfd9ea4d10f6b00",
     "Thomas Hutzelmann",
 )
 PM_SKILLS = (
@@ -496,15 +496,15 @@ def test_third_party_notices_carry_the_mit_text_and_every_copyright_holder():
 VENDORED_SHA256 = {
     "agents/hci-researcher.md": "bc5cd498749e22e72d8e12f3c4e5ea1d531b757b2d081f09dbbc738ce3649691",
     "skills/the-ethics-board/SKILL.md": "aaa2f2cf6f98021344b27e898fcfa01366375472d3827f8600b3219a24cd37c0",
-    "skills/lit-search/scripts/arxiv.py": "fc7671aff193c6e390f425874f9d938af9fcdc9f6c3ebfb99901354a3853e7fe",
-    "skills/lit-search/scripts/common.py": "1aca34ed3c5e8aa0de3b2ccdd1a44303ccfe50b4f7b3b6a00f4fd01f7202c5b9",
-    "skills/lit-search/scripts/crossref.py": "873cb036ec66201eb0bc4bc5f2e696536d4bbf79ed467c349f42ceb9e0b61aa2",
-    "skills/lit-search/scripts/dblp.py": "5c58728b09179d16a00f8920827577953b5a0727abade0c3440971cc660fcc64",
-    "skills/lit-search/scripts/openalex.py": "92d947295811764882b766983ceede36be88fa83d00fbf33e02c95f140cd543f",
-    "skills/lit-search/scripts/opencitations.py": "ec42fafcd14a89679462b093e5f140a9b6c34fe2b87b8ddf1dce9e10175f5187",
-    "skills/lit-search/scripts/search.py": "5b3e7faad28ccb2328949691363f36c2b5cafbf6639d351f18207fdff5d6d9a8",
-    "skills/lit-search/scripts/semantic_scholar.py": "17a0cde82008137c4d8b0c3a53ef82a7462ee8e58bfd8735ce644c4e2fc06830",
-    "skills/lit-search/scripts/snowball.py": "421397f05a8351e387be95d8624b25a19f6b4870e2474dffe2b955b68aa48f58",
+    "skills/lit-search/scripts/arxiv.py": "1bbb089233aa6f9221c72e5a3666d5b814e9f46ddce8fa8be4e39f5947d8e6bf",
+    "skills/lit-search/scripts/common.py": "fef8e778024cf552d54d24a9d5dee0ba85070ea6d377e43e55947d439f1f7e94",
+    "skills/lit-search/scripts/crossref.py": "1a4653c15a2b8a70b1c1018d3bfafa6d96ea55b4ac4a12eee8a2ce1f8872e268",
+    "skills/lit-search/scripts/dblp.py": "e299c4568b3cea5ab37f4b8c07d51a706c4694aeb2d42ab5901c22ed725c7cbe",
+    "skills/lit-search/scripts/openalex.py": "34c3e9fb7fb7d7188ccfad3aedd9ab7f54dcd92090481e19e97186c384a6f350",
+    "skills/lit-search/scripts/opencitations.py": "7e079d874180005be60d965ebb02894a44aa390fa8f2ca1c171974b2a508d212",
+    "skills/lit-search/scripts/search.py": "e024a2db5555b8b8321eb4f03db99bb7456810bcc8296376897b994873100596",
+    "skills/lit-search/scripts/semantic_scholar.py": "e5abac0ac1971a4523e75ca840854bfb6bca24760293cd24817d6171fed7d78d",
+    "skills/lit-search/scripts/snowball.py": "19f2d51c260182e51c65dc20a67f9ef1201a47afb5ba7d6eba83497ec3a48073",
 }
 
 
@@ -522,7 +522,7 @@ def test_every_vendored_file_has_a_pinned_hash():
     assert set(VENDORED_SHA256) == set(VENDORED)
 
 
-def test_the_vendored_scripts_are_v0_10_1():
+def test_the_vendored_scripts_keep_their_cli_and_redirect_contracts():
     """v0.9.0's gains: the candidates line, the one-seed
     default, arXiv over https through http_xml, UTF-8 output; v0.10.0's: the
     certificate-failure remedy, and the entry points loading their own siblings
@@ -539,8 +539,6 @@ def test_the_vendored_scripts_are_v0_10_1():
     assert "def http_xml(" in common
     assert "def utf8_output(" in common
     assert 'BASE_URL = "https://export.arxiv.org/api/query"' in arxiv
-    # still unquoted on a newline: the wrapper owns the YAML
-    assert "def _yaml_scalar(" in common
     assert "def _certificate_remedy(" in common
     guard = (
         'if __name__ == "__main__":\n'
@@ -553,8 +551,8 @@ def test_the_vendored_scripts_are_v0_10_1():
     assert 'headers={"User-Agent": call.headers["User-Agent"]})' in common
 
 
-def test_no_record_names_v0_10_0_as_the_current_pin():
-    """Issue #411: every record of the pin moved with the re-vendor. The dated
+def test_no_record_names_an_old_release_as_the_current_pin():
+    """Issues #324 and #411: every record of the pin moved with the re-vendor. The dated
     documents under docs/ keep the pin they were written against."""
     records = [
         ROOT / "ATTRIBUTION.md",
@@ -566,8 +564,10 @@ def test_no_record_names_v0_10_0_as_the_current_pin():
         text = path.read_text(encoding="utf-8")
         assert "v0.10.0" not in text, path
         assert "c7011332" not in text, path
+        assert "v0.10.1" not in text, path
+        assert "334e4477" not in text, path
     for path in (records[0], records[2], SCRIPTS / "litsearch.py"):
-        assert "v0.10.1" in path.read_text(encoding="utf-8"), path
+        assert "v0.10.2" in path.read_text(encoding="utf-8"), path
     assert HUTZELMANN[1] in records[2].read_text(encoding="utf-8")
 
 
@@ -3202,7 +3202,7 @@ def test_attribution_mirrors_the_notices_credits():
     hutzelmann = paragraph("**[hutzelmann/thesis-proposal-skills]")
     assert "closely paraphrased, some clauses verbatim" in hutzelmann
     assert "items 13.6 to 13.11" in hutzelmann
-    assert "`334e4477`" in hutzelmann
+    assert f"`{HUTZELMANN[1][:8]}`" in hutzelmann
     grill = next(
         p
         for p in paragraphs

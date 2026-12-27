@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Vendored from https://github.com/hutzelmann/thesis-proposal-skills @ 334e44771d0a5035bf4bf867c2d5210fe429e5eb
+# Vendored from https://github.com/hutzelmann/thesis-proposal-skills @ 08fc11c1dbb19c85b40241963bfd9ea4d10f6b00
 # (skills/proposal-lit-search/scripts/semantic_scholar.py), license MIT (© 2026 Thomas Hutzelmann).
 # Renamed into the experiment-proposal plugin as skills/lit-search/scripts/semantic_scholar.py.
 # Do not hand-edit this file; re-vendor from upstream to update it.
