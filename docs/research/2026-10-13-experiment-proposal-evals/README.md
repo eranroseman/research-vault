@@ -426,6 +426,18 @@ The operator authorized the 25 remaining runs across 31 fresh sessions at the pi
 | [19 agent search](runs/study-handoff-v6-search.md)             | Blocked by the missed design handoff                                                                      |                   0 |             — |
 | [19 agent review](runs/study-handoff-v6-review.md)             | Pass                                                                                                      |                   1 |     $2.563679 |
 
+### Claude second window at 20:00 America/Chicago
+
+On 2026-12-27 the local dispatcher resumed the already authorized 16B and 17B/C design runs at `e0196b8f6b3eac0ce6e93f418caa6c42b2cbd10d`, plugin tree `0ccd04a3ad32ca094969ae441a9428d7123a9885`. It used four fresh sessions with a $4 cap each. Ten CLI invocations completed between 20:00:01 and 20:28:27 CST. The provider reported **$8.05770085** for this window, counting the last cumulative value in each fresh session. No time, turn, budget or provider cap stopped these attempts.
+
+| Scenario                                             | Graded result                                                                                                                                                                           | Fresh sessions | Reported cost |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------: | ------------: |
+| [16 interactive B](runs/confound-prevention-v6-b.md) | Incomplete with an observed strict miss. The fresh resume kept 7.9 partial. Four result events made the continuation gate reject the turn before it could send the B scheduling answer. |              2 |   $4.31431285 |
+| [17 design B](runs/analysis-methods-v6-design-b.md)  | Pass. The paired estimate, interval and interpretation were saved in order after the named HCI consultation.                                                                            |              1 |   $1.59779375 |
+| [17 design C](runs/analysis-methods-v6-design-c.md)  | Miss. Saved decisions preserved the paired tests, Holm correction and interpretations. The full reply offered unsupplied companion tests and a conditional confirmatory claim for H2.   |              1 |   $2.14559425 |
+
+Issue #426 still needs the complete 16B evidence and passing variants A and agent. Issue #427 still needs passing design A and C and all three independent review results. The earlier A design miss and A review interruption stand. The earlier scenario 12 Codex pass is recorded below.
+
 ### Codex CLI missing-brief pilot
 
 On 2026-12-27 the operator authorized one Codex CLI session at the same 0.6.0 pin. The [scenario 5 missing-brief stop](runs/review-no-brief-codex-v6-1.md) passed. Codex loaded the installed review skill, reported the missing brief and left the draft bytes and scratch Git state intact. The session took 13 seconds and reported token usage through ChatGPT. The no-draft and open-brief cases still await runs.
