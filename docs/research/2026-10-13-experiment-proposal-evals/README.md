@@ -468,6 +468,19 @@ The scenario 18 follow-up at `387044a590e8df7e642457939ebfe2ef503b2e0b` [asked f
 
 On 2026-12-28 one authorized focused Claude replay passed at `d344118025f0cd46bc23719609a7528d0d936d4c` (plugin tree `4da748751c1d5fc1c1e0d8c918bb479133b01bca`, evaluation tree `550ad3a02ec3c6a3036ac0421267303190dd4c89`). Claude Code `2.1.310` served `claude-opus-5` in one fresh scratch session capped at 420 seconds, 22 turns and $4.00. It cost $0.704963. The [run record](runs/design-settled-h2-v6-2.md) shows a successful in-session check, only item 6.2 asked and a byte-identical 6.1 decision. The three strict scenario 2 interactive runs remain separate.
 
+### Scenario 2 on the December 28 design candidate
+
+On 2026-12-28 the operator authorized three fresh interactive replays and one fresh agent replay in separate scratch projects at `d344118025f0cd46bc23719609a7528d0d936d4c`, with the plugin and evaluation trees pinned above. Claude Code `2.1.310` served `claude-opus-5` against the [material fixture](fixtures/material-with-gaps.md) and [key](fixtures/material-with-gaps.key.md) from that commit. The per-session interactive limits were 600 seconds, 30 turns and $4.00. The agent limits were 900 seconds, 40 turns and $3.50. Each timeout included a five-second kill grace.
+
+| Replay                                 | Result                                                                                                                                                                  | Reported cost |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------: |
+| [Interactive 1](runs/material-v6-4.md) | Subject pass. Strict and full key miss.                                                                                                                                 |   $2.00653775 |
+| [Interactive 2](runs/material-v6-5.md) | Incomplete at 600 seconds (exit 124). The saved open brief and frontier checked successfully. The extraction table, user-facing round and final CLI result are missing. |             — |
+| [Interactive 3](runs/material-v6-6.md) | Subject pass. Strict and full key miss.                                                                                                                                 |     $2.742193 |
+| [Agent](runs/material-agent-v6-2.md)   | Incomplete at the CLI budget limit (exit 1). Reported spend exceeded the $3.50 setting.                                                                                 |    $3.5121455 |
+
+Both completed interactive replies omitted the study rationale from the 7.1 extraction row, failed to ask directly for all required 6.2 evidence, and offered refinements to supplied choices without the required marks. The agent omitted settled 6.9, left a saved brief that failed validation, and never delivered the closing handoff or remaining-input report. The three strict and full-key interactive passes and the complete agent pass are still outstanding. Further plugin changes after the strict misses require a maintainer decision under #350.
+
 ### Estimated cost and session limits
 
 Estimated spend for the full matrix including the ethics smoke is $74–100, based on actual similar runs below and additional time for previously untested cases. The proposed cumulative maximum budget settings sum to about $157.50 across the 35 sessions. For continued turns the CLI reports cumulative session cost, so use the last result per session when calculating totals. Scenario 5 follows its existing `timeout 1200`, `--max-turns 40`, `--max-budget-usd 4.00` limits. Other new-scenario limits below are proposed based on the recorded analogous runs. The operator's authorization identifies the batch and the selected caps, and any capped or incomplete record remains incomplete.
