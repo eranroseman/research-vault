@@ -11,7 +11,7 @@ from collections import defaultdict
 from itertools import pairwise
 from pathlib import Path
 
-from days_predicate import _HTML_COMMENT, _parse_question, numbered_question_items
+from days_predicate import _HTML_COMMENT, _parse_question, _question_prompts
 
 _ITEM = r"\d+\.\d+"
 _QUOTE = r'(?:"([^"\n]+)"|“([^”\n]+)”)'
@@ -29,7 +29,8 @@ _FENCED = re.compile(
 _REPORT_QUESTION = re.compile(
     rf"^Q\d+ \(item ({_ITEM})\).*?(Unchanged by this answer: .+)$"
 )
-_REFINES = re.compile(r"Refines what you wrote: " + _QUOTE)
+_REFINEMENT_LABEL = "Refines what you wrote:"
+_REFINES = re.compile(_REFINEMENT_LABEL + " " + _QUOTE)
 _QUESTION_END = re.compile(
     r"^(?:Unchanged by this answer|Why this matters|(?:No )?Recommend|Basis\b)"
 )
@@ -111,10 +112,11 @@ def question_misses(item: str, question: str, passages: list[str]) -> list[str]:
             f"6.2 question needs {gap}" for gap in _check_gaps("\n".join(prompt))
         )
     for line in question.splitlines():
-        if "Refines what you wrote:" not in line:
+        labels = line.count(_REFINEMENT_LABEL)
+        if not labels:
             continue
         match = _REFINES.match(line.lstrip(" *`>-"))
-        if not match:
+        if labels != 1 or not match:
             misses.append(f"{item} refinement needs its own line and quote")
         elif not any((match[1] or match[2]) in passage for passage in passages):
             misses.append(f"{item} refinement does not quote its own checked passage")
@@ -127,7 +129,7 @@ def _frontier_questions(
     questions = []
     for line in reply.splitlines():
         if question := _parse_question(line):
-            item, inline = question
+            _, item, inline = question
             questions.append((item, [inline]))
         elif questions:
             questions[-1][1].append(line)
@@ -142,12 +144,16 @@ def _frontier_questions(
         for line in frontier.splitlines()
         if (match := _REPORT_QUESTION.fullmatch(line))
     }
+    visible_questions = list(_question_prompts(reply))
+    visible_items = [item for _, item, _ in visible_questions]
     misses = []
-    if (
-        numbered_question_items(reply) != order
-        or [item for item, _ in questions] != order
-    ):
+    if visible_items != order or [item for item, _ in questions] != order:
         misses.append("question order differs from Frontier:")
+    if any(
+        ordinal != str(index)
+        for index, (ordinal, _, _) in enumerate(visible_questions, start=1)
+    ):
+        misses.append("question ordinals must run consecutively from Q1")
     for item, lines in questions:
         exact = [
             line.strip(" *`")

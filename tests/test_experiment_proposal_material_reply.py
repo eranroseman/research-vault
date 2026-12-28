@@ -163,6 +163,39 @@ def test_questions_must_be_in_the_checker_order(reply_misses):
     )
 
 
+def test_refinements_each_need_their_own_line(reply_misses):
+    label = f'Refines what you wrote: "{LOGGER}"'
+    second = 'Refines what you wrote: "invented logging detail"'
+    malformed = REPLY.replace(f"`{label}`", f"`{label}` `{second}`")
+    assert any(
+        message.startswith("7.6 refinement")
+        for message in reply_misses(malformed, BRIEF, FRONTIER)
+    )
+
+
+def test_separately_labeled_refinements_can_quote_the_same_passage(reply_misses):
+    label = f'Refines what you wrote: "{LOGGER}"'
+    reply = REPLY.replace(
+        f"`{label}`",
+        f'`Refines what you wrote: "study app"` — check permissions before setup.\n`{label}`',
+    )
+    assert reply_misses(reply, BRIEF, FRONTIER) == []
+
+
+@pytest.mark.parametrize("ordinals", [(1, 1, 1), (1, 3, 4), (0, 1, 2), (1, 3, 2)])
+def test_visible_question_ordinals_must_be_consecutive(reply_misses, ordinals):
+    first, second, third = ordinals
+    reply = (
+        REPLY.replace(PREDICTION_QUESTION, f"Q{first} (item 6.2)")
+        .replace(ORDER_QUESTION, f"Q{second} (item 7.5)")
+        .replace(RELIABILITY_QUESTION, f"Q{third} (item 7.6)")
+    )
+    assert any(
+        message.startswith("question ordinals")
+        for message in reply_misses(reply, BRIEF, FRONTIER)
+    )
+
+
 def test_h2_evidence_must_be_open_in_the_checked_brief(reply_misses):
     brief = BRIEF.replace("evidence for H2's no-worse prediction; ", "")
     missed = reply_misses(REPLY, brief, FRONTIER)
