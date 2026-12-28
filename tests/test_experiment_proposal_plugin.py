@@ -1288,6 +1288,13 @@ def _design_step(n: int) -> str:
     return step.split("\n\n", 1)[0]
 
 
+def test_design_checks_extraction_and_questions_before_replying():
+    assert "Cross-check every settled row against its own requirement" in _design_step(
+        2
+    )
+    assert "Copy each compatible refinement and its label together" in _design_step(3)
+
+
 def test_design_lit_search_open_items_name_the_selected_brief():
     """Issue #432: every new literature command selects a study and names the gap."""
     for step in (3, 6):
