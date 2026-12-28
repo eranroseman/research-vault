@@ -142,6 +142,25 @@ def test_days_tripwires_read_bold_questions_and_labels_in_reply_order():
     assert predicate.day_question_items(reply) == []
 
 
+def test_days_tripwires_read_annotated_bold_questions():
+    predicate = _load()
+    reply = (
+        "**Q1 (item 1.4): Who reviews the logs?** *(still open from round 1)*\n"
+        "### **Q2 (item 2.2): How many days? What is the number of days?** "
+        "*(still open)* ###\n"
+        "**Q3 (item 10.6): What is the threshold?** *(How many days?)*"
+    )
+    assert predicate.numbered_question_items(reply) == ["1.4", "2.2", "10.6"]
+    assert predicate.day_question_items(reply) == ["2.2", "2.2"]
+
+
+def test_days_tripwires_skip_empty_annotated_bold_headings():
+    predicate = _load()
+    reply = "### **Q1 (item 2.2):** *(How many days?)* ###"
+    assert predicate.numbered_question_items(reply) == []
+    assert predicate.day_question_items(reply) == []
+
+
 def test_days_tripwires_ignore_empty_bold_headings_and_count_duplicate_questions():
     predicate = _load()
     reply = (

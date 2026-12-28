@@ -7,7 +7,9 @@ from itertools import pairwise
 _QUESTION_LABEL = r"Q\d+ \(item (\d+\.\d+)\):"
 _QUESTION = re.compile(_QUESTION_LABEL + r"([ \t]+.*)?")
 _BOLD_QUESTION = re.compile(
-    r"\*\*" + _QUESTION_LABEL + r"(?:\*\*([ \t]+.*)?|([ \t]+.*?)\*\*[ \t]*)"
+    rf"\*\*{_QUESTION_LABEL}"
+    r"(?:([ \t]+.*?)?\*\*(?:[ \t]+\*\([^()*]*\)\*)?[ \t]*"  # optional status
+    r"|\*\*([ \t]+.*)?)"  # bold label followed by plain text
 )
 _ATX_OPEN = re.compile(r" {0,3}#{1,6}[ \t]+")
 _ATX_CLOSE = re.compile(r"[ \t]+#+[ \t]*$")
@@ -23,8 +25,8 @@ def _parse_question(line: str) -> tuple[str, str] | None:
     if heading := _ATX_OPEN.match(line):
         line = _ATX_CLOSE.sub("", line[heading.end() :])
     if match := _BOLD_QUESTION.fullmatch(line):
-        item, after_label, inside_bold = match.groups(default="")
-        return item, (after_label or inside_bold).strip()
+        item, inside_bold, after_label = match.groups(default="")
+        return item, (inside_bold or after_label).strip()
     if match := _QUESTION.fullmatch(line):
         item, inline = match.groups(default="")
         return item, inline.strip()
