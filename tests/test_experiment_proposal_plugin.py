@@ -1329,8 +1329,9 @@ def test_design_partial_questions_ask_every_recorded_gap():
 
 def test_design_binds_each_offered_refinement_to_its_own_quote():
     assert (
-        'Pair each offered detail with its own exact `Refines what you wrote: "<their words>"` '
-        "quote on a separate line" in _design_step(3)
+        "Pair each offered refinement detail with its own exact "
+        '`Refines what you wrote: "<their words>"` quote on a separate line'
+        in _design_step(3)
     )
     assert (
         "Split grouped details and classify a refinement under `Adds:` as a refinement."
@@ -1339,6 +1340,18 @@ def test_design_binds_each_offered_refinement_to_its_own_quote():
     assert (
         "Omit fragments without support. When no supported offer remains, ask only "
         "for the recorded gap." in _design_step(3)
+    )
+
+
+def test_design_keeps_supported_additions_without_a_refinement_quote():
+    research = _design_step(4)
+    assert (
+        "Apply step 3's one-quote-per-detail rule to the refinements retained "
+        "in the recommendation." in research
+    )
+    assert (
+        "Keep supported details that add to the fixed choices eligible for the "
+        "recommendation without a refinement line." in research
     )
 
 
