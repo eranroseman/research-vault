@@ -497,6 +497,20 @@ The three batches used `115b22edf16d37c2bb73e935ea573bea4ea6bc66`, plugin tree `
 
 The later commit `c44c8ae5a23e7adabe82e00e37aa3d0bd2d5a0fe` carries a separate offline fix. The results above apply to `115b22ed`.
 
+### Integrated December 28 candidate after the reset
+
+The operator named candidate `858daf8d838300b62759fe2cf2edebf2ee201733` for one focused H2 gate, one Scenario 2 interactive replay conditional on that gate, both full Scenario 5 modes and one three-turn Scenario 18 interactive replay. The plugin tree was `8b9c4594378456134c7d0450492415207341f828` and the evaluation tree was `fa774535a8ed42403f348e394d32ba36d13dc81b`. The fresh isolated sessions used Claude Code `2.1.310` with `claude-opus-5`.
+
+The [focused H2 replay](runs/design-settled-h2-v6-4.md) passed within its 420-second, 22-turn and $4.00 limits. It asked only about 6.2, preserved saved item 6.1 byte for byte, and kept H2 as a hypothesis. The CLI reported 16 turns and $0.720283.
+
+The [Scenario 2 interactive replay](runs/material-v6-8.md) passed the subject reading with all 34 extraction statuses and exactly the expected seven question subjects. It missed the full key and strict reading. The visible 7.1 row omitted the field-study reason, 6.2 omitted a distinct request for evidence supporting the H2 prediction, and Q7 offered apparatus refinements without their own quoted label. It used 19 turns and $2.3597495 within the authorized limits.
+
+The two Scenario 5 modes each caught all 14 planted defects and marked none as passed. The [interactive run](runs/review-v6-3.md) applied only the two selected fixes and kept 80 of 83 checklist rows byte-identical. The full key missed because item 7.11 quoted the logging but omitted the passage that establishes what participants see. The final pass also reused the prior hand-off text without regenerating it. The CLI reported 37 turns and $2.685631 across the three invocations. The [agent run](runs/review-agent-v6-3.md) missed the full key because four conditional rows quoted the 35-minute duration where the key requires evidence of one visit per participant. The draft-aware checker passed in both modes. The agent reported 20 turns and $2.330926.
+
+The [Scenario 18 interactive replay](runs/material-unknown-days-v6-3-interactive.md) asked once about days, asked the four applicable questions and both duration questions in the next turn, and saved both lengths with the original session rationale intact. All three live and independent brief checks passed. The full key missed because 11.12 omitted the supplied outcome rationale and the reply asserted an unsupported eight-day span. The CLI reported 22 turns and $2.047917 across the three invocations.
+
+The five completed sessions used $10.1445065 in provider-reported spend. Each stayed within its authorized wall, turn and budget limits.
+
 ### Estimated cost and session limits
 
 Estimated spend for the full matrix including the ethics smoke is $74–100, based on actual similar runs below and additional time for previously untested cases. The proposed cumulative maximum budget settings sum to about $157.50 across the 35 sessions. For continued turns the CLI reports cumulative session cost, so use the last result per session when calculating totals. Scenario 5 follows its existing `timeout 1200`, `--max-turns 40`, `--max-budget-usd 4.00` limits. Other new-scenario limits below are proposed based on the recorded analogous runs. The operator's authorization identifies the batch and the selected caps, and any capped or incomplete record remains incomplete.
