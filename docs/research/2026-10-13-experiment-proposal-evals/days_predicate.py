@@ -16,6 +16,7 @@ _NON_PROMPT = re.compile(
     r"Recommended(?: \([^)]+\))?):)"
 )
 _COUNT = re.compile(r"\b(?:how many|number of) days\b", re.IGNORECASE)
+_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
 
 def _parse_question(line: str) -> tuple[str, str] | None:
@@ -31,7 +32,8 @@ def _parse_question(line: str) -> tuple[str, str] | None:
 
 
 def _question_prompts(reply: str) -> Iterator[tuple[str, str]]:
-    lines = [line for line in reply.splitlines() if line.strip()]
+    visible = _HTML_COMMENT.sub("", reply)
+    lines = [line for line in visible.splitlines() if line.strip()]
     lines.append("")
     for line, following in pairwise(lines):
         if question := _parse_question(line):

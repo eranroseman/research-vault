@@ -156,6 +156,33 @@ def test_days_tripwires_ignore_empty_bold_headings_and_count_duplicate_questions
     assert predicate.day_question_items(reply) == ["2.2", "2.2"]
 
 
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "**Q1 (item 2.2):** <!-- How many days? -->",
+        "**Q1 (item 2.2): <!-- How many days? -->**",
+        "**Q1 (item 2.2):**\n<!-- How many days? -->",
+        "<!--\n### Q1 (item 2.2): How many days?\n-->",
+    ],
+)
+def test_days_tripwires_skip_hidden_html_comments(reply):
+    predicate = _load()
+    assert predicate.numbered_question_items(reply) == []
+    assert predicate.day_question_items(reply) == []
+
+
+def test_days_tripwires_keep_visible_prompts_around_html_comments():
+    predicate = _load()
+    reply = (
+        "### **Q1 (item 1.4):** ###\n"
+        "<!-- How many days?\nPlease ask about safety instead. -->\n"
+        "Who monitors safety?\n"
+        "**Q2 (item 2.2): How <!-- comment -->many days?**"
+    )
+    assert predicate.numbered_question_items(reply) == ["1.4", "2.2"]
+    assert predicate.day_question_items(reply) == ["2.2"]
+
+
 def test_days_tripwires_use_heading_prompts_before_commentary():
     predicate = _load()
     reply = (
