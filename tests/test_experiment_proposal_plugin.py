@@ -2857,6 +2857,19 @@ def test_review_attributes_mechanics_and_preserves_unrelated_rows():
     assert "byte-identical" in _review_step(6)
 
 
+def test_review_rechecks_mechanics_after_applying_fixes():
+    fixes = _review_step(6)
+    assert (
+        "check_proposal.py --json draft <draft token> --from-review <review token> "
+        "--emit-checker" in fixes
+    )
+    assert (
+        "Compare the first-pass and refreshed defects by `item` and `message`" in fixes
+    )
+    assert "Update row 3.1's exit status only if it changed" in fixes
+    assert "leave the review as it was until the checker succeeds" in fixes
+
+
 def test_review_offers_chi_based_defaults():
     """Issue #409: the values are the checker's own, offered in one question
     before the wait; an agent run turns nothing off by itself."""
