@@ -2870,6 +2870,31 @@ def test_review_attributes_mechanics_and_preserves_unrelated_rows():
     assert "byte-identical" in _review_step(6)
 
 
+@pytest.mark.parametrize(
+    ("step", "instruction"),
+    [
+        (2, "Keep the stderr diagnostics even on exit 0 with an empty defect list"),
+        (2, "Quote stderr's citation-count line in row 5.1 only when emitted"),
+        (3, "the `abstract: the length was not checked` message in row 3.3"),
+        (
+            3,
+            "`supervision sentence found outside a consent-headed appendix` in row 12.3",
+        ),
+        (3, "Keep these stderr diagnostics separate from `Draft checker:` findings"),
+        (6, "Compare the first-pass and refreshed stderr diagnostics separately"),
+        (6, "update or remove the diagnostics in 3.3 and 12.3 when they change"),
+        (6, "Set the header's `Date:` to today's date each pass"),
+        (
+            6,
+            "If the selected fixes change the judged questions or hypotheses, update the `Judged` section",
+        ),
+        (6, "quote the final draft verbatim and report those changes in the reply"),
+    ],
+)
+def test_review_preserves_diagnostics_and_current_pass_metadata(step, instruction):
+    assert instruction in _review_step(step)
+
+
 def test_review_rechecks_mechanics_after_applying_fixes():
     fixes = _review_step(6)
     assert (
