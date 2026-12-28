@@ -464,6 +464,10 @@ On 2026-12-27 the operator authorized Codex CLI evidence for issues whose pass c
 
 The scenario 18 follow-up at `387044a590e8df7e642457939ebfe2ef503b2e0b` [asked for and preserved both durations](runs/material-unknown-days-codex-v6-2-interactive.md) in the checked brief. Its second round omitted the four substantive questions even though the live frontier listed them. The [independent agent replay](runs/material-unknown-days-codex-v6-2-agent.md) passed. The interactive key remains outstanding for #429.
 
+### Focused H2 on the December 28 design candidate
+
+On 2026-12-28 one authorized focused Claude replay passed at `d344118025f0cd46bc23719609a7528d0d936d4c` (plugin tree `4da748751c1d5fc1c1e0d8c918bb479133b01bca`, evaluation tree `550ad3a02ec3c6a3036ac0421267303190dd4c89`). Claude Code `2.1.310` served `claude-opus-5` in one fresh scratch session capped at 420 seconds, 22 turns and $4.00. It cost $0.704963. The [run record](runs/design-settled-h2-v6-2.md) shows a successful in-session check, only item 6.2 asked and a byte-identical 6.1 decision. The three strict scenario 2 interactive runs remain separate.
+
 ### Estimated cost and session limits
 
 Estimated spend for the full matrix including the ethics smoke is $74–100, based on actual similar runs below and additional time for previously untested cases. The proposed cumulative maximum budget settings sum to about $157.50 across the 35 sessions. For continued turns the CLI reports cumulative session cost, so use the last result per session when calculating totals. Scenario 5 follows its existing `timeout 1200`, `--max-turns 40`, `--max-budget-usd 4.00` limits. Other new-scenario limits below are proposed based on the recorded analogous runs. The operator's authorization identifies the batch and the selected caps, and any capped or incomplete record remains incomplete.
