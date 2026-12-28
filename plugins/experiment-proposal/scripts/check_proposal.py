@@ -3754,7 +3754,7 @@ def frontier_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
             status[match[1]] = value
         if values.get("Source", (0, ""))[1].startswith("agent run"):
             agent.add(match[1])
-    partials = {}
+    partials: dict[str, list[dict[str, str]]] = {}
     start, end = spans.get("Open items", (0, 0))
     for line in lines[start:end]:
         numbered = OPEN_LINE.match(clean(line))
@@ -3763,7 +3763,9 @@ def frontier_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
             and (partial := partial_answer(numbered[1], tree))
             and partial[1] not in status
         ):
-            partials[partial[1]] = partial
+            partials.setdefault(partial[1], []).append(
+                {"confirmed": partial[2], "source": partial[3], "gap": partial[4]}
+            )
     counts = {s: list(status.values()).count(s) for s in STATUSES}
     counts.update(partial=len(partials), none=len(tree) - len(status) - len(partials))
     frontier = []
@@ -3791,16 +3793,18 @@ def frontier_report(lines: Sequence[str], items: dict[str, Item]) -> dict:
             for d in ordered
             if d in fixed and (d in item.depends or item_id in items[d].depends)
         ]
-        part = partials.get(item_id)
-        frontier.append(
-            {
-                "item": item_id,
-                "unchanged": unchanged,
-                "confirmed": part[2] if part else None,
-                "source": part[3] if part else None,
-                "gap": part[4] if part else None,
-            }
+        records = partials.get(item_id, [])
+        latest = (
+            records[-1] if records else {"confirmed": None, "source": None, "gap": None}
         )
+        question: dict[str, object] = {
+            "item": item_id,
+            "unchanged": unchanged,
+            **latest,
+        }
+        if len(records) > 1:
+            question["partials"] = records
+        frontier.append(question)
     return {"counts": counts, "frontier": frontier, "waiting": waiting}
 
 
@@ -3814,8 +3818,13 @@ def render_frontier(report: dict) -> list[str]:
     for number, q in enumerate(report["frontier"], 1):
         question = f"Q{number} (item {q['item']})"
         if q["confirmed"]:
-            question += f", partial answer. Confirmed: {q['confirmed']} ({q['source']}). Ask only: {q['gap']}".rstrip(
-                "."
+            records = q.get("partials", [q])
+            confirmed = " ".join(
+                f"{record['confirmed']} ({record['source']})." for record in records
+            )
+            gaps = "; ".join(record["gap"] for record in records)
+            question += (
+                f", partial answer. Confirmed: {confirmed} Ask only: {gaps}".rstrip(".")
             )
         ids = q["unchanged"]
         unchanged = "none"

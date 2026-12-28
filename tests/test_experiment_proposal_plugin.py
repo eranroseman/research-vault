@@ -1295,6 +1295,53 @@ def test_design_checks_extraction_and_questions_before_replying():
     assert "Copy each compatible refinement and its label together" in _design_step(3)
 
 
+def test_design_extraction_shows_the_checked_evidence_for_each_item():
+    extract = _design_step(2)
+    assert (
+        "After the checker exits 0, build the displayed evidence from that brief."
+        in extract
+    )
+    assert (
+        "Show the item's own recorded decision and rationale in each settled row"
+        in extract
+    )
+    assert "both levels and the study reason for comparing them" in extract
+    assert (
+        "Show every confirmed passage, its source and its gap from that item's "
+        "actual Open items entries in each partial row." in extract
+    )
+
+
+def test_design_partial_questions_ask_every_recorded_gap():
+    assert (
+        "Turn every gap in that question's current frontier `Ask only:` into an "
+        "explicit request under the same numbered question" in _design_step(3)
+    )
+    assert (
+        "ask for evidence for each prediction separately and for any missing bound"
+        in _design_step(3)
+    )
+    assert (
+        "Keep the recorded measurement method and control setup outside what an "
+        "answer accepts." in _design_step(3)
+    )
+
+
+def test_design_binds_each_offered_refinement_to_its_own_quote():
+    assert (
+        'Pair each offered detail with its own exact `Refines what you wrote: "<their words>"` '
+        "quote on a separate line" in _design_step(3)
+    )
+    assert (
+        "Split grouped details and classify a refinement under `Adds:` as a refinement."
+        in _design_step(4)
+    )
+    assert (
+        "Omit fragments without support. When no supported offer remains, ask only "
+        "for the recorded gap." in _design_step(3)
+    )
+
+
 def test_design_checks_model_stimuli_from_affirmative_task_evidence():
     assert (
         "Shipped keyboards and a fixed phrase set can account for the manipulation and "
