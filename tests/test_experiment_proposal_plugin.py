@@ -1364,7 +1364,7 @@ def test_the_rounds_step_groups_its_rules_under_headings():
     lines = [line.strip() for line in _design_step(3).splitlines()]
     groups = (
         ("3. **Rounds.** ", "Take every count you report from the frontier report."),
-        ("**Which items apply.** ", "One day settles all four;"),
+        ("**Which items apply.** ", "One day settles all four."),
         ("**The question.** ", "Follow with `Why this matters:`"),
         ("**Settled items.** ", "Keep the old choice,"),
         (
@@ -2344,15 +2344,24 @@ def test_design_asks_about_the_days_once():
         "days a participant takes part, and keep the four items' own questions for a "
         "later round: ask it in item 2.2's question when that item is on the frontier, "
         "otherwise as the question of the first of the four there (an agent run names "
-        "that number as the input each of them needs). One day settles all four; more "
-        "than one day settles none, and each is then asked in its turn. "
-        f"{ADD_THE_LENGTHS} {ONLY_A_LENGTH}\n"
+        "that number as the input each of them needs). One day settles all four. "
     )
     assert rule in step_3
     general = step_3.index("For an item that opens `Applies when`, silence leaves it")
     assert general < step_3.index(rule)
     # decided before the frontier is listed, like the general rule
-    assert step_3.index(rule) < step_3.index("List the frontier's item IDs above Q1")
+    assert (
+        step_3.index(rule)
+        < step_3.index(f"{ADD_THE_LENGTHS} {ONLY_A_LENGTH}\n")
+        < step_3.index("List the frontier's item IDs above Q1")
+    )
+
+
+def test_newly_applicable_days_items_are_asked_in_the_next_round():
+    assert (
+        "A summary of newly applicable IDs does not replace their questions"
+        in _design_step(3)
+    )
 
 
 def test_only_a_question_about_an_effect_names_variables_and_can_come_out_negative():

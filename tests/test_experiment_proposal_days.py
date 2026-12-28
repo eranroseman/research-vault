@@ -18,7 +18,7 @@ def _load():
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.day_question_items
+    return module
 
 
 def test_unknown_days_key_scores_each_turn_and_agent_run():
@@ -54,7 +54,7 @@ AGAIN = "Q2 (item 10.6): On how many days does each person take part?"
 
 
 def test_day_question_items_count_questions_even_within_one_item():
-    items = _load()
+    items = _load().day_question_items
     assert items(ONE) == ["1.4"]
     assert items(ONE + "\n" + AGAIN) == ["1.4", "10.6"]
     assert items(ONE + " What is the number of days per person?") == ["1.4", "1.4"]
@@ -89,21 +89,56 @@ LENGTHS = ("25 minutes on each day", "one week and 25 minutes")
 FOUR = ("1.4", "8.10", "10.6", "11.19")
 
 
+def test_days_tripwires_read_visible_numbered_questions():
+    predicate = _load()
+    assert predicate.day_question_items(
+        "### Q2 (item 1.4):\nOn how many days does each participant take part?"
+    ) == ["1.4"]
+    assert predicate.numbered_question_items(FOLLOW_UP) == [
+        "1.4",
+        "2.2",
+        "8.10",
+        "10.6",
+        "11.19",
+    ]
+    assert predicate.numbered_question_items(
+        "Items 1.4, 8.10, 10.6 and 11.19 now apply.\n"
+        "Q1 (item 2.2): How long is each day?"
+    ) == ["2.2"]
+
+
+def test_days_tripwires_use_heading_prompts_before_commentary():
+    predicate = _load()
+    reply = (
+        "### Q1 (item 1.4): Who monitors safety?\n"
+        "Why this matters: How many days are monitored?\n"
+        "### Q2 (item 10.6):\n\nWhat makes a valid day?\n"
+        "On how many days must participants comply?\n"
+        "### Q3 (item 11.19):\n"
+        "Why this matters: What happens if the outcome is sparse?\n"
+        "### Q4 (item 8.10):\n"
+        "### Q5 (item 2.2): How many days? What is the number of days?\n"
+        "### Q6 (item 11.19):"
+    )
+    assert predicate.day_question_items(reply) == ["2.2", "2.2"]
+    assert predicate.numbered_question_items(reply) == ["1.4", "10.6", "2.2"]
+
+
 def _synthetic_misses(replies, snapshots):
     """Exercise the key on fixed wording and relevant decision excerpts only.
     Real runs need the separate semantic reading and checker in the key.
     """
-    items = _load()
+    predicate = _load()
     misses = []
     for turn, (reply, entries) in enumerate(zip(replies, snapshots, strict=True), 1):
-        if items(reply) != (["1.4"] if turn == 1 else []):
+        if predicate.day_question_items(reply) != (["1.4"] if turn == 1 else []):
             misses.append((turn, "days"))
         misses.extend((turn, item) for item in FOUR if item in entries)
         required = SESSION + (LENGTHS if turn == 3 else ())
         misses.extend(
             (turn, fact) for fact in required if fact not in entries.get("2.2", "")
         )
-    asked = re.findall(r"^Q\d+ \(item ([\d.]+)\):", replies[1], re.MULTILINE)
+    asked = predicate.numbered_question_items(replies[1])
     if [item for item in asked if item in FOUR] != list(FOUR):
         misses.append((2, "conditional questions"))
     if "2.2" not in asked:
