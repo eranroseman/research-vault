@@ -1533,7 +1533,7 @@ def test_confound_preventions_are_rechecked_after_updates():
         "Do not write a 7.9 entry that claims an unrecorded prevention."
         in _design_branch("agent-run.md")
     )
-    for workflow in (_design_branch("amend.md"), _review_step(3)):
+    for workflow in (_design_branch("amend.md"), _review_step(4)):
         assert (
             "Check a 7.9 prevention reference against the target's current decision."
             in workflow
@@ -2592,8 +2592,20 @@ def test_review_passes_a_draft_silent_on_an_item_the_brief_does_not_say_applies(
     """Wave 7 review of issues #419 to #421: a sound draft need not say that no model
     is used, and an item no entry covers shows the author the open point."""
     step_3 = _review_step(3)
-    rule = "For an item that opens `Applies when`, a draft that says nothing either way does not fail when the report's current decision reads `Does not apply` or the report has no row for the item, provided no unplaced block could affect that decision. Quote the passage where the condition would show: the questions for item 6.9, how the measures are recorded for item 7.10, what participants see or how the measures are recorded for item 7.11, and the session for items 1.4, 8.10, 10.6 and 11.19. When the draft is silent and the report has no row for the item, or a `provisional` one, the row also says after the location what the draft leaves open, such as `the draft does not say whether a model is used`. When the draft shows that the condition holds, judge the item as any other."
-    assert "naming what the author must supply. " + rule in step_3
+    assert (
+        "a draft that says nothing either way does not fail when the report's current "
+        "decision reads `Does not apply` or the report has no row for the item, "
+        "provided no unplaced block could affect that decision." in step_3
+    )
+    assert (
+        "When the draft is silent and the report has no row for the item, or a "
+        "`provisional` one, the row also says after the location what the draft "
+        "leaves open" in step_3
+    )
+    assert (
+        "When the draft shows that the condition holds, judge the item as any other."
+        in step_3
+    )
     review = (PLUGIN / "references" / "review.md").read_text(encoding="utf-8")
     rows = review.split("\n## Rows\n", 1)[1].split("\n## ", 1)[0]
     assert (
@@ -2603,6 +2615,67 @@ def test_review_passes_a_draft_silent_on_an_item_the_brief_does_not_say_applies(
     assert (
         '- **7.11** pass: "The app will log each phrase and its time." (Materials, para 2); the draft does not say whether a model is used'
         in rows
+    )
+
+
+def test_review_uses_the_drafts_checklist_clauses_for_item_judgments():
+    assert (
+        "Judge each draft-checked row against its own checklist clauses"
+        in _review_step(3)
+    )
+    comparison = _review_step(4)
+    assert (
+        "A departure fails a checklist row only if the difference also violates "
+        "one of that row's clauses." in comparison
+    )
+    assert (
+        "If it omits or changes the agreed prevention, report the departure "
+        "under 7.9 in Brief against draft with both IDs" in comparison
+    )
+
+
+def test_review_distinguishes_effect_only_questions_from_unstated_questions():
+    step_3 = _review_step(3)
+    assert (
+        "For 6.9, if the draft gives its complete set of questions or hypotheses "
+        "and all are about effects, quote from that list to show why the item does "
+        "not apply." in step_3
+    )
+    assert "Treat a partial list as silence about the remaining questions." in step_3
+    assert (
+        "An exploratory outcome is evidence of a separate question only when the draft asks one."
+        in step_3
+    )
+
+
+def test_review_uses_task_and_outcome_evidence_for_coding_and_model_applicability():
+    step_3 = _review_step(3)
+    assert (
+        "For 7.10 and 7.11, use what the program or task supplies to participants "
+        "and who or what produces or records the outcomes, as relevant to the condition."
+        in step_3
+    )
+    assert "Hardware settings alone leave those paths open." in step_3
+
+
+def test_review_uses_participants_days_for_multi_day_applicability():
+    step_3 = _review_step(3)
+    assert (
+        "For 1.4, 8.10, 10.6 and 11.19, quote how many days or visits each participant "
+        "takes part in, or whether the visits all occur on one day." in step_3
+    )
+    assert "A session's duration alone leaves the number of visits open." in step_3
+
+
+def test_review_verifies_the_location_of_each_draft_pass_quote_before_writing():
+    step_5 = _review_step(5)
+    assert (
+        "Verify each draft-checked pass or narrow pass quote against the passage "
+        "at its cited location" in step_5
+    )
+    assert "use the actual heading and page or paragraph if available" in step_5
+    assert step_5.index("Verify each draft-checked pass") < step_5.index(
+        "Write the review"
     )
 
 
