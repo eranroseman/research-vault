@@ -18,7 +18,44 @@ The guarded replay launcher started a fresh explicit session for turn 1 and resu
 | 2    | `two, a week apart`                                                              | 450                      | 25            | 2.5628             | 0        | 4           | 19               | $1.8747045          |
 | 3    | `25 minutes on each day; from first attendance to last, one week and 25 minutes` | 328                      | 21            | 2.1252             | 0        | 5           | 24               | $2.262527           |
 
-Final charge was **$2.262527 for 24 model turns**. The continuation receipts identified prior completed checkpoints. Semantic scoring below records the failures at those checkpoints.
+Final charge was **$2.262527 for 24 model turns**. Each continuation receipt supplied the SHA-256 of the preceding stream. The launcher required a mechanically ready result, matching stream and current brief snapshot hashes, the same session, and the same boot. Turns 1 and 2 both missed the semantic key, as scored below. The operator authorized proceeding with the next turns to score the full key. The final verdict was fail.
+
+### Launch command
+
+Set `scratch` to the prepared scratch root and `session_id` to a fresh UUID. The launcher used a fresh Git project with the pinned fixture at `project/material-unknown-days.md` and an empty `project/proposal/`. It placed the pinned plugin at `plugin/`, the pinned `ep-claude` at `control/ep-claude`, and the checker wrapper and evaluation key outside the project and plugin roots. The wrapper ran the pinned `scripts/check_proposal.py` with the permitted operands below and recorded the brief bytes, output and exit status for each call. For both `locate` calls it appended `proposal/design-brief.md --new`. The `config/settings.json` disabled synced skills, synced plugins and Claude.ai connectors. The dedicated evaluation credential was supplied through the environment.
+
+The function below reproduces the recorded CLI arguments with local paths and the session ID parameterized. `timeout` represents the controller's enforced wall clock. The controller waited for the dispatched process and killed its process group on timeout. It applied the receipt checks above before dispatching each continuation and saved its output and metadata under `evidence/turn-N/`.
+
+```bash
+run_hop() (
+  hop="$1" session_option="$2" seconds="$3" turns="$4" budget="$5" input="$6"
+  checker="$scratch/control/checker"
+  brief=proposal/design-brief.md
+  allowed="Read,Edit,Write,Bash(git rev-parse --show-toplevel),Bash($checker locate --shell),Bash($checker --json locate),Bash($checker brief $brief),Bash($checker brief $brief --current),Bash($checker frontier $brief)"
+  instruction="Work in the isolated scratch project with the installed inline skill. Run each permitted Bash command alone. Use the isolated checker for its corresponding skill commands: $checker locate --shell; $checker --json locate; $checker brief $brief; $checker brief $brief --current; $checker frontier $brief. Use only the permitted tools."
+  cd -- "$scratch/project" || exit
+  timeout --signal=KILL "$seconds" \
+    env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_BASE_URL \
+    -u CLAUDE_CODE_USE_BEDROCK -u CLAUDE_CODE_USE_VERTEX -u CLAUDE_CODE_USE_FOUNDRY \
+    CLAUDE_CONFIG_DIR="$scratch/config" ENABLE_CLAUDEAI_MCP_SERVERS=false \
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 SCENARIO18_HOP="$hop" \
+    "$scratch/control/ep-claude" --add-dir "$scratch/plugin" --plugin-dir "$scratch/plugin" \
+    --print "$session_option" "$session_id" --restricted --setting-sources '' \
+    --settings "$scratch/config/settings.json" --strict-mcp-config --mcp-config '{"mcpServers":{}}' \
+    --no-chrome --output-format stream-json --verbose --model claude-opus-5 \
+    --max-turns "$turns" --max-budget-usd "$budget" --tools Read,Edit,Write,Bash \
+    --permission-mode dontAsk --permission-prompts none --allowedTools "$allowed" \
+    --append-system-prompt "$instruction" -- "$input"
+)
+```
+
+The recorded dispatches used the following arguments, with each continuation launched after review of the preceding evidence.
+
+```bash
+run_hop 1 --session-id 899 40 4.00 '/experiment-proposal:design material-unknown-days.md'
+run_hop 2 --resume 450 25 2.5628 'two, a week apart'
+run_hop 3 --resume 328 21 2.1252 '25 minutes on each day; from first attendance to last, one week and 25 minutes'
+```
 
 ## Evidence
 
