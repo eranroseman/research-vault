@@ -2669,6 +2669,10 @@ def test_effect_questions_require_a_method_decision():
     ) in _review_step(3)
 
 
+def test_analysis_consultation_treats_the_chosen_method_as_fixed():
+    assert "Consult on missing details within the chosen method" in _design_step(4)
+
+
 def test_no_item_requires_a_package_or_one_inference_method():
     """Issue #404."""
     text = CHECKLIST.read_text(encoding="utf-8").lower()
