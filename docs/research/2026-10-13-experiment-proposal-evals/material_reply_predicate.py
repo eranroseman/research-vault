@@ -40,6 +40,7 @@ _MARGIN = re.compile(
     r"\b(?:margins?|bounds?|thresholds?|how much worse)\b", re.IGNORECASE
 )
 _FIELD_STUDY = "watch text entry was the bottleneck our field study found"
+_HYPOTHESIS = re.compile(r"\bH[12]\b")
 
 
 def _check_gaps(text: str) -> list[str]:
@@ -48,7 +49,7 @@ def _check_gaps(text: str) -> list[str]:
         f"{hypothesis} prediction evidence"
         for hypothesis in ("H1", "H2")
         if not any(
-            re.search(rf"\b{hypothesis}\b", clause)
+            set(_HYPOTHESIS.findall(clause)) == {hypothesis}
             and _EVIDENCE.search(clause)
             and not _MARGIN.search(clause)
             for clause in clauses
@@ -91,7 +92,7 @@ def _has_evidence(row: str, passage: str, location: str) -> bool:
     quotes = list(re.finditer(_QUOTE, row))
     for quote, following in pairwise([*quotes, None]):
         after = row[quote.end() : following.start() if following else len(row)]
-        if passage in (quote[1] or quote[2]) and locator.search(after.replace("`", "")):
+        if passage == (quote[1] or quote[2]) and locator.search(after.replace("`", "")):
             return True
     return False
 

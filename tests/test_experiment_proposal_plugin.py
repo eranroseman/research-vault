@@ -1597,9 +1597,10 @@ def test_a_detail_of_another_item_stays_out_of_the_confounds_recommendation():
     assert rule in step4
     assert step4.index("each eligible `Specifies:` detail") < step4.index(rule)
     for boundary in (
-        "If the item is waiting, keep the refinement for that item's own round.",
+        "If the owning question is still to be asked, keep the refinement for that item's own round.",
         (
-            "If the owner is settled, put the detail only in the basis you print for item 7.9, "
+            "If the owner has no further question, including a `settled`, `provisional` or "
+            "`pilot settles` entry, put the detail only in the basis you print for item 7.9, "
             "outside what a yes accepts and out of the recorded basis (an agent run leaves it out)."
         ),
         (

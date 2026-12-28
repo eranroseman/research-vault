@@ -95,6 +95,11 @@ def test_numbered_reply_keeps_a_labeled_refinement_and_an_unlabeled_addition(
             f"{H1} (material.md, Hypotheses)",
             "6.2 row",
         ),
+        (
+            f'"{LOGGER}" (material.md, Variables)',
+            f'"never {LOGGER}" (material.md, Variables)',
+            "7.6 row",
+        ),
         (GAPS, GAPS.replace("evidence for H2's no-worse prediction; ", ""), "6.2 row"),
         (H2_REQUEST, f"<!-- {H2_REQUEST} -->", "6.2 question"),
         (H2_REQUEST, f"Why this matters: {H2_REQUEST}", "6.2 question"),
@@ -116,6 +121,34 @@ def test_delivered_evidence_must_be_visible_in_its_own_block(
 ):
     missed = reply_misses(REPLY.replace(original, replacement), BRIEF, FRONTIER)
     assert any(message.startswith(diagnostic) for message in missed), missed
+
+
+def test_copying_the_longer_checked_excerpt_keeps_the_exact_evidence(reply_misses):
+    longer = f"words per minute, {LOGGER}"
+    brief = BRIEF.replace(f'confirmed "{LOGGER}"', f'confirmed "{longer}"')
+    reply = REPLY.replace(
+        f'"{LOGGER}" (material.md, Variables)',
+        f'"{longer}" (material.md, Variables)',
+    )
+    assert reply_misses(reply, brief, FRONTIER) == []
+
+
+@pytest.mark.parametrize(
+    "shared_request",
+    [
+        "With H2 held fixed, what evidence supports H1's predicted direction?",
+        "What evidence supports H1 and H2?",
+    ],
+)
+def test_shared_evidence_clause_requires_separate_adjudication(
+    reply_misses, shared_request
+):
+    reply = REPLY.replace(
+        "What evidence supports H1's predicted direction?", shared_request
+    ).replace(H2_REQUEST, "")
+    assert "6.2 question needs H2 prediction evidence" in reply_misses(
+        reply, BRIEF, FRONTIER
+    )
 
 
 def test_questions_must_be_in_the_checker_order(reply_misses):
