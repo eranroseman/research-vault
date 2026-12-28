@@ -1864,19 +1864,13 @@ def test_review_is_steps_that_run_the_checker_and_keep_the_evidence_rule():
     assert "only with the user's values" in text
     assert "wait for the answers before writing review.md" in text
     assert "each time you print the hand-off" in text
-    assert "check_proposal.py draft <draft token>" in text
+    assert "check_proposal.py --json draft <draft token>" in text
     assert "review <review token> --draft" in text
     assert "--supervisor=<name token>" in text
     for note in (
-        "sections to item 3.2",
-        "words to item 13.5",
-        "the abstract line to item 3.3",
-        "the citation-count line to item 5.1",
-        "a cited-without-entry line to item 3.3",
-        "the bullet list to item 4.3",
-        "the supervision sentence to item 12.3",
-        "the placeholder report to item 13.5",
-        "the numbers report to step 4",
+        "citation-count line in row 5.1",
+        "body word count and placeholder report for item 13.5",
+        "numbers report for step 4",
     ):
         assert note in text, f"review does not map {note}"
     assert "check_proposal.py handoff defend <draft token>" in text
@@ -2857,6 +2851,12 @@ def _review_step(number: int) -> str:
     return re.split(r"\n(?=\d+\. \*\*)", steps)[number]
 
 
+def test_review_attributes_mechanics_and_preserves_unrelated_rows():
+    assert "check_proposal.py --json draft" in _review_step(2)
+    assert "Draft checker:" in _review_step(3)
+    assert "byte-identical" in _review_step(6)
+
+
 def test_review_offers_chi_based_defaults():
     """Issue #409: the values are the checker's own, offered in one question
     before the wait; an agent run turns nothing off by itself."""
@@ -2936,11 +2936,11 @@ def test_review_uses_stored_options_as_data_before_running_mechanics():
     ):
         assert phrase in inputs
     for phrase in (
-        "draft <draft token> --from-review <review token> --emit-checker",
+        "check_proposal.py --json draft <draft token> --from-review <review token> --emit-checker",
         "only explicitly confirmed changes",
         "`--no-supervisor`",
         "`--no-references`",
-        "draft <draft token> --emit-checker",
+        "check_proposal.py --json draft <draft token> --emit-checker",
         "literal arguments or individually shell-quoted tokens",
         "Attach each option value with `=` so even a leading dash stays part of the value, as in `--review-section='-Overview'`.",
     ):
