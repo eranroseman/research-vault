@@ -2637,14 +2637,27 @@ def test_review_uses_the_drafts_checklist_clauses_for_item_judgments():
 def test_review_distinguishes_effect_only_questions_from_unstated_questions():
     step_3 = _review_step(3)
     assert (
-        "For 6.9, if the draft gives its complete set of questions or hypotheses "
-        "and all are about effects, quote from that list to show why the item does "
-        "not apply." in step_3
+        "If the draft gives its complete set of questions or hypotheses and all "
+        "are about effects, quote from that list to show inapplicability when no "
+        "current decision requires a non-effect question and no unplaced block "
+        "prevents that judgment." in step_3
     )
     assert "Treat a partial list as silence about the remaining questions." in step_3
     assert (
         "An exploratory outcome is evidence of a separate question only when the draft asks one."
         in step_3
+    )
+
+
+def test_review_checks_non_effect_questions_required_by_the_current_brief():
+    step_3 = _review_step(3)
+    assert (
+        "For 6.9, check each non-effect question the draft asks or the report's "
+        "current decision requires." in step_3
+    )
+    assert (
+        "If the draft omits an agreed question or changes what it asks, fail row "
+        "6.9 and record the departure in Brief against draft." in step_3
     )
 
 
