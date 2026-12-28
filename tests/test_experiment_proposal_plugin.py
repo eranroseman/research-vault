@@ -1295,6 +1295,13 @@ def test_design_checks_extraction_and_questions_before_replying():
     assert "Copy each compatible refinement and its label together" in _design_step(3)
 
 
+def test_design_checks_model_stimuli_from_affirmative_task_evidence():
+    assert (
+        "Shipped keyboards and a fixed phrase set can account for the manipulation and "
+        "task even when the author of the phrases is unstated." in _design_step(2)
+    )
+
+
 def test_design_lit_search_open_items_name_the_selected_brief():
     """Issue #432: every new literature command selects a study and names the gap."""
     for step in (3, 6):
