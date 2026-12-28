@@ -2375,13 +2375,29 @@ def test_the_checklist_says_which_words_decide_the_items_on_days():
     )
 
 
+def test_design_extracts_complete_session_details_when_days_are_unknown():
+    assert (
+        "For item 2.2, when the number of days is unknown, settle the item if the "
+        "material gives all applicable session decisions and their reasons. Preserve "
+        "the condition and trial counts, any stated session count and estimate, and "
+        "the reason the plan fits the available time. Leave any missing required "
+        "session detail or rationale open. Defer the multi-day decisions, including "
+        "daily and elapsed durations, until the material or the user establishes "
+        "that participation spans more than one day." in _design_step(2)
+    )
+
+
 ADD_THE_LENGTHS = (
     "When a participant takes part on more than one day and settled item 2.2 is missing "
-    "either duration, ask about both separately under item 2.2 in the next round. "
+    "either duration, ask about both separately under item 2.2 in the next round, "
+    "alongside all newly applicable frontier questions. "
     'Ask "How long does each day of participation take?" and "How much time elapses '
     "from the start of the first attendance to the end of the final attendance, "
     'including the time between days?" A gap between attendances alone leaves the elapsed '
-    "duration open. Add the answers to the entry, keeping the rest of it. This is the one "
+    "duration open. Ask for the elapsed duration without guessing it from the gap or "
+    "a session estimate. Keep the session estimate as recorded and leave daily durations "
+    "unconfirmed until the user supplies them. Add the answers to the entry, keeping "
+    "the recorded decisions and rationale. This is the one "
     "addition to a settled entry that needs no request from the user. Name any part of "
     'that entry the answer contradicts, such as "one session", and ask before changing it '
     "(an agent run leaves the entry as it is and names each missing duration as an input "
@@ -2410,9 +2426,11 @@ def test_design_asks_about_the_days_once():
     general = step_3.index("For an item that opens `Applies when`, silence leaves it")
     assert general < step_3.index(rule)
     # decided before the frontier is listed, like the general rule
+    duration_rule = f"{ADD_THE_LENGTHS} {ONLY_A_LENGTH}\n"
+    assert duration_rule in step_3
     assert (
         step_3.index(rule)
-        < step_3.index(f"{ADD_THE_LENGTHS} {ONLY_A_LENGTH}\n")
+        < step_3.index(duration_rule)
         < step_3.index("List the frontier's item IDs above Q1")
     )
 

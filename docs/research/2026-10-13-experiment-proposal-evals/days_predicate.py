@@ -4,7 +4,12 @@ import re
 from collections.abc import Iterator
 from itertools import pairwise
 
-_QUESTION = re.compile(r"( {0,3}#{1,6}[ \t]+)?Q\d+ \(item (\d+\.\d+)\):([ \t]+.*)?")
+_QUESTION_LABEL = r"Q\d+ \(item (\d+\.\d+)\):"
+_QUESTION = re.compile(_QUESTION_LABEL + r"([ \t]+.*)?")
+_BOLD_QUESTION = re.compile(
+    r"\*\*" + _QUESTION_LABEL + r"(?:\*\*([ \t]+.*)?|([ \t]+.*?)\*\*[ \t]*)"
+)
+_ATX_OPEN = re.compile(r" {0,3}#{1,6}[ \t]+")
 _ATX_CLOSE = re.compile(r"[ \t]+#+[ \t]*$")
 _NON_PROMPT = re.compile(
     r"(?:#+$|#{1,6}[ \t]+|(?:\*\*)?(?:Unchanged by this answer|Why this matters|"
@@ -13,21 +18,26 @@ _NON_PROMPT = re.compile(
 _COUNT = re.compile(r"\b(?:how many|number of) days\b", re.IGNORECASE)
 
 
+def _parse_question(line: str) -> tuple[str, str] | None:
+    if heading := _ATX_OPEN.match(line):
+        line = _ATX_CLOSE.sub("", line[heading.end() :])
+    if match := _BOLD_QUESTION.fullmatch(line):
+        item, after_label, inside_bold = match.groups(default="")
+        return item, (after_label or inside_bold).strip()
+    if match := _QUESTION.fullmatch(line):
+        item, inline = match.groups(default="")
+        return item, inline.strip()
+    return None
+
+
 def _question_prompts(reply: str) -> Iterator[tuple[str, str]]:
     lines = [line for line in reply.splitlines() if line.strip()]
     lines.append("")
     for line, following in pairwise(lines):
-        match = _QUESTION.fullmatch(line)
-        if match:
-            heading, item, inline = match.groups(default="")
-            if heading:
-                inline = _ATX_CLOSE.sub("", inline)
-            prompt = inline.strip() or following.strip()
-            if (
-                prompt
-                and not _QUESTION.fullmatch(prompt)
-                and not _NON_PROMPT.match(prompt)
-            ):
+        if question := _parse_question(line):
+            item, inline = question
+            prompt = inline or following.strip()
+            if prompt and not _parse_question(prompt) and not _NON_PROMPT.match(prompt):
                 yield item, prompt
 
 

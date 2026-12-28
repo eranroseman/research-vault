@@ -109,6 +109,53 @@ def test_days_tripwires_read_visible_numbered_questions():
     ) == ["2.2"]
 
 
+def test_days_tripwires_read_the_replayed_bold_day_question():
+    predicate = _load()
+    reply = (
+        "**Q2 (item 2.2): On how many days does a participant take part — "
+        "are the two sessions on the same day, or on different days? "
+        "If on more than one day, how much time elapses from the start of the "
+        "first session to the end of the last, including the time between days?**"
+    )
+    assert predicate.day_question_items(reply) == ["2.2"]
+    assert predicate.numbered_question_items(reply) == ["2.2"]
+
+
+def test_days_tripwires_read_bold_questions_and_labels_in_reply_order():
+    predicate = _load()
+    reply = (
+        "**Items 1.4, 8.10, 10.6 and 11.19 now apply.**\n"
+        "**Q1 (item 1.4): Who monitors safety?**\n"
+        "**Q2 (item 2.2):** How long is each day?\n"
+        "### **Q3 (item 8.10): How many starters do you expect?** ###\n"
+        "### **Q4 (item 10.6):** ###\n"
+        "What makes a valid day?\n"
+        "**Q5 (item 11.19):** When do you replace a sparse primary outcome?"
+    )
+    assert predicate.numbered_question_items(reply) == [
+        "1.4",
+        "2.2",
+        "8.10",
+        "10.6",
+        "11.19",
+    ]
+    assert predicate.day_question_items(reply) == []
+
+
+def test_days_tripwires_ignore_empty_bold_headings_and_count_duplicate_questions():
+    predicate = _load()
+    reply = (
+        "The question **Q7 (item 1.4): How many days?** was answered.\n"
+        "Q1 (item 1.4):\n"
+        "**Q2 (item 10.6):**\n"
+        "**Why this matters:** On how many days is this checked?\n"
+        "### **Q3 (item 2.2):** How many days? What is the number of days? ###\n"
+        "### **Q4 (item 11.19):** ###"
+    )
+    assert predicate.numbered_question_items(reply) == ["2.2"]
+    assert predicate.day_question_items(reply) == ["2.2", "2.2"]
+
+
 def test_days_tripwires_use_heading_prompts_before_commentary():
     predicate = _load()
     reply = (
