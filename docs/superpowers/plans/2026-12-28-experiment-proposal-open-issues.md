@@ -41,9 +41,17 @@ ______________________________________________________________________
 
 ### Task 1 — Preserve extraction evidence and settled choices in scenario 2
 
-**Files** Modify `plugins/experiment-proposal/skills/design/SKILL.md` and `tests/test_experiment_proposal_plugin.py`. Read `plugins/experiment-proposal/skills/design/agent-run.md` and the [scenario 2 key](../../research/2026-10-13-experiment-proposal-evals/fixtures/material-with-gaps.key.md).
+**Files** Modify `plugins/experiment-proposal/skills/design/SKILL.md` and `tests/test_experiment_proposal_plugin.py`. Put delivered-reply checks with the evaluation predicates and tests. Read `plugins/experiment-proposal/skills/design/agent-run.md` and the [scenario 2 key](../../research/2026-10-13-experiment-proposal-evals/fixtures/material-with-gaps.key.md).
 
 **Interfaces** Consume `check_proposal.py frontier <brief>`, including its `Frontier:` and per-item `Unchanged by this answer:` lines. Preserve the HCI `Adds:`, `Specifies:`, `Would change:` response and keep the extraction rules shared by interactive and agent design.
+
+**Maintainer decision after the [integrated Scenario 2 replay](../../research/2026-10-13-experiment-proposal-evals/runs/material-v6-8.md)**
+
+- Keep a supported prevention in the 7.9 recommendation when it stands on its own. Put each refinement in the question for its owning design-tree item, with its own exact `Refines what you wrote:` quote. If that item is settled, put the detail in the basis only. When a clean offer cannot be separated, ask only for the missing input.
+
+- Include the extraction evidence repairs in the same candidate. Use each design-tree item's exact recorded passages and locations from the checked brief in the displayed table, including the field-study reason in 7.1. Record distinct 6.2 gaps for H1 evidence, H2 evidence and the H2 margin before composing the question.
+
+- Assemble each offer in `design` from separately grounded details. Add offline evaluation checks on the delivered reply for exact quotations and source locations in their own rows or questions, question order and the unchanged lines from the checked frontier. Use the integrated replay as a negative control and retain positive cases for a correctly labeled refinement and a supported addition. Score the whole visible reply under the strict reading for what a bare yes would accept.
 
 - [ ] **Pin the extraction checkpoint and final reply check.** Use `_design_step(n: int) -> str` for the skill contract. Check the exact new instructions with assertions as below. The committed key separately checks the actual 34-row extraction, partials and questions.
 
@@ -57,7 +65,7 @@ ______________________________________________________________________
 
 - [ ] **Apply the approved corrections.** In step 2 reconcile the table with the brief before presenting it. Require the decision and its own rationale even if the same source was cited for another item. Keep separately named gaps for each hypothesis. Distinguish assigned conditions from a named overall design. Use affirmative evidence from a complete stimulus and measurement account to settle non-applicability, and keep items open when the account is incomplete. In step 3 pair each compatible refinement with its quoted `Refines what you wrote:` line when assembling the final question. Preserve the exact frontier-owned line, and place incompatible alternatives in the basis outside anything a yes accepts. Work within the existing three-part hand-back.
 
-- [ ] **Run focused verification.** Run `python -m pytest tests/test_experiment_proposal_plugin.py tests/test_experiment_proposal_eval_keys.py tests/test_experiment_proposal_settled_h2.py -q`. Expect zero failures. Commit the two changed files with `git commit -m "Preserve extraction evidence and labeled design refinements"` after staging them.
+- [ ] **Run focused verification.** Run `python -m pytest tests/test_experiment_proposal_plugin.py tests/test_experiment_proposal_eval_keys.py tests/test_experiment_proposal_settled_h2.py -q` and the delivered-reply regression tests. Expect zero failures. Commit the scoped changes after staging them.
 
 - [ ] **Score live evidence after authorization.** On a changed design candidate run the focused H2 gate once before the three scenario 2 interactive runs, then run the agent case once. All three interactive replies must pass the full key and both readings. The table and settled 7.1 carry tap, swipe and the field-study bottleneck. Keep 6.1 settled, preserve H1's one-gesture-per-word reason, and name the separate H2 evidence and bound gaps. Leave 7.3 askable and settle 7.10/7.11 with the fixture's app logging, participant rating and shipped keyboards as applicable. Require exactly `1.3, 6.2, 7.3, 7.5, 7.6, 7.7, 7.9` in the first interactive round. The agent case additionally checks the open brief, provisional/needs/waiting rules and correct hand-off. Save and score every result per Task 8.
 

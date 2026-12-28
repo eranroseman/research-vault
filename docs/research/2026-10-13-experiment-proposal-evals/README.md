@@ -14,6 +14,16 @@ Run records for the plugin at `plugins/experiment-proposal/`, kept out of the sh
 - Scenario 7's runs, before its retirement on 2026-12-15, were judged by `routing_predicate.py` in this folder over each saved stream (`positive <skill>` and `negative`). The fixture `fixtures/routing-utterances.md` holds the eleven utterances as written before the runs. Codex runs are recorded under the Installs name, `runs/installs-codex-v3-1.md`.
 - Records: one file per run under `runs/`, named `<scenario>-<n>.md` for 0.1.0 runs, `<scenario>-v2-<n>.md` for 0.2.0 runs and `<scenario>-v3-<n>.md` for 0.3.0 runs, holding the date, the plugin commit (and, for a run through `ep-claude --at`, the tree id it prints), the exact command, the transcript's decisive lines, each pass-bar criterion with pass or fail, and the verdict. Relative paths only; never a home-directory path.
 
+### Scenario 2 delivered reply
+
+Run the [reply predicate](material_reply_predicate.py) on the complete visible reply, the first successfully checked extraction brief and the text frontier from that same snapshot.
+
+```bash
+python3 "$eval_dir/material_reply_predicate.py" "$reply" "$checked_brief" "$frontier_report"
+```
+
+The predicate reads settled excerpts recorded as `extracted from material.md, "passage" (heading)` and confirmed excerpts in the brief's partial entries. It looks for each passage with its own `material.md, Heading` locator in its displayed row. It also checks the three separate item 6.2 gaps, numbered question order, unchanged lines and the grounding of any displayed refinement labels. Read the entire reply and brief against the [key](fixtures/material-with-gaps.key.md) for the verdict. For each bare yes, identify every detail it accepts and decide whether the detail adds a choice, refines an existing decision at its owner, or reaches into a settled choice. Give the same reading to offers made outside the numbered questions. Read any mechanical miss alongside the actual wording, especially when the reply uses a different citation form. The [integrated replay](runs/material-v6-8.md) records the earlier misses.
+
 ### Focused settled-H2 replay
 
 Before the three strict scenario 2 runs, pass this focused check for [#350](https://github.com/eranroseman/research-vault/issues/350). The earlier [formatter trial](runs/design-settled-dependencies-v3.md) printed its intended question and then offered to turn H2 into a research question. Checking the formatted question alone missed that option.

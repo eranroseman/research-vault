@@ -1312,6 +1312,21 @@ def test_design_extraction_shows_the_checked_evidence_for_each_item():
     )
 
 
+def test_design_checks_each_hypothesis_gap_before_composing_the_round():
+    assert (
+        "Record distinct gaps for evidence for each unsupported prediction and for each unstated bound"
+        in _design_step(2)
+    )
+    assert "with its own material file and location" in _design_step(2)
+
+
+def test_design_reassembles_confound_offers_at_their_owners():
+    step = _design_step(4)
+    assert "Assemble the offer in design from separately grounded details" in step
+    assert "Keep a supported prevention in 7.9 when it stands on its own" in step
+    assert "Put each refinement in the question for its owning item" in step
+
+
 def test_design_partial_questions_ask_every_recorded_gap():
     assert (
         "Turn every gap in that question's current frontier `Ask only:` into an "
@@ -1465,12 +1480,12 @@ def test_each_part_of_the_answer_has_one_place_in_the_question():
     """Issue #350: a bare yes accepts what is added or marked as refined, never a change."""
     step4 = _design_step(4)
     sentences = (
-        "Quote each part of its answer in one place.",
+        "Use each part of its answer in one place.",
+        "Assemble the offer in design from separately grounded details.",
         (
-            "`Adds:` is the recommendation, and each `Specifies:` item joins the "
-            'recommendation with its `Refines what you wrote: "<their words>"` line '
-            "and the detail a yes adds: "
-            "`Recommended (hci-researcher): <the Adds part and each Specifies item>`."
+            "Include supported `Adds:` details and pair each eligible `Specifies:` "
+            'detail with its own `Refines what you wrote: "<their words>"` line '
+            "under `Recommended (hci-researcher):`."
         ),
         "`Would change:` goes in the basis only, outside anything a yes accepts.",
         "Put each item's reason in the basis.",
@@ -1543,7 +1558,7 @@ def test_confound_preventions_are_rechecked_after_updates():
 def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
     """Issue #350: in the runs at 4c54e052 nine of the eleven unmarked details sat in
     item 7.9's question, each a detail of item 7.2, 7.6 or 7.7."""
-    prompt = _design_step(4).split("Quote each part of its answer", 1)[0]
+    prompt = _design_step(4).split("Use each part of its answer", 1)[0]
     assert (
         'For item 7.9, give the ID of everything listed, every other entry with its ID, and the ID and subject of each item still to be asked, and ask for each threat with its prevention; where one of these already holds the prevention, or is still to settle it, the answer names that item under `Adds:` ("covered by item 7.2") and adds no detail about how it is carried out.'
     ) in prompt
@@ -1551,7 +1566,7 @@ def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
 
 def test_the_confounds_recommendation_names_each_threat_and_what_covers_it():
     """Issue #350, the runs at 4c54e052: citing the item that covers a threat counts."""
-    places = _design_step(4).split("Quote each part of its answer", 1)[1]
+    places = _design_step(4).split("Use each part of its answer", 1)[1]
     assert (
         "Write item 7.9's question and recommendation the same way: name history, maturation and instrumentation, each with the item that covers it or, where none does, its prevention in full."
     ) in places
@@ -1575,10 +1590,24 @@ def test_a_detail_of_another_item_stays_out_of_the_confounds_recommendation():
     covers it is still to be asked or not (a provisional entry is not). A yes to item 7.9 neither accepts nor
     records it."""
     step4 = _design_step(4)
-    rule = "A detail of a prevention another item covers, however labelled, stays out of that recommendation: while that item is still to be asked it goes to that item's own question, sorted the same way, with its `Refines what you wrote:` line when it specifies the user's words; otherwise it goes only in the basis you print for item 7.9, never in the one you record (an agent run leaves it out)."
+    rule = (
+        "Put each refinement in the question for its owning item, with its exact quote, "
+        "even when the consultant puts it under a different threat or label."
+    )
     assert rule in step4
-    # It narrows the general places, so it comes after them.
-    assert step4.index("each `Specifies:` item joins the") < step4.index(rule)
+    assert step4.index("each eligible `Specifies:` detail") < step4.index(rule)
+    for boundary in (
+        "If the item is waiting, keep the refinement for that item's own round.",
+        (
+            "If the owner is settled, put the detail only in the basis you print for item 7.9, "
+            "outside what a yes accepts and out of the recorded basis (an agent run leaves it out)."
+        ),
+        (
+            "When a compatible prevention cannot be separated from another item's refinement "
+            "or a changed choice, ask for the missing input alone."
+        ),
+    ):
+        assert boundary in step4
 
 
 def test_designs_unpinned_rules_are_pinned():
