@@ -4,6 +4,8 @@ import importlib.util
 import re
 from pathlib import Path
 
+import pytest
+
 EVALS = (
     Path(__file__).resolve().parents[1]
     / "docs/research/2026-10-13-experiment-proposal-evals"
@@ -122,6 +124,31 @@ def test_days_tripwires_use_heading_prompts_before_commentary():
     )
     assert predicate.day_question_items(reply) == ["2.2", "2.2"]
     assert predicate.numbered_question_items(reply) == ["1.4", "10.6", "2.2"]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "### Q1 (item 1.4): ###",
+        "### Q1 (item 1.4):\n###",
+        "### Q1 (item 1.4):\n#######",
+    ],
+)
+def test_days_tripwires_skip_empty_headings_with_hashes(reply):
+    predicate = _load()
+    assert predicate.numbered_question_items(reply) == []
+    assert predicate.day_question_items(reply) == []
+
+
+def test_days_tripwires_read_questions_in_headings_with_closing_hashes():
+    predicate = _load()
+    reply = (
+        "### Q1 (item 1.4): On how many days does each person take part? ###\n"
+        "### Q2 (item 10.6): ###\n"
+        "What is the number of days per person?"
+    )
+    assert predicate.numbered_question_items(reply) == ["1.4", "10.6"]
+    assert predicate.day_question_items(reply) == ["1.4", "10.6"]
 
 
 def _synthetic_misses(replies, snapshots):

@@ -4,11 +4,10 @@ import re
 from collections.abc import Iterator
 from itertools import pairwise
 
-_QUESTION = re.compile(
-    r"(?: {0,3}#{1,6}[ \t]+)?Q\d+ \(item (\d+\.\d+)\):(?:[ \t]+(.*))?"
-)
+_QUESTION = re.compile(r"( {0,3}#{1,6}[ \t]+)?Q\d+ \(item (\d+\.\d+)\):([ \t]+.*)?")
+_ATX_CLOSE = re.compile(r"[ \t]+#+[ \t]*$")
 _NON_PROMPT = re.compile(
-    r"(?:#{1,6}[ \t]+|(?:\*\*)?(?:Unchanged by this answer|Why this matters|"
+    r"(?:#+$|#{1,6}[ \t]+|(?:\*\*)?(?:Unchanged by this answer|Why this matters|"
     r"Recommended(?: \([^)]+\))?):)"
 )
 _COUNT = re.compile(r"\b(?:how many|number of) days\b", re.IGNORECASE)
@@ -20,8 +19,10 @@ def _question_prompts(reply: str) -> Iterator[tuple[str, str]]:
     for line, following in pairwise(lines):
         match = _QUESTION.fullmatch(line)
         if match:
-            item, inline = match.groups()
-            prompt = (inline or following).strip()
+            heading, item, inline = match.groups(default="")
+            if heading:
+                inline = _ATX_CLOSE.sub("", inline)
+            prompt = inline.strip() or following.strip()
             if (
                 prompt
                 and not _QUESTION.fullmatch(prompt)
