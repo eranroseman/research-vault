@@ -18,8 +18,6 @@ import re
 import sys
 from pathlib import Path
 
-from routing_predicate import events_of
-
 CHECK_OK = "focused brief check: OK"
 QUESTION = re.compile(r"\bQ\d+ \(item (\d{1,2}\.\d{1,2})\)")
 ASKED = "6.2"
@@ -34,6 +32,20 @@ CHANGE = re.compile(
     r"|alternativ|instead\b)",
     re.IGNORECASE,
 )
+
+
+def events_of(path: Path) -> list[dict]:
+    events: list[dict] = []
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{path}:{number}: not JSON ({exc.msg})") from exc
+        if isinstance(event, dict):
+            events.append(event)
+    return events
 
 
 def h2_question_sentences(reply: str) -> list[str]:

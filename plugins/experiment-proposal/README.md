@@ -46,7 +46,7 @@ Every skill runs only when invoked explicitly (a slash command in Claude Code, a
 
 The order is `design` first, then your draft at the path the brief records (`proposal/draft.md` by default), then `review`; run `lit-search` and `the-ethics-board` whenever the brief's Open items ask for them.
 
-The subagent `hci-researcher` ships with the plugin and works from excerpts supplied by `design`; `design` consults it on counterbalancing, control variables, validity threats, confounds, the model or test and the reason for the count. In the [installed-copy probe](https://github.com/eranroseman/research-vault/blob/main/docs/research/2026-10-13-experiment-proposal-evals/runs/delegation-v2-1.md#installed-copy-collision-probe-2026-10-15), a fresh `claude -p` session recited the description verbatim without delegating (Claude Code 2.1.273, 2026-10-15).
+The subagent `hci-researcher` ships with the plugin and works from excerpts supplied by `design`; `design` consults it on counterbalancing, control variables, the model or test and the reason for the count. Agent runs also consult it on confounds. In the [installed-copy probe](https://github.com/eranroseman/research-vault/blob/3412f866d37eca2be402ce433036c8a852dac3d2/docs/research/2026-10-13-experiment-proposal-evals/runs/delegation-v2-1.md#installed-copy-collision-probe-2026-10-15), a fresh `claude -p` session recited the description verbatim without delegating (Claude Code 2.1.273, 2026-10-15).
 
 ## One folder per study
 

@@ -2759,7 +2759,7 @@ def test_the_readme_and_the_manifests_describe_a_general_tool():
         "Your proposal, written by you, in the template you name; the default template is one set of values.",
         "Whatever the template, `design` asks for the planned analysis and `review` checks it wherever the draft states it; when your template leaves analysis out, you waive the items the draft fails.",
         "consults the HCI-researcher subagent on counterbalancing, validity, the model or test and the reason for the count when available",
-        "`design` consults it on counterbalancing, control variables, validity threats, confounds, the model or test and the reason for the count.",
+        "`design` consults it on counterbalancing, control variables, the model or test and the reason for the count. Agent runs also consult it on confounds.",
         "accepts `not confirmed` on the attested items only",
         "`review` records the attested items as `not confirmed`",
     ):
