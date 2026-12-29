@@ -1350,7 +1350,7 @@ def test_the_rounds_step_groups_its_rules_under_headings():
     lines = [line.strip() for line in _design_step(3).splitlines()]
     groups = (
         ("3. **Rounds.** ", "Take every count you report from the frontier report."),
-        ("**Which items apply.** ", "One day settles all four;"),
+        ("**Which items apply.** ", "One day settles all four."),
         ("**The question.** ", "Follow with `Why this matters:`"),
         ("**Settled items.** ", "Keep the old choice,"),
         (
@@ -2309,11 +2309,16 @@ def test_the_checklist_says_which_words_decide_the_items_on_days():
 
 ADD_THE_LENGTHS = (
     "When a participant takes part on more than one day and settled item 2.2 is missing "
-    "either duration, ask about both separately under item 2.2 in the next round. "
+    "either duration, ask about both separately under item 2.2 in the next round, "
+    "alongside all newly applicable frontier questions. "
     'Ask "How long does each day of participation take?" and "How much time elapses '
     "from the start of the first attendance to the end of the final attendance, "
     'including the time between days?" A gap between attendances alone leaves the elapsed '
-    "duration open. Add the answers to the entry, keeping the rest of it. This is the one "
+    "duration open. Throughout the reply, including its summaries, reasons and "
+    "recommendations, distinguish the session estimate, the gap between attendances, "
+    "each day's duration and the elapsed duration. Keep missing durations open and "
+    "report settled durations as recorded in the checked brief. Add the answers to "
+    "the entry, keeping the recorded decisions and rationale. This is the one "
     "addition to a settled entry that needs no request from the user. Name any part of "
     'that entry the answer contradicts, such as "one session", and ask before changing it '
     "(an agent run leaves the entry as it is and names each missing duration as an input "
@@ -2325,7 +2330,17 @@ ONLY_A_LENGTH = 'An answer to the question about the days that gives only a leng
 
 def test_design_asks_about_the_days_once():
     """Issue #421: four items share one condition, and a study of one day costs at
-    most a clause of item 2.2's question."""
+    most a clause of item 2.2's question. Issue #429: the next round asks all four
+    substantive questions and keeps the session estimate distinct from the durations."""
+    assert (
+        "For item 2.2, when the number of days is unknown, settle the item if the "
+        "material gives all applicable session decisions and their reasons. Preserve "
+        "the condition and trial counts, any stated session count and estimate, and "
+        "the reason the plan fits the available time. Leave any missing required "
+        "session detail or rationale open. Defer the multi-day decisions, including "
+        "daily and elapsed durations, until the material or the user establishes "
+        "that participation spans more than one day." in _design_step(2)
+    )
     step_3 = _design_step(3)
     rule = (
         "Items 1.4, 8.10, 10.6 and 11.19 share one condition, that a participant takes "
@@ -2336,8 +2351,11 @@ def test_design_asks_about_the_days_once():
         "days a participant takes part, and keep the four items' own questions for a "
         "later round: ask it in item 2.2's question when that item is on the frontier, "
         "otherwise as the question of the first of the four there (an agent run names "
-        "that number as the input each of them needs). One day settles all four; more "
-        "than one day settles none, and each is then asked in its turn. "
+        "that number as the input each of them needs). One day settles all four. An "
+        "answer of more than one day settles none of the four. Use the refreshed "
+        "frontier to ask each reachable item's substantive question in order in the "
+        "very next reply. A summary of newly applicable IDs does not replace their "
+        "questions. "
         f"{ADD_THE_LENGTHS} {ONLY_A_LENGTH}\n"
     )
     assert rule in step_3
@@ -2345,6 +2363,11 @@ def test_design_asks_about_the_days_once():
     assert general < step_3.index(rule)
     # decided before the frontier is listed, like the general rule
     assert step_3.index(rule) < step_3.index("List the frontier's item IDs above Q1")
+    assert (
+        "When days have just become known and participation spans more than one day, "
+        "check the numbered questions in the reply for each newly applicable frontier "
+        "item in order and both duration questions under 2.2 when needed." in step_3
+    )
 
 
 def test_only_a_question_about_an_effect_names_variables_and_can_come_out_negative():
