@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-EVAL = ROOT / "docs/research/2026-10-13-experiment-proposal-evals"
+EVAL = ROOT / "evals/experiment-proposal"
 PLUGIN = ROOT / "plugins/experiment-proposal"
 MANIFEST = ".claude-plugin/plugin.json"
 SCORER = EVAL / "settled_h2_predicate.py"

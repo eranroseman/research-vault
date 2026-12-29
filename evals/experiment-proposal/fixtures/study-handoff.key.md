@@ -6,7 +6,7 @@ From a clean checkout at the evaluation commit set `scratch=$(mktemp -d)` outsid
 
 ```bash
 set -eu
-fixtures=docs/research/2026-10-13-experiment-proposal-evals/fixtures
+fixtures=evals/experiment-proposal/fixtures
 plugin=plugins/experiment-proposal
 version=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$plugin/.claude-plugin/plugin.json")
 selected='studies/cost ($)'

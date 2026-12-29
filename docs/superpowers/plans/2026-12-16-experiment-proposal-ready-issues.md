@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.11+ standard library (checker, wrapper, the new table check); pytest; mdformat, ruff, mypy, yamlfix for form; `gh` for issues; Claude Code 2.1.310 and codex-cli 0.175.0 for the replays.
 
-**Spec:** the 25 issues themselves: #231, #232, #236, #237, #247, #248, #249, #251, #255, #256, #328, #329, #331, #332, #334, #337, #338, #339, #345, #346, #347, #348, #350, #356, #357. Each task names its issues; read each with `gh issue view <n> --repo eranroseman/research-vault --json title,body,comments` before starting the task. Where an issue has an "Approved design" or "Agent Brief" comment, that comment governs over the issue body, and a later "Implementation update" comment says what is already merged. Related context: `docs/research/2026-10-13-experiment-proposal-evals/README.md` (harness, bars, the paid-run rule, the focused settled-H2 replay), `docs/superpowers/specs/2026-10-23-experiment-proposal-v3-design.md` (the shapes this plan extends).
+**Spec:** the 25 issues themselves: #231, #232, #236, #237, #247, #248, #249, #251, #255, #256, #328, #329, #331, #332, #334, #337, #338, #339, #345, #346, #347, #348, #350, #356, #357. Each task names its issues; read each with `gh issue view <n> --repo eranroseman/research-vault --json title,body,comments` before starting the task. Where an issue has an "Approved design" or "Agent Brief" comment, that comment governs over the issue body, and a later "Implementation update" comment says what is already merged. Related context: `evals/experiment-proposal/README.md` (harness, bars, the paid-run rule, the focused settled-H2 replay), `docs/superpowers/specs/2026-10-23-experiment-proposal-v3-design.md` (the shapes this plan extends).
 
 ## Decisions this plan makes
 
@@ -553,7 +553,7 @@ assert "written by an agent run" not in reference
 
 - Modify: `plugins/experiment-proposal/references/checklist.md` (items 8.5 and 9.4; the first Deviations bullet)
 
-- Modify: `docs/research/2026-10-13-experiment-proposal-evals/fixtures/proposal-with-defects.md`, `proposal-with-defects.key.md`, `from-scratch-answers.md`
+- Modify: `evals/experiment-proposal/fixtures/proposal-with-defects.md`, `proposal-with-defects.key.md`, `from-scratch-answers.md`
 
 - Test: `tests/test_experiment_proposal_plugin.py`, `tests/test_experiment_proposal_checker.py` (the fixture tests)
 
@@ -690,9 +690,9 @@ def test_frontier_json_carries_the_same_lists(tmp_path)
 
 - Modify: `docs/superpowers/specs/2026-10-23-experiment-proposal-v3-design.md` (a dated amendment under the budget row), `WORD_BUDGETS` in `tests/test_experiment_proposal_plugin.py`
 
-- Create: `docs/research/2026-10-13-experiment-proposal-evals/fixtures/material-fidelity.md`, `material-fidelity.key.md`, `idea-and-measures.md`, `from-scratch-partial.md`
+- Create: `evals/experiment-proposal/fixtures/material-fidelity.md`, `material-fidelity.key.md`, `idea-and-measures.md`, `from-scratch-partial.md`
 
-- Modify: the focused replay: `docs/research/2026-10-13-experiment-proposal-evals/check-focused-brief`, `settled_h2_predicate.py`, `fixtures/settled-h2-reply.md`, `tests/test_experiment_proposal_settled_h2.py`
+- Modify: the focused replay: `evals/experiment-proposal/check-focused-brief`, `settled_h2_predicate.py`, `fixtures/settled-h2-reply.md`, `tests/test_experiment_proposal_settled_h2.py`
 
 - Modify: `fixtures/material-with-gaps.key.md` (the Agent run section), the eval `README.md` (scenario rows)
 
@@ -761,7 +761,7 @@ ______________________________________________________________________
 
 **Files:**
 
-- Create: one record per run under `docs/research/2026-10-13-experiment-proposal-evals/runs/`, named below
+- Create: one record per run under `evals/experiment-proposal/runs/`, named below
 
 - Modify: the eval `README.md` (a "Runs at 0.4.0" table; the `lit-search` sentence under the scenario table)
 

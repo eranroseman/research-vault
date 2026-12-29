@@ -4698,9 +4698,7 @@ def test_the_usage_text_names_the_default_template():
 # The evaluation fixtures agree with the checker
 # --------------------------------------------------------------------------
 
-FIXTURES = (
-    ROOT / "docs" / "research" / "2026-10-13-experiment-proposal-evals" / "fixtures"
-)
+FIXTURES = ROOT / "evals" / "experiment-proposal" / "fixtures"
 
 
 DEFECTS = FIXTURES / "proposal-with-defects.md"

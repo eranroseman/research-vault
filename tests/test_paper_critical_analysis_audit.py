@@ -13,9 +13,8 @@ import pytest
 
 SCRIPT = (
     Path(__file__).resolve().parents[1]
-    / "docs"
-    / "research"
-    / "2026-09-20-paper-critical-analysis-evals"
+    / "evals"
+    / "paper-critical-analysis"
     / "audit_writes.py"
 )
 _spec = importlib.util.spec_from_file_location("audit_writes", SCRIPT)

@@ -344,7 +344,7 @@ All on branch `paper-critical-analysis-merge`:
   - Name the editor's sources: the Professional Editorial Standards 2024 (paraphrased, since the text is copyrighted), Strunk's *The Elements of Style* (public domain), and Wikipedia's "Signs of AI writing" (paraphrased).
 - `docs/agents/terminology.md`: the governed list already names `paper-critical-analysis`. Nothing to change unless a reference to the retired skill turns up.
 - `research_vault/templates/vault/AGENTS.md`: keep the row and update its description if needed.
-- `docs/research/2026-09-20-paper-critical-analysis-evals/README.md`: append a section for the merged skill's runs, with no absolute home paths.
+- `evals/paper-critical-analysis/README.md`: append a section for the merged skill's runs, with no absolute home paths.
 - Branch `critique-skills-tuning` holds the minimal fixes tested in run 2. It is superseded by this branch; delete it once this lands.
 
 ## Testing and evaluation

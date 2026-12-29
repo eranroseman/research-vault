@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.11+ standard library (checker, wrapper); pytest; mdformat, ruff, mypy, yamlfix for form; `gh` for issues; `python scripts/land.py` to land; Claude Code and `ep-claude` for the operator's replays.
 
-**Spec:** the 20 issues themselves: #350, #403, #404, #405, #406, #407, #408, #409, #410, #411, #412, #413, #414, #415, #416, #417, #418, #419, #420, #421. Read each with `gh issue view <n> --repo eranroseman/research-vault --json title,body,comments` before starting its task. **The last `## Agent Brief` comment on an issue governs** over the body, over triage notes and over earlier briefs; a `Rulings by the maintainer` comment governs over the triage notes above it. Related context: `docs/research/2026-10-13-experiment-proposal-evals/README.md` (harness, scenario bars, the paid-run rule), `docs/research/2026-10-13-experiment-proposal-evals/fixtures/material-with-gaps.key.md` (the strict reading), `docs/research/ACM_structure_templates.md` (the source of #409's typical figures), `.out-of-scope/design-round-renderer.md`.
+**Spec:** the 20 issues themselves: #350, #403, #404, #405, #406, #407, #408, #409, #410, #411, #412, #413, #414, #415, #416, #417, #418, #419, #420, #421. Read each with `gh issue view <n> --repo eranroseman/research-vault --json title,body,comments` before starting its task. **The last `## Agent Brief` comment on an issue governs** over the body, over triage notes and over earlier briefs; a `Rulings by the maintainer` comment governs over the triage notes above it. Related context: `evals/experiment-proposal/README.md` (harness, scenario bars, the paid-run rule), `evals/experiment-proposal/fixtures/material-with-gaps.key.md` (the strict reading), `docs/research/ACM_structure_templates.md` (the source of #409's typical figures), `.out-of-scope/design-round-renderer.md`.
 
 ## Decisions this plan makes
 
@@ -212,7 +212,7 @@ def test_the_planted_defects_fixture_still_lists_the_consent_forms_20_minutes():
 
 - Modify: `plugins/experiment-proposal/references/checklist.md` (items 3.1, 12.3, the deviations bullet), `references/review.md`, `skills/review/SKILL.md` (Agent run, step 2), `README.md`
 
-- Modify: `docs/research/2026-10-13-experiment-proposal-evals/README.md` (scenario 5's command names `--supervisor "the course instructor"`)
+- Modify: `evals/experiment-proposal/README.md` (scenario 5's command names `--supervisor "the course instructor"`)
 
 - Test: `tests/test_experiment_proposal_checker.py`, `tests/test_experiment_proposal_plugin.py`
 
@@ -612,7 +612,7 @@ The #403 brief asks that its first commit pin the untested rules before any text
 
 - Test: `tests/test_experiment_proposal_plugin.py`
 
-- Create: `docs/research/2026-10-13-experiment-proposal-evals/design-skill-pins.md` (the list of rules left untested, each with its reason)
+- Create: `evals/experiment-proposal/design-skill-pins.md` (the list of rules left untested, each with its reason)
 
 - [ ] **Step 1: Measure.** For each sentence or `;`-separated fragment of `skills/design/SKILL.md`, delete it in a scratch copy and run `python -m pytest tests/test_experiment_proposal_plugin.py -q -x`; list every deletion that leaves the tests green. (At `4920e9a7` this was 48 of 117.) The scratch copy lives outside the repository; the test reads the skill through `_skill_text`, so point it with a monkeypatched `SKILLS_DIR` in a throwaway driver script.
 
@@ -741,7 +741,7 @@ Outcome: #409 `open` (the runs listed on #404).
 
 - Modify: `plugins/experiment-proposal/scripts/check_proposal.py` (`DEFAULT_SECTIONS`, `DEFAULT_REVIEW_SECTION`, `add_draft_options`, `checker_line_defect`, `check_draft`, `main`, usage docstring)
 - Modify: `plugins/experiment-proposal/references/checklist.md` (introduction, deviations, items 3.1, 3.2, 3.3, 5.1, 13.5), `references/review.md`, `skills/review/SKILL.md` (Agent run, steps 1, 2, 6, the closing paragraph), `skills/lit-search/SKILL.md` (step 1's target), `README.md`, `.claude-plugin/plugin.json` (`description`), `.claude-plugin/marketplace.json` (the plugin's description, if it names the assignment)
-- Modify: `docs/research/2026-10-13-experiment-proposal-evals/README.md` (scenario 5's command gives the course's values)
+- Modify: `evals/experiment-proposal/README.md` (scenario 5's command gives the course's values)
 - Test: `tests/test_experiment_proposal_checker.py`, `tests/test_experiment_proposal_plugin.py`
 
 **Interfaces:**
@@ -997,7 +997,7 @@ def test_review_checks_the_analysis_items_wherever_the_draft_states_them():
 
 **Files:**
 
-- Modify: under `docs/research/2026-10-13-experiment-proposal-evals/`: `fixtures/material-with-gaps.key.md`, `fixtures/material-fidelity.key.md`, `fixtures/from-scratch-answers.md`, `fixtures/from-scratch-partial.md`, `fixtures/proposal-with-defects.md`, `.brief.md`, `.key.md`, `fixtures/settled-h2-material.md` (only if its prepared brief is checked as open), `README.md` (scenario bars and counts)
+- Modify: under `evals/experiment-proposal/`: `fixtures/material-with-gaps.key.md`, `fixtures/material-fidelity.key.md`, `fixtures/from-scratch-answers.md`, `fixtures/from-scratch-partial.md`, `fixtures/proposal-with-defects.md`, `.brief.md`, `.key.md`, `fixtures/settled-h2-material.md` (only if its prepared brief is checked as open), `README.md` (scenario bars and counts)
 
 - Test: `tests/test_experiment_proposal_checker.py` (the fixtures section), `tests/test_experiment_proposal_settled_h2.py`
 
@@ -1085,9 +1085,9 @@ Reworded so they read for several days and are unchanged for one: 2.2 ("the sess
 
 **Files:**
 
-- Create: `docs/research/2026-10-13-experiment-proposal-evals/fixtures/long-proposal/body.md`, `appendix-a-consent.md`, `appendix-b-script.md`, `appendix-c-screening.md`, `appendix-d-questionnaires.md`
-- Create: `docs/research/2026-10-13-experiment-proposal-evals/fixtures/long-proposal.key.md` (outside the material folder)
-- Modify: `docs/research/2026-10-13-experiment-proposal-evals/README.md` (scenario 11's row)
+- Create: `evals/experiment-proposal/fixtures/long-proposal/body.md`, `appendix-a-consent.md`, `appendix-b-script.md`, `appendix-c-screening.md`, `appendix-d-questionnaires.md`
+- Create: `evals/experiment-proposal/fixtures/long-proposal.key.md` (outside the material folder)
+- Modify: `evals/experiment-proposal/README.md` (scenario 11's row)
 - Create: `tests/test_experiment_proposal_eval_keys.py`
 - No plugin file changes.
 
@@ -1161,7 +1161,7 @@ No run starts from this task. It posts one comment per open issue, and the table
 
 - Create: `plugins/experiment-proposal/skills/design/agent-run.md`, `plugins/experiment-proposal/skills/design/amend.md`
 - Modify: `plugins/experiment-proposal/skills/design/SKILL.md`
-- Modify: `docs/research/2026-10-13-experiment-proposal-evals/design-skill-pins.md` (placements)
+- Modify: `evals/experiment-proposal/design-skill-pins.md` (placements)
 - Test: `tests/test_experiment_proposal_plugin.py`
 
 **Interfaces:**

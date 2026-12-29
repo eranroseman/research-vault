@@ -152,7 +152,7 @@ Record each vendored script's upstream sha256 and test the body after stripping 
 #### 17. Commit the driver and the scorer
 
 - What: one `drive.py` that takes the session id from turn 1's init event, passes `--resume <id>`, asserts the same id comes back, and records `untested: 429` with the reset time instead of a verdict. One `score.py`, standard library, importing `ROW`, `RESULTS` and `sections_of` from `check_proposal.py`, one verdict per bar clause (scenario 5: key item to row result, control over-failures, 13.2 and 13.3 `not checked`, fix-picking by diff hunk count; scenario 3: brief checker exit 0, freeze commit, an Agent call; scenario 6: install commands, defend command and seed list in the last result). Leave "the reason describes the defect" to a reader, or to one pinned, tool-less judge call per caught row that must end with a GRADE line and counts a judge error as untested. Start from the scratch scripts that already exist (`review-v2-drive.sh`, `drive-v2.sh`, `score_review.py`, the record generators) before they are lost, and unit-test `score.py` on the saved streams.
-- Where: `docs/research/2026-10-13-experiment-proposal-evals/`.
+- Where: `evals/experiment-proposal/`.
 - Cost: medium.
 - Findings: EVALS-4, EVALS-6, EVALS-12.
 

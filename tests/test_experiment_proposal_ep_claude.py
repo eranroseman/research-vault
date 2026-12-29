@@ -1,7 +1,7 @@
 """The evaluations' ``ep-claude`` wrapper, run against a scratch repository and a
 stand-in ``claude`` that prints what it was given.
 
-Harness: ``docs/research/2026-10-13-experiment-proposal-evals/README.md``. The
+Harness: ``evals/experiment-proposal/README.md``. The
 wrapper unsets the variables a parent session passes to its children, and with
 ``--at <rev>`` loads the plugin as committed at ``<rev>``, from a fresh
 private read-only directory the session may read, and prints the plugin's tree id.
@@ -15,9 +15,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-WRAPPER = (
-    ROOT / "docs" / "research" / "2026-10-13-experiment-proposal-evals" / "ep-claude"
-)
+WRAPPER = ROOT / "evals" / "experiment-proposal" / "ep-claude"
 MANIFEST = Path("plugins/experiment-proposal/.claude-plugin/plugin.json")
 
 FAKE_CLAUDE = """#!/usr/bin/env bash

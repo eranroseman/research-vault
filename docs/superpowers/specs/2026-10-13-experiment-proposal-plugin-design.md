@@ -283,7 +283,7 @@ Claude Code comes first; Codex is best-effort. The plan includes a Codex install
 
 ## Evals
 
-The records go in `docs/research/2026-10-13-experiment-proposal-evals/` (planned): a README with a run table and one record per run. Every answer key is written before any run. Each scenario runs three times, and its pass bar holds only if all three runs meet it.
+The records go in `evals/experiment-proposal/` (planned): a README with a run table and one record per run. Every answer key is written before any run. Each scenario runs three times, and its pass bar holds only if all three runs meet it.
 
 | Scenario                                                                          | Pass bar                                                                                                                                                                                                                                                                                                                                                         |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
