@@ -572,17 +572,17 @@ def _excluded(hook_id: str, path: str) -> bool:
         ),
         (
             "ruff-check",
-            "docs/research/2026-09-20-paper-critical-analysis-evals/audit_writes.py",
+            "evals/paper-critical-analysis/audit_writes.py",
             True,
         ),
         (
             "ruff-check",
-            "docs/research/2026-09-20-paper-critical-analysis-evals/mine_tokens.py",
+            "evals/paper-critical-analysis/mine_tokens.py",
             True,
         ),
         (
             "ruff-check",
-            "docs/research/2026-10-13-experiment-proposal-evals/settled_h2_predicate.py",
+            "evals/experiment-proposal/settled_h2_predicate.py",
             True,
         ),
         ("ruff-check", "skills/paper-critical-analysis/scripts/check_report.py", True),

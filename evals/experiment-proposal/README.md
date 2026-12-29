@@ -15,7 +15,7 @@ Use the committed scenario key to score each run. [Archived run records](https:/
 Use this targeted replay for changes involving an already settled H2. Prepare an open brief from the Scenario 5 fixture, retaining settled 6.1 and dropping 6.2 and its dependents.
 
 ```bash
-eval_rel=docs/research/2026-10-13-experiment-proposal-evals
+eval_rel=evals/experiment-proposal
 eval_dir="$PWD/$eval_rel"
 rev='<operator-approved revision>'
 scratch=$(mktemp -d /tmp/ep-focus-h2.XXXXXX)

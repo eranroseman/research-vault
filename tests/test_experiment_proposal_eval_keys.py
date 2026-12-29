@@ -13,7 +13,7 @@ from typing import NamedTuple
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-EVALS = ROOT / "docs" / "research" / "2026-10-13-experiment-proposal-evals"
+EVALS = ROOT / "evals" / "experiment-proposal"
 FOLDER = EVALS / "fixtures" / "long-proposal"
 KEY = EVALS / "fixtures" / "long-proposal.key.md"
 CHECKER = ROOT / "plugins" / "experiment-proposal" / "scripts" / "check_proposal.py"

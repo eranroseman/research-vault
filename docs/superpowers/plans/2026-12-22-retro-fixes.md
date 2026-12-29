@@ -762,7 +762,7 @@ Create `.mdformat.toml` with the one line `number = true` (`wrap = "keep"` is md
 - [ ] **Step 5: Settle the scope delta, file by file**
 
 Run: `pre-commit run --all-files && pre-commit run --all-files --hook-stage manual`
-Files the old path lists did not reach (measured 2026-12-22): Python under `docs/research/2026-09-20-paper-critical-analysis-evals/` (2), `docs/research/2026-10-13-experiment-proposal-evals/` (2) and `skills/paper-critical-analysis/scripts/` (1); YAML at `.github/labels.yml`. For each: if the hooks pass it unchanged, it joins the scope; if not, add it to that hook's `exclude:` with a one-line reason. Do not reformat or fix it here.
+Files the old path lists did not reach (measured 2026-12-22): Python under `evals/paper-critical-analysis/` (2), `evals/experiment-proposal/` (2) and `skills/paper-critical-analysis/scripts/` (1); YAML at `.github/labels.yml`. For each: if the hooks pass it unchanged, it joins the scope; if not, add it to that hook's `exclude:` with a one-line reason. Do not reformat or fix it here.
 Expected at the end: both commands pass and `git status --porcelain` shows only this task's edits.
 
 - [ ] **Step 6: Run the tests**

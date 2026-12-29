@@ -4,10 +4,7 @@ import importlib.util
 import re
 from pathlib import Path
 
-EVALS = (
-    Path(__file__).resolve().parents[1]
-    / "docs/research/2026-10-13-experiment-proposal-evals"
-)
+EVALS = Path(__file__).resolve().parents[1] / "evals/experiment-proposal"
 
 
 def _load():
