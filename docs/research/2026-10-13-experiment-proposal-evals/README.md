@@ -521,6 +521,10 @@ The [Scenario 18 interactive replay](runs/material-unknown-days-v6-3-interactive
 
 The five completed sessions used $10.1445065 in provider-reported spend. Each stayed within its authorized wall, turn and budget limits.
 
+### Independent replays on the landed 0.6.0 candidate
+
+The operator authorized one fresh interactive Scenario 3 replay at `e0196b8f6b3eac0ce6e93f418caa6c42b2cbd10d`. The [run record](runs/from-scratch-v6-2.md) shows that the third invocation reached its wall-clock limit after the five bundled HCI consultations completed. The checker still kept 2.4 behind 8.5 and 2.5 behind 2.4. The reply ended before those questions, so the full freeze and independent #428 timing gate remain incomplete. The last verified cumulative spend was $1.753241. The timed-out invocation gave no final receipt.
+
 ### Estimated cost and session limits
 
 Estimated spend for the full matrix including the ethics smoke is $74–100, based on actual similar runs below and additional time for previously untested cases. The proposed cumulative maximum budget settings sum to about $157.50 across the 35 sessions. For continued turns the CLI reports cumulative session cost, so use the last result per session when calculating totals. Scenario 5 follows its existing `timeout 1200`, `--max-turns 40`, `--max-budget-usd 4.00` limits. Other new-scenario limits below are proposed based on the recorded analogous runs. The operator's authorization identifies the batch and the selected caps, and any capped or incomplete record remains incomplete.
