@@ -8013,6 +8013,65 @@ def test_partial_answer_and_frontier(tmp_path):
     )
 
 
+def test_frontier_keeps_each_partial_for_the_same_item(tmp_path):
+    path = tmp_path / "brief.md"
+    text = _without_entry(
+        valid_brief("open", "0.6.0", material=("material.md",)), "6.2"
+    )
+    text = mutate(
+        text,
+        "1. Run",
+        '1. Item 6.2 partial: confirmed "swipe needs one gesture per word" '
+        "(extracted from material.md, H1); needs: evidence for the H1 direction.\n"
+        '2. Item 6.2 partial: confirmed "swipe is no worse than tap" '
+        "(extracted from material.md, H2); needs: H2 evidence and the no-worse bound.\n"
+        "3. Run",
+    )
+    result = check(path, text)
+    assert result.returncode == 0, result.stdout
+
+    result = run("--json", "frontier", str(path))
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report["counts"]["partial"] == 1
+    assert report["counts"]["none"] == 0
+    assert report["frontier"] == [
+        {
+            "item": "6.2",
+            "unchanged": ["6.1", "6.7", "6.8", "11.12"],
+            "confirmed": '"swipe is no worse than tap"',
+            "source": "extracted from material.md, H2",
+            "gap": "H2 evidence and the no-worse bound.",
+            "partials": [
+                {
+                    "confirmed": '"swipe needs one gesture per word"',
+                    "source": "extracted from material.md, H1",
+                    "gap": "evidence for the H1 direction.",
+                },
+                {
+                    "confirmed": '"swipe is no worse than tap"',
+                    "source": "extracted from material.md, H2",
+                    "gap": "H2 evidence and the no-worse bound.",
+                },
+            ],
+        }
+    ]
+
+    result = run("frontier", str(path))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[1:] == [
+        "Frontier: 6.2",
+        (
+            'Q1 (item 6.2), partial answer. Confirmed: "swipe needs one gesture per word" '
+            '(extracted from material.md, H1). "swipe is no worse than tap" '
+            "(extracted from material.md, H2). Ask only: evidence for the H1 direction; "
+            "H2 evidence and the no-worse bound. "
+            "Unchanged by this answer: items 6.1, 6.7, 6.8 and 11.12."
+        ),
+        "Waiting: none",
+    ]
+
+
 def test_global_question_gate_and_frozen_agent_entry(tmp_path):
     path = tmp_path / "brief.md"
     text = _without_entry(_without_entry(valid_brief("open"), "1.1"), "6.2")
