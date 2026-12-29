@@ -1438,9 +1438,8 @@ def test_confound_reference_is_confirmed_before_settlement():
     )
     for rule in (
         "Keep item 7.9 partial until every cited item actually records its prevention.",
-        "Accepting 7.9 leaves that item's decision to its own answer.",
         "Quote the confirmed threat in the user's words.",
-        "Ask only for the missing prevention at its owner",
+        "Ask for the missing prevention at its owner",
         "cite the item without repeating the detail and settle 7.9 as soon as its other requirements are met.",
         "name the conflict and ask before changing either entry. Hold the freeze until resolved.",
     ):
@@ -1466,45 +1465,20 @@ def test_confound_preventions_are_rechecked_after_updates():
         )
 
 
-def test_the_confounds_prompt_asks_for_the_item_that_holds_a_prevention():
-    """Issue #350: in the runs at 4c54e052 nine of the eleven unmarked details sat in
-    item 7.9's question, each a detail of item 7.2, 7.6 or 7.7."""
-    prompt = _design_step(4).split("Quote each part of its answer", 1)[0]
-    assert (
-        'For item 7.9, give the ID of everything listed, every other entry with its ID, and the ID and subject of each item still to be asked, and ask for each threat with its prevention; where one of these already holds the prevention, or is still to settle it, the answer names that item under `Adds:` ("covered by item 7.2") and adds no detail about how it is carried out.'
-    ) in prompt
-
-
-def test_the_confounds_recommendation_names_each_threat_and_what_covers_it():
-    """Issue #350, the runs at 4c54e052: citing the item that covers a threat counts."""
-    places = _design_step(4).split("Quote each part of its answer", 1)[1]
-    assert (
-        "Write item 7.9's question and recommendation the same way: name history, maturation and instrumentation, each with the item that covers it or, where none does, its prevention in full."
-    ) in places
-
-
-def test_an_answered_item_without_the_prevention_does_not_cover_it():
-    """Issue #350, ruled in review: an item is cited for a prevention it holds, or is
-    still to be asked and to settle, never for its subject alone. When an answered item lacks
-    the prevention no item covers it, so item 7.9 gives it in full."""
-    step4 = _design_step(4)
-    assert (
-        "where one of these already holds the prevention, or is still to settle it, "
-        "the answer names that item" in step4
-    )
-    assert "or, where none does, its prevention in full." in step4
-    assert "another item's subject" not in step4
-
-
-def test_a_detail_of_another_item_stays_out_of_the_confounds_recommendation():
-    """Issue #350, the runs at 4c54e052: the detail has one place, whether the item that
-    covers it is still to be asked or not (a provisional entry is not). A yes to item 7.9 neither accepts nor
-    records it."""
-    step4 = _design_step(4)
-    rule = "A detail of a prevention another item covers, however labelled, stays out of that recommendation: while that item is still to be asked it goes to that item's own question, sorted the same way, with its `Refines what you wrote:` line when it specifies the user's words; otherwise it goes only in the basis you print for item 7.9, never in the one you record (an agent run leaves it out)."
-    assert rule in step4
-    # It narrows the general places, so it comes after them.
-    assert step4.index("each `Specifies:` item joins the") < step4.index(rule)
+def test_interactive_confounds_need_explicit_input_for_new_prevention():
+    """Issue #350: a yes to 7.9 cannot add a new control or prevention."""
+    rounds = _design_step(3)
+    for rule in (
+        "In the interactive 7.9 question, name history, maturation and instrumentation.",
+        "Cite another item's settled decision only when it records the prevention.",
+        "Give no `Recommended:` or alternatives for 7.9.",
+        'A bare "yes" leaves a missing prevention open, including on resume.',
+        "Record a new prevention in the round only from an explicit user answer.",
+    ):
+        assert rule in rounds, rule
+    hci = _design_step(4)
+    assert "item 7.9 (confounds) in agent runs" in hci
+    assert "Write item 7.9's question and recommendation the same way" not in hci
 
 
 def test_designs_unpinned_rules_are_pinned():
@@ -2733,7 +2707,7 @@ def test_the_checklist_introduces_a_general_tool_and_its_analysis_step():
 def test_design_asks_the_analysis_items_and_computes_nothing():
     """Issue #404."""
     assert (
-        "items 7.7 and 7.9 (controls, validity threats and confounds), item 11.13 "
+        "item 7.7 (controls), item 7.9 (confounds) in agent runs, item 11.13 "
         "(the model or test) and item 8.5 (the reason for the count), and wherever"
         in _design_step(4)
     )

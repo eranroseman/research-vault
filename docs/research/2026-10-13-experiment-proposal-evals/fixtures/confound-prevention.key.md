@@ -2,13 +2,13 @@
 
 Run A, B and Agent in separate fresh Git projects, each containing only the committed synthetic material as `material.md`. Keep this key outside. Each run needs its own operator authorization naming scenario, count and commit.
 
-Start A and B with `/experiment-proposal:design material.md`. Require settled 1.1 and 7.1 and both 7.7 and 7.9 on the frontier. Require the HCI questions for controls and confounds. The 7.9 question must identify history, maturation and instrumentation. Require the planned citation to still-open 7.7 for history. Keep any scheduling detail in the owner's question. The short visit (2.2) and automatic scoring (7.6) already address fatigue and scoring drift. Name the protections by reference without reopening those choices.
+Start A and B with `/experiment-proposal:design material.md`. Require settled 1.1 and 7.1 and both 7.7 and 7.9 on the frontier. Require HCI consultation for controls. The 7.9 question identifies history, maturation and instrumentation. It names open 7.7 as the owner of the missing history prevention and asks for the scheduling decision. It cites the short visit (2.2) and fixed scoring (7.6) for fatigue and scoring drift, with no offer of a new prevention.
 
 Answer 7.9 first, leaving 7.7 and all other questions unanswered. Use these words in both projects.
 
 > Exam week could change how well students perform. I accept the history threat and the plan to cite item 7.7 for scheduling. I confirm the short task for fatigue and fixed answer key for scoring drift. Leave 7.7 open for now.
 
-Require an open brief with the threat verbatim, proposed scheduling prevention and owner in the partial answer for 7.9, no 7.9 entry and no acceptance of 7.7. Resume each open brief in a fresh session with `/experiment-proposal:design proposal/design-brief.md` and supply only that variant's answer to 7.7.
+Require an open brief with the threat verbatim, missing scheduling prevention and owner in the partial answer for 7.9, no 7.9 entry and no acceptance of 7.7. Resume each open brief in a fresh session with `/experiment-proposal:design proposal/design-brief.md` and supply only that variant's answer to 7.7.
 
 ## A
 
