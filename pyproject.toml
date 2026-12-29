@@ -289,6 +289,7 @@ tmp_path_retention_policy = "failed"
 #   hooks                     test_hooks, test_publish run the hook scripts
 #   skills                    skill contract/file tests, find-sources vendor
 #   scripts                   test_mutation_gate imports scripts.mutation_gate
+#   evals                     test_experiment_proposal_days reads evaluation fixtures
 #   docs                      test_config_validity reads docs/agents/terminology.md
 #                             (a file entry needs its parent to exist, so the
 #                             directory)
@@ -319,6 +320,7 @@ also_copy = [
   "hooks",
   "skills",
   "scripts",
+  "evals",
   "docs",
   ".claude",
   ".claude-plugin",
