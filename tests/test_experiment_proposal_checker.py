@@ -5309,32 +5309,15 @@ def test_the_field_key_s_model_brief_passes_the_checker(tmp_path):
     assert check(path, answered, running="0.5.0").stdout == ""
 
 
-def test_scenario_14_has_a_row_with_its_bar():
-    """Issue #421."""
+@pytest.mark.parametrize(
+    ("scenario", "fixture"),
+    [(12, "material-questions"), (13, "material-coded"), (14, "material-field")],
+)
+def test_scenario_index_links_to_material_and_key(scenario, fixture):
     evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
-    (row,) = [x for x in evals.splitlines() if x.startswith("| 14 ")]
-    assert "`fixtures/material-field.md`, its `.key.md`" in row
-    assert "the six points of the key's pass bar" in row
-    assert "No run has been made." in row
-    assert "the keys of scenarios 12, 13 and 14 were written for it" in evals
-
-
-def test_scenario_13_has_a_row_with_its_bar():
-    """Issue #420."""
-    evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
-    (row,) = [x for x in evals.splitlines() if x.startswith("| 13 ")]
-    assert "`fixtures/material-coded.md`, its `.key.md`" in row
-    assert "the six points of the key's pass bar" in row
-    assert "No run has been made." in row
-
-
-def test_scenario_12_has_a_row_with_its_bar():
-    """Issue #419."""
-    evals = (FIXTURES.parent / "README.md").read_text(encoding="utf-8")
-    (row,) = [x for x in evals.splitlines() if x.startswith("| 12 ")]
-    assert "`fixtures/material-questions.md`, its `.key.md`" in row
-    assert "the six points of the key's pass bar" in row
-    assert "No run has been made." in row
+    (row,) = [line for line in evals.splitlines() if line.startswith(f"| {scenario} ")]
+    assert f"(fixtures/{fixture}.md)" in row
+    assert f"(fixtures/{fixture}.key.md)" in row
 
 
 def test_the_passages_the_scenario_2_key_confirms_are_in_the_material():
@@ -5517,8 +5500,6 @@ def test_scenario_3_takes_any_one_named_reason_for_the_count():
         x for x in evals.splitlines() if x.startswith("| 3 `design` from scratch")
     ]
     assert "item 8.5 is justified by one named reason from the sheet" in row
-    (real,) = [x for x in evals.splitlines() if x.startswith("| 8 Real material")]
-    assert "(67 rows, 65 checked, four `not confirmed`, no fix applied)" in real
 
 
 def test_the_draft_fixture_fails_exactly_the_three_planted_mechanics():

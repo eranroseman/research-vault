@@ -22,6 +22,9 @@ MANIFEST = Path("plugins/experiment-proposal/.claude-plugin/plugin.json")
 
 FAKE_CLAUDE = """#!/usr/bin/env bash
 printf 'CLAUDECODE=%s\\n' "${CLAUDECODE-unset}"
+printf 'CODEX_COMPANION_SESSION_ID=%s\\n' "${CODEX_COMPANION_SESSION_ID-unset}"
+printf 'CODEX_COMPANION_TRANSCRIPT_PATH=%s\\n' "${CODEX_COMPANION_TRANSCRIPT_PATH-unset}"
+printf 'CLAUDE_CONFIG_DIR=%s\\n' "$CLAUDE_CONFIG_DIR"
 printf 'arg=%s\\n' "$@"
 """
 
@@ -54,6 +57,9 @@ def scratch(tmp_path: Path) -> dict:
         "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
         "TMPDIR": str(tmp),
         "CLAUDECODE": "1",
+        "CLAUDE_CONFIG_DIR": str(tmp_path / "isolated config"),
+        "CODEX_COMPANION_SESSION_ID": "synthetic-session",
+        "CODEX_COMPANION_TRANSCRIPT_PATH": "synthetic-transcript",
     }
     return {"repo": repo, "wrapper": wrapper, "tmp": tmp, "env": env}
 
@@ -76,10 +82,15 @@ def _args(out: str) -> list[str]:
     ]
 
 
-def test_without_at_arguments_pass_through_and_the_session_variable_is_unset(scratch):
+def test_without_at_arguments_pass_through_and_session_variables_are_unset(scratch):
     result = _run(scratch, "-p", "hello")
     assert result.returncode == 0, result.stderr
-    assert "CLAUDECODE=unset" in result.stdout
+    assert result.stdout.splitlines()[:4] == [
+        "CLAUDECODE=unset",
+        "CODEX_COMPANION_SESSION_ID=unset",
+        "CODEX_COMPANION_TRANSCRIPT_PATH=unset",
+        f"CLAUDE_CONFIG_DIR={scratch['env']['CLAUDE_CONFIG_DIR']}",
+    ]
     assert _args(result.stdout) == ["-p", "hello"]
 
 

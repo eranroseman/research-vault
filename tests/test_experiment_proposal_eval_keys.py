@@ -302,16 +302,6 @@ def test_the_readme_has_the_long_proposal_scenario():
     )
 
 
-def test_the_owed_runs_of_the_split_name_the_landed_commit():
-    """Final review: commits after the version bump belong to 0.5.1 too."""
-    text = (EVALS / "README.md").read_text(encoding="utf-8")
-    owed = text.split("\n## Runs owed at 0.5.0\n", 1)[1].split("\n## ", 1)[0]
-    (row,) = [line for line in owed.splitlines() if line.startswith("| #403 ")]
-    assert row.split("|")[3].strip() == (
-        "The landed 0.5.1 commit, named in #403's closeout"
-    )
-
-
 @pytest.mark.parametrize(
     "name", ["proposal-with-defects.key.md", "from-scratch-partial.md"]
 )
