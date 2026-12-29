@@ -2666,6 +2666,7 @@ def test_item_8_5_accepts_any_one_named_reason():
 
 
 def test_effect_questions_require_a_method_decision():
+    """Issue #427: Scenario 17A and 17C added tests the researcher had not chosen."""
     assert _checklist_items()["2.1"]["text"] == (
         "Every Method value is decided or marked as one the pilot will settle: "
         "each independent variable with its levels and its within- or "
@@ -2678,6 +2679,18 @@ def test_effect_questions_require_a_method_decision():
         "For item 11.13, ask how each hypothesis and each research question "
         "about an effect is answered, including a study with no hypotheses."
     ) in _design_step(3)
+    assert (
+        "Keep each independently confirmatory hypothesis in the plan regardless of "
+        "any other hypothesis's result." in _design_step(3)
+    )
+    assert (
+        "For 11.13, limit the consultation and visible offer to the primary method "
+        "for each existing effect question or hypothesis. Treat supplied methods as "
+        "fixed and consult only on details still needed. When the primary method is "
+        "missing, suggest one only if it fits the design and outcome scale. Leave "
+        "unsolicited companion analyses and fallback tests out of both."
+        in _design_step(4)
+    )
     assert (
         "A research question without a hypothesis still needs its analysis "
         "under items 2.1 and 11.13."
