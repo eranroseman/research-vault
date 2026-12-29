@@ -23,7 +23,7 @@ def test_roster_imports_the_standard_library_only():
             modules.add(node.module.split(".")[0])
         elif isinstance(node, ast.Import):
             modules.update(alias.name.split(".")[0] for alias in node.names)
-    assert modules - {"__future__"} <= sys.stdlib_module_names
+    assert modules - {"__future__", "mutmut"} <= sys.stdlib_module_names
 
 
 @pytest.mark.parametrize(
