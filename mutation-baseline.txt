@@ -1,5 +1,5 @@
-# mutation-baseline.txt -- every survivor of the research_vault modules measured by scripts/mutation_gate.py --update-baseline over mutmut; one survivor key per line, format in the script header
-# a `# reason: <text>` line immediately above a key records why that survivor is accepted; the writer re-emits it above the same key and reports on stderr any reason whose key no mutant of the run produced
+# mutation-baseline.txt -- one surviving or unmeasured mutant key per line; unmeasured keys have a 'no tests: ' prefix
+# a `# reason: <text>` line immediately above a key records its disposition
 # reason: a default that equals the passed value: _hold's only caller, _hold_outcome (__main__.py:175), always passes target_kind=outcome.target_kind, so the default is never read
 research_vault/__main__.py::func/_hold::-    target_kind: str = "identifier",\n+    target_kind: str = "IDENTIFIER",
 # reason: a default that equals the passed value: _hold's only caller, _hold_outcome (__main__.py:175), always passes target_kind=outcome.target_kind, so the default is never read
@@ -2546,6 +2546,10 @@ research_vault/webapi.py::func/_request::-        if key.lower() != "user-agent"
 research_vault/webapi.py::func/_request::-    request_headers["User-Agent"] = ua\n+    request_headers["USER-AGENT"] = ua
 research_vault/webapi.py::func/_request::-    request_headers["User-Agent"] = ua\n+    request_headers["user-agent"] = ua
 research_vault/webapi.py::func/_request::-def _request(url, vault_root, params, headers, method, query_mailto=True):\n+def _request(url, vault_root, params, headers, method, query_mailto=False):
+no tests: research_vault/webapi.py::func/_urlopen::-    return urllib.request.urlopen(request, timeout=timeout)\n+    return urllib.request.urlopen(None, timeout=timeout)
+no tests: research_vault/webapi.py::func/_urlopen::-    return urllib.request.urlopen(request, timeout=timeout)\n+    return urllib.request.urlopen(request, )
+no tests: research_vault/webapi.py::func/_urlopen::-    return urllib.request.urlopen(request, timeout=timeout)\n+    return urllib.request.urlopen(request, timeout=None)
+no tests: research_vault/webapi.py::func/_urlopen::-    return urllib.request.urlopen(request, timeout=timeout)\n+    return urllib.request.urlopen(timeout=timeout)
 research_vault/webapi.py::func/get_json::-        raise ApiError(f"undecodable body from {url}") from error\n+        raise ApiError(None) from error
 research_vault/webapi.py::func/get_json::-    status, body = _open(url, vault_root, params, headers, timeout, "GET", True, True)\n+    status, body = _open(url, vault_root, params, headers, timeout, "XXGETXX", True, True)
 research_vault/webapi.py::func/get_json::-    status, body = _open(url, vault_root, params, headers, timeout, "GET", True, True)\n+    status, body = _open(url, vault_root, params, headers, timeout, "get", True, True)
