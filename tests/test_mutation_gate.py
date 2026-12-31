@@ -1400,14 +1400,19 @@ def test_update_baseline_writes_every_survivor_and_names_the_no_tests_gap(
     assert baseline_keys(baseline_path) == {
         KEY_ADD_1.replace(MODULE, a),
         KEY_SIZE_1.replace(MODULE, b),
+        KEY_ADD_3.replace(MODULE, a),
     }
+    assert (
+        f"no tests: {KEY_ADD_3.replace(MODULE, a)}"
+        in baseline_path.read_text().splitlines()
+    )
     out = capsys.readouterr().out
     assert f"[baseline] {a}: ok" in out
     assert "no tests 1" in out  # the per-module gap, visible in the module line
     # ...and again in the end-of-run block, by module, with the reading spelled
     # out so the gap never reads as strength.
     assert out.splitlines()[-3:] == [
-        f"[baseline] 2 survivors written to {baseline_path}",
+        f"[baseline] 3 records written to {baseline_path}",
         _no_tests_line("[baseline]", 1, 1),
         "[baseline]   research_vault/a.py: 1",
     ]
@@ -1448,9 +1453,13 @@ def test_update_baseline_carries_reasons_and_reports_the_unattached(
     assert "killed by the new test" not in text
     assert "pre-cut spelling" not in text
     assert moved not in text
-    assert baseline_keys(baseline_path) == {surviving, KEY_SIZE_1.replace(MODULE, a)}
+    assert baseline_keys(baseline_path) == {
+        surviving,
+        KEY_ADD_3.replace(MODULE, a),
+        KEY_SIZE_1.replace(MODULE, a),
+    }
     assert lines[0].startswith(
-        "# mutation-baseline.txt -- every survivor of the research_vault modules"
+        "# mutation-baseline.txt -- one surviving or unmeasured mutant key"
     )
     assert lines[1].startswith("# a `# reason: <text>` line")
     err = capsys.readouterr().err
@@ -1811,6 +1820,7 @@ def test_only_measures_the_named_modules_and_keeps_every_other_line_as_committed
     assert baseline_keys(baseline_path) == {
         KEY_ADD_1.replace(MODULE, a),
         reasoned_b,
+        gone,
         kept_b,
     }
     lines = baseline_path.read_text(encoding="utf-8").splitlines()
@@ -1939,7 +1949,7 @@ def test_gate_fails_on_a_survivor_absent_from_the_baseline(
 
     assert mutation_gate.main() == 1
     out = capsys.readouterr().out
-    assert "[gate] FAIL — 1 new survivor(s):" in out
+    assert "[gate] FAIL — 1 new mutant disposition(s):" in out
     assert KEY_SIZE_1.replace(MODULE, a) in out
 
 
@@ -1953,7 +1963,7 @@ def test_gate_passes_when_every_survivor_is_baselined(tmp_path, monkeypatch, cap
     monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [a])
     baseline_path = _argv_gate(monkeypatch, root)
     baseline_path.write_text(
-        KEY_ADD_1.replace(MODULE, a) + "\n" + KEY_SIZE_1.replace(MODULE, a) + "\n",
+        f"{KEY_ADD_1.replace(MODULE, a)}\n{KEY_SIZE_1.replace(MODULE, a)}\nno tests: {KEY_ADD_3.replace(MODULE, a)}\n",
         encoding="utf-8",
     )
 
@@ -2124,7 +2134,7 @@ def test_gate_measures_a_diff_within_the_budget(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [a])
     baseline_path = _argv_gate(monkeypatch, root, max_mutants=2)
     baseline_path.write_text(
-        KEY_ADD_1.replace(MODULE, a) + "\n" + KEY_SIZE_1.replace(MODULE, a) + "\n",
+        f"{KEY_ADD_1.replace(MODULE, a)}\n{KEY_SIZE_1.replace(MODULE, a)}\nno tests: {KEY_ADD_3.replace(MODULE, a)}\n",
         encoding="utf-8",
     )
 
@@ -2236,8 +2246,10 @@ def test_gate_refuses_the_remaining_modules_over_the_time_budget(
     monkeypatch.setattr(
         sys, "argv", [*sys.argv, "--max-children", "4", "--time-budget", "500"]
     )
+    rows = [f"no tests: {KEY_ADD_3.replace(MODULE, a)}"]
     if not first_module_fails:
-        baseline_path.write_text(KEY_ADD_1.replace(MODULE, a) + "\n", encoding="utf-8")
+        rows.append(KEY_ADD_1.replace(MODULE, a))
+    baseline_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
     code = mutation_gate.main()
 
@@ -2246,7 +2258,7 @@ def test_gate_refuses_the_remaining_modules_over_the_time_budget(
     assert f"[gate] {a}: ok (killed 2, survived 1, no tests 1)" in out
     if first_module_fails:
         assert code == 1
-        assert "[gate] FAIL — 1 new survivor(s):" in out
+        assert "[gate] FAIL — 1 new mutant disposition(s):" in out
     else:
         assert code == 0
         assert "[gate] pass — no new survivors" in out
@@ -2413,3 +2425,92 @@ def test_package_ast_prunes_mutmut_siblings_at_module_and_class_level(tmp_path):
         if isinstance(node, ast.Return) and node.value is not None
     }
     assert returns == {"a + b", "1"}
+
+
+def test_read_module_results_records_no_tests_by_key(tmp_path):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_2: 5, ADD_3: 33})
+    result = mutation_gate.read_module_results(MODULE, root)
+    assert result.no_tests == {KEY_ADD_2, KEY_ADD_3}
+    assert result.counts["no tests"] == 2
+
+
+def test_only_keeps_marked_reason_for_an_unselected_historical_path(
+    tmp_path, monkeypatch
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_1: 1})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root, only=[MODULE])
+    old_key = KEY_ADD_1.replace(MODULE, "research_vault/removed.py")
+    row = f"# reason: subprocess test\nno tests: {old_key}\n"
+    path.write_text(row)
+    assert mutation_gate.main() == 0
+    assert row in path.read_text()
+    assert mutation_gate.read_baseline(path)[old_key] == mutation_gate.BaselineEntry(
+        "no tests", "subprocess test"
+    )
+
+
+def test_gate_requires_the_no_tests_key(tmp_path, monkeypatch, capsys):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_3: 33})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [MODULE])
+    path = _argv_gate(monkeypatch, root)
+    assert mutation_gate.main() == 1
+    assert f"no tests: {KEY_ADD_3}" in capsys.readouterr().out
+    path.write_text(f"no tests: {KEY_ADD_3}\n")
+    assert mutation_gate.main() == 0
+
+
+def test_status_transition_keeps_identity_and_reports_carried_reason(
+    tmp_path, monkeypatch, capsys
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_3: 0})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root)
+    path.write_text(f"# reason: subprocess test\nno tests: {KEY_ADD_3}\n")
+    assert mutation_gate.main() == 0
+    assert mutation_gate.read_baseline(path)[KEY_ADD_3] == mutation_gate.BaselineEntry(
+        "survived", "subprocess test"
+    )
+    assert (
+        f"[baseline] reason carried across status change: {KEY_ADD_3}"
+        in capsys.readouterr().err
+    )
+
+
+def test_duplicate_bare_and_marked_key_names_its_line(tmp_path):
+    path = tmp_path / "baseline.txt"
+    path.write_text(f"{KEY_ADD_3}\nno tests: {KEY_ADD_3}\n")
+    with pytest.raises(mutation_gate.BaselineFormatError) as error:
+        mutation_gate.read_baseline(path)
+    assert f"{path}:2: duplicate baseline key: {KEY_ADD_3}" in str(error.value)
+
+
+def test_cached_no_tests_wins_for_a_shared_key(tmp_path, monkeypatch):
+    root = _fake_root(tmp_path)
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    records = root / "records"
+    records.mkdir()
+    result = ModuleResult(
+        survivors={KEY_ADD_3},
+        no_tests={KEY_ADD_3},
+        counts={"no tests": 1, "survived": 1},
+    )
+    mutation_gate._write_record(records, MODULE, "", 0, "ok", result)
+    path = _argv_baseline(monkeypatch, root, records)
+    assert mutation_gate.main() == 0
+    assert mutation_gate.read_baseline(path) == {
+        KEY_ADD_3: mutation_gate.BaselineEntry("no tests", None)
+    }
+    _, data_path, _ = mutation_gate._record_paths(records, MODULE)
+    data = json.loads(data_path.read_text())
+    del data["no_tests"]
+    data_path.write_text(json.dumps(data))
+    assert mutation_gate._cached_result(records, MODULE) is None

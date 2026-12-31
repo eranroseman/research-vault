@@ -4,7 +4,7 @@ Invoked explicitly as `python scripts/mutation_gate.py` — no shebang on purpos
 (EXE001 fires on a shebang in a non-executable file, and nothing execs this directly).
 
 Gate mode (default): mutation-test the research_vault modules changed since
---base, fail (exit 1) on any survivor whose key is absent from the committed
+--base, fail (exit 1) on any survivor or no-tests mutant whose key is absent from the committed
 baseline. The gate SELECTS from commits (`<base>...HEAD`) and MEASURES the
 working tree, so both modes refuse up front an uncommitted change to anything
 mutmut copies into mutants/ (source_paths, tests/, pyproject.toml, every
@@ -12,7 +12,7 @@ also_copy entry -- read from mutmut's own configuration) -- such an edit would
 otherwise measure nothing and read as a pass (#133), or change a verdict the
 committed tree would not give (#168).
 --update-baseline: measure every research_vault module and rewrite the
-baseline file with every current survivor; REFUSES to write if any module did
+baseline file with every current survivor and no-tests key; REFUSES to write if any module did
 not measure cleanly (a module mutmut did not finish has no survivor list, and an
 empty contribution is not a clean one -- writing it would put an undetectable
 hole in the baseline).
@@ -103,8 +103,8 @@ mutate4py-era `<relpath>::module::<mutation>` keys can no longer be produced;
 baseline_keys() still tolerates them as lines.
 
 A written baseline starts with two `#` header lines; baseline_keys() skips
-comment and blank lines. A `# reason: <text>` line immediately above a key
-records why that survivor is accepted (baseline_reasons() pairs them and
+comment and blank lines. Unmeasured keys carry a `no tests: ` prefix. A `# reason: <text>` line immediately above a key
+records why that key is accepted (baseline_reasons() pairs them and
 refuses a dangling one); --update-baseline re-emits each reason above the
 same key, drops it with a key the run killed, and reports on stderr `[baseline]
 reason not re-attached: <key>` for a key no mutant of the run produced -- the
@@ -223,7 +223,7 @@ import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from libcst import ParserSyntaxError
 
@@ -309,6 +309,7 @@ class MetaReadError(ValueError):
 class ModuleResult:
     survivors: set[str]
     counts: dict[str, int]
+    no_tests: set[str] = field(default_factory=set)
     # (status, mutmut id, key) for every BY_NAME_STATUSES verdict.
     flagged: list[tuple[str, str, str]] = field(default_factory=list)
     # (status, mutmut id) for every NO_VERDICT_STATUSES code: the module is an error.
@@ -392,6 +393,8 @@ def read_module_results(relpath: str, root: Path = ROOT) -> ModuleResult:
             result.generated.add(key)
             if status == "survived":
                 result.survivors.add(key)
+            elif status == "no tests":
+                result.no_tests.add(key)
             elif status in BY_NAME_STATUSES:
                 result.flagged.append((status, name, key))
     return result
@@ -401,16 +404,13 @@ def new_survivors(found: set[str], baseline: set[str]) -> set[str]:
     return found - baseline
 
 
-def baseline_keys(path: Path) -> set[str]:
-    if not path.exists():
-        return set()
-    return {
-        line
-        for line in path.read_text(encoding="utf-8").splitlines()
-        if line and not line.startswith("#")
-    }
+@dataclass(frozen=True)
+class BaselineEntry:
+    kind: Literal["survived", "no tests"]
+    reason: str | None
 
 
+NO_TESTS_PREFIX = "no tests: "
 REASON_PREFIX = "# reason: "
 
 
@@ -420,13 +420,13 @@ class BaselineFormatError(GateAbortError):
     with nothing would be dropped silently."""
 
 
-def baseline_reasons(path: Path) -> dict[str, str]:
+def read_baseline(path: Path) -> dict[str, BaselineEntry]:
     """`# reason: <text>` immediately above a key records why that survivor is
     accepted; the pairing is positional, so a reason followed by a blank
     line, a comment, another reason or the end of the file is an error."""
     if not path.exists():
         return {}
-    reasons: dict[str, str] = {}
+    entries: dict[str, BaselineEntry] = {}
     pending: tuple[int, str] | None = None
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if line.startswith(REASON_PREFIX):
@@ -436,19 +436,37 @@ def baseline_reasons(path: Path) -> dict[str, str]:
                 )
             pending = (number, line[len(REASON_PREFIX) :].strip())
             continue
-        if pending is None:
-            continue
         if not line or line.startswith("#"):
-            raise BaselineFormatError(
-                f"{path}:{pending[0]}: reason line has no key beneath it"
-            )
-        reasons[line] = pending[1]
+            if pending is not None:
+                raise BaselineFormatError(
+                    f"{path}:{pending[0]}: reason line has no key beneath it"
+                )
+            continue
+        key = line.removeprefix(NO_TESTS_PREFIX)
+        if key in entries:
+            raise BaselineFormatError(f"{path}:{number}: duplicate baseline key: {key}")
+        entries[key] = BaselineEntry(
+            "no tests" if line.startswith(NO_TESTS_PREFIX) else "survived",
+            pending[1] if pending is not None else None,
+        )
         pending = None
     if pending is not None:
         raise BaselineFormatError(
             f"{path}:{pending[0]}: reason line has no key beneath it"
         )
-    return reasons
+    return entries
+
+
+def baseline_keys(path: Path) -> set[str]:
+    return set(read_baseline(path))
+
+
+def baseline_reasons(path: Path) -> dict[str, str]:
+    return {
+        key: entry.reason
+        for key, entry in read_baseline(path).items()
+        if entry.reason is not None
+    }
 
 
 def _git_failure(error: subprocess.CalledProcessError) -> GitCommandError:
@@ -880,6 +898,7 @@ def _cached_result(out_dir: Path, module: str) -> ModuleResult | None:
         data = json.loads(result_path.read_text(encoding="utf-8"))
         result = ModuleResult(
             survivors=set(data["survivors"]),
+            no_tests=set(data["no_tests"]),
             counts=data["counts"],
             flagged=[(s, n, k) for s, n, k in data["flagged"]],
             no_verdict=[(s, n) for s, n in data["no_verdict"]],
@@ -906,6 +925,7 @@ def _write_record(
     if result is not None:
         data = asdict(result)
         data["survivors"] = sorted(result.survivors)
+        data["no_tests"] = sorted(result.no_tests)
         data["generated"] = sorted(result.generated)
         result_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     else:
@@ -921,8 +941,9 @@ def _update_baseline(
     address_space: int,
 ) -> int:
     _refuse_dirty_tree(ROOT)
-    reasons = baseline_reasons(baseline_path)
-    committed = baseline_keys(baseline_path)
+    committed = read_baseline(baseline_path)
+    measured_paths: set[str] = set()
+    marked: set[str] = set()
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
     keys: set[str] = set()
@@ -935,16 +956,13 @@ def _update_baseline(
             _report("[baseline]", module, "ok (cached)", 0, cached)
             result = cached
         elif only and module not in only:
-            # A module outside --only keeps its committed lines (reasons
-            # ride along through `reasons`); the file is the union of the
-            # plans' measurements, each plan re-measuring its own modules.
+            # Untouched entries are copied after measurement, including removed paths.
             kept = {key for key in committed if key.startswith(f"{module}::")}
             print(
                 f"[baseline] {module}: kept {len(kept)} committed line(s), "
                 "not measured",
                 flush=True,
             )
-            keys |= kept
             continue
         else:
             print(f"[baseline] {module}", flush=True)
@@ -959,7 +977,9 @@ def _update_baseline(
                 failed.append(module)
                 continue
             result = measured
-        keys |= result.survivors
+        measured_paths.add(module)
+        marked |= result.no_tests
+        keys |= result.survivors | result.no_tests
         generated |= result.generated
         if result.counts.get("no tests"):
             no_tests[module] = result.counts["no tests"]
@@ -973,24 +993,35 @@ def _update_baseline(
         # not -- the same block gate mode prints unconditionally.
         _summarise_no_tests("[baseline]", no_tests)
         return 1
+    if only:
+        for key, entry in committed.items():
+            if key.partition("::")[0] not in measured_paths:
+                keys.add(key)
+                if entry.kind == "no tests":
+                    marked.add(key)
     header = (
-        "# mutation-baseline.txt -- every survivor of the research_vault modules "
-        "measured by scripts/mutation_gate.py --update-baseline over mutmut; one "
-        "survivor key per line, format in the script header\n"
-        "# a `# reason: <text>` line immediately above a key records why that "
-        "survivor is accepted; the writer re-emits it above the same key and "
-        "reports on stderr any reason whose key no mutant of the run produced\n"
+        "# mutation-baseline.txt -- one surviving or unmeasured mutant key per line; "
+        "unmeasured keys have a 'no tests: ' prefix\n"
+        "# a `# reason: <text>` line immediately above a key records its disposition\n"
     )
     lines: list[str] = []
     for key in sorted(keys):
-        if key in reasons:
-            lines.append(f"{REASON_PREFIX}{reasons[key]}")
-        lines.append(key)
+        old = committed.get(key)
+        if old is not None and old.reason is not None:
+            lines.append(f"{REASON_PREFIX}{old.reason}")
+            if (old.kind == "no tests") != (key in marked):
+                print(
+                    f"[baseline] reason carried across status change: {key}",
+                    file=sys.stderr,
+                )
+        lines.append(NO_TESTS_PREFIX + key if key in marked else key)
     baseline_path.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
-    for key in sorted(set(reasons) - keys):
+    for key in sorted(committed.keys() - keys):
+        if committed[key].reason is None:
+            continue
         if key not in generated:
             print(f"[baseline] reason not re-attached: {key}", file=sys.stderr)
-    print(f"[baseline] {len(keys)} survivors written to {baseline_path}")
+    print(f"[baseline] {len(keys)} records written to {baseline_path}")
     _summarise_no_tests("[baseline]", no_tests)
     return 0
 
@@ -1074,6 +1105,7 @@ def _gate(
         return 0
     baseline = baseline_keys(baseline_path)
     fresh: set[str] = set()
+    marked: set[str] = set()
     failed: list[str] = []
     no_tests: dict[str, int] = {}
     unmeasured: str | None = None
@@ -1086,7 +1118,8 @@ def _gate(
             print(f"[gate] FAIL {module}: mutmut exited {code} [{cls}]")
             failed.append(module)
         else:
-            fresh |= new_survivors(result.survivors, baseline)
+            fresh |= new_survivors(result.survivors | result.no_tests, baseline)
+            marked |= result.no_tests
             if result.counts.get("no tests"):
                 no_tests[module] = result.counts["no tests"]
         remaining = modules[index + 1 :]
@@ -1116,9 +1149,9 @@ def _gate(
         print(f"[gate]   error ({len(failed)}): {', '.join(failed)}")
         code = 1
     elif fresh:
-        print(f"[gate] FAIL — {len(fresh)} new survivor(s):")
+        print(f"[gate] FAIL — {len(fresh)} new mutant disposition(s):")
         for key in sorted(fresh):
-            print(f"  {key}")
+            print(f"  {NO_TESTS_PREFIX if key in marked else ''}{key}")
         code = 1
     else:
         print("[gate] pass — no new survivors")
