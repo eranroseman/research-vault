@@ -2554,6 +2554,57 @@ def test_status_transition_keeps_identity_and_reports_carried_reason(
     )
 
 
+def test_failed_baseline_write_does_not_report_reason_changes(
+    tmp_path, monkeypatch, capsys
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_1: 1, ADD_3: 0, SIZE_1: 24})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--drop-orphan-reasons"])
+    original = (
+        f"# reason: previously survived\n{KEY_ADD_1}\n"
+        f"# reason: timed out\n{KEY_SIZE_1}\n"
+        f"# reason: subprocess test\nno tests: {KEY_ADD_3}\n"
+    ).encode()
+    path.write_bytes(original)
+    write_text = Path.write_text
+
+    def fail_baseline_write(target, *args, **kwargs):
+        if target == path:
+            raise OSError("simulated baseline write failure")
+        return write_text(target, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_baseline_write)
+    with pytest.raises(OSError, match="simulated baseline write failure"):
+        mutation_gate.main()
+    assert path.read_bytes() == original
+    output = capsys.readouterr()
+    assert "records written" not in output.out
+    assert "reason dropped by kill" not in output.err
+    assert "reason not re-attached" not in output.err
+    assert "reason carried across status change" not in output.err
+
+
+@pytest.mark.parametrize("payload", ["", " ", " \t ", "\t"])
+def test_no_tests_mark_without_key_names_its_line(tmp_path, payload):
+    path = tmp_path / "baseline.txt"
+    path.write_text(f"# reason: subprocess test\nno tests:{payload}\n")
+    with pytest.raises(mutation_gate.BaselineFormatError) as error:
+        mutation_gate.read_baseline(path)
+    assert f"{path}:2: no tests mark must have a key" in str(error.value)
+
+
+def test_no_tests_mark_preserves_key_whitespace(tmp_path):
+    path = tmp_path / "baseline.txt"
+    key = f"{KEY_ADD_3} \t"
+    path.write_text(f"# reason: subprocess test\nno tests: {key}\n")
+    assert mutation_gate.read_baseline(path).entries == {
+        key: mutation_gate.BaselineEntry("no tests", "subprocess test")
+    }
+
+
 def test_duplicate_bare_and_marked_key_names_its_line(tmp_path):
     path = tmp_path / "baseline.txt"
     path.write_text(f"{KEY_ADD_3}\nno tests: {KEY_ADD_3}\n")

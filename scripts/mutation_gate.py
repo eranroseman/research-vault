@@ -472,6 +472,8 @@ def read_baseline(path: Path) -> Baseline:
                     )
                 open_modules.add(module)
             continue
+        if line.rstrip(" \t") == NO_TESTS_PREFIX.rstrip():
+            raise BaselineFormatError(f"{path}:{number}: no tests mark must have a key")
         key = line.removeprefix(NO_TESTS_PREFIX)
         if key in entries:
             raise BaselineFormatError(f"{path}:{number}: duplicate baseline key: {key}")
@@ -1038,6 +1040,7 @@ def _update_baseline(
     lost = sorted(
         key for key in committed.keys() - keys if committed[key].reason is not None
     )
+    reason_notices: list[str] = []
     for key in lost:
         diagnostic = "reason not re-attached"
         if key in killed:
@@ -1046,8 +1049,10 @@ def _update_baseline(
                 if drop_orphan_reasons
                 else "reason would be dropped by kill"
             )
-        print(f"[baseline] {diagnostic}: {key}", file=sys.stderr)
+        reason_notices.append(f"[baseline] {diagnostic}: {key}")
     if lost and not drop_orphan_reasons:
+        for notice in reason_notices:
+            print(notice, file=sys.stderr)
         for key in sorted(measured_keys):
             row = NO_TESTS_PREFIX + key if key in marked else key
             print(f"[baseline] measured: {row}")
@@ -1068,12 +1073,13 @@ def _update_baseline(
         if old is not None and old.reason is not None:
             lines.append(f"{REASON_PREFIX} {old.reason}")
             if (old.kind == "no tests") != (key in marked):
-                print(
-                    f"[baseline] reason carried across status change: {key}",
-                    file=sys.stderr,
+                reason_notices.append(
+                    f"[baseline] reason carried across status change: {key}"
                 )
         lines.append(NO_TESTS_PREFIX + key if key in marked else key)
     baseline_path.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
+    for notice in reason_notices:
+        print(notice, file=sys.stderr)
     print(f"[baseline] {len(keys)} records written to {baseline_path}")
     _summarise_no_tests("[baseline]", no_tests)
     return 0
