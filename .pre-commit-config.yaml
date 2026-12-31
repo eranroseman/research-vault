@@ -81,6 +81,12 @@ repos:
         files: ^pyproject\.toml$
       # These project tests use the contributor venv for the package and its
       # test dependencies. The scans select their own repository surfaces.
+      - id: mutation-baseline
+        name: "mutation baseline dispositions"
+        language: system
+        entry: python scripts/mutation_gate.py --check-baseline
+        always_run: true
+        pass_filenames: false
       - id: config-validity
         name: "lint: repository configuration and current-state scans"
         language: system

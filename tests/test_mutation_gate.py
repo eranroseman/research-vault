@@ -399,10 +399,27 @@ def test_baseline_reasons_pairs_each_reason_with_the_key_beneath_it(tmp_path):
     assert mutation_gate.baseline_reasons(tmp_path / "absent.txt") == {}
 
 
+@pytest.mark.parametrize("directive", ["# reason:", "# reason: ", "# reason: \t"])
+def test_blank_reason_is_a_format_error(tmp_path, directive):
+    path = tmp_path / "mutation-baseline.txt"
+    path.write_text(f"{directive}\n{KEY_ADD_1}\n", encoding="utf-8")
+
+    with pytest.raises(mutation_gate.BaselineFormatError) as caught:
+        mutation_gate.read_baseline(path)
+
+    assert str(caught.value) == f"{path}:1: reason must have text"
+
+
 @pytest.mark.parametrize(
     "tail",
-    ["", "\n", "# another comment\n", "# reason: two in a row\n" + KEY_ADD_1 + "\n"],
-    ids=["eof", "blank", "comment", "double"],
+    [
+        "",
+        "\n",
+        " \t\n",
+        "# another comment\n",
+        "# reason: two in a row\n" + KEY_ADD_1 + "\n",
+    ],
+    ids=["eof", "blank", "whitespace", "comment", "double"],
 )
 def test_a_dangling_reason_is_an_error_naming_its_line(tmp_path, tail):
     path = tmp_path / "mutation-baseline.txt"
@@ -1385,6 +1402,17 @@ def _argv_gate(monkeypatch, root: Path, max_mutants: int | None = None) -> Path:
     return baseline_path
 
 
+def test_gate_validates_reasons_even_without_changed_modules(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [])
+    path = _argv_gate(monkeypatch, tmp_path)
+    path.write_text(f"# reason:\n{KEY_ADD_1}\n", encoding="utf-8")
+
+    assert mutation_gate.main() == 1
+    assert f"{path}:1: reason must have text" in capsys.readouterr().out
+
+
 def test_update_baseline_writes_every_survivor_and_names_the_no_tests_gap(
     tmp_path, monkeypatch, capsys
 ):
@@ -1400,14 +1428,19 @@ def test_update_baseline_writes_every_survivor_and_names_the_no_tests_gap(
     assert baseline_keys(baseline_path) == {
         KEY_ADD_1.replace(MODULE, a),
         KEY_SIZE_1.replace(MODULE, b),
+        KEY_ADD_3.replace(MODULE, a),
     }
+    assert (
+        f"no tests: {KEY_ADD_3.replace(MODULE, a)}"
+        in baseline_path.read_text().splitlines()
+    )
     out = capsys.readouterr().out
     assert f"[baseline] {a}: ok" in out
     assert "no tests 1" in out  # the per-module gap, visible in the module line
     # ...and again in the end-of-run block, by module, with the reading spelled
     # out so the gap never reads as strength.
     assert out.splitlines()[-3:] == [
-        f"[baseline] 2 survivors written to {baseline_path}",
+        f"[baseline] 3 records written to {baseline_path}",
         _no_tests_line("[baseline]", 1, 1),
         "[baseline]   research_vault/a.py: 1",
     ]
@@ -1416,46 +1449,68 @@ def test_update_baseline_writes_every_survivor_and_names_the_no_tests_gap(
 def test_update_baseline_carries_reasons_and_reports_the_unattached(
     tmp_path, monkeypatch, capsys
 ):
-    """The three states after a run: a reasoned key that survives is
-    re-emitted beneath its reason; one that was killed is dropped with its
-    reason, silently; one no mutant of the run produced (a cut or rename
-    moved the function, the reason sits above the old spelling) is reported
-    on stderr, and the file no longer carries it."""
     root = _fake_root(tmp_path)
-    a = "research_vault/a.py"
-    _fake_module(root, a, {ADD_1: 0, ADD_2: 1, ADD_3: 33, SIZE_1: 0})
+    _fake_module(root, MODULE, {ADD_1: 0, ADD_2: 1, ADD_3: 33, SIZE_1: 24})
     _fake_measurement(root, monkeypatch)
-    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [a])
-    baseline_path = _argv_baseline(monkeypatch, root)
-    surviving, killed = KEY_ADD_1.replace(MODULE, a), KEY_ADD_2.replace(MODULE, a)
-    moved = f"{a}::func/gone::-    return 0\\n+    return 1"
-    baseline_path.write_text(
-        "# old header\n"
-        "# reason: prose to a human\n"
-        f"{surviving}\n"
-        "# reason: killed by the new test\n"
-        f"{killed}\n"
-        "# reason: written above the pre-cut spelling\n"
-        f"{moved}\n",
-        encoding="utf-8",
-    )
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root, only=[MODULE])
+    moved = f"{MODULE}::func/gone::old spelling"
+    untouched = "research_vault/other.py::func/kept::old mutation"
+    original = (
+        f"# reason: prose to a human\n{KEY_ADD_1}\n"
+        f"# reason: killed\n{KEY_ADD_2}\n"
+        f"# reason: timeout\n{KEY_SIZE_1}\n"
+        f"# reason: renamed\n{moved}\n"
+        f"{untouched}\n"
+    ).encode()
+    path.write_bytes(original)
+    assert mutation_gate.main() == 1
+    assert path.read_bytes() == original
+    refused = capsys.readouterr()
+    assert f"[baseline] reason would be dropped by kill: {KEY_ADD_2}" in refused.err
+    assert "--drop-orphan-reasons" in refused.err
+    assert [
+        line for line in refused.out.splitlines() if "[baseline] measured:" in line
+    ] == [
+        f"[baseline] measured: no tests: {KEY_ADD_3}",
+        f"[baseline] measured: {KEY_ADD_1}",
+    ]
 
+    path.write_bytes(original)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--drop-orphan-reasons"])
     assert mutation_gate.main() == 0
+    accepted = capsys.readouterr()
+    assert f"[baseline] reason dropped by kill: {KEY_ADD_2}" in accepted.err
+    for output in (accepted, refused):
+        for key in (moved, KEY_SIZE_1):
+            assert f"[baseline] reason not re-attached: {key}" in output.err
+    assert mutation_gate.baseline_reasons(path) == {KEY_ADD_1: "prose to a human"}
+    assert baseline_keys(path) == {KEY_ADD_1, KEY_ADD_3, untouched}
 
-    text = baseline_path.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    assert lines[lines.index(surviving) - 1] == "# reason: prose to a human"
-    assert "killed by the new test" not in text
-    assert "pre-cut spelling" not in text
-    assert moved not in text
-    assert baseline_keys(baseline_path) == {surviving, KEY_SIZE_1.replace(MODULE, a)}
-    assert lines[0].startswith(
-        "# mutation-baseline.txt -- every survivor of the research_vault modules"
-    )
-    assert lines[1].startswith("# a `# reason: <text>` line")
+
+@pytest.mark.parametrize("codes", [{ADD_1: 1, ADD_2: 24}, {ADD_1: 24, ADD_2: 1}])
+def test_mixed_terminal_verdicts_cannot_drop_a_reason_as_killed(
+    tmp_path, monkeypatch, capsys, codes
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, codes)
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    monkeypatch.setattr(mutation_gate, "mutation_key", lambda *args: KEY_ADD_1)
+    path = _argv_baseline(monkeypatch, root)
+    path.write_text(f"# reason: colliding keys\n{KEY_ADD_1}\n")
+    assert mutation_gate.main() == 1
     err = capsys.readouterr().err
-    assert f"[baseline] reason not re-attached: {moved}" in err
-    assert "killed by the new test" not in err
+    assert f"[baseline] reason not re-attached: {KEY_ADD_1}" in err
+    assert "by kill" not in err
+
+
+def test_drop_orphan_reasons_requires_update_baseline(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["mutation_gate.py", "--drop-orphan-reasons"])
+    with pytest.raises(SystemExit) as error:
+        mutation_gate.main()
+    assert error.value.code == 2
+    assert "--drop-orphan-reasons requires --update-baseline" in capsys.readouterr().err
 
 
 def test_update_baseline_refuses_a_malformed_reason_before_measuring(
@@ -1474,9 +1529,7 @@ def test_update_baseline_refuses_a_malformed_reason_before_measuring(
 
 
 def test_cached_record_restores_the_generated_keys(tmp_path, monkeypatch, capsys):
-    """A resumed blanket run reads `generated` back from the record, so a
-    reason above a key the cached module killed is still dropped silently
-    and one it never produced is still reported."""
+    """Resuming retains the verdict evidence used to diagnose lost reasons."""
     root = _fake_root(tmp_path)
     a = "research_vault/a.py"
     _fake_module(root, a, {ADD_1: 0, ADD_2: 1, ADD_3: 33, SIZE_1: 1})
@@ -1495,6 +1548,13 @@ def test_cached_record_restores_the_generated_keys(tmp_path, monkeypatch, capsys
     }
     data = json.loads((out_dir / "research_vault__a.py.result.json").read_text())
     assert data["generated"] == sorted(cached.generated)
+    assert cached.killed == {
+        KEY_ADD_2.replace(MODULE, a),
+        KEY_SIZE_1.replace(MODULE, a),
+    }
+    assert data.pop("killed") == sorted(cached.killed)
+    (out_dir / "research_vault__a.py.result.json").write_text(json.dumps(data))
+    assert mutation_gate._cached_result(out_dir, a) is None
 
 
 def test_max_children_and_the_cap_reach_the_launch_in_both_modes(tmp_path, monkeypatch):
@@ -1811,6 +1871,7 @@ def test_only_measures_the_named_modules_and_keeps_every_other_line_as_committed
     assert baseline_keys(baseline_path) == {
         KEY_ADD_1.replace(MODULE, a),
         reasoned_b,
+        gone,
         kept_b,
     }
     lines = baseline_path.read_text(encoding="utf-8").splitlines()
@@ -1939,7 +2000,7 @@ def test_gate_fails_on_a_survivor_absent_from_the_baseline(
 
     assert mutation_gate.main() == 1
     out = capsys.readouterr().out
-    assert "[gate] FAIL — 1 new survivor(s):" in out
+    assert "[gate] FAIL — 1 new mutant disposition(s):" in out
     assert KEY_SIZE_1.replace(MODULE, a) in out
 
 
@@ -1953,7 +2014,7 @@ def test_gate_passes_when_every_survivor_is_baselined(tmp_path, monkeypatch, cap
     monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [a])
     baseline_path = _argv_gate(monkeypatch, root)
     baseline_path.write_text(
-        KEY_ADD_1.replace(MODULE, a) + "\n" + KEY_SIZE_1.replace(MODULE, a) + "\n",
+        f"{KEY_ADD_1.replace(MODULE, a)}\n{KEY_SIZE_1.replace(MODULE, a)}\nno tests: {KEY_ADD_3.replace(MODULE, a)}\n",
         encoding="utf-8",
     )
 
@@ -2050,12 +2111,11 @@ def test_a_git_or_parse_failure_is_the_gates_abort_line_in_gate_mode(
     """main() prints `[gate] ABORT: ...` and returns 1 for GitCommandError (a
     --base that does not resolve) and for ModuleParseError (a changed module
     the budget count cannot parse), as it does for the other aborts: no
-    traceback, no launch, no baseline read."""
+    traceback and no mutmut launch."""
     root = _fake_root(tmp_path)
     a = "research_vault/a.py"
     monkeypatch.setattr(mutation_gate, "ROOT", root)
     monkeypatch.setattr(mutation_gate, "_run_mutmut", _fail_if_called)
-    monkeypatch.setattr(mutation_gate, "baseline_keys", _fail_if_called)
 
     def unresolved(base, **_):
         raise mutation_gate.GitCommandError(
@@ -2111,6 +2171,19 @@ def test_gate_reads_an_oversize_diff_as_unmeasured_without_launching_mutmut(
     assert not (root / "mutants").exists()
 
 
+def test_gate_validates_reasons_even_over_budget(tmp_path, monkeypatch, capsys):
+    root = _fake_root(tmp_path)
+    module = "research_vault/a.py"
+    (root / module).write_text(BUDGET_SOURCE, encoding="utf-8")
+    monkeypatch.setattr(mutation_gate, "ROOT", root)
+    monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [module])
+    path = _argv_gate(monkeypatch, root, max_mutants=1)
+    path.write_text(f"# reason:\n{KEY_ADD_1}\n", encoding="utf-8")
+
+    assert mutation_gate.main() == 1
+    assert f"{path}:1: reason must have text" in capsys.readouterr().out
+
+
 def test_gate_measures_a_diff_within_the_budget(tmp_path, monkeypatch, capsys):
     """At the budget exactly the gate runs as it would without one (`>`
     decides, not `>=`), one mutant over it does not; with no --max-mutants
@@ -2124,7 +2197,7 @@ def test_gate_measures_a_diff_within_the_budget(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [a])
     baseline_path = _argv_gate(monkeypatch, root, max_mutants=2)
     baseline_path.write_text(
-        KEY_ADD_1.replace(MODULE, a) + "\n" + KEY_SIZE_1.replace(MODULE, a) + "\n",
+        f"{KEY_ADD_1.replace(MODULE, a)}\n{KEY_SIZE_1.replace(MODULE, a)}\nno tests: {KEY_ADD_3.replace(MODULE, a)}\n",
         encoding="utf-8",
     )
 
@@ -2236,8 +2309,10 @@ def test_gate_refuses_the_remaining_modules_over_the_time_budget(
     monkeypatch.setattr(
         sys, "argv", [*sys.argv, "--max-children", "4", "--time-budget", "500"]
     )
+    rows = [f"no tests: {KEY_ADD_3.replace(MODULE, a)}"]
     if not first_module_fails:
-        baseline_path.write_text(KEY_ADD_1.replace(MODULE, a) + "\n", encoding="utf-8")
+        rows.append(KEY_ADD_1.replace(MODULE, a))
+    baseline_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
 
     code = mutation_gate.main()
 
@@ -2246,7 +2321,7 @@ def test_gate_refuses_the_remaining_modules_over_the_time_budget(
     assert f"[gate] {a}: ok (killed 2, survived 1, no tests 1)" in out
     if first_module_fails:
         assert code == 1
-        assert "[gate] FAIL — 1 new survivor(s):" in out
+        assert "[gate] FAIL — 1 new mutant disposition(s):" in out
     else:
         assert code == 0
         assert "[gate] pass — no new survivors" in out
@@ -2413,3 +2488,209 @@ def test_package_ast_prunes_mutmut_siblings_at_module_and_class_level(tmp_path):
         if isinstance(node, ast.Return) and node.value is not None
     }
     assert returns == {"a + b", "1"}
+
+
+def test_read_module_results_records_no_tests_by_key(tmp_path):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_2: 5, ADD_3: 33})
+    result = mutation_gate.read_module_results(MODULE, root)
+    assert result.no_tests == {KEY_ADD_2, KEY_ADD_3}
+    assert result.counts["no tests"] == 2
+
+
+def test_only_keeps_marked_reason_for_an_unselected_historical_path(
+    tmp_path, monkeypatch
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_1: 1})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root, only=[MODULE])
+    old_key = KEY_ADD_1.replace(MODULE, "research_vault/removed.py")
+    row = f"# reason: subprocess test\nno tests: {old_key}\n"
+    headers = ["research_vault/removed.py", "research_vault/sub/empty.py"]
+    path.write_text("".join(f"# open-module: {m}\n" for m in reversed(headers)) + row)
+    assert mutation_gate.main() == 0
+    assert row in path.read_text()
+    assert mutation_gate.read_baseline(path).open_modules == set(headers)
+    assert [
+        line
+        for line in path.read_text().splitlines()
+        if line.startswith("# open-module:")
+    ] == [f"# open-module: {m}" for m in headers]
+    assert mutation_gate.read_baseline(path).entries[
+        old_key
+    ] == mutation_gate.BaselineEntry("no tests", "subprocess test")
+
+
+def test_gate_requires_the_no_tests_key(tmp_path, monkeypatch, capsys):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_3: 33})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [MODULE])
+    path = _argv_gate(monkeypatch, root)
+    assert mutation_gate.main() == 1
+    assert f"no tests: {KEY_ADD_3}" in capsys.readouterr().out
+    path.write_text(f"no tests: {KEY_ADD_3}\n")
+    assert mutation_gate.main() == 0
+
+
+def test_status_transition_keeps_identity_and_reports_carried_reason(
+    tmp_path, monkeypatch, capsys
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_3: 0})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root)
+    path.write_text(f"# reason: subprocess test\nno tests: {KEY_ADD_3}\n")
+    assert mutation_gate.main() == 0
+    assert mutation_gate.read_baseline(path).entries[
+        KEY_ADD_3
+    ] == mutation_gate.BaselineEntry("survived", "subprocess test")
+    assert (
+        f"[baseline] reason carried across status change: {KEY_ADD_3}"
+        in capsys.readouterr().err
+    )
+
+
+def test_failed_baseline_write_does_not_report_reason_changes(
+    tmp_path, monkeypatch, capsys
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_1: 1, ADD_3: 0, SIZE_1: 24})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--drop-orphan-reasons"])
+    original = (
+        f"# reason: previously survived\n{KEY_ADD_1}\n"
+        f"# reason: timed out\n{KEY_SIZE_1}\n"
+        f"# reason: subprocess test\nno tests: {KEY_ADD_3}\n"
+    ).encode()
+    path.write_bytes(original)
+    write_text = Path.write_text
+
+    def fail_baseline_write(target, *args, **kwargs):
+        if target == path:
+            raise OSError("simulated baseline write failure")
+        return write_text(target, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", fail_baseline_write)
+    with pytest.raises(OSError, match="simulated baseline write failure"):
+        mutation_gate.main()
+    assert path.read_bytes() == original
+    output = capsys.readouterr()
+    assert "records written" not in output.out
+    assert "reason dropped by kill" not in output.err
+    assert "reason not re-attached" not in output.err
+    assert "reason carried across status change" not in output.err
+
+
+@pytest.mark.parametrize("payload", ["", " ", " \t ", "\t"])
+def test_no_tests_mark_without_key_names_its_line(tmp_path, payload):
+    path = tmp_path / "baseline.txt"
+    path.write_text(f"# reason: subprocess test\nno tests:{payload}\n")
+    with pytest.raises(mutation_gate.BaselineFormatError) as error:
+        mutation_gate.read_baseline(path)
+    assert f"{path}:2: no tests mark must have a key" in str(error.value)
+
+
+def test_no_tests_mark_preserves_key_whitespace(tmp_path):
+    path = tmp_path / "baseline.txt"
+    key = f"{KEY_ADD_3} \t"
+    path.write_text(f"# reason: subprocess test\nno tests: {key}\n")
+    assert mutation_gate.read_baseline(path).entries == {
+        key: mutation_gate.BaselineEntry("no tests", "subprocess test")
+    }
+
+
+def test_duplicate_bare_and_marked_key_names_its_line(tmp_path):
+    path = tmp_path / "baseline.txt"
+    path.write_text(f"{KEY_ADD_3}\nno tests: {KEY_ADD_3}\n")
+    with pytest.raises(mutation_gate.BaselineFormatError) as error:
+        mutation_gate.read_baseline(path)
+    assert f"{path}:2: duplicate baseline key: {KEY_ADD_3}" in str(error.value)
+
+
+def test_cached_no_tests_wins_for_a_shared_key(tmp_path, monkeypatch):
+    root = _fake_root(tmp_path)
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    records = root / "records"
+    records.mkdir()
+    result = ModuleResult(
+        survivors={KEY_ADD_3},
+        no_tests={KEY_ADD_3},
+        counts={"no tests": 1, "survived": 1},
+    )
+    mutation_gate._write_record(records, MODULE, "", 0, "ok", result)
+    path = _argv_baseline(monkeypatch, root, records)
+    assert mutation_gate.main() == 0
+    assert mutation_gate.read_baseline(path).entries == {
+        KEY_ADD_3: mutation_gate.BaselineEntry("no tests", None)
+    }
+    _, data_path, _ = mutation_gate._record_paths(records, MODULE)
+    data = json.loads(data_path.read_text())
+    del data["no_tests"]
+    data_path.write_text(json.dumps(data))
+    assert mutation_gate._cached_result(records, MODULE) is None
+
+
+def test_static_check_only_requires_reasons_in_closed_modules(
+    tmp_path, monkeypatch, capsys
+):
+    for seam in (
+        "_run_mutmut",
+        "_refuse_dirty_tree",
+        "_all_modules",
+        "changed_modules",
+    ):
+        monkeypatch.setattr(mutation_gate, seam, _fail_if_called)
+    path = tmp_path / "baseline"
+    monkeypatch.setattr(
+        sys, "argv", ["gate", "--check-baseline", "--baseline", str(path)]
+    )
+    assert mutation_gate.main() == 1
+    closed = KEY_ADD_2.replace(MODULE, "research_vault/closed.py")
+    rows = f"no tests: {KEY_ADD_1}\n# reason: tested elsewhere\n{closed}\n"
+    path.write_text(f"# open-module: {MODULE}\n" + rows)
+    assert mutation_gate.main() == 0
+    path.write_text(rows)
+    assert mutation_gate.main() == 1
+    assert KEY_ADD_1 in capsys.readouterr().out
+
+
+def test_update_writes_reasonless_new_key_in_closed_module(
+    tmp_path, monkeypatch, capsys
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, {ADD_1: 0})
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root)
+    assert mutation_gate.main() == 0
+    assert mutation_gate.read_baseline(path).entries[KEY_ADD_1].reason is None
+    monkeypatch.setattr(
+        sys, "argv", ["gate", "--check-baseline", "--baseline", str(path)]
+    )
+    assert mutation_gate.main() == 1
+    assert KEY_ADD_1 in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "directive",
+    [
+        "# open-module:",
+        "# open-module research_vault/a.py",
+        "# open-module: /research_vault/a.py",
+        "# open-module: research_vault/../a.py",
+        "# open-module: research_vault/a.txt",
+        "# open-module: research_vault/a.py\n# open-module: research_vault/a.py",
+    ],
+)
+def test_mutation_baseline_rejects_invalid_open_headers(tmp_path, directive):
+    path = tmp_path / "baseline"
+    path.write_text(directive)
+    with pytest.raises(mutation_gate.BaselineFormatError):
+        mutation_gate.read_baseline(path)

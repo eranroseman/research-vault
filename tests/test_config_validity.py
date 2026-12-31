@@ -433,7 +433,14 @@ def _hook_entries(*hook_ids: str) -> list[dict]:
     ]
 
 
-SYSTEM_HOOKS = {"config-validity", "shellcheck", "shfmt", "suite", "actionlint"}
+SYSTEM_HOOKS = {
+    "mutation-baseline",
+    "config-validity",
+    "shellcheck",
+    "shfmt",
+    "suite",
+    "actionlint",
+}
 
 
 def test_only_the_named_hooks_run_in_the_contributor_venv():
@@ -1272,3 +1279,13 @@ def test_adr_0004_is_in_force_exactly_while_the_plugin_major_is_zero():
     assert (status == "accepted") is version.startswith("0."), (
         "at 1.0 the policy lapses: supersede ADR 0004 and rule on vault-format migration"
     )
+
+
+def test_mutation_baseline_runs_as_a_static_pre_commit_hook():
+    (hook,) = _hook_entries("mutation-baseline")
+    assert hook["entry"] == "python scripts/mutation_gate.py --check-baseline"
+    assert hook["language"] == "system"
+    assert hook["always_run"] is True
+    assert hook["pass_filenames"] is False
+    config = yaml.safe_load((ROOT / ".pre-commit-config.yaml").read_text())
+    assert hook.get("stages", config["default_stages"]) == ["pre-commit"]
