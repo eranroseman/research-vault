@@ -1,5 +1,45 @@
 # mutation-baseline.txt -- one surviving or unmeasured mutant key per line; unmeasured keys have a 'no tests: ' prefix
 # a `# reason: <text>` line immediately above a key records its disposition
+# open-module: research_vault/__main__.py
+# open-module: research_vault/addons.py
+# open-module: research_vault/appendlog.py
+# open-module: research_vault/bibliography.py
+# open-module: research_vault/capture.py
+# open-module: research_vault/captured.py
+# open-module: research_vault/checks.py
+# open-module: research_vault/compile.py
+# open-module: research_vault/compiled.py
+# open-module: research_vault/doctor.py
+# open-module: research_vault/events.py
+# open-module: research_vault/factcheck.py
+# open-module: research_vault/fixer.py
+# open-module: research_vault/frontmatter.py
+# open-module: research_vault/fulltext.py
+# open-module: research_vault/gitstate.py
+# open-module: research_vault/identify.py
+# open-module: research_vault/inbox.py
+# open-module: research_vault/keystore.py
+# open-module: research_vault/lifecycle.py
+# open-module: research_vault/links.py
+# open-module: research_vault/lints.py
+# open-module: research_vault/literature_notes.py
+# open-module: research_vault/markers.py
+# open-module: research_vault/obsidian_plugins.py
+# open-module: research_vault/okf.py
+# open-module: research_vault/outcome.py
+# open-module: research_vault/pathcodec.py
+# open-module: research_vault/paths.py
+# open-module: research_vault/propagate.py
+# open-module: research_vault/publish.py
+# open-module: research_vault/quotes.py
+# open-module: research_vault/scaffold.py
+# open-module: research_vault/searchlog.py
+# open-module: research_vault/selectors.py
+# open-module: research_vault/stamp.py
+# open-module: research_vault/structure.py
+# open-module: research_vault/verify.py
+# open-module: research_vault/webapi.py
+# open-module: research_vault/zotero.py
 # reason: a default that equals the passed value: _hold's only caller, _hold_outcome (__main__.py:175), always passes target_kind=outcome.target_kind, so the default is never read
 research_vault/__main__.py::func/_hold::-    target_kind: str = "identifier",\n+    target_kind: str = "IDENTIFIER",
 # reason: a default that equals the passed value: _hold's only caller, _hold_outcome (__main__.py:175), always passes target_kind=outcome.target_kind, so the default is never read

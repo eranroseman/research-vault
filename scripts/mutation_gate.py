@@ -217,6 +217,7 @@ import contextlib
 import hashlib
 import json
 import os
+import re
 import resource
 import shutil
 import subprocess
@@ -415,6 +416,12 @@ class BaselineEntry:
     reason: str | None
 
 
+@dataclass(frozen=True)
+class Baseline:
+    entries: dict[str, BaselineEntry]
+    open_modules: set[str]
+
+
 NO_TESTS_PREFIX = "no tests: "
 REASON_PREFIX = "# reason:"
 
@@ -423,13 +430,14 @@ class BaselineFormatError(GateAbortError):
     """The baseline violates the format shared by triage and the writer."""
 
 
-def read_baseline(path: Path) -> dict[str, BaselineEntry]:
+def read_baseline(path: Path) -> Baseline:
     """`# reason: <text>` immediately above a key records why that survivor is
     accepted. The text must be nonblank, and the pairing is positional: a
     reason followed by a blank line, a comment, another reason or the end of
     the file is an error."""
     if not path.exists():
-        return {}
+        return Baseline({}, set())
+    open_modules: set[str] = set()
     entries: dict[str, BaselineEntry] = {}
     pending: tuple[int, str] | None = None
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -443,11 +451,26 @@ def read_baseline(path: Path) -> dict[str, BaselineEntry]:
                 raise BaselineFormatError(f"{path}:{number}: reason must have text")
             pending = (number, reason)
             continue
-        if not line or line.startswith("#"):
+        if not line.strip() or line.startswith("#"):
             if pending is not None:
                 raise BaselineFormatError(
                     f"{path}:{pending[0]}: reason line has no key beneath it"
                 )
+            if line.startswith("# open-module"):
+                match = re.fullmatch(
+                    r"# open-module: (research_vault/(?:[A-Za-z_]\w*/)*[A-Za-z_]\w*\.py)",
+                    line,
+                )
+                if match is None:
+                    raise BaselineFormatError(
+                        f"{path}:{number}: malformed open-module directive"
+                    )
+                module = match[1]
+                if module in open_modules:
+                    raise BaselineFormatError(
+                        f"{path}:{number}: duplicate open module: {module}"
+                    )
+                open_modules.add(module)
             continue
         key = line.removeprefix(NO_TESTS_PREFIX)
         if key in entries:
@@ -461,17 +484,17 @@ def read_baseline(path: Path) -> dict[str, BaselineEntry]:
         raise BaselineFormatError(
             f"{path}:{pending[0]}: reason line has no key beneath it"
         )
-    return entries
+    return Baseline(entries, open_modules)
 
 
 def baseline_keys(path: Path) -> set[str]:
-    return set(read_baseline(path))
+    return set(read_baseline(path).entries)
 
 
 def baseline_reasons(path: Path) -> dict[str, str]:
     return {
         key: entry.reason
-        for key, entry in read_baseline(path).items()
+        for key, entry in read_baseline(path).entries.items()
         if entry.reason is not None
     }
 
@@ -952,7 +975,8 @@ def _update_baseline(
     drop_orphan_reasons: bool = False,
 ) -> int:
     _refuse_dirty_tree(ROOT)
-    committed = read_baseline(baseline_path)
+    baseline = read_baseline(baseline_path)
+    committed = baseline.entries
     measured_paths: set[str] = set()
     marked: set[str] = set()
     if out_dir is not None:
@@ -1038,7 +1062,7 @@ def _update_baseline(
         "unmeasured keys have a 'no tests: ' prefix\n"
         "# a `# reason: <text>` line immediately above a key records its disposition\n"
     )
-    lines: list[str] = []
+    lines = [f"# open-module: {module}" for module in sorted(baseline.open_modules)]
     for key in sorted(keys):
         old = committed.get(key)
         if old is not None and old.reason is not None:
@@ -1196,7 +1220,13 @@ def main() -> int:
         "--base", default="origin/main", help="gate mode: diff base ref"
     )
     parser.add_argument("--baseline", default=str(ROOT / "mutation-baseline.txt"))
-    parser.add_argument("--update-baseline", action="store_true")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--update-baseline", action="store_true")
+    modes.add_argument(
+        "--check-baseline",
+        action="store_true",
+        help="require reasons for entries outside open modules",
+    )
     parser.add_argument(
         "--max-children", type=int, default=4, help="passed through to mutmut run"
     )
@@ -1257,6 +1287,24 @@ def main() -> int:
         parser.error("--max-mutants is a gate-mode budget; not with --update-baseline")
     if args.time_budget is not None and args.update_baseline:
         parser.error("--time-budget is a gate-mode budget; not with --update-baseline")
+    if args.check_baseline:
+        path = Path(args.baseline)
+        try:
+            if not path.is_file():
+                raise BaselineFormatError(f"missing baseline: {path}")
+            baseline = read_baseline(path)
+        except (GateAbortError, OSError, UnicodeError) as error:
+            print(f"[baseline] ABORT: {error}")
+            return 1
+        missing = [
+            key
+            for key, entry in baseline.entries.items()
+            if entry.reason is None
+            and key.partition("::")[0] not in baseline.open_modules
+        ]
+        for key in missing:
+            print(f"[baseline] missing reason: {key}")
+        return int(bool(missing))
     time_budget: int | None = None
     if args.time_budget is not None:
         # Parsed here, not by argparse: the value is typed into a
