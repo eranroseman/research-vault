@@ -399,6 +399,17 @@ def test_baseline_reasons_pairs_each_reason_with_the_key_beneath_it(tmp_path):
     assert mutation_gate.baseline_reasons(tmp_path / "absent.txt") == {}
 
 
+@pytest.mark.parametrize("directive", ["# reason:", "# reason: ", "# reason: \t"])
+def test_blank_reason_is_a_format_error(tmp_path, directive):
+    path = tmp_path / "mutation-baseline.txt"
+    path.write_text(f"{directive}\n{KEY_ADD_1}\n", encoding="utf-8")
+
+    with pytest.raises(mutation_gate.BaselineFormatError) as caught:
+        mutation_gate.read_baseline(path)
+
+    assert str(caught.value) == f"{path}:1: reason must have text"
+
+
 @pytest.mark.parametrize(
     "tail",
     ["", "\n", "# another comment\n", "# reason: two in a row\n" + KEY_ADD_1 + "\n"],
@@ -1385,6 +1396,17 @@ def _argv_gate(monkeypatch, root: Path, max_mutants: int | None = None) -> Path:
     return baseline_path
 
 
+def test_gate_validates_reasons_even_without_changed_modules(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [])
+    path = _argv_gate(monkeypatch, tmp_path)
+    path.write_text(f"# reason:\n{KEY_ADD_1}\n", encoding="utf-8")
+
+    assert mutation_gate.main() == 1
+    assert f"{path}:1: reason must have text" in capsys.readouterr().out
+
+
 def test_update_baseline_writes_every_survivor_and_names_the_no_tests_gap(
     tmp_path, monkeypatch, capsys
 ):
@@ -2083,12 +2105,11 @@ def test_a_git_or_parse_failure_is_the_gates_abort_line_in_gate_mode(
     """main() prints `[gate] ABORT: ...` and returns 1 for GitCommandError (a
     --base that does not resolve) and for ModuleParseError (a changed module
     the budget count cannot parse), as it does for the other aborts: no
-    traceback, no launch, no baseline read."""
+    traceback and no mutmut launch."""
     root = _fake_root(tmp_path)
     a = "research_vault/a.py"
     monkeypatch.setattr(mutation_gate, "ROOT", root)
     monkeypatch.setattr(mutation_gate, "_run_mutmut", _fail_if_called)
-    monkeypatch.setattr(mutation_gate, "baseline_keys", _fail_if_called)
 
     def unresolved(base, **_):
         raise mutation_gate.GitCommandError(
@@ -2142,6 +2163,19 @@ def test_gate_reads_an_oversize_diff_as_unmeasured_without_launching_mutmut(
     ]
     assert calls == []
     assert not (root / "mutants").exists()
+
+
+def test_gate_validates_reasons_even_over_budget(tmp_path, monkeypatch, capsys):
+    root = _fake_root(tmp_path)
+    module = "research_vault/a.py"
+    (root / module).write_text(BUDGET_SOURCE, encoding="utf-8")
+    monkeypatch.setattr(mutation_gate, "ROOT", root)
+    monkeypatch.setattr(mutation_gate, "changed_modules", lambda base, **_: [module])
+    path = _argv_gate(monkeypatch, root, max_mutants=1)
+    path.write_text(f"# reason:\n{KEY_ADD_1}\n", encoding="utf-8")
+
+    assert mutation_gate.main() == 1
+    assert f"{path}:1: reason must have text" in capsys.readouterr().out
 
 
 def test_gate_measures_a_diff_within_the_budget(tmp_path, monkeypatch, capsys):

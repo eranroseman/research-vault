@@ -102,13 +102,14 @@ the next --update-baseline. mutmut does not mutate module scope, so the
 mutate4py-era `<relpath>::module::<mutation>` keys can no longer be produced;
 baseline_keys() still tolerates them as lines.
 
-A written baseline starts with two `#` header lines; baseline_keys() skips
-comment and blank lines. Unmeasured keys carry a `no tests: ` prefix. A `# reason: <text>` line immediately above a key
-records why that key is accepted (baseline_reasons() pairs them and
-refuses a dangling one); --update-baseline re-emits each reason above the
-same key. If a recorded reason would disappear, the writer lists measured rows
-and refuses the update unless --drop-orphan-reasons was supplied. A kill is
-reported only when every mutant sharing that durable key was killed.
+A written baseline starts with two `#` header lines. Unmeasured keys carry
+a `no tests: ` prefix. A `# reason: <text>` line immediately above a key
+records why that key is accepted. Gate mode and --update-baseline reject
+blank or dangling reasons before measurement. --update-baseline re-emits
+each reason above the same key. If a recorded reason would disappear, the
+writer lists measured rows and refuses the update unless --drop-orphan-reasons
+was supplied. A kill is reported only when every mutant sharing that durable
+key was killed.
 
 Per-child address-space cap. --child-address-space (default 4GiB; a plain byte
 count, or a decimal with a MiB or GiB suffix) is applied to the mutmut process
@@ -153,10 +154,11 @@ So before mutating anything the gate counts the mutants the changed set would
 run and, over the budget, prints exactly one qualified line -- `[gate] not
 measured: <count> mutants across <M> changed modules exceed the CI budget of
 <N>; run the gate locally` -- plus the per-module counts, and exits 0 without
-launching mutmut or reading the baseline (the four-state rule: an unrun check
-reads unmeasured, never pass or fail). The count is mutmut's own generator run
-in memory over each changed module's source (mutate_file_contents: the same
-operator set and pragma handling the run applies, so it equals the run's
+launching mutmut or comparing measured results with the validated baseline
+(the four-state rule: an unrun check reads unmeasured, never pass or fail).
+The count is mutmut's own generator run in memory over each changed module's
+source (mutate_file_contents: the same operator set and pragma handling the
+run applies, so it equals the run's
 count -- checked 2026-09-14 against the blanket run's cached .meta for all
 modules, 17,151 of 17,151), writing nothing under mutants/ and running no
 test. (2) --time-budget SECONDS (gate mode only; default: none). A slow
@@ -414,19 +416,18 @@ class BaselineEntry:
 
 
 NO_TESTS_PREFIX = "no tests: "
-REASON_PREFIX = "# reason: "
+REASON_PREFIX = "# reason:"
 
 
 class BaselineFormatError(GateAbortError):
-    """A `# reason:` line with no key beneath it: the file's format is the
-    contract the triage and the writer share, and a reason that pairs
-    with nothing would be dropped silently."""
+    """The baseline violates the format shared by triage and the writer."""
 
 
 def read_baseline(path: Path) -> dict[str, BaselineEntry]:
     """`# reason: <text>` immediately above a key records why that survivor is
-    accepted; the pairing is positional, so a reason followed by a blank
-    line, a comment, another reason or the end of the file is an error."""
+    accepted. The text must be nonblank, and the pairing is positional: a
+    reason followed by a blank line, a comment, another reason or the end of
+    the file is an error."""
     if not path.exists():
         return {}
     entries: dict[str, BaselineEntry] = {}
@@ -437,7 +438,10 @@ def read_baseline(path: Path) -> dict[str, BaselineEntry]:
                 raise BaselineFormatError(
                     f"{path}:{pending[0]}: reason line has no key beneath it"
                 )
-            pending = (number, line[len(REASON_PREFIX) :].strip())
+            reason = line[len(REASON_PREFIX) :].strip()
+            if not reason:
+                raise BaselineFormatError(f"{path}:{number}: reason must have text")
+            pending = (number, reason)
             continue
         if not line or line.startswith("#"):
             if pending is not None:
@@ -1038,7 +1042,7 @@ def _update_baseline(
     for key in sorted(keys):
         old = committed.get(key)
         if old is not None and old.reason is not None:
-            lines.append(f"{REASON_PREFIX}{old.reason}")
+            lines.append(f"{REASON_PREFIX} {old.reason}")
             if (old.kind == "no tests") != (key in marked):
                 print(
                     f"[baseline] reason carried across status change: {key}",
@@ -1122,13 +1126,13 @@ def _gate(
 ) -> int:
     started = time.monotonic()
     modules = changed_modules(base, cwd=ROOT)
+    baseline = baseline_keys(baseline_path)
     if not modules:
         print("[gate] no changed research_vault modules; pass")
         return 0
-    # The count budget is first: it refuses before anything is generated.
+    # The count budget can skip measurement before any files are generated.
     if max_mutants is not None and _over_budget(modules, max_mutants):
         return 0
-    baseline = baseline_keys(baseline_path)
     fresh: set[str] = set()
     marked: set[str] = set()
     failed: list[str] = []
