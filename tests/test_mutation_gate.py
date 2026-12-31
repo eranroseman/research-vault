@@ -1421,50 +1421,68 @@ def test_update_baseline_writes_every_survivor_and_names_the_no_tests_gap(
 def test_update_baseline_carries_reasons_and_reports_the_unattached(
     tmp_path, monkeypatch, capsys
 ):
-    """The three states after a run: a reasoned key that survives is
-    re-emitted beneath its reason; one that was killed is dropped with its
-    reason, silently; one no mutant of the run produced (a cut or rename
-    moved the function, the reason sits above the old spelling) is reported
-    on stderr, and the file no longer carries it."""
     root = _fake_root(tmp_path)
-    a = "research_vault/a.py"
-    _fake_module(root, a, {ADD_1: 0, ADD_2: 1, ADD_3: 33, SIZE_1: 0})
+    _fake_module(root, MODULE, {ADD_1: 0, ADD_2: 1, ADD_3: 33, SIZE_1: 24})
     _fake_measurement(root, monkeypatch)
-    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [a])
-    baseline_path = _argv_baseline(monkeypatch, root)
-    surviving, killed = KEY_ADD_1.replace(MODULE, a), KEY_ADD_2.replace(MODULE, a)
-    moved = f"{a}::func/gone::-    return 0\\n+    return 1"
-    baseline_path.write_text(
-        "# old header\n"
-        "# reason: prose to a human\n"
-        f"{surviving}\n"
-        "# reason: killed by the new test\n"
-        f"{killed}\n"
-        "# reason: written above the pre-cut spelling\n"
-        f"{moved}\n",
-        encoding="utf-8",
-    )
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    path = _argv_baseline(monkeypatch, root, only=[MODULE])
+    moved = f"{MODULE}::func/gone::old spelling"
+    untouched = "research_vault/other.py::func/kept::old mutation"
+    original = (
+        f"# reason: prose to a human\n{KEY_ADD_1}\n"
+        f"# reason: killed\n{KEY_ADD_2}\n"
+        f"# reason: timeout\n{KEY_SIZE_1}\n"
+        f"# reason: renamed\n{moved}\n"
+        f"{untouched}\n"
+    ).encode()
+    path.write_bytes(original)
+    assert mutation_gate.main() == 1
+    assert path.read_bytes() == original
+    refused = capsys.readouterr()
+    assert f"[baseline] reason would be dropped by kill: {KEY_ADD_2}" in refused.err
+    assert "--drop-orphan-reasons" in refused.err
+    assert [
+        line for line in refused.out.splitlines() if "[baseline] measured:" in line
+    ] == [
+        f"[baseline] measured: no tests: {KEY_ADD_3}",
+        f"[baseline] measured: {KEY_ADD_1}",
+    ]
 
+    path.write_bytes(original)
+    monkeypatch.setattr(sys, "argv", [*sys.argv, "--drop-orphan-reasons"])
     assert mutation_gate.main() == 0
+    accepted = capsys.readouterr()
+    assert f"[baseline] reason dropped by kill: {KEY_ADD_2}" in accepted.err
+    for output in (accepted, refused):
+        for key in (moved, KEY_SIZE_1):
+            assert f"[baseline] reason not re-attached: {key}" in output.err
+    assert mutation_gate.baseline_reasons(path) == {KEY_ADD_1: "prose to a human"}
+    assert baseline_keys(path) == {KEY_ADD_1, KEY_ADD_3, untouched}
 
-    text = baseline_path.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    assert lines[lines.index(surviving) - 1] == "# reason: prose to a human"
-    assert "killed by the new test" not in text
-    assert "pre-cut spelling" not in text
-    assert moved not in text
-    assert baseline_keys(baseline_path) == {
-        surviving,
-        KEY_ADD_3.replace(MODULE, a),
-        KEY_SIZE_1.replace(MODULE, a),
-    }
-    assert lines[0].startswith(
-        "# mutation-baseline.txt -- one surviving or unmeasured mutant key"
-    )
-    assert lines[1].startswith("# a `# reason: <text>` line")
+
+@pytest.mark.parametrize("codes", [{ADD_1: 1, ADD_2: 24}, {ADD_1: 24, ADD_2: 1}])
+def test_mixed_terminal_verdicts_cannot_drop_a_reason_as_killed(
+    tmp_path, monkeypatch, capsys, codes
+):
+    root = _fake_root(tmp_path)
+    _fake_module(root, MODULE, codes)
+    _fake_measurement(root, monkeypatch)
+    monkeypatch.setattr(mutation_gate, "_all_modules", lambda: [MODULE])
+    monkeypatch.setattr(mutation_gate, "mutation_key", lambda *args: KEY_ADD_1)
+    path = _argv_baseline(monkeypatch, root)
+    path.write_text(f"# reason: colliding keys\n{KEY_ADD_1}\n")
+    assert mutation_gate.main() == 1
     err = capsys.readouterr().err
-    assert f"[baseline] reason not re-attached: {moved}" in err
-    assert "killed by the new test" not in err
+    assert f"[baseline] reason not re-attached: {KEY_ADD_1}" in err
+    assert "by kill" not in err
+
+
+def test_drop_orphan_reasons_requires_update_baseline(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["mutation_gate.py", "--drop-orphan-reasons"])
+    with pytest.raises(SystemExit) as error:
+        mutation_gate.main()
+    assert error.value.code == 2
+    assert "--drop-orphan-reasons requires --update-baseline" in capsys.readouterr().err
 
 
 def test_update_baseline_refuses_a_malformed_reason_before_measuring(
@@ -1483,9 +1501,7 @@ def test_update_baseline_refuses_a_malformed_reason_before_measuring(
 
 
 def test_cached_record_restores_the_generated_keys(tmp_path, monkeypatch, capsys):
-    """A resumed blanket run reads `generated` back from the record, so a
-    reason above a key the cached module killed is still dropped silently
-    and one it never produced is still reported."""
+    """Resuming retains the verdict evidence used to diagnose lost reasons."""
     root = _fake_root(tmp_path)
     a = "research_vault/a.py"
     _fake_module(root, a, {ADD_1: 0, ADD_2: 1, ADD_3: 33, SIZE_1: 1})
@@ -1504,6 +1520,13 @@ def test_cached_record_restores_the_generated_keys(tmp_path, monkeypatch, capsys
     }
     data = json.loads((out_dir / "research_vault__a.py.result.json").read_text())
     assert data["generated"] == sorted(cached.generated)
+    assert cached.killed == {
+        KEY_ADD_2.replace(MODULE, a),
+        KEY_SIZE_1.replace(MODULE, a),
+    }
+    assert data.pop("killed") == sorted(cached.killed)
+    (out_dir / "research_vault__a.py.result.json").write_text(json.dumps(data))
+    assert mutation_gate._cached_result(out_dir, a) is None
 
 
 def test_max_children_and_the_cap_reach_the_launch_in_both_modes(tmp_path, monkeypatch):

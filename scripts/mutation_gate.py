@@ -106,9 +106,9 @@ A written baseline starts with two `#` header lines; baseline_keys() skips
 comment and blank lines. Unmeasured keys carry a `no tests: ` prefix. A `# reason: <text>` line immediately above a key
 records why that key is accepted (baseline_reasons() pairs them and
 refuses a dangling one); --update-baseline re-emits each reason above the
-same key, drops it with a key the run killed, and reports on stderr `[baseline]
-reason not re-attached: <key>` for a key no mutant of the run produced -- the
-case a cut or rename leaves when the reason sits above the old spelling.
+same key. If a recorded reason would disappear, the writer lists measured rows
+and refuses the update unless --drop-orphan-reasons was supplied. A kill is
+reported only when every mutant sharing that durable key was killed.
 
 Per-child address-space cap. --child-address-space (default 4GiB; a plain byte
 count, or a decimal with a MiB or GiB suffix) is applied to the mutmut process
@@ -314,10 +314,9 @@ class ModuleResult:
     flagged: list[tuple[str, str, str]] = field(default_factory=list)
     # (status, mutmut id) for every NO_VERDICT_STATUSES code: the module is an error.
     no_verdict: list[tuple[str, str]] = field(default_factory=list)
-    # Every key of every mutant that has a verdict, survivors included: what
-    # the baseline writer needs to tell a reason whose key was killed from one
-    # whose key no mutant of the run produced.
     generated: set[str] = field(default_factory=set)
+    # Durable keys for which every raw mutant was killed.
+    killed: set[str] = field(default_factory=set)
 
 
 def _mutmut(root: Path) -> ModuleType:
@@ -367,6 +366,7 @@ def read_module_results(relpath: str, root: Path = ROOT) -> ModuleResult:
         raise MetaReadError(f"{meta_path}: not mutmut's record ({error})") from error
     mm = _mutmut(root)
     result = ModuleResult(survivors=set(), counts={})
+    non_kills: set[str] = set()
     with contextlib.chdir(root):
         for name, code in items:
             try:
@@ -391,12 +391,15 @@ def read_module_results(relpath: str, root: Path = ROOT) -> ModuleResult:
                     f"({type(error).__name__}: {error})"
                 ) from error
             result.generated.add(key)
+            if status != "killed":
+                non_kills.add(key)
             if status == "survived":
                 result.survivors.add(key)
             elif status == "no tests":
                 result.no_tests.add(key)
             elif status in BY_NAME_STATUSES:
                 result.flagged.append((status, name, key))
+    result.killed = result.generated - non_kills
     return result
 
 
@@ -903,6 +906,7 @@ def _cached_result(out_dir: Path, module: str) -> ModuleResult | None:
             flagged=[(s, n, k) for s, n, k in data["flagged"]],
             no_verdict=[(s, n) for s, n in data["no_verdict"]],
             generated=set(data["generated"]),
+            killed=set(data["killed"]),
         )
     except (OSError, ValueError, KeyError):
         return None
@@ -927,6 +931,7 @@ def _write_record(
         data["survivors"] = sorted(result.survivors)
         data["no_tests"] = sorted(result.no_tests)
         data["generated"] = sorted(result.generated)
+        data["killed"] = sorted(result.killed)
         result_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     else:
         result_path.unlink(missing_ok=True)
@@ -939,6 +944,8 @@ def _update_baseline(
     only: list[str],
     max_children: int,
     address_space: int,
+    *,
+    drop_orphan_reasons: bool = False,
 ) -> int:
     _refuse_dirty_tree(ROOT)
     committed = read_baseline(baseline_path)
@@ -947,7 +954,7 @@ def _update_baseline(
     if out_dir is not None:
         out_dir.mkdir(parents=True, exist_ok=True)
     keys: set[str] = set()
-    generated: set[str] = set()
+    killed: set[str] = set()
     failed: list[str] = []
     no_tests: dict[str, int] = {}
     for module in _all_modules():
@@ -980,7 +987,7 @@ def _update_baseline(
         measured_paths.add(module)
         marked |= result.no_tests
         keys |= result.survivors | result.no_tests
-        generated |= result.generated
+        killed |= result.killed
         if result.counts.get("no tests"):
             no_tests[module] = result.counts["no tests"]
     if failed:
@@ -993,12 +1000,35 @@ def _update_baseline(
         # not -- the same block gate mode prints unconditionally.
         _summarise_no_tests("[baseline]", no_tests)
         return 1
+    measured_keys = keys.copy()
     if only:
         for key, entry in committed.items():
             if key.partition("::")[0] not in measured_paths:
                 keys.add(key)
                 if entry.kind == "no tests":
                     marked.add(key)
+    lost = sorted(
+        key for key in committed.keys() - keys if committed[key].reason is not None
+    )
+    for key in lost:
+        diagnostic = "reason not re-attached"
+        if key in killed:
+            diagnostic = (
+                "reason dropped by kill"
+                if drop_orphan_reasons
+                else "reason would be dropped by kill"
+            )
+        print(f"[baseline] {diagnostic}: {key}", file=sys.stderr)
+    if lost and not drop_orphan_reasons:
+        for key in sorted(measured_keys):
+            row = NO_TESTS_PREFIX + key if key in marked else key
+            print(f"[baseline] measured: {row}")
+        print(
+            "[baseline] refusing to drop recorded reasons without --drop-orphan-reasons",
+            file=sys.stderr,
+        )
+        _summarise_no_tests("[baseline]", no_tests)
+        return 1
     header = (
         "# mutation-baseline.txt -- one surviving or unmeasured mutant key per line; "
         "unmeasured keys have a 'no tests: ' prefix\n"
@@ -1016,11 +1046,6 @@ def _update_baseline(
                 )
         lines.append(NO_TESTS_PREFIX + key if key in marked else key)
     baseline_path.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
-    for key in sorted(committed.keys() - keys):
-        if committed[key].reason is None:
-            continue
-        if key not in generated:
-            print(f"[baseline] reason not re-attached: {key}", file=sys.stderr)
     print(f"[baseline] {len(keys)} records written to {baseline_path}")
     _summarise_no_tests("[baseline]", no_tests)
     return 0
@@ -1214,7 +1239,14 @@ def main() -> int:
         "baseline lines, and a recorded ok is reused -- delete its .exit record "
         "to redo it",
     )
+    parser.add_argument(
+        "--drop-orphan-reasons",
+        action="store_true",
+        help="allow --update-baseline to remove reasons whose keys disappear",
+    )
     args = parser.parse_args()
+    if args.drop_orphan_reasons and not args.update_baseline:
+        parser.error("--drop-orphan-reasons requires --update-baseline")
     if args.only and not args.update_baseline:
         parser.error("--only requires --update-baseline")
     if args.max_mutants is not None and args.update_baseline:
@@ -1244,6 +1276,7 @@ def main() -> int:
                 args.only,
                 args.max_children,
                 args.child_address_space,
+                drop_orphan_reasons=args.drop_orphan_reasons,
             )
         return _gate(
             baseline_path,
